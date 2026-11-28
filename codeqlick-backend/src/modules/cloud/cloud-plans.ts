@@ -49,7 +49,7 @@ export interface CloudLimits {
   statusSubscribers: number;
   /** Emails to status page subscribers an hour (decision 105). */
   statusEmailsPerHour: number;
-  /** Domains with the Surface monitor on per team (decision 144). */
+  /** Domains with the Surface monitor on per team (decision 147). */
   surfaceDomains: number;
 }
 

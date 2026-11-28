@@ -633,7 +633,7 @@ export class CloudController {
     return this.domains.check(ctx, params.id, params.domainId);
   }
 
-  /** The Surface monitor's switch (decision 144). */
+  /** The Surface monitor's switch (decision 147). */
   @Patch('projects/:id/domains/:domainId')
   @CloudApi()
   setDomain(

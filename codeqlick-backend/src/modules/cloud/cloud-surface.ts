@@ -16,7 +16,7 @@ import type {
 import { DomainNotFoundError, ScanTimeoutError } from '../security-checks/gather.js';
 import { nextRebuild } from './cloud-rebuild-schedule.js';
 
-/** The Surface monitor (architecture 4.13 "Surface monitor", decision 144): pure parts. */
+/** The Surface monitor (architecture 4.13 "Surface monitor", decision 147): pure parts. */
 
 /** Domains scanned per tick. */
 export const SURFACE_SCANS_PER_RUN = 5;
@@ -181,7 +181,7 @@ const libsOf = (checks: StoredCheck[]): string[] => {
 };
 
 /**
- * What changed from `previous` to `next` (decision 144; pure). `null` on either side of a value is
+ * What changed from `previous` to `next` (decision 147; pure). `null` on either side of a value is
  * "not known" and never a change. Recovery is not reported.
  */
 export function computeChanges(previous: ComparableScan, next: ComparableScan): SurfaceChange[] {

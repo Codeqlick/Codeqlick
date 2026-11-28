@@ -83,7 +83,7 @@ export interface SurfaceScanView {
 const errorOf = (scan: SurfaceScan): SurfaceError | null =>
   scan.status === 'FAILED' ? ((scan.error as SurfaceError | null) ?? 'error') : null;
 
-/** The Surface monitor: the daily passive scans and their alerts (architecture 4.13, decision 144). */
+/** The Surface monitor: the daily passive scans and their alerts (architecture 4.13, decision 147). */
 @Injectable()
 export class CloudSurfaceService implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(CloudSurfaceService.name);

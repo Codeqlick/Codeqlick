@@ -48,7 +48,7 @@ export type CloudLimits = {
   domainsPerProject: number;
   membersPerTeam: number;
   tokensPerPerson: number;
-  /** Domains a team can monitor (decision 144). */
+  /** Domains a team can monitor (decision 147). */
   surfaceDomains: number;
 };
 
@@ -191,7 +191,7 @@ export type CloudDomain = {
   verifiedAt: string | null;
   checkedAt: string | null;
   lastError: string | null;
-  /** The Surface monitor (decision 144); `surfaceNextAt` is null while it is off. */
+  /** The Surface monitor (decision 147); `surfaceNextAt` is null while it is off. */
   surfaceMonitor: boolean;
   surfaceNextAt: string | null;
   surfaceLast: SurfaceScanSummary | null;

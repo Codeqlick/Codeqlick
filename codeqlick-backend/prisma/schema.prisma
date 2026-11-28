@@ -69,8 +69,13 @@ model User {
   email              String    @unique
   passwordHash       String    @map("password_hash")
   name               String
-  /// Optional unique username (lower-cased, shown as @name); freed when changed or deleted.
-  username           String?   @unique
+  /// Optional username (shown as @name), kept with the capitals it was chosen with; freed when
+  /// changed or deleted.
+  username           String?
+  /// The username in lower case. Its unique index makes usernames unique ignoring capitals, so
+  /// nobody can pass for someone else by changing a letter's case; a check constraint in the
+  /// database keeps it equal to lower(username).
+  usernameLower      String?   @unique @map("username_lower")
   /// Profile photo (file name under UPLOADS_DIR/avatars).
   avatarKey          String?   @map("avatar_key")
   role               Role      @default(CLIENT)
@@ -164,8 +169,8 @@ model Session {
   replacedById   String?   @map("replaced_by_id") @db.Uuid
   userAgent      String?   @map("user_agent")
   ip             String?
-  /// Single sign-on (decision 108): the host this session belongs to (`site` or a web app); null
-  /// for a sign-in on the account host itself.
+  /// Single sign-on (decision 108): the host this session belongs to (`site` or a web app) or the
+  /// desktop program (`ageofvelkara`); null for a sign-in on the account host itself.
   client         String?
   /// The account host's session (its family) whose code made this one; revoked with it.
   parentFamilyId String?   @map("parent_family_id") @db.Uuid
@@ -181,7 +186,7 @@ model Session {
 }
 
 /// A one-time single sign-on code (architecture 4.3, decision 108): only its SHA-256 is kept, for
-/// 60 seconds, bound to the user, the client host, the PKCE challenge and the account session.
+/// 60 seconds, bound to the user, the client, the PKCE challenge and the account session.
 model SsoCode {
   id             String    @id @default(uuid()) @db.Uuid
   codeHash       String    @unique @map("code_hash")
@@ -189,6 +194,9 @@ model SsoCode {
   client         String
   /// base64url(SHA-256(code_verifier)): PKCE S256.
   codeChallenge  String    @map("code_challenge")
+  /// A desktop program's loopback redirect (`http://127.0.0.1:<port>/callback`): the exchange
+  /// must name it again, exactly. Null for the website and the web apps, whose callbacks are fixed.
+  redirectUri    String?   @map("redirect_uri")
   /// The account host's session family that asked for the code.
   parentFamilyId String    @map("parent_family_id") @db.Uuid
   expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
@@ -297,6 +305,9 @@ model SignupToken {
   usedAt       DateTime? @map("used_at") @db.Timestamptz(3)
   /// The web app the sign-up came from; becomes the account's `signupApp`.
   app          String?
+  /// The username chosen at sign-up, checked again when the email is confirmed (null only for
+  /// sign-ups made before a username was required).
+  username     String?
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([email])
@@ -1953,7 +1964,7 @@ model CloudDomain {
   verifiedAt        DateTime?        @map("verified_at") @db.Timestamptz(3)
   checkedAt         DateTime?        @map("checked_at") @db.Timestamptz(3)
   lastError         String?          @map("last_error") @db.VarChar(300)
-  /// The Surface monitor (decision 144): a daily passive scan of this domain, opt-in.
+  /// The Surface monitor (decision 147): a daily passive scan of this domain, opt-in.
   surfaceMonitor    Boolean          @default(false) @map("surface_monitor")
   /// The next scan; null while the monitor is off. The slot itself is computed, never stored.
   surfaceNextAt     DateTime?        @map("surface_next_at") @db.Timestamptz(3)
@@ -1969,7 +1980,7 @@ model CloudDomain {
   @@map("cloud_domains")
 }
 
-/// One scan of the Surface monitor (decision 144); kept 90 days. Changes are computed from two
+/// One scan of the Surface monitor (decision 147); kept 90 days. Changes are computed from two
 /// scans, never stored.
 model SurfaceScan {
   id        String            @id @default(uuid()) @db.Uuid

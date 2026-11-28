@@ -562,7 +562,7 @@ export function auditDroppedPayload(
   return JSON.stringify(e);
 }
 
-// ── Surface monitor changes (decision 144) ───────────────────────────────────────────────────
+// ── Surface monitor changes (decision 147) ───────────────────────────────────────────────────
 
 type ScanRef = { id: string; score: number | null; grade: string | null; createdAt: string };
 

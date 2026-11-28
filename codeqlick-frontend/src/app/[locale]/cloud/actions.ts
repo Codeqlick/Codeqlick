@@ -656,7 +656,7 @@ export async function addDomainAction(
   return { status: 'success' };
 }
 
-/** Switches the Surface monitor of a domain on or off (admins; decision 144). */
+/** Switches the Surface monitor of a domain on or off (admins; decision 147). */
 export async function saveSurfaceMonitorAction(
   locale: string,
   path: string,
