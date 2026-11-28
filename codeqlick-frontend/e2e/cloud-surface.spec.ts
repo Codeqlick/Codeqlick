@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { adminHeaders, API_URL, apiLogin, runTag } from './helpers';
 
 /**
- * The Surface monitor in Cloud's console (architecture 4.13, decision 144).
+ * The Surface monitor in Cloud's console (architecture 4.13, decision 147).
  *
  * Limits of what a browser test can seed: a domain only becomes VERIFIED by publishing the
  * `_codeqlick` TXT record in real DNS, and a scan is written by the scheduled job; neither has a

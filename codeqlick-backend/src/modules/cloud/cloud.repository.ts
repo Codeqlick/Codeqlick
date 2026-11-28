@@ -732,7 +732,7 @@ export class CloudRepository {
       verifiedAt?: Date | null;
       checkedAt: Date;
       lastError: string | null;
-      /** A domain going back to PENDING stops being monitored (decision 144). */
+      /** A domain going back to PENDING stops being monitored (decision 147). */
       surfaceMonitor?: false;
       surfaceNextAt?: null;
     },

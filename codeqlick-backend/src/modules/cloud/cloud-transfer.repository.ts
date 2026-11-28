@@ -148,7 +148,7 @@ export class CloudTransferRepository {
           },
         });
 
-        // Decision 144: the Surface monitor is switched off too; the scans stay with this team.
+        // Decision 147: the Surface monitor is switched off too; the scans stay with this team.
         await tx.cloudDomain.updateMany({
           where: { projectId: input.projectId },
           data: { surfaceMonitor: false, surfaceNextAt: null },

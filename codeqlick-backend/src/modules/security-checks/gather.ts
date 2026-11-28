@@ -5,7 +5,7 @@ import type { SecurityInputs, TlsInputs, WebInputs } from './security-check-inpu
 import { probeTls } from './tls-probe.js';
 
 export const USER_AGENT = 'Codeqlick-SecurityCheck/1.0 (+https://codeqlick.com/security-check)';
-/** The Surface monitor's own, so site owners can tell its visits apart (decision 144). */
+/** The Surface monitor's own, so site owners can tell its visits apart (decision 147). */
 export const SURFACE_USER_AGENT =
   'Codeqlick-SurfaceMonitor/1.0 (+https://codeqlick.com/security-check)';
 

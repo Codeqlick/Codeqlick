@@ -569,7 +569,7 @@ export class CloudNotificationsService {
 
   /**
    * Tells a project's Slack, Discord and webhook channels with monitor alerts that the Surface
-   * monitor found changes on a domain (decision 144). Called in the background by the Surface
+   * monitor found changes on a domain (decision 147). Called in the background by the Surface
    * service; never throws. Email channels never get it.
    */
   async surfaceChanged(

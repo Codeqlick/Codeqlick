@@ -91,7 +91,7 @@ export interface UsageView {
   storageBytes: number;
   deploymentsLastHour: number;
   members: number;
-  /** Domains with the Surface monitor on, against `limits.surfaceDomains` (decision 144). */
+  /** Domains with the Surface monitor on, against `limits.surfaceDomains` (decision 147). */
   surfaceDomains: number;
   /** Each limited measure against the plan; the console's banner reads it (decision 54). */
   meters: Meter[];

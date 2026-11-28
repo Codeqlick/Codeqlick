@@ -19,7 +19,7 @@ export type EnableOutcome =
   | { ok: true; domain: CloudDomain; changed: boolean }
   | { ok: false; reason: 'missing' | 'pending' | 'limit' };
 
-/** The Surface monitor's data (architecture 4.13, decision 144). Only this layer reaches Prisma. */
+/** The Surface monitor's data (architecture 4.13, decision 147). Only this layer reaches Prisma. */
 @Injectable()
 export class CloudSurfaceRepository {
   constructor(private readonly prisma: PrismaService) {}

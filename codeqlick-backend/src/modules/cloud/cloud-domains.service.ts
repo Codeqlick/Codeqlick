@@ -29,7 +29,7 @@ export interface DomainView {
   verifiedAt: string | null;
   checkedAt: string | null;
   lastError: string | null;
-  /** The Surface monitor (decision 144). */
+  /** The Surface monitor (decision 147). */
   surfaceMonitor: boolean;
   /** The next scan; null while the monitor is off. */
   surfaceNextAt: string | null;
@@ -170,7 +170,7 @@ export class CloudDomainsService implements OnApplicationBootstrap, OnApplicatio
   }
 
   /**
-   * Switches a domain's Surface monitor (ADMIN, decision 144). On needs ownership proved (not
+   * Switches a domain's Surface monitor (ADMIN, decision 147). On needs ownership proved (not
    * PENDING) and a free place in the team's `surfaceDomains`; it sets the next run to the domain's
    * next daily slot. Off clears it.
    */
@@ -263,7 +263,7 @@ export class CloudDomainsService implements OnApplicationBootstrap, OnApplicatio
           state: 'PENDING',
           checkedAt: now,
           lastError: `The TXT record ${verificationName(row.name)} wasn't found yet`,
-          // A PENDING domain is not monitored (decision 144).
+          // A PENDING domain is not monitored (decision 147).
           surfaceMonitor: false,
           surfaceNextAt: null,
         });

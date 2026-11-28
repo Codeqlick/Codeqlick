@@ -115,7 +115,7 @@ export interface AdminSecurityCheck {
   createdAt: string;
 }
 
-/** What `scan` returns (the Surface monitor, architecture 4.13, decision 144). */
+/** What `scan` returns (the Surface monitor, architecture 4.13, decision 147). */
 export interface ScanResult {
   checks: CheckResult[];
   score: number;
@@ -371,7 +371,7 @@ export class SecurityChecksService implements OnApplicationBootstrap, OnApplicat
   }
 
   /**
-   * One run of the checks on `domain` for the Surface monitor (decision 144): no row, lead or email,
+   * One run of the checks on `domain` for the Surface monitor (decision 147): no row, lead or email,
    * nothing counted in the public limits, the monitor's own user agent. Uses the Retire.js data the
    * service keeps and never fetches it. Aborting `signal` stops every request and rejects with a
    * `ScanTimeoutError`; a name with no records rejects with `DomainNotFoundError`.

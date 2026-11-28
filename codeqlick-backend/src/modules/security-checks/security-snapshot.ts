@@ -1,7 +1,7 @@
 import type { SecurityInputs } from './security-check-inputs.js';
 
 /**
- * What the Surface monitor compares between two scans (architecture 4.13, decision 144). A record
+ * What the Surface monitor compares between two scans (architecture 4.13, decision 147). A record
  * set is `null` when its lookup failed (not "no records", which is `[]`).
  */
 export interface SurfaceSnapshot {

@@ -16,7 +16,7 @@ import {
   type SurfaceView,
 } from './cloud-surface.service.js';
 
-/** The Surface monitor's history and scans (architecture 4.13, decision 144). */
+/** The Surface monitor's history and scans (architecture 4.13, decision 147). */
 @ApiTags('cloud')
 @ApiBearerAuth()
 @Roles('CLIENT', 'ADMIN')
