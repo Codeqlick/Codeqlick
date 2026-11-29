@@ -16,6 +16,8 @@ export type MenuViewData = {
   kind: MenuKind;
   businessName: string;
   language: MenuLanguage;
+  /** The language of the texts shown (English when the English twins are on); default `language`. */
+  textsLanguage?: MenuLanguage;
   currency: MenuCurrency;
   title: string;
   intro: string;
@@ -45,7 +47,11 @@ type MenuViewProps = {
  * code, no images. Hidden items and empty categories are left out here too.
  */
 export function MenuView({ menu, labels, uiLocale, badgeHref, preview, footer }: MenuViewProps) {
-  const lang = menuLocale(menu.language);
+  const textsLanguage = menu.textsLanguage ?? menu.language;
+  const lang = menuLocale(textsLanguage);
+  // The business name and the address are not translated: in their own language when the texts differ.
+  const own = menuLocale(menu.language);
+  const ownLang = own === lang ? undefined : own;
   const ui = uiLocale === lang ? undefined : uiLocale;
   const categories = visibleCategories(menu.content);
   const prefix = preview ? 'preview-' : '';
@@ -56,7 +62,9 @@ export function MenuView({ menu, labels, uiLocale, badgeHref, preview, footer }:
   return (
     <article className={styles.menu} lang={lang}>
       <header className={styles.header}>
-        <Top className={styles.business}>{menu.businessName}</Top>
+        <Top className={styles.business} lang={ownLang}>
+          {menu.businessName}
+        </Top>
         <p className={styles.title}>{menu.title}</p>
         {menu.intro ? <p className={styles.intro}>{menu.intro}</p> : null}
         {menu.address || menu.openingNote ? (
@@ -66,6 +74,7 @@ export function MenuView({ menu, labels, uiLocale, badgeHref, preview, footer }:
                 <a
                   href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(menu.address)}`}
                   rel="noopener"
+                  lang={ownLang}
                 >
                   {menu.address}
                 </a>
@@ -104,7 +113,7 @@ export function MenuView({ menu, labels, uiLocale, badgeHref, preview, footer }:
               const contains = isMenu
                 ? allergenText(item.allergens, labels.allergens, labels.contains, ui ?? lang)
                 : '';
-              const price = formatMenuPrice(item.price, menu.currency, menu.language);
+              const price = formatMenuPrice(item.price, menu.currency, textsLanguage);
               return (
                 <li
                   key={item.key ?? position}

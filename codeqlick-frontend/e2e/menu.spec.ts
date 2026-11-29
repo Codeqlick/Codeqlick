@@ -146,3 +146,182 @@ test('robots.txt of the menu host allows the public pages and hides the app', as
   const sitemap = await page.goto(`${base}/sitemap.xml`);
   expect(sitemap?.ok()).toBeTruthy();
 });
+
+test('an owner adds English texts and the page answers in both languages', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const tag = runTag();
+  const base = menuUrl(baseURL);
+  const owner = { email: `e2e-menu-en-${tag}@codeqlick.test`, password: `menu-pass-${tag}-0` };
+  const created = await request.post(`${API_URL}/admin/users`, {
+    headers: adminHeaders(),
+    data: { ...owner, name: `Eva ${tag}`, role: 'CLIENT', locale: 'es' },
+  });
+  expect(created.ok()).toBeTruthy();
+  const ownerId = ((await created.json()) as { id: string }).id;
+  const slug = `bar-en-${tag}`;
+
+  const ownerContext = await browser.newContext({ baseURL: base });
+  const visitorContext = await browser.newContext({ baseURL: base });
+  try {
+    const host = await ownerContext.newPage();
+    await signIn(host, owner, '/es/menu');
+    await host.goto('/es/editar/nueva');
+    await host.getByLabel('Nombre del negocio').fill(`Bar ${tag}`);
+    await expect(host.getByLabel('Enlace de la página')).toHaveValue(slug.replace('-en', ''));
+    await host.getByLabel('Enlace de la página').fill(slug);
+    await host.getByLabel('Nombre de la categoría').fill('Entrantes');
+    await host.getByLabel('Nombre', { exact: true }).fill('Croquetas');
+    await host.getByLabel('Precio').fill('desde 9');
+    await host.getByRole('button', { name: 'Añadir plato o producto' }).click();
+    await host.getByLabel('Nombre', { exact: true }).nth(1).fill('Pan');
+    await host.getByRole('button', { name: 'Crear la carta' }).click();
+    await expect(host).toHaveURL(/\/es\/editar\/[^/]+\?created=1$/);
+
+    // Without English the page has one address: the English URL points to the Spanish page.
+    const visitor = await visitorContext.newPage();
+    await visitor.goto(`/en/${slug}`);
+    await expect(visitor.getByText('Croquetas')).toBeVisible();
+    await expect(visitor.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      new RegExp(`/es/${slug}$`),
+    );
+    await expect(visitor.locator('link[rel="alternate"][hreflang]')).toHaveCount(0);
+
+    // The toggle is a tablist; the missing texts are counted and English fields keep the
+    // original as hint.
+    await expect(host.getByText(/Faltan \d+ textos en inglés/)).toBeVisible();
+    await host.getByRole('tab', { name: 'English' }).click();
+    await expect(host.getByRole('tab', { name: 'English' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(host.getByText('En español: Croquetas')).toBeVisible();
+    await host.getByLabel('Título de la página (inglés)').fill(`Menu of ${tag}`);
+    await host.getByLabel('Nombre de la categoría (inglés)').fill('Starters');
+    await host.getByLabel('Nombre (inglés)').first().fill('Croquettes');
+    await host.getByLabel('Precio (inglés)').fill('from 9');
+    await expect(host.getByText('Croquettes').first()).toBeVisible();
+    await host.getByRole('button', { name: 'Guardar' }).click();
+    await expect(host.getByText('Guardado. La página está al día.')).toBeVisible();
+
+    // English page: twins in English, the untranslated "Pan" falls back to the original, both
+    // pages name each other and the short link still goes to the menu's own language.
+    await expect(async () => {
+      await visitor.goto(`/en/${slug}`);
+      await expect(visitor.getByText('Croquettes')).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    await expect(visitor.getByText('from 9')).toBeVisible();
+    await expect(visitor.getByText('Starters')).toBeVisible();
+    await expect(visitor.getByText('Pan', { exact: true })).toBeVisible();
+    await expect(visitor.getByText(`Menu of ${tag}`, { exact: true })).toBeVisible();
+    await expect(visitor.locator('article')).toHaveAttribute('lang', 'en');
+    await expect(visitor.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      new RegExp(`/en/${slug}$`),
+    );
+    for (const hreflang of ['es', 'en', 'x-default']) {
+      await expect(visitor.locator(`link[rel="alternate"][hreflang="${hreflang}"]`)).toHaveCount(1);
+    }
+    await visitor.goto(`/es/${slug}`);
+    await expect(visitor.getByText('Croquetas')).toBeVisible();
+    await expect(visitor.locator('article')).toHaveAttribute('lang', 'es');
+    await visitor.goto(`/${slug}`);
+    await expect(visitor).toHaveURL(`${base}/es/${slug}`);
+
+    // The twins persisted: a reload of the editor shows them in English mode.
+    await host.reload();
+    await host.getByRole('tab', { name: 'English' }).click();
+    await expect(host.getByLabel('Título de la página (inglés)')).toHaveValue(`Menu of ${tag}`);
+    await expect(host.getByLabel('Nombre de la categoría (inglés)')).toHaveValue('Starters');
+    await expect(host.getByLabel('Nombre (inglés)').first()).toHaveValue('Croquettes');
+    await expect(host.getByLabel('Precio (inglés)')).toHaveValue('from 9');
+
+    // Choosing English for a menu that has English texts: said at the language field, with the
+    // explicit way out, and nothing is dropped.
+    await host.getByRole('tab', { name: 'Español' }).click();
+    await host.getByLabel('Idioma de la página').selectOption('EN');
+    await expect(
+      host.getByText('Quita los textos en inglés de esta carta antes de cambiar su idioma'),
+    ).toBeVisible();
+    await expect(host.getByRole('tab', { name: 'English' })).toHaveCount(0);
+    await host.getByRole('button', { name: 'Guardar' }).click();
+    await expect(host.getByText('Algunos campos necesitan tu atención')).toBeVisible();
+    await expect(host.getByRole('button', { name: 'Quitar los textos en inglés' })).toBeVisible();
+
+    // The explicit way out: remove the English texts, then save the menu as English.
+    await host.getByRole('button', { name: 'Quitar los textos en inglés' }).click();
+    await expect(host.getByText('Quita los textos en inglés de esta carta')).toHaveCount(0);
+    await host.getByRole('button', { name: 'Guardar' }).click();
+    await expect(host.getByText('Guardado. La página está al día.')).toBeVisible();
+    await expect(async () => {
+      await visitor.goto(`/en/${slug}`);
+      await expect(visitor.getByText('Croquetas')).toBeVisible({ timeout: 1000 });
+      await expect(visitor.getByText('Croquettes')).toHaveCount(0);
+    }).toPass({ timeout: 15_000 });
+  } finally {
+    await ownerContext.close();
+    await visitorContext.close();
+    await request.delete(`${API_URL}/admin/users/${ownerId}`, { headers: adminHeaders() });
+  }
+});
+
+test('the new-menu editor gives every row its own id, however often the page is loaded', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const tag = runTag();
+  const base = menuUrl(baseURL);
+  const owner = { email: `e2e-menu-ids-${tag}@codeqlick.test`, password: `menu-pass-${tag}-0` };
+  const created = await request.post(`${API_URL}/admin/users`, {
+    headers: adminHeaders(),
+    data: { ...owner, name: `Eva ${tag}`, role: 'CLIENT', locale: 'es' },
+  });
+  expect(created.ok()).toBeTruthy();
+  const ownerId = ((await created.json()) as { id: string }).id;
+  const context = await browser.newContext({ baseURL: base });
+  try {
+    const page = await context.newPage();
+    await signIn(page, owner, '/es/menu');
+    // Twice: the server's counter used to grow between loads while the browser's restarted.
+    for (let load = 0; load < 2; load++) {
+      await page.goto('/es/editar/nueva');
+      // Enough rows for the browser's own ids to reach the ones the server rendered.
+      for (let row = 0; row < 8; row++) {
+        await page
+          .getByRole('button', { name: /Añadir plato o producto/ })
+          .first()
+          .click();
+      }
+      await page.getByRole('button', { name: 'Añadir categoría' }).click();
+      await page
+        .getByRole('button', { name: /Añadir plato o producto/ })
+        .last()
+        .click();
+      await expect(page.locator('input[id^="item-"][id$="-name"]')).toHaveCount(11);
+      const ids = await page.locator('form [id]').evaluateAll((nodes) => nodes.map((n) => n.id));
+      const repeated = ids.filter((id, i) => ids.indexOf(id) !== i);
+      expect(repeated, 'repeated ids').toEqual([]);
+
+      // A click on an allergen label of the second row ticks that row's box and no other.
+      const second = page
+        .locator('input[id^="item-"][id$="-name"]')
+        .nth(1)
+        .locator('xpath=ancestor::li[1]');
+      await second.getByText('Alérgenos (0)').click();
+      await second.getByText('Gluten', { exact: true }).click();
+      await expect(second.getByLabel('Gluten')).toBeChecked();
+      await expect(
+        page.getByRole('checkbox', { name: 'Gluten', checked: true, includeHidden: true }),
+      ).toHaveCount(1);
+    }
+  } finally {
+    await context.close();
+    await request.delete(`${API_URL}/admin/users/${ownerId}`, { headers: adminHeaders() });
+  }
+});

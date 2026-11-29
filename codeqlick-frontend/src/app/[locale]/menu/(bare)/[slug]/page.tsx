@@ -5,7 +5,7 @@ import { MenuView } from '@/components/menu/MenuView';
 import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { getPublicMenu } from '@/lib/api/menus';
-import { buildMenuLabels, menuLocale } from '@/lib/menu';
+import { buildMenuLabels, menuSeoLinks } from '@/lib/menu';
 import { appPath } from '@/lib/webapp-request';
 import { webappOrigin, webappUrl } from '@/lib/webapp-seo';
 import styles from '../bare.module.css';
@@ -15,15 +15,16 @@ type PageProps = { params: Promise<{ locale: string; slug: string }> };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale: raw, slug } = await params;
   const locale = resolveLocale(raw);
-  const result = await getPublicMenu(slug).catch(() => null);
+  const result = await getPublicMenu(slug, locale).catch(() => null);
   if (result?.status !== 'found') return { robots: { index: false, follow: false } };
   const { menu } = result;
   const t = await getTranslations({ locale, namespace: 'Menu.view' });
   return {
     title: { absolute: `${menu.businessName} · ${menu.title}` },
     description: menu.intro || menu.address || t('metaDescription', { name: menu.businessName }),
-    // One address per menu: the page in the menu's own language, the one the short link goes to.
-    alternates: { canonical: webappUrl('menu', menuLocale(menu.language), `/${menu.slug}`) },
+    // Without English one address (the page in the menu's language, where the short link goes);
+    // with English each page is its own canonical and both name each other.
+    alternates: menuSeoLinks(menu, locale, (l) => webappUrl('menu', l, `/${menu.slug}`)),
     robots: menu.indexable ? { index: true, follow: true } : { index: false, follow: false },
   };
 }
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function PublicMenuPage({ params }: PageProps) {
   const { locale: raw, slug } = await params;
   const locale = resolveLocale(raw);
-  const result = await getPublicMenu(slug);
+  const result = await getPublicMenu(slug, locale);
   if (result.status === 'moved') {
     permanentRedirect(await appPath(`/${locale}/menu/${result.slug}`, locale));
   }
