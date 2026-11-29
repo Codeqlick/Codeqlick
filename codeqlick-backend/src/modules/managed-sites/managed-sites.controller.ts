@@ -11,6 +11,7 @@ import {
   Put,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { idParamSchema, type IdParam } from '../../common/schemas/common.schemas.js';
@@ -21,12 +22,14 @@ import {
   revisionParamSchema,
   siteContentBodySchema,
   siteMenuBodySchema,
+  siteMenuLinkBodySchema,
   updateSiteSchema,
   type CreateSiteInput,
   type OnboardSiteInput,
   type RevisionParam,
   type SiteContentBody,
   type SiteMenuBody,
+  type SiteMenuLinkBody,
   type UpdateSiteInput,
 } from './managed-sites.schemas.js';
 import {
@@ -34,6 +37,7 @@ import {
   type SiteRevisionView,
   type SiteView,
 } from './managed-sites.service.js';
+import { MenuMigrationService, type MenuMigrationResult } from './menu-migration.service.js';
 import { SiteDomainsService } from './site-domains.service.js';
 import { SitePreviewsService, type PreviewListItem } from './site-previews.service.js';
 import {
@@ -61,6 +65,7 @@ export class ManagedSitesController {
     private readonly requestProposals: SiteProposalsService,
     private readonly reports: SiteReportsService,
     private readonly purchases: SitePurchasesService,
+    private readonly menuMigration: MenuMigrationService,
   ) {}
 
   /** A basic-website client in one step (account, project, site, form, monitor, first build). */
@@ -189,6 +194,25 @@ export class ManagedSitesController {
     @Body({ schema: siteMenuBodySchema }) body: SiteMenuBody,
   ): Promise<SiteView> {
     return this.sites.setMenu(user, params.id, body.enabled);
+  }
+
+  /** The admin copy of the portal's menu link (architecture 4.20, part 2b). */
+  @Put('projects/:id/site/menu-link')
+  async menuLink(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @Body({ schema: siteMenuLinkBodySchema }) body: SiteMenuLinkBody,
+  ): Promise<SiteView> {
+    await this.sites.setMenuLink(user, params.id, body.menuId);
+    return (await this.sites.get(params.id)) as SiteView;
+  }
+
+  /** Moves the site's old menu into a menu of its client and links it (architecture 4.20). */
+  @Post('projects/:id/site/menu/migrate')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
+  migrateMenu(@Param({ schema: idParamSchema }) params: IdParam): Promise<MenuMigrationResult> {
+    return this.menuMigration.migrate(params.id);
   }
 
   /** Checks where the site's domain stands now (and connects it through OVH when it can). */

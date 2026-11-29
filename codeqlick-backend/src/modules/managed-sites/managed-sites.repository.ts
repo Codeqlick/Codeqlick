@@ -1,9 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import type { ManagedSite, Prisma } from '../../generated/prisma/client.js';
+import type { ManagedSite, Menu, Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { maintenanceOn } from './site-maintenance.js';
 
 const KEEP_REVISIONS = 20;
+
+/** The outcome of linking a menu to a site (architecture 4.20, part 2b). */
+export type LinkOutcome =
+  | { ok: true; site: SiteRow; previous: { id: string; slug: string } | null }
+  | { ok: false; reason: 'NOT_FOUND' | 'ENGLISH' | 'LINKED' };
+
+/** A menu the migration creates (everything but the content is the app's default). */
+export type MigratedMenu = Pick<
+  Prisma.MenuUncheckedCreateInput,
+  'ownerId' | 'kind' | 'businessName' | 'language' | 'currency' | 'title' | 'intro' | 'note'
+> & { slug: string; content: Prisma.InputJsonValue };
 
 export type SiteRow = ManagedSite & {
   project: { id: string; name: string; client: { id: string; name: string; email: string } };
@@ -57,6 +68,175 @@ export class ManagedSitesRepository {
 
   findByDomain(domain: string) {
     return this.prisma.managedSite.findUnique({ where: { domain }, select: { id: true } });
+  }
+
+  // ---- The menu of the website (architecture 4.20, part 2b) -----------------------------------
+
+  findMenu(id: string): Promise<Menu | null> {
+    return this.prisma.menu.findUnique({ where: { id } });
+  }
+
+  /** The menus of an account that a website can show: in Spanish, not shown by any website. */
+  availableMenus(ownerId: string) {
+    return this.prisma.menu.findMany({
+      where: { ownerId, language: 'ES', site: null },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, slug: true, businessName: true, language: true },
+    });
+  }
+
+  /** The site that shows a menu, if any. */
+  siteOfMenu(menuId: string) {
+    return this.prisma.managedSite.findUnique({
+      where: { menuId },
+      select: { id: true, projectId: true },
+    });
+  }
+
+  /**
+   * Links a menu to the site (or switches it from another one). The menu's row is locked while the
+   * checks and the link are made, and a menu's change to English takes the same lock, so an
+   * English menu is never left linked. The site is due a build, held by `lease`.
+   */
+  linkMenu(
+    siteId: string,
+    menuId: string,
+    clientId: string,
+    now: Date,
+    lease: Date,
+  ): Promise<LinkOutcome> {
+    return this.prisma.$transaction(async (tx): Promise<LinkOutcome> => {
+      const rows = await tx.$queryRaw<
+        Array<{ ownerId: string; language: string }>
+      >`SELECT owner_id AS "ownerId", language::text AS language FROM menus WHERE id = ${menuId}::uuid FOR UPDATE`;
+      const menu = rows[0];
+      if (!menu || menu.ownerId !== clientId) return { ok: false, reason: 'NOT_FOUND' };
+      if (menu.language !== 'ES') return { ok: false, reason: 'ENGLISH' };
+      const other = await tx.managedSite.findFirst({
+        where: { menuId, NOT: { id: siteId } },
+        select: { id: true },
+      });
+      if (other) return { ok: false, reason: 'LINKED' };
+      const current = await tx.managedSite.findUniqueOrThrow({
+        where: { id: siteId },
+        select: { menuId: true, menuMigratedAt: true },
+      });
+      const same = current.menuId === menuId;
+      const previous =
+        current.menuId && !same
+          ? await tx.menu.findUnique({
+              where: { id: current.menuId },
+              select: { id: true, slug: true },
+            })
+          : null;
+      const site = await tx.managedSite.update({
+        where: { id: siteId },
+        data: {
+          menuId,
+          ...(same ? {} : { menuLinkedAt: now, menuBuiltAt: null }),
+          // A site linked by hand never reads its old `content.menu` again.
+          menuMigratedAt: current.menuMigratedAt ?? now,
+          menuMigrationNote: null,
+          menuDirtyAt: lease,
+        },
+        include,
+      });
+      return { ok: true, site, previous };
+    });
+  }
+
+  /** Unlinks the site's menu; it is due a build, held by `lease`. */
+  unlinkMenu(siteId: string, lease: Date): Promise<SiteRow> {
+    return this.prisma.managedSite.update({
+      where: { id: siteId },
+      data: { menuId: null, menuLinkedAt: null, menuBuiltAt: null, menuDirtyAt: lease },
+      include,
+    });
+  }
+
+  /** The slug is a menu's, or an old slug of one still redirecting. */
+  async menuSlugTaken(slug: string, now: Date): Promise<boolean> {
+    if (await this.prisma.menu.findUnique({ where: { slug }, select: { id: true } })) return true;
+    const redirect = await this.prisma.menuSlugRedirect.findUnique({ where: { slug } });
+    return !!redirect && redirect.expiresAt > now;
+  }
+
+  /**
+   * The migration of one site, in one transaction: the menu (above the free limit too), the link
+   * and the due build. A crash leaves nothing or all of it.
+   */
+  migrateMenu(
+    siteId: string,
+    menu: MigratedMenu,
+    now: Date,
+    lease: Date,
+    note: string | null,
+  ): Promise<{ menuId: string; site: SiteRow }> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.menuSlugRedirect.deleteMany({ where: { slug: menu.slug, expiresAt: { lte: now } } });
+      const created = await tx.menu.create({ data: menu });
+      const site = await tx.managedSite.update({
+        where: { id: siteId },
+        data: {
+          menuId: created.id,
+          menuLinkedAt: now,
+          menuBuiltAt: null,
+          menuMigratedAt: now,
+          menuMigrationNote: note,
+          menuDirtyAt: lease,
+        },
+        include,
+      });
+      return { menuId: created.id, site };
+    });
+  }
+
+  /** Records why the old menu could not be moved (the site keeps building it). */
+  setMigrationNote(siteId: string, note: string | null): Promise<SiteRow> {
+    return this.prisma.managedSite.update({
+      where: { id: siteId },
+      data: { menuMigrationNote: note },
+      include,
+    });
+  }
+
+  /** Sites that still show the old menu: extra on, no link, never migrated. */
+  unmigratedSites(): Promise<SiteRow[]> {
+    return this.prisma.managedSite.findMany({
+      where: { menuEnabled: true, menuId: null, menuMigratedAt: null },
+      orderBy: { createdAt: 'asc' },
+      include,
+    });
+  }
+
+  /** Sites whose build for a menu change is due. */
+  dueMenuBuilds(now: Date, take: number) {
+    return this.prisma.managedSite.findMany({
+      where: { menuDirtyAt: { lte: now } },
+      orderBy: { menuDirtyAt: 'asc' },
+      take,
+      select: { id: true, projectId: true, menuDirtyAt: true },
+    });
+  }
+
+  /** Takes the due time of a site as the lease; false when another run (or a save) moved it. */
+  async claimMenuBuild(siteId: string, seen: Date, lease: Date): Promise<boolean> {
+    const { count } = await this.prisma.managedSite.updateMany({
+      where: { id: siteId, menuDirtyAt: seen },
+      data: { menuDirtyAt: lease },
+    });
+    return count === 1;
+  }
+
+  /**
+   * After a successful build: clears the due time only while it still holds the lease's value, so
+   * a save made during the build keeps its own.
+   */
+  async settleMenuBuild(projectId: string, lease: Date): Promise<void> {
+    await this.prisma.managedSite.updateMany({
+      where: { projectId, menuDirtyAt: lease },
+      data: { menuDirtyAt: null },
+    });
   }
 
   /** Sites with a domain of their own, for the domain checks. */

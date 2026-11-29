@@ -76,7 +76,7 @@ export class MenusAdminService {
     const menu = await this.repository.findWithOwner(id);
     if (!menu) throw new NotFoundException('Menu not found');
     if (menu.suspendedAt) throw new ConflictException('Already suspended');
-    await this.repository.setSuspension(id, now, reason);
+    await this.repository.setSuspension(id, now, reason, now);
     await this.activity.record(admin, {
       action: 'menu.suspend',
       targetId: id,
@@ -101,11 +101,11 @@ export class MenusAdminService {
     }
   }
 
-  async unsuspend(admin: AuthUser, id: string): Promise<void> {
+  async unsuspend(admin: AuthUser, id: string, now = new Date()): Promise<void> {
     const menu = await this.repository.findById(id);
     if (!menu) throw new NotFoundException('Menu not found');
     if (!menu.suspendedAt) throw new ConflictException('Not suspended');
-    await this.repository.setSuspension(id, null, null);
+    await this.repository.setSuspension(id, null, null, now);
     await this.activity.record(admin, {
       action: 'menu.unsuspend',
       targetId: id,

@@ -13,6 +13,8 @@ import { UsersModule } from '../users/users.module.js';
 import { ManagedSitesController } from './managed-sites.controller.js';
 import { ManagedSitesRepository } from './managed-sites.repository.js';
 import { ManagedSitesService } from './managed-sites.service.js';
+import { MenuMigrationService } from './menu-migration.service.js';
+import { MenuSiteBuildService } from './menu-site-build.service.js';
 import { SiteBuilderModule } from './site-builder.module.js';
 import { AdminSiteNewsController, SiteNewsController } from './site-news.controller.js';
 import { SiteNewsRepository } from './site-news.repository.js';
@@ -89,6 +91,8 @@ import { StripeWebhookController } from './stripe-webhook.controller.js';
     SitePurchasesRepository,
     SiteMaintenanceService,
     SiteMaintenanceRepository,
+    MenuSiteBuildService,
+    MenuMigrationService,
   ],
   exports: [ManagedSitesService],
 })
