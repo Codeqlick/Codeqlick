@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { redirect } from 'next/navigation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SiteMenu } from '@/lib/api/types';
 import { siteMenuState } from '@/lib/site-menu';
@@ -414,5 +415,36 @@ describe('reading the state again while a build is due', () => {
     read.mockClear();
     await act(async () => void vi.advanceTimersByTime(POLL_EVERY_MS * 5));
     expect(read).not.toHaveBeenCalled();
+  });
+});
+
+/** What a Server Action that redirects rejects with (a session that ended, for one). */
+function redirectError(): unknown {
+  try {
+    redirect('/es/login');
+  } catch (error) {
+    return error;
+  }
+  throw new Error('redirect did not throw');
+}
+
+describe('Next redirects of the actions are not swallowed', () => {
+  it('lets a redirect of the link action through, without reading the state or saying failed', async () => {
+    const error = redirectError();
+    action.mockRejectedValue(error);
+    show({ ...base, available: [only] });
+    // The rejection reaches React (and so Next) instead of being turned into a message.
+    await expect(act(async () => button('show')?.click())).rejects.toBe(error);
+    expect(read).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('lets a redirect of the state read through while unsure', async () => {
+    action.mockRejectedValue(new Error('network'));
+    const error = redirectError();
+    read.mockRejectedValue(error);
+    show({ ...base, available: [only] });
+    await expect(act(async () => button('show')?.click())).rejects.toBe(error);
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { unstable_rethrow } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { MenuView as MenuPage } from '@/components/menu/MenuView';
@@ -324,7 +325,9 @@ export function MenuEditor({
           terms: askTerms ? { accepted, version: termsVersion } : undefined,
           pauseOnly: !isNew && isPauseOnly(saved.settings, settings, contentDirty),
         });
-      } catch {
+      } catch (error) {
+        // A redirect of the action (the account's session ended...) is Next's to follow.
+        unstable_rethrow(error);
         // The request itself failed: what was typed stays, and the person is told.
         setNotice('failed');
         return;
