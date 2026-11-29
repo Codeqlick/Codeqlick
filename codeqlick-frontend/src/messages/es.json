@@ -1413,7 +1413,8 @@
         "settings": "Ajustes",
         "booking": "Llamadas",
         "site_news": "Noticias",
-        "newsletter": "Newsletter"
+        "newsletter": "Newsletter",
+        "menu": "Cartas"
       },
       "actions": {
         "post": {
@@ -1484,7 +1485,11 @@
           "invoice_deleted": "eliminó una factura de <target>{label}</target>",
           "maintenance_included": "incluyó sin coste el plan de mantenimiento de <target>{label}</target>",
           "maintenance_removed": "quitó el plan de mantenimiento incluido de <target>{label}</target>",
-          "maintenance_changed": "cambió el estado del plan de mantenimiento de <target>{label}</target>"
+          "maintenance_changed": "cambió el estado del plan de mantenimiento de <target>{label}</target>",
+          "site_menu_linked": "mostró una carta de la app Carta en la web de <target>{label}</target>",
+          "site_menu_unlinked": "{reason, select, transfer {dejó de mostrar una carta en la web de <target>{label}</target> porque el proyecto pasó a otro cliente} menu_deleted {dejó de mostrar una carta en la web de <target>{label}</target> porque se borró la carta} other {dejó de mostrar una carta en la web de <target>{label}</target>}}",
+          "site_menu_migrated": "pasó la carta antigua de la web de <target>{label}</target> a la app Carta",
+          "site_menu_migration_issues": "no pudo pasar la carta antigua de la web de <target>{label}</target>: necesita atención"
         },
         "user": {
           "created": "creó el usuario <target>{label}</target>",
@@ -1557,6 +1562,12 @@
         },
         "newsletter": {
           "subscriber_deleted": "borró a un suscriptor del boletín"
+        },
+        "menu": {
+          "suspend": "suspendió la carta <target>{label}</target>",
+          "unsuspend": "levantó la suspensión de la carta <target>{label}</target>",
+          "report_close": "cerró una denuncia sobre la carta <target>{label}</target>",
+          "team_edit": "editó la carta <target>{label}</target> de un cliente"
         }
       },
       "details": {
@@ -2825,7 +2836,32 @@
       "enabled": "Activada",
       "disabled": "Desactivada",
       "turnOn": "Activar la carta",
-      "turnOff": "Desactivar la carta"
+      "turnOff": "Desactivar la carta",
+      "source": "De dónde saca /carta su carta",
+      "state": {
+        "shown": "Se muestra",
+        "paused": "Pausada",
+        "suspended": "Suspendida",
+        "updating": "Actualizando"
+      },
+      "legacy": "Sin enlazar: la web sigue mostrando la carta de su propio contenido (el formulario antiguo).",
+      "notLinked": "Sin enlazar: la web no tiene /carta. Enlaza una carta del cliente, o que lo haga él desde el editor.",
+      "migratedOn": "La carta antigua se pasó a la app Carta el {date}.",
+      "issuesTitle": "La carta antigua no se pudo pasar. La web mantiene su carta antigua hasta que se arregle:",
+      "noteTitle": "Nota de al pasar la carta antigua:",
+      "migrateHint": "Pasa el contenido de la carta antigua a una carta del cliente y la enlaza. El contenido antiguo no se borra. No se crea nada si el cliente tiene un borrador sin publicar con otra carta, o si la carta no cabe en la app.",
+      "migrate": "Pasar la carta antigua",
+      "migrating": "Pasando…",
+      "migrated": "La carta antigua ya es una carta de la app Carta, enlazada a la web.",
+      "skipped": "Nada que pasar: ya se pasó o está enlazada, o el extra de la carta está desactivado.",
+      "needsAttention": "{count, plural, one {# problema impide pasarla} other {# problemas impiden pasarla}}: mira la nota.",
+      "linkLabel": "Enlazar una carta",
+      "linkHint": "Cartas en español del cliente del proyecto que ninguna otra web muestra. La web se reconstruye al momento.",
+      "link": "Enlazar la carta",
+      "linking": "Enlazando…",
+      "noMenus": "El cliente no tiene ninguna carta que enlazar (en español y que no muestre otra web).",
+      "unlink": "Dejar de mostrar la carta",
+      "unlinking": "Desenlazando…"
     }
   },
   "PortalSite": {
@@ -3497,6 +3533,37 @@
       "editingEnglish": "Editas el inglés: cada texto muestra debajo el español. Fotos, enlaces y colores se cambian en «Español».",
       "fieldLabel": "{label} (inglés)",
       "spanishHint": "En español: {text}"
+    },
+    "menuLink": {
+      "hint": "Tu carta vive en la app Carta, donde la editas. Tu web la muestra en su propia página, /carta, enlazada desde el menú y la portada.",
+      "state": {
+        "shown": "Se muestra en tu web",
+        "paused": "Pausada: no se muestra",
+        "suspended": "Suspendida por Codeqlick: no se muestra",
+        "updating": "Actualizando"
+      },
+      "updating": "Tu web se actualiza en uno o dos minutos.",
+      "suspendedNote": "El equipo de Codeqlick suspendió esta carta. Escribe a hello@codeqlick.com si crees que es un error.",
+      "noEnglish": "Tu web tiene versión en inglés, pero esta carta aún no tiene textos en inglés: /en/carta la muestra en español. Añádelos en la app Carta.",
+      "edit": "Editar la carta",
+      "newTab": "(se abre en una pestaña nueva)",
+      "reload": "Recargar la vista previa",
+      "stop": "Dejar de mostrarla en mi web",
+      "stopConfirm": "¿Dejar de mostrar esta carta en tu web? /carta desaparecerá de ella. La carta en sí no se borra.",
+      "choose": "Carta que mostrar en tu web",
+      "chooseHint": "Solo salen las cartas en español que ninguna otra web muestra.",
+      "show": "Mostrarla en mi web",
+      "linking": "Enlazando…",
+      "none": "Todavía no tienes una carta que mostrar. Crea una en la app Carta: es gratis y además te da un QR y un cartel.",
+      "create": "Crear mi carta",
+      "refresh": "Ya la he creado: actualizar",
+      "errors": {
+        "extraOff": "La carta es un extra de tu web y está desactivado.",
+        "taken": "Otra web ya muestra esta carta.",
+        "english": "Una carta en inglés no se puede mostrar en tu web, que está en español.",
+        "notFound": "No encontramos esa carta en tu cuenta.",
+        "failed": "No hemos podido hacerlo. Inténtalo de nuevo en un momento."
+      }
     }
   },
   "ConfirmEmail": {
@@ -4008,7 +4075,14 @@
       "poster": "Scan to see the menu",
       "posterKicker": "Our menu",
       "posterHint": "Point your phone's camera at the code"
-    }
+    },
+    "notYetLinked": "Tu carta aún no está en tu web. Aparece aquí uno o dos minutos después de enlazarla; entonces esta página te da su QR.",
+    "pausedLinked": "Tu carta está pausada o suspendida en la app Carta, así que tu web no la muestra. Ponla en línea allí y esta página te dará su QR.",
+    "notLinked": "Tu web aún no tiene carta. Elige o crea una en el editor de tu web, en la parte de la carta.",
+    "appTitle": "La página de la app Carta es otra",
+    "appBody": "Tu carta también tiene su propia página en la app Carta ({url}), con su QR y su cartel. Funcionan las dos: este QR y este cartel llevan a /carta de tu web; los de la app Carta, a esa página, que dice \"Hecho con Codeqlick\".",
+    "appEdit": "Editar la carta",
+    "appPoster": "Cartel de la app Carta"
   },
   "WebsiteCheck": {
     "metaTitle": "Revisión gratuita de tu web",
@@ -5887,7 +5961,9 @@
       "delete": "Eliminar",
       "deleteConfirm": "¿Eliminar \"{name}\" con todo su contenido y sus enlaces? No se puede deshacer y los QR impresos dejarán de funcionar.",
       "deleteYes": "Sí, eliminarla",
-      "deleting": "Eliminando…"
+      "deleting": "Eliminando…",
+      "shownOn": "Se muestra en la web {name}.",
+      "deleteLinked": "Esta carta se muestra en tu web {name}: al borrarla, /carta desaparece de ella."
     },
     "allergens": {
       "gluten": "Gluten",
@@ -6053,7 +6129,8 @@
         "required": "Este campo es obligatorio.",
         "tooLong": "Este texto es demasiado largo.",
         "invalid": "Este valor no es válido.",
-        "englishTexts": "Quita los textos en inglés de esta carta antes de cambiar su idioma a inglés."
+        "englishTexts": "Quita los textos en inglés de esta carta antes de cambiar su idioma a inglés.",
+        "linkedEnglish": "Una carta que se muestra en una web debe estar en español, como la web."
       },
       "qrTitle": "Código QR y cartel",
       "qrBody": "El QR lleva tu enlace corto. Descárgalo o imprime el cartel A5 para tus mesas o tu escaparate.",
@@ -6078,6 +6155,20 @@
         "contentLead": "El texto en inglés de cada categoría y plato. Lo que dejes vacío se verá en español.",
         "remove": "Quitar los textos en inglés",
         "originalEmpty": "El texto en español está vacío: este texto en inglés se sigue publicando. Bórralo para quitarlo."
+      },
+      "languageLinked": "Una carta que se muestra en una web debe estar en español, como la web. Los textos en inglés se añaden con el selector Español / English.",
+      "site": {
+        "title": "Se muestra en tu web",
+        "body": "Esta carta se muestra en /carta de la web {name}, sin el enlace \"Hecho con Codeqlick\". Esta página, en la app Carta, es la otra dirección de la misma carta.",
+        "updates": "Tu web se actualiza en uno o dos minutos después de cada cambio.",
+        "building": "Tu web se está actualizando ahora. El cambio aparece en uno o dos minutos.",
+        "extraOff": "El extra de la carta de tu web está desactivado, así que /carta no se muestra. Pídele a Codeqlick que lo active.",
+        "failed": "La última actualización de tu web falló. Sigue mostrando la carta anterior y reintentamos cada pocos minutos.",
+        "twoPages": "Las dos direcciones funcionan. Los buscadores se dirigen a la página de la web cuando está en línea.",
+        "twoPagesLive": "Las dos direcciones funcionan. Los buscadores se dirigen a la página de la web.",
+        "notOwner": "Estás editando una carta de la web de esta cuenta. Solo su propietario puede borrarla.",
+        "view": "Ver la web",
+        "deleteWarning": "Esta carta se muestra en la web {name}. Al borrarla, /carta desaparece de esa web."
       }
     }
   }

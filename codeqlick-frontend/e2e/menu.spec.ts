@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminHeaders, API_URL, runTag, signIn } from './helpers';
+import { adminHeaders, API_URL, apiLogin, asAdmin, runTag, signIn } from './helpers';
 
 /*
  * Menu on its own host (menu.localhost): the owner signs in and creates a menu with an item and
@@ -323,5 +323,131 @@ test('the new-menu editor gives every row its own id, however often the page is 
   } finally {
     await context.close();
     await request.delete(`${API_URL}/admin/users/${ownerId}`, { headers: adminHeaders() });
+  }
+});
+
+/*
+ * The basic website's /carta shows a menu of the Menu app (architecture 4.20, part 2b): the
+ * client links it from the website editor, the Menu app says it is shown there (and takes the
+ * English option away and warns before deleting), the team sees the link in Admin, and unlinking
+ * brings the choice back. The site is not on its own domain, so the app's page keeps its own
+ * canonical. Needs the site builder, like the website editor's spec.
+ */
+test('a client shows their menu on the website and the Menu app says so', async ({
+  browser,
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(240_000);
+  const tag = runTag();
+  const base = menuUrl(baseURL);
+  const admin = adminHeaders();
+  const client = { email: `e2e-menu-link-${tag}@codeqlick.test`, password: `menu-pass-${tag}-0` };
+  const user = await request.post(`${API_URL}/admin/users`, {
+    headers: admin,
+    data: { ...client, name: `Lucía ${tag}`, role: 'CLIENT', locale: 'es' },
+  });
+  expect(user.ok()).toBeTruthy();
+  const onboarded = await request.post(`${API_URL}/admin/sites/onboard`, {
+    headers: admin,
+    data: {
+      name: `Lucía ${tag}`,
+      email: client.email,
+      businessName: `Bar ${tag}`,
+      slug: `e2e-link-${tag}`,
+      preset: 'peluqueria',
+    },
+  });
+  expect(onboarded.ok()).toBeTruthy();
+  const { projectId } = (await onboarded.json()) as { projectId: string };
+  const extra = await request.put(`${API_URL}/admin/projects/${projectId}/site/menu`, {
+    headers: admin,
+    data: { enabled: true },
+  });
+  expect(extra.ok()).toBeTruthy();
+
+  const slug = `bar-link-${tag}`;
+  const token = await apiLogin(request, client);
+  const made = await request.post(`${API_URL}/menus`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      slug,
+      kind: 'MENU',
+      businessName: `Bar ${tag}`,
+      language: 'ES',
+      currency: 'EUR',
+      content: { categories: [{ name: 'Entrantes', items: [{ name: 'Croquetas', price: '8' }] }] },
+    },
+  });
+  expect(made.ok()).toBeTruthy();
+  const menuId = ((await made.json()) as { id: string }).id;
+
+  // The website editor: choose the menu, show it, then stop showing it and show it again.
+  await signIn(page, client);
+  await page.goto(`/es/portal/projects/${projectId}/site/editor`);
+  await page.locator('summary', { hasText: 'Carta o catálogo' }).click();
+  const choose = page.getByLabel('Carta que mostrar en tu web');
+  await expect(choose.locator('option')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: /Crear mi carta/ })).toHaveAttribute(
+    'href',
+    /\/es\/editar\/nueva$/,
+  );
+  await page.getByRole('button', { name: 'Mostrarla en mi web' }).click();
+  // Linking rebuilds the site before it answers: give the builder time.
+  const slow = { timeout: 90_000 };
+  await expect(page.getByText(/Se muestra en tu web|Actualizando/).first()).toBeVisible(slow);
+  await expect(page.getByRole('link', { name: /Editar la carta/ })).toHaveAttribute(
+    'href',
+    new RegExp(`/es/editar/${menuId}$`),
+    slow,
+  );
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: 'Dejar de mostrarla en mi web' }).click();
+  await expect(page.getByLabel('Carta que mostrar en tu web')).toBeVisible(slow);
+  await page.getByRole('button', { name: 'Mostrarla en mi web' }).click();
+  await expect(page.getByRole('link', { name: /Editar la carta/ })).toBeVisible(slow);
+
+  // Admin sees the link and the move of the old menu is not offered (nothing old to move).
+  const adminContext = await browser.newContext();
+  try {
+    await asAdmin(adminContext, baseURL ?? 'http://localhost:3001');
+    const team = await adminContext.newPage();
+    await team.goto(`${baseURL}/es/admin/projects/${projectId}`);
+    await expect(team.getByText('De dónde saca /carta su carta')).toBeVisible();
+    await expect(team.getByRole('link', { name: `Bar ${tag}` })).toBeVisible();
+    await expect(team.getByRole('button', { name: 'Pasar la carta antigua' })).toHaveCount(0);
+  } finally {
+    await adminContext.close();
+  }
+
+  // The Menu app: the list and the editor say the menu is on the website.
+  const ownerContext = await browser.newContext({ baseURL: base });
+  const visitorContext = await browser.newContext({ baseURL: base });
+  try {
+    const host = await ownerContext.newPage();
+    await signIn(host, client, '/es/menu');
+    await expect(host.getByTestId('menu-site')).toContainText('Se muestra en la web');
+    await host.goto(`/es/editar/${menuId}`);
+    await expect(host.getByRole('heading', { name: 'Se muestra en tu web' })).toBeVisible();
+    await expect(host.getByTestId('site-updating')).toContainText(/uno o dos minutos/);
+    // A menu shown on the Spanish website cannot be set to English.
+    await expect(
+      host.getByLabel('Idioma de la página').locator('option[value="EN"]'),
+    ).toBeDisabled();
+    // Deleting says what happens to /carta.
+    await host.getByText('Eliminar carta', { exact: true }).click();
+    await expect(host.getByText(/Al borrarla, \/carta desaparece de esa web/)).toBeVisible();
+
+    // Not live (the site has no domain of its own): the app's page keeps its own canonical.
+    const visitor = await visitorContext.newPage();
+    await visitor.goto(`/es/${slug}`);
+    await expect(visitor.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      new RegExp(`/es/${slug}$`),
+    );
+  } finally {
+    await ownerContext.close();
+    await visitorContext.close();
   }
 });

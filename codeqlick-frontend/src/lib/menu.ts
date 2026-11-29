@@ -94,6 +94,8 @@ export type PublicMenu = {
   hasEnglish: boolean;
   /** The language the returned texts are in (the menu's, or English when asked and available). */
   textsLanguage: MenuLanguage;
+  /** Set while the menu is shown live inside a published website: its `canonical` goes there. */
+  site: { origin: string; english: boolean } | null;
   content: MenuContent;
 };
 
@@ -121,8 +123,21 @@ export type MenuView = MenuSettings & {
   revision: number;
   content: MenuContent;
   redirects: { slug: string; expiresAt: string }[];
+  /** The website that shows it on `/carta` (architecture 4.20, part 2b). */
+  site: MenuSite | null;
   createdAt: string;
   updatedAt: string;
+};
+
+/** The website that shows a menu: its state, for "Your website updates in a minute or two". */
+export type MenuSite = {
+  projectId: string;
+  name: string;
+  url: string;
+  status: 'NONE' | 'BUILDING' | 'LIVE' | 'FAILED';
+  menuEnabled: boolean;
+  /** The website's page is the canonical one. */
+  live: boolean;
 };
 
 export type MenuSummary = {
@@ -132,6 +147,8 @@ export type MenuSummary = {
   businessName: string;
   enabled: boolean;
   suspended: boolean;
+  /** The website that shows it on `/carta`. */
+  site: { projectId: string; name: string } | null;
   updatedAt: string;
 };
 
@@ -261,13 +278,22 @@ export function mapIssuePaths(issues: readonly FieldIssue[]): Record<string, str
 }
 
 export type IssueKind =
-  'englishTexts' | 'reserved' | 'links' | 'taken' | 'required' | 'tooLong' | 'invalid' | 'other';
+  | 'linkedEnglish'
+  | 'englishTexts'
+  | 'reserved'
+  | 'links'
+  | 'taken'
+  | 'required'
+  | 'tooLong'
+  | 'invalid'
+  | 'other';
 
 /**
  * What an API error message (English) is about, so the editor can say it in the person's
  * language; `other` keeps the API's own words.
  */
 export function issueKind(message: string): IssueKind {
+  if (/shown on a website/i.test(message)) return 'linkedEnglish';
   if (/english texts/i.test(message)) return 'englishTexts';
   if (/reserved/i.test(message)) return 'reserved';
   if (/link|https?:|www\./i.test(message)) return 'links';
@@ -479,7 +505,13 @@ export function modeOfErrors(errors: Record<string, string>): 'original' | 'en' 
   return first === undefined ? null : issueMode(first);
 }
 
-type MenuAddress = { language: MenuLanguage; hasEnglish: boolean; indexable?: boolean };
+type MenuAddress = {
+  language: MenuLanguage;
+  hasEnglish: boolean;
+  indexable?: boolean;
+  /** Shown live inside a website: the page's canonical (architecture 4.20, 2b). */
+  site?: { origin: string; english: boolean } | null;
+};
 
 /** The two addresses of a menu that has English (`es` and `en`); none without English. */
 export function menuLanguageAddresses(
@@ -499,6 +531,12 @@ export function menuSeoLinks(
   locale: 'es' | 'en',
   urlOf: (locale: 'es' | 'en') => string,
 ): { canonical: string; languages?: Record<string, string> } {
+  // Shown live inside a website: the website's page is the canonical one, whose own hreflang
+  // covers its languages. A menu hidden from search engines names no website (`noindex`).
+  if (menu.site && menu.indexable !== false) {
+    const english = locale === 'en' && menu.site.english;
+    return { canonical: `${menu.site.origin}${english ? '/en/carta' : '/carta'}` };
+  }
   const languages = menuLanguageAddresses(menu, urlOf);
   if (!languages) return { canonical: urlOf(menuLocale(menu.language)) };
   // A page hidden from search engines names no alternates.

@@ -25,6 +25,7 @@ import type { SiteEditorView } from '@/lib/api/types';
 import {
   dayOf,
   liveTexts,
+  menuCountsInEnglish,
   missingEnglish,
   noticeState,
   setAt,
@@ -46,6 +47,7 @@ import {
   TextField,
   Toggle,
 } from './fields';
+import { MenuLinkBlock } from './MenuLink';
 import styles from './SiteEditor.module.css';
 
 const SAVE_AFTER_MS = 900;
@@ -99,6 +101,7 @@ export function SiteEditor({
   presetNames,
   liveUrl,
   newBookingPageUrl,
+  menuAppUrl,
 }: {
   locale: AppLocale;
   projectId: string;
@@ -108,6 +111,8 @@ export function SiteEditor({
   liveUrl: string;
   /** Citas's page editor for a new page, for clients without a booking page. */
   newBookingPageUrl: string;
+  /** The Menu app's editor address, without a menu id (`…/editar`), for the linked menu. */
+  menuAppUrl: string;
 }) {
   const t = useTranslations('SiteEditor');
   const [view, setView] = useState(initial);
@@ -252,6 +257,13 @@ export function SiteEditor({
     return () => window.removeEventListener('beforeunload', warn);
   }, [status]);
 
+  /** The menu was linked or unlinked (or the preview is wanted again): load the new state. */
+  const reloadPreview = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    built.current = null;
+    void save();
+  }, [save]);
+
   const upload = useCallback(
     async (file: File) => {
       const body = new FormData();
@@ -319,7 +331,9 @@ export function SiteEditor({
     const order = Array.isArray(content.sections) ? (content.sections as string[]) : [];
     return [...new Set([...order, ...SECTION_KEYS])];
   }, [content.sections]);
-  const missing = english ? missingEnglish(content, { menu: view.menuEnabled }).length : 0;
+  const missing = english
+    ? missingEnglish(content, { menu: menuCountsInEnglish(view.menu) }).length
+    : 0;
   // The preview shows the page being edited, in the language being edited.
   const previewPage = lang === 'en' ? (page ? `en/${page}` : 'en') : page;
   // The legal notice needs these: an empty one is pointed out on its part of the form.
@@ -897,10 +911,13 @@ export function SiteEditor({
             paths={['menu']}
             summary={t('parts.menu')}
             onOpen={() => {
-              if (view.menuEnabled && content.menu !== undefined) setPage('carta');
+              const shown = view.menu.link
+                ? view.menu.link.enabled && !view.menu.link.suspended
+                : view.menu.legacy && content.menu !== undefined;
+              if (view.menu.enabled && shown) setPage('carta');
             }}
           >
-            {view.menuEnabled ? (
+            {view.menu.enabled && view.menu.legacy ? (
               <>
                 <p className={styles.hint}>{t('menuHint')}</p>
                 <Toggle
@@ -979,6 +996,20 @@ export function SiteEditor({
                   />
                 </Toggle>
               </>
+            ) : view.menu.enabled ? (
+              <MenuLinkBlock
+                locale={locale}
+                projectId={projectId}
+                menu={view.menu}
+                english={english}
+                menuAppUrl={menuAppUrl}
+                busy={busy}
+                onChanged={() => {
+                  setPage('');
+                  reloadPreview();
+                }}
+                onReload={reloadPreview}
+              />
             ) : (
               <div className={styles.stack}>
                 <p className={styles.hint}>{t('menuLocked')}</p>

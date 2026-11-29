@@ -2,13 +2,14 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import type { AppLocale } from '@/i18n/routing';
+import { SITE_LOCALES, type AppLocale } from '@/i18n/routing';
 import { isApiError } from '@/lib/api/errors';
 import {
   applySiteStyle,
   discardSiteDraft,
   publishSiteDraft,
   saveSiteDraft,
+  setMySiteMenuLink,
   uploadMySitePhoto,
 } from '@/lib/api/portal-site';
 import type { SiteEditorView } from '@/lib/api/types';
@@ -92,4 +93,35 @@ export async function uploadEditorPhotoAction(
     if (isApiError(error) && error.status === 400) return { error: 'type' };
     return { error: 'failed' };
   }
+}
+
+export type MenuLinkResult =
+  { ok: true } | { ok: false; reason: 'extraOff' | 'taken' | 'english' | 'notFound' | 'failed' };
+
+/**
+ * Shows a menu of the Menu app on the site's `/carta`, or (`null`) stops showing it. The site is
+ * rebuilt by the API; the pages that show it are refreshed (architecture 4.20, part 2b).
+ */
+export async function setMenuLinkAction(
+  locale: AppLocale,
+  projectId: string,
+  menuId: string | null,
+): Promise<MenuLinkResult> {
+  try {
+    await setMySiteMenuLink(projectId, menuId);
+  } catch (error) {
+    if (isApiError(error) && error.status === 401) redirect(`/${locale}/login`);
+    if (isApiError(error)) {
+      if (error.status === 409 && error.code === 'MENU_EXTRA_OFF')
+        return { ok: false, reason: 'extraOff' };
+      if (error.status === 409 && error.code === 'MENU_LINKED')
+        return { ok: false, reason: 'taken' };
+      if (error.status === 422) return { ok: false, reason: 'english' };
+      if (error.status === 404) return { ok: false, reason: 'notFound' };
+    }
+    return { ok: false, reason: 'failed' };
+  }
+  revalidatePath(`/${locale}/portal`, 'layout');
+  for (const other of SITE_LOCALES) revalidatePath(`/${other}/menu`);
+  return { ok: true };
 }

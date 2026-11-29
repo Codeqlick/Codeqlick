@@ -111,7 +111,12 @@ export async function ActivityList({
         // The API's action names match the message keys (`post.published` → actions.post.published).
         const key = `actions.${entry.action}` as Parameters<typeof t.rich>[0];
         const sentence = t.has(key)
-          ? t.rich(key, { label, target, scope: String(entry.details?.scope ?? 'other') })
+          ? t.rich(key, {
+              label,
+              target,
+              scope: String(entry.details?.scope ?? 'other'),
+              reason: String(entry.details?.reason ?? 'manual'),
+            })
           : t('actions.unknown', { action: entry.action });
         const notes = detailNotes(entry);
         return (
