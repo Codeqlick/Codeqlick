@@ -10,6 +10,9 @@ import {
   formatMenuPrice,
   hasEnglishTexts,
   hasWrittenContent,
+  isPauseOnly,
+  termsBlockEmptySave,
+  type MenuSettings,
   isNumberPrice,
   issueMode,
   menuLanguageAddresses,
@@ -435,5 +438,45 @@ describe('English twins, edge cases', () => {
     expect(
       menuSeoLinks({ language: 'ES', hasEnglish: true, indexable: false }, 'en', urlOf),
     ).toEqual({ canonical: 'https://m/en/bar' });
+  });
+});
+
+describe('the terms of Menu in the editor (decision 149)', () => {
+  const loaded: MenuSettings = {
+    slug: 'bar-alba',
+    kind: 'MENU',
+    businessName: 'Bar Alba',
+    language: 'ES',
+    currency: 'EUR',
+    title: 'Carta',
+    intro: '',
+    address: '',
+    openingNote: '',
+    note: '',
+    enabled: true,
+    indexable: true,
+  };
+  const saved = JSON.stringify(loaded);
+
+  it('a pause is the one change of enabled going off', () => {
+    expect(isPauseOnly(saved, { ...loaded, enabled: false }, false)).toBe(true);
+  });
+
+  it('is not a pause when anything else changed, the content changed or it is switched on', () => {
+    expect(isPauseOnly(saved, { ...loaded, enabled: false, title: 'Otra' }, false)).toBe(false);
+    expect(isPauseOnly(saved, { ...loaded, enabled: false }, true)).toBe(false);
+    expect(isPauseOnly(saved, loaded, false)).toBe(false);
+    const paused = JSON.stringify({ ...loaded, enabled: false });
+    expect(isPauseOnly(paused, loaded, false)).toBe(false);
+    expect(isPauseOnly('null', { ...loaded, enabled: false }, false)).toBe(false);
+  });
+
+  it('an empty save asks for the terms only while they are asked, unticked, on a saved menu', () => {
+    const state = { asking: true, accepted: false, isNew: false, dirty: false };
+    expect(termsBlockEmptySave(state)).toBe(true);
+    expect(termsBlockEmptySave({ ...state, accepted: true })).toBe(false);
+    expect(termsBlockEmptySave({ ...state, dirty: true })).toBe(false);
+    expect(termsBlockEmptySave({ ...state, asking: false })).toBe(false);
+    expect(termsBlockEmptySave({ ...state, isNew: true })).toBe(false);
   });
 });

@@ -106,6 +106,41 @@ describe('saveMenuAction and the terms of Menu (decision 149)', () => {
     expect(api.get).not.toHaveBeenCalled();
   });
 
+  it('sends a pause alone, without the rest of the settings, so the terms are not asked', async () => {
+    api.update.mockResolvedValue(saved);
+    await saveMenuAction(
+      'es',
+      input({
+        id: 'm1',
+        revision: 4,
+        pauseOnly: true,
+        settings: { ...settings, enabled: false },
+        changed: { settings: true, content: false },
+        terms: { accepted: false, version: 'v' },
+      }),
+    );
+    expect(api.update).toHaveBeenCalledWith('m1', { revision: 4, enabled: false });
+  });
+
+  it('does not send a pause alone when the terms are being accepted in the same save', async () => {
+    api.update.mockResolvedValue(saved);
+    await saveMenuAction(
+      'es',
+      input({
+        id: 'm1',
+        revision: 4,
+        pauseOnly: true,
+        settings: { ...settings, enabled: false },
+        changed: { settings: true, content: false },
+        terms: { accepted: true, version: 'v' },
+      }),
+    );
+    expect(api.update).toHaveBeenCalledWith(
+      'm1',
+      expect.objectContaining({ acceptTerms: true, termsVersion: 'v', revision: 4 }),
+    );
+  });
+
   it('answers termsRequired for MENU_TERMS_REQUIRED', async () => {
     api.update.mockRejectedValue(refused('MENU_TERMS_REQUIRED'));
     const result = await saveMenuAction('es', input({ id: 'm1', revision: 1 }));
@@ -151,10 +186,10 @@ describe('toggleMenuAction (the pause and resume switch of the list)', () => {
     return data;
   };
 
-  it('puts the menu online again and stays on the list', async () => {
+  it('puts the menu online again and goes to the clean list (no old message stays)', async () => {
     api.get.mockResolvedValue({ id: 'm1', slug: 'bar-alba', revision: 3, site: null });
     api.update.mockResolvedValue(saved);
-    await expect(toggleMenuAction(form('on'))).resolves.toBeUndefined();
+    await expect(toggleMenuAction(form('on'))).rejects.toThrow(/^redirect:\/es\/menu$/);
     expect(api.update).toHaveBeenCalledWith('m1', { enabled: true, revision: 3 });
   });
 

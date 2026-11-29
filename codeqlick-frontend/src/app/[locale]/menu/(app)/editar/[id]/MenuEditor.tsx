@@ -13,6 +13,7 @@ import {
   contentIssueCount,
   defaultTitle,
   hasEnglishTexts,
+  isPauseOnly,
   isNumberPrice,
   languageOfLocale,
   MENU_ALLERGENS,
@@ -23,6 +24,7 @@ import {
   normalizeSlugInput,
   resolveEnglish,
   suggestSlug,
+  termsBlockEmptySave,
   withoutEnglish,
   type MenuAllergen,
   type MenuCategory,
@@ -33,7 +35,7 @@ import {
   type MenuTextsTwin,
   type MenuView,
 } from '@/lib/menu';
-import { checkSlugAction, saveMenuAction } from '../../../actions';
+import { checkSlugAction, saveMenuAction, type SaveMenuResult } from '../../../actions';
 import styles from './editor.module.css';
 
 /** A row the editor holds: the API's shape plus an id of its own for React (never sent). */
@@ -182,6 +184,7 @@ export function MenuEditor({
   const [askTerms, setAskTerms] = useState(terms.ask);
   const [termsVersion, setTermsVersion] = useState(terms.version);
   const [accepted, setAccepted] = useState(false);
+  const [termsFocus, setTermsFocus] = useState(0);
   const [check, setCheck] = useState<{
     slug: string;
     result: { available: boolean; reason?: 'taken' | 'reserved' | 'invalid' } | null;
@@ -281,10 +284,11 @@ export function MenuEditor({
     setNotice(null);
   };
 
-  const focusTerms = () => {
-    // After the error is drawn.
-    window.setTimeout(() => document.getElementById('menu-terms')?.focus(), 0);
-  };
+  // The box takes the keyboard when something asks for it, once it is drawn.
+  const focusTerms = () => setTermsFocus((n) => n + 1);
+  useEffect(() => {
+    if (termsFocus > 0 && askTerms) document.getElementById('menu-terms')?.focus();
+  }, [termsFocus, askTerms]);
 
   const save = () => {
     const clientErrors: Record<string, string> = {};
@@ -299,17 +303,32 @@ export function MenuEditor({
       if (clientErrors.terms && !clientErrors.businessName && !clientErrors.slug) focusTerms();
       return;
     }
+    // Nothing to save and the box unticked: "Saved" would be a lie, the terms are what is missing.
+    if (termsBlockEmptySave({ asking: askTerms, accepted, isNew, dirty })) {
+      setErrors({ terms: t('terms.asked') });
+      setNotice('termsRequired');
+      focusTerms();
+      return;
+    }
     setErrors({});
     setNotice(null);
     startTransition(async () => {
-      const result = await saveMenuAction(locale, {
-        id: menu?.id ?? null,
-        revision,
-        settings,
-        content: contentForApi(current, settings.kind),
-        changed: { settings: settingsDirty, content: contentDirty },
-        terms: askTerms ? { accepted, version: termsVersion } : undefined,
-      });
+      let result: SaveMenuResult;
+      try {
+        result = await saveMenuAction(locale, {
+          id: menu?.id ?? null,
+          revision,
+          settings,
+          content: contentForApi(current, settings.kind),
+          changed: { settings: settingsDirty, content: contentDirty },
+          terms: askTerms ? { accepted, version: termsVersion } : undefined,
+          pauseOnly: !isNew && isPauseOnly(saved.settings, settings, contentDirty),
+        });
+      } catch {
+        // The request itself failed: what was typed stays, and the person is told.
+        setNotice('failed');
+        return;
+      }
       if (result.ok) {
         const next = result.menu;
         setSettings(settingsOf(next));

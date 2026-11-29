@@ -88,6 +88,11 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
         }
       />
       {created ? <Alert tone="success">{t('createdNotice')}</Alert> : null}
+      {menu && owns && !menu.termsAccepted && query.terms === '1' ? (
+        <Alert tone="warning">
+          {t('terms.resumeBanner')} <a href="#menu-terms">{t('terms.resumeLink')}</a>
+        </Alert>
+      ) : null}
       {menu?.suspended ? (
         <Alert tone="error">{t('suspendedBanner', { reason: menu.suspendedReason ?? '' })}</Alert>
       ) : null}

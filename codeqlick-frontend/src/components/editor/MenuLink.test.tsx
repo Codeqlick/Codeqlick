@@ -298,12 +298,16 @@ describe('the Carta part without a linked menu', () => {
 
   it('says it failed when the answer is unsure and the state shows nothing changed', async () => {
     action.mockResolvedValue({ ok: false, reason: 'unsure' });
-    read.mockResolvedValue({ ...base, available: [only] });
+    const unchanged = { ...base, available: [only] };
+    read.mockResolvedValue(unchanged);
     const onChanged = vi.fn();
-    show({ ...base, available: [only] }, { onChanged });
+    const onState = vi.fn();
+    show({ ...base, available: [only] }, { onChanged, onState });
     await act(async () => button('show')?.click());
     await flush();
     expect(onChanged).not.toHaveBeenCalled();
+    // The editor still takes the state it just read.
+    expect(onState).toHaveBeenCalledWith(unchanged);
     expect(container.querySelector('[role="alert"]')?.textContent).toBe('errors.failed');
   });
 
