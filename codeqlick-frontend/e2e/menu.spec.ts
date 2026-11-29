@@ -78,6 +78,9 @@ test('an owner publishes a menu and a visitor reads it, reports it and meets the
     await host.getByRole('button', { name: 'Crear la carta' }).click();
     await expect(host).toHaveURL(/\/es\/editar\/[^/]+\?created=1$/);
     await expect(host.getByText('Tu carta ya está en línea')).toBeVisible();
+    // Creating redirects: the editor must not report it as a failed save.
+    await expect(host.getByText('No hemos podido guardar')).toHaveCount(0);
+    await expect(host.getByRole('alert').filter({ hasText: /No hemos podido/ })).toHaveCount(0);
     // A menu created with the terms accepted never asks again.
     await expect(host.getByLabel(TERMS)).toHaveCount(0);
 
