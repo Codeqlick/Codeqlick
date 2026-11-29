@@ -17,10 +17,17 @@ import type { Paginated } from './types';
 
 /** Menu: QR menus and catalogues (architecture 4.20). Shapes mirror the API's menus module. */
 
-export type MenuSettingsInput = Partial<MenuSettings> & { content?: MenuContent };
-export type MenuCreateInput = MenuSettings & { content?: MenuContent };
+/** Accepting the terms of Menu (decision 149): the version shown to the person goes with it. */
+export type MenuTermsInput = { acceptTerms?: true; termsVersion?: string };
+export type MenuSettingsInput = Partial<MenuSettings> & { content?: MenuContent } & MenuTermsInput;
+export type MenuCreateInput = MenuSettings & { content?: MenuContent } & MenuTermsInput;
 
-export async function listMenus(): Promise<{ items: MenuSummary[]; limits: MenuLimits }> {
+export async function listMenus(): Promise<{
+  items: MenuSummary[];
+  limits: MenuLimits;
+  /** The current version of the terms of Menu. */
+  termsVersion: string;
+}> {
   return apiFetch('/menus', { auth: 'required' });
 }
 

@@ -1,3 +1,4 @@
+import { MENU_TERMS_ANCHOR } from '@/content/legal/anchors';
 import { siteLocale } from '@/i18n/routing';
 import { appHref, type Webapp } from './webapps';
 
@@ -227,4 +228,13 @@ export function appFooter(
     case 'menu':
       return items(siteTerms, sitePrivacy, contact);
   }
+}
+
+/**
+ * The website's section of the terms that whoever creates a menu accepts (decision 149): absolute
+ * (Menu lives on its own host) and in the website's language.
+ */
+export function menuTermsHref(siteUrl: string, locale: string): string {
+  const lang = siteLocale(locale);
+  return `${siteUrl.replace(/\/$/, '')}/${lang}/terms#${MENU_TERMS_ANCHOR[lang]}`;
 }

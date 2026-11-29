@@ -11,9 +11,11 @@ import {
   createMenu,
   deleteMenu,
   getMenu,
+  listMenus,
   reportMenu,
   setMenuItemFlags,
   updateMenuSettings,
+  type MenuTermsInput,
 } from '@/lib/api/menus';
 import { formString, formValues, type FormState } from '@/lib/forms';
 import {
@@ -37,15 +39,30 @@ export type SaveMenuInput = {
   content: MenuContent;
   /** What changed since it was loaded: only that is sent. */
   changed: { settings: boolean; content: boolean };
+  /** The terms box (decision 149): ticked, and the version the person was shown. */
+  terms?: { accepted: boolean; version: string };
 };
 
 export type SaveMenuResult =
   | { ok: true; menu: MenuView }
   | {
       ok: false;
-      reason: 'invalid' | 'stale' | 'limit' | 'slugLimit' | 'suspended' | 'notFound' | 'failed';
+      reason:
+        | 'invalid'
+        | 'stale'
+        | 'limit'
+        | 'slugLimit'
+        | 'suspended'
+        | 'notFound'
+        | 'failed'
+        // The terms of Menu must be accepted (a menu without the current version), or changed
+        // since the page loaded: the editor shows the box again, with what was typed.
+        | 'termsRequired'
+        | 'termsChanged';
       /** Field errors by path, already in the person's language. */
       errors: Record<string, string>;
+      /** With `termsChanged`: the current version, when it could be read. */
+      termsVersion?: string;
     };
 
 /**
@@ -87,6 +104,11 @@ function failure(error: unknown, t: EditorT): Extract<SaveMenuResult, { ok: fals
     if (error.code === 'STALE_REVISION') return { ok: false, reason: 'stale', errors: {} };
     if (error.code === 'MENU_LIMIT') return { ok: false, reason: 'limit', errors: {} };
     if (error.code === 'SLUG_CHANGE_LIMIT') return { ok: false, reason: 'slugLimit', errors: {} };
+    if (error.code === 'MENU_TERMS_REQUIRED') {
+      return { ok: false, reason: 'termsRequired', errors: {} };
+    }
+    if (error.code === 'MENU_TERMS_CHANGED')
+      return { ok: false, reason: 'termsChanged', errors: {} };
     return { ok: false, reason: 'invalid', errors: { slug: t('issues.taken') } };
   }
   if (error.status === 403) return { ok: false, reason: 'suspended', errors: {} };
@@ -125,23 +147,28 @@ export async function saveMenuAction(
   const t: EditorT = (key) => translate(key as never);
   const settings = settingsBody(input.settings);
   const content = contentForApi(input.content, settings.kind);
+  // The terms go only when ticked, with the version the person saw (the API checks it).
+  const terms: MenuTermsInput = input.terms?.accepted
+    ? { acceptTerms: true, termsVersion: input.terms.version }
+    : {};
   try {
     if (!input.id) {
       // A menu nobody has written in yet starts from the API's own empty content.
       // English texts count too: typed before the original, the API answers 422 for it.
       const written = hasWrittenContent(content);
-      const created = await createMenu({ ...settings, ...(written ? { content } : {}) });
+      const created = await createMenu({ ...settings, ...(written ? { content } : {}), ...terms });
       revalidateMenu([created.slug]);
       redirect(await appPath(`/${lang}/menu/editar/${created.id}?created=1`, lang));
     }
     // One call: settings and content are written together, in one transaction. A failure
     // writes nothing, so the revision the editor holds stays the right one.
     const menu: MenuView =
-      input.changed.settings || input.changed.content
+      input.changed.settings || input.changed.content || terms.acceptTerms
         ? await updateMenuSettings(input.id, {
             ...settings,
             revision: input.revision,
             ...(input.changed.content ? { content } : {}),
+            ...terms,
           })
         : await getMenu(input.id);
     // A renamed menu's old link now redirects: refresh it too (newest first, from the API).
@@ -151,7 +178,16 @@ export async function saveMenuAction(
   } catch (error) {
     // `redirect` throws its own signal: let it through.
     if (!isApiError(error)) throw error;
-    return failure(error, t);
+    const result = failure(error, t);
+    if (result.reason === 'termsChanged') {
+      // The page was loaded before a new version: tell the editor which one to ask for now.
+      const current = await listMenus().then(
+        (list) => list.termsVersion,
+        () => undefined,
+      );
+      if (current) result.termsVersion = current;
+    }
+    return result;
   }
 }
 

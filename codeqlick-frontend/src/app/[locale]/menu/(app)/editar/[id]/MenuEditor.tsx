@@ -51,6 +51,15 @@ type EditorProps = {
   badgeHref: string;
   /** A website shows this menu: the site is in Spanish, so the menu cannot be in English. */
   linked?: boolean;
+  /** The terms of Menu (decision 149). */
+  terms: {
+    /** The current version, which the checkbox accepts. */
+    version: string;
+    /** Show the checkbox: a new menu, or one whose owner has not accepted the current version. */
+    ask: boolean;
+    /** The website's section of the terms (absolute); none while the legal pages don't exist. */
+    href: string | null;
+  };
 };
 
 /**
@@ -68,7 +77,16 @@ function withUids(content: MenuContent): ECategory[] {
 }
 
 type Notice =
-  'saved' | 'invalid' | 'stale' | 'limit' | 'slugLimit' | 'suspended' | 'notFound' | 'failed';
+  | 'saved'
+  | 'invalid'
+  | 'stale'
+  | 'limit'
+  | 'slugLimit'
+  | 'suspended'
+  | 'notFound'
+  | 'failed'
+  | 'termsRequired'
+  | 'termsChanged';
 
 const NEW_SETTINGS = (language: MenuSettings['language']): MenuSettings => ({
   slug: '',
@@ -121,6 +139,7 @@ export function MenuEditor({
   origin,
   badgeHref,
   linked = false,
+  terms,
 }: EditorProps) {
   const t = useTranslations('Menu.editor');
   const tm = useTranslations('Menu');
@@ -152,6 +171,11 @@ export function MenuEditor({
   const [slugTouched, setSlugTouched] = useState(Boolean(menu));
   const [titleTouched, setTitleTouched] = useState(Boolean(menu));
   const [pending, startTransition] = useTransition();
+  // The terms of Menu: the box shows while the current version is not accepted. It is asked again
+  // (unticked, with what was typed kept) when the API says so.
+  const [askTerms, setAskTerms] = useState(terms.ask);
+  const [termsVersion, setTermsVersion] = useState(terms.version);
+  const [accepted, setAccepted] = useState(false);
   const [check, setCheck] = useState<{
     slug: string;
     result: { available: boolean; reason?: 'taken' | 'reserved' | 'invalid' } | null;
@@ -251,14 +275,22 @@ export function MenuEditor({
     setNotice(null);
   };
 
+  const focusTerms = () => {
+    // After the error is drawn.
+    window.setTimeout(() => document.getElementById('menu-terms')?.focus(), 0);
+  };
+
   const save = () => {
     const clientErrors: Record<string, string> = {};
     if (!settings.businessName.trim()) clientErrors.businessName = t('issues.required');
     if (slug.length < 3) clientErrors.slug = t('issues.invalid');
+    // A new menu needs the box ticked; an existing one lets the API say (pausing never asks).
+    if (isNew && !accepted) clientErrors.terms = t('terms.required');
     if (Object.keys(clientErrors).length > 0) {
       setErrors(clientErrors);
       setNotice('invalid');
       setMode('original');
+      if (clientErrors.terms && !clientErrors.businessName && !clientErrors.slug) focusTerms();
       return;
     }
     setErrors({});
@@ -270,6 +302,7 @@ export function MenuEditor({
         settings,
         content: contentForApi(current, settings.kind),
         changed: { settings: settingsDirty, content: contentDirty },
+        terms: askTerms ? { accepted, version: termsVersion } : undefined,
       });
       if (result.ok) {
         const next = result.menu;
@@ -283,6 +316,18 @@ export function MenuEditor({
           slug: next.slug,
         });
         setNotice('saved');
+        setAccepted(false);
+        if (next.termsAccepted) setAskTerms(false);
+        return;
+      }
+      if (result.reason === 'termsRequired' || result.reason === 'termsChanged') {
+        // Nothing was lost: show the box (unticked) with the reason and take the keyboard to it.
+        setAskTerms(true);
+        setAccepted(false);
+        if (result.termsVersion) setTermsVersion(result.termsVersion);
+        setErrors({ terms: t(result.reason === 'termsChanged' ? 'terms.changed' : 'terms.asked') });
+        setNotice(result.reason);
+        focusTerms();
         return;
       }
       setErrors(result.errors);
@@ -328,6 +373,8 @@ export function MenuEditor({
     suspended: { tone: 'error', text: t('suspended') },
     notFound: { tone: 'error', text: t('notFound') },
     failed: { tone: 'error', text: t('failed') },
+    termsRequired: { tone: 'error', text: t('terms.askedNotice') },
+    termsChanged: { tone: 'error', text: t('terms.changedNotice') },
   };
   const shown = notice ? notices[notice] : null;
 
@@ -1036,6 +1083,37 @@ export function MenuEditor({
           </div>
         </aside>
       </div>
+
+      {askTerms ? (
+        <section className={styles.terms} aria-labelledby="menu-terms-title">
+          <h2 id="menu-terms-title" className={styles.cardTitle}>
+            {t('terms.title')}
+          </h2>
+          <Checkbox
+            id="menu-terms"
+            label={t.rich('terms.label', {
+              link: (chunks) =>
+                terms.href ? (
+                  <a href={terms.href} target="_blank" rel="noopener">
+                    {chunks}
+                    <span className="visually-hidden"> {t('terms.newTab')}</span>
+                  </a>
+                ) : (
+                  chunks
+                ),
+            })}
+            hint={isNew ? undefined : t('terms.why')}
+            checked={accepted}
+            error={errors.terms}
+            required
+            onChange={(event) => {
+              setAccepted(event.target.checked);
+              setNotice(null);
+              setErrors((all) => ({ ...all, terms: '' }));
+            }}
+          />
+        </section>
+      ) : null}
 
       <div className={styles.saveBar}>
         <div className={styles.saveText} aria-live="polite">

@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveLocale } from '@/i18n/locale';
+import { env, legalOwner } from '@/lib/env';
+import { menuTermsHref } from '@/lib/app-menus';
 import { isNotFound } from '@/lib/api/errors';
 import { getMenu, listMenus } from '@/lib/api/menus';
 import { shortLink } from '@/lib/menu';
@@ -30,7 +32,7 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
   const locale = resolveLocale(raw);
   const t = await getTranslations({ locale, namespace: 'Menu.editor' });
   const isNew = id === 'nueva';
-  const { items, limits } = await listMenus();
+  const { items, limits, termsVersion } = await listMenus();
   const menu = isNew
     ? null
     : await getMenu(id).catch((error: unknown) => {
@@ -128,6 +130,12 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
         origin={origin}
         badgeHref={origin}
         linked={site !== null}
+        terms={{
+          version: menu?.termsVersion ?? termsVersion,
+          // A new menu always accepts; an existing one only its owner, and only while it lacks it.
+          ask: menu ? owns && !menu.termsAccepted : true,
+          href: legalOwner ? menuTermsHref(env.SITE_URL, locale) : null,
+        }}
       />
 
       {menu ? (
