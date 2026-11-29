@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
+import { MENU_TERMS_VERSION } from '../src/modules/menus/menu-limits.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 const tag = randomUUID().slice(0, 8);
@@ -86,6 +87,8 @@ describe('Menu: English texts (e2e)', () => {
         kind: 'MENU',
         businessName: 'English Bar',
         language: 'EN',
+        acceptTerms: true,
+        termsVersion: MENU_TERMS_VERSION,
         content: { categories: [{ name: 'A', en: { name: 'a' }, items: [] }] },
       })
       .expect(422);
@@ -105,6 +108,8 @@ describe('Menu: English texts (e2e)', () => {
         kind: 'MENU',
         businessName: 'Bar Pepe',
         language: 'ES',
+        acceptTerms: true,
+        termsVersion: MENU_TERMS_VERSION,
         title: 'Carta',
         content: {
           ...twins,

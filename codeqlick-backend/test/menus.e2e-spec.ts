@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
+import { MENU_TERMS_VERSION } from '../src/modules/menus/menu-limits.js';
 import { MenusMaintenanceService } from '../src/modules/menus/menus-maintenance.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -94,6 +95,8 @@ describe('Menu (e2e)', () => {
     kind: 'MENU',
     businessName: 'Bar Pepe',
     language: 'ES',
+    acceptTerms: true,
+    termsVersion: MENU_TERMS_VERSION,
     ...extra,
   });
   const post = (who: Account, payload: Record<string, unknown>) =>
@@ -152,6 +155,7 @@ describe('Menu (e2e)', () => {
         },
       ],
       limits: { menus: 1, categories: 20, itemsPerCategory: 60, showBadge: true },
+      termsVersion: MENU_TERMS_VERSION,
     });
     expect((await get(other, '').expect(200)).body.items).toEqual([]);
   });
