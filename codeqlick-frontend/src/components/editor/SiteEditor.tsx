@@ -141,8 +141,11 @@ export function SiteEditor({
   );
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef(false);
-  /** A link or unlink asked for the preview to be built again, whatever the content says. */
-  const forceRebuild = useRef(false);
+  /**
+   * A link or unlink asks for the preview to be built again, whatever the content says: `asked`
+   * counts the requests and `served` the last one a save carried to a successful end.
+   */
+  const forceRebuild = useRef({ asked: 0, served: 0 });
   const again = useRef(false);
   const iframe = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -196,9 +199,8 @@ export function SiteEditor({
       inFlight.current = true;
       const snapshot = latest.current;
       const structure = structureOf(snapshot);
-      const rebuild = needsRebuild(forceRebuild.current, structure, built.current);
-      // Asked for once: a save already in flight finishing later cannot take it back.
-      forceRebuild.current = false;
+      const asked = forceRebuild.current.asked;
+      const rebuild = needsRebuild(asked > forceRebuild.current.served, structure, built.current);
       setStatus(rebuild ? 'building' : 'saving');
       const result = await saveDraftAction(locale, projectId, {
         content: snapshot,
@@ -206,6 +208,8 @@ export function SiteEditor({
         rebuild,
       });
       inFlight.current = false;
+      // Served only when the save worked: a failed one leaves the request for the next.
+      if (result.ok) forceRebuild.current.served = Math.max(forceRebuild.current.served, asked);
       apply(result, rebuild ? structure : null);
       if (again.current) {
         again.current = false;
@@ -265,7 +269,7 @@ export function SiteEditor({
   /** The preview is wanted again (the menu was linked or unlinked, or the person asked). */
   const reloadPreview = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
-    forceRebuild.current = true;
+    forceRebuild.current.asked += 1;
     void save();
   }, [save]);
   /** The menu's state came from the site, not from the draft: show it whatever happens to the save. */

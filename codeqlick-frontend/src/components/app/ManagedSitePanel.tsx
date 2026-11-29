@@ -313,6 +313,14 @@ async function MenuLink({
       ) : (
         <p className={styles.muted}>{t('notLinked')}</p>
       )}
+      {!link && (state === 'updating' || state === 'failed') ? (
+        <p className={styles.muted}>
+          <Badge tone={state === 'failed' ? 'danger' : 'warning'}>
+            {t(`state.${state}` as never)}
+          </Badge>{' '}
+          {t('unlinkedPending')}
+        </p>
+      ) : null}
       {state === 'extraOff' ? <Alert tone="warning">{t('extraOffNote')}</Alert> : null}
       {state === 'empty' ? <Alert tone="warning">{t('emptyNote')}</Alert> : null}
       {state === 'failed' ? <Alert tone="warning">{t('failedNote')}</Alert> : null}

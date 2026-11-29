@@ -64,13 +64,12 @@ export function MenuLinkBlock({
     : (menu.available[0]?.id ?? '');
 
   // The block swaps between "linked" and "choose": keep the keyboard where the person was.
+  // Only after the person's own change: a state read by the poll never takes their focus.
   const linkId = link?.id ?? null;
-  const first = useRef(true);
+  const ownChange = useRef(false);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (!ownChange.current) return;
+    ownChange.current = false;
     root.current?.focus();
   }, [linkId]);
 
@@ -80,16 +79,21 @@ export function MenuLinkBlock({
   useEffect(() => {
     if (!updating) return;
     const started = Date.now();
-    const run = { stopped: false };
+    const run = { stopped: false, reading: false };
     const tick = async () => {
       if (run.stopped || document.hidden) return;
-      setSlow(false);
       if (Date.now() - started > POLL_FOR_MS) {
         run.stopped = true;
         setSlow(true);
         return;
       }
-      const latest = await getMenuStateAction(locale, projectId).catch(() => null);
+      // One read at a time: a slow answer is waited for, not stacked on.
+      if (run.reading) return;
+      setSlow(false);
+      run.reading = true;
+      const latest = await getMenuStateAction(locale, projectId)
+        .catch(() => null)
+        .finally(() => (run.reading = false));
       if (!run.stopped && latest) onState(latest);
     };
     const timer = setInterval(() => void tick(), POLL_EVERY_MS);
@@ -109,12 +113,16 @@ export function MenuLinkBlock({
       );
       setDoing(null);
       if (result.ok) {
+        ownChange.current = true;
         setDone(t(menuId === null ? 'done.stopped' : 'done.linked'));
         onChanged(result.menu);
       } else if (result.reason === 'unsure') {
         // The answer did not arrive: it may have worked. Look instead of saying it failed.
-        setDone(t('checking'));
-        onReload();
+        const latest = await getMenuStateAction(locale, projectId).catch(() => null);
+        if (latest) {
+          ownChange.current = true;
+          onState(latest);
+        } else setProblem(t('errors.unchecked'));
       } else {
         setProblem(t(`errors.${result.reason}`));
       }
@@ -125,10 +133,17 @@ export function MenuLinkBlock({
     if (window.confirm(t('stopConfirm'))) change(null);
   };
 
-  // One live region says what is happening and then how it ended.
+  // One live region says what is happening and then how it stands. A failed or slow update wins
+  // over the confirmation of the change, which only shows while the update is due.
   const message = pending
     ? t(doing === 'stop' ? 'stopping' : 'linking')
-    : (done ?? (slow && updating ? t('slow') : state === 'updating' ? t('updating') : null));
+    : state === 'failed'
+      ? t('state.failed')
+      : !updating
+        ? null
+        : slow
+          ? t('slow')
+          : (done ?? t('updating'));
 
   return (
     <div className={styles.stack} ref={root} tabIndex={-1} data-testid="menu-link">
@@ -143,7 +158,6 @@ export function MenuLinkBlock({
           </p>
           {state === 'suspended' ? <p className={styles.warning}>{t('suspendedNote')}</p> : null}
           {state === 'empty' ? <p className={styles.warning}>{t('emptyNote')}</p> : null}
-          {state === 'failed' ? <p className={styles.warning}>{t('failedNote')}</p> : null}
           {english && !link.hasEnglish ? <p className={styles.hint}>{t('noEnglish')}</p> : null}
           <p className={styles.links}>
             <a
@@ -206,6 +220,7 @@ export function MenuLinkBlock({
           </p>
         </>
       )}
+      {state === 'failed' ? <p className={styles.warning}>{t('failedNote')}</p> : null}
       <output className={styles.hint}>{message}</output>
       {problem ? (
         <p className={styles.error} role="alert">

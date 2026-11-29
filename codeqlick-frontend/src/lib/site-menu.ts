@@ -7,14 +7,15 @@ export type SiteMenuState =
 /**
  * The state of the linked menu, most blocking first: the extra is off, the team suspended it,
  * its owner paused it, nothing is left to show, the last build failed, a build is due. It says
- * "updating" only while `updating`. `null` without a link.
+ * "updating" only while `updating`. Without a link only `failed` and `updating` are said; otherwise `null`.
  */
 export function siteMenuState(
   menu: Pick<SiteMenu, 'enabled' | 'link' | 'updating'> &
     Partial<Pick<SiteMenu, 'failed' | 'visible'>>,
 ): SiteMenuState | null {
   const { link } = menu;
-  if (!link) return null;
+  // Without a link a build can still be due (the page loses /carta) or have failed.
+  if (!link) return menu.failed ? 'failed' : menu.updating ? 'updating' : null;
   if (!menu.enabled) return 'extraOff';
   if (link.suspended) return 'suspended';
   if (!link.enabled) return 'paused';

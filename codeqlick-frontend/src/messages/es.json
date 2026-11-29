@@ -2875,7 +2875,8 @@
         "taken": "Otra web ya muestra esta carta.",
         "english": "Una carta en inglés no se puede mostrar en una web, que está en español.",
         "notFound": "Esa carta no es del cliente, o el proyecto no tiene web."
-      }
+      },
+      "unlinkedPending": "La web se está reconstruyendo sin /carta (o la última construcción falló y se reintenta)."
     }
   },
   "PortalSite": {
@@ -3579,7 +3580,8 @@
         "taken": "Otra web ya muestra esta carta.",
         "english": "Una carta en inglés no se puede mostrar en tu web, que está en español.",
         "notFound": "No encontramos esa carta en tu cuenta.",
-        "failed": "No hemos podido hacerlo. Inténtalo de nuevo en un momento."
+        "failed": "No hemos podido hacerlo. Inténtalo de nuevo en un momento.",
+        "unchecked": "No hemos podido comprobar el estado de tu web. Recarga la página en un momento."
       },
       "emptyNote": "Esta carta no tiene nada que mostrar (todo está oculto o está vacía), así que /carta no se muestra. Añade o muestra platos en la app Carta.",
       "failedNote": "La última actualización de tu web falló. Sigue mostrando la carta anterior y reintentamos cada pocos minutos.",
@@ -3588,7 +3590,7 @@
       "stopping": "Dejando de mostrarla…",
       "done": {
         "linked": "La carta está enlazada. Tu web se actualiza en uno o dos minutos.",
-        "stopped": "La carta ya no se muestra en tu web."
+        "stopped": "Desaparece de tu web en uno o dos minutos."
       }
     }
   },

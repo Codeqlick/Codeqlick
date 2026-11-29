@@ -2875,7 +2875,8 @@
         "taken": "Another website already shows this menu.",
         "english": "A menu in English cannot be shown on a website, which is in Spanish.",
         "notFound": "That menu is not one of the client's, or the project has no website."
-      }
+      },
+      "unlinkedPending": "The site is being rebuilt without /carta (or the last build failed and is retried)."
     }
   },
   "PortalSite": {
@@ -3579,7 +3580,8 @@
         "taken": "Another website already shows this menu.",
         "english": "A menu in English cannot be shown on your website, which is in Spanish.",
         "notFound": "We couldn't find that menu in your account.",
-        "failed": "We couldn't do it. Try again in a moment."
+        "failed": "We couldn't do it. Try again in a moment.",
+        "unchecked": "We couldn't check the state of your website. Reload the page in a moment."
       },
       "emptyNote": "This menu has nothing to show (every item is hidden or it is empty), so /carta is not shown. Add or show items in the Menu app.",
       "failedNote": "The last update of your website failed. It keeps showing the previous menu and we retry every few minutes.",
@@ -3588,7 +3590,7 @@
       "stopping": "Stopping…",
       "done": {
         "linked": "The menu is linked. Your website updates in a minute or two.",
-        "stopped": "The menu is no longer shown on your website."
+        "stopped": "It disappears from your website in a minute or two."
       }
     }
   },
