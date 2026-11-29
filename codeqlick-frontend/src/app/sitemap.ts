@@ -10,7 +10,7 @@ import { listPosts } from '@/lib/api/posts';
 import { getCalculator } from '@/lib/api/calculator';
 import { getBookingSlots } from '@/lib/api/bookings';
 import { legalOwner } from '@/lib/env';
-import { menuLocale } from '@/lib/menu';
+import { menuLanguageAddresses, menuLocale } from '@/lib/menu';
 import { absoluteUrl } from '@/lib/seo';
 import { webappForHost } from '@/lib/webapps';
 import { WEBAPP_PUBLIC_PATHS, webappUrl } from '@/lib/webapp-seo';
@@ -73,12 +73,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           languages: Object.fromEntries(SITE_LOCALES.map((l) => [l, webappUrl('menu', l)])),
         },
       })),
-      ...menus.slice(0, 50_000 - SITE_LOCALES.length).map((menu) => ({
-        url: webappUrl('menu', menuLocale(menu.language), `/${menu.slug}`),
-        lastModified: menu.updatedAt,
-        changeFrequency: 'weekly' as const,
-        priority: 0.6,
-      })),
+      // A menu with English texts has two addresses, listed as alternates of its own entry.
+      ...menus.slice(0, 50_000 - SITE_LOCALES.length).map((menu) => {
+        const urlOf = (locale: 'es' | 'en') => webappUrl('menu', locale, `/${menu.slug}`);
+        const languages = menuLanguageAddresses(menu, urlOf);
+        return {
+          url: urlOf(menuLocale(menu.language)),
+          lastModified: menu.updatedAt,
+          changeFrequency: 'weekly' as const,
+          priority: 0.6,
+          ...(languages ? { alternates: { languages } } : {}),
+        };
+      }),
     ];
   }
   const appPaths = app ? WEBAPP_PUBLIC_PATHS[app] : undefined;

@@ -6052,7 +6052,8 @@
         "taken": "Ese enlace ya está en uso.",
         "required": "Este campo es obligatorio.",
         "tooLong": "Este texto es demasiado largo.",
-        "invalid": "Este valor no es válido."
+        "invalid": "Este valor no es válido.",
+        "englishTexts": "Quita los textos en inglés de esta carta antes de cambiar su idioma a inglés."
       },
       "qrTitle": "Código QR y cartel",
       "qrBody": "El QR lleva tu enlace corto. Descárgalo o imprime el cartel A5 para tus mesas o tu escaparate.",
@@ -6066,7 +6067,18 @@
       "delete": "Eliminar carta",
       "deleteConfirm": "¿Eliminar \"{name}\" para siempre? No se puede deshacer.",
       "deleteYes": "Sí, eliminarla",
-      "deleting": "Eliminando…"
+      "deleting": "Eliminando…",
+      "english": {
+        "editing": "Idioma que estás editando",
+        "editingEnglish": "Estás editando los textos en inglés: cada texto muestra el original debajo. Lo que dejes vacío se verá en español. El enlace, la moneda, los alérgenos y la disponibilidad se cambian en “Español”.",
+        "missing": "{count, plural, one {Falta # texto en inglés: se ve en español.} other {Faltan # textos en inglés: se ven en español.}}",
+        "fieldLabel": "{label} (inglés)",
+        "originalHint": "En español: {text}",
+        "priceHint": "En español: {text}. Un precio que es solo un número no se traduce.",
+        "contentLead": "El texto en inglés de cada categoría y plato. Lo que dejes vacío se verá en español.",
+        "remove": "Quitar los textos en inglés",
+        "originalEmpty": "El texto en español está vacío: este texto en inglés se sigue publicando. Bórralo para quitarlo."
+      }
     }
   }
 }

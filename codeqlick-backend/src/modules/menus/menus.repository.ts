@@ -125,14 +125,42 @@ export class MenusRepository {
 
   // ---- Public ---------------------------------------------------------------------------------
 
-  /** Enabled, not suspended, indexable menus for the sitemap. */
-  sitemap(limit: number): Promise<Array<Pick<Menu, 'slug' | 'language' | 'updatedAt'>>> {
-    return this.prisma.menu.findMany({
-      where: { enabled: true, suspendedAt: null, indexable: true },
-      select: { slug: true, language: true, updatedAt: true },
-      orderBy: { slug: 'asc' },
-      take: limit,
-    });
+  /**
+   * Enabled, not suspended, indexable menus for the sitemap. `hasEnglish` is computed in SQL on the
+   * jsonb, so no content is loaded: the same rule as `hasEnglish()` of menu-content.ts (a twin
+   * counts only on the visible part: not on a hidden item, nor on a category whose items are all
+   * hidden). Stored twins are never empty (normalised on save), so "an object, not {}" is "written".
+   */
+  sitemap(
+    limit: number,
+  ): Promise<Array<Pick<Menu, 'slug' | 'language' | 'updatedAt'> & { hasEnglish: boolean }>> {
+    return this.prisma.$queryRaw`
+      SELECT m.slug, m.language, m.updated_at AS "updatedAt",
+        COALESCE(
+          (jsonb_typeof(m.content -> 'en') = 'object' AND m.content -> 'en' <> '{}'::jsonb)
+          OR EXISTS (
+            SELECT 1
+            FROM jsonb_array_elements(
+              CASE WHEN jsonb_typeof(m.content -> 'categories') = 'array'
+                THEN m.content -> 'categories' ELSE '[]'::jsonb END
+            ) AS c
+            CROSS JOIN LATERAL jsonb_array_elements(
+              CASE WHEN jsonb_typeof(c -> 'items') = 'array'
+                THEN c -> 'items' ELSE '[]'::jsonb END
+            ) AS i
+            WHERE COALESCE(i ->> 'hidden', 'false') <> 'true'
+              AND (
+                (jsonb_typeof(i -> 'en') = 'object' AND i -> 'en' <> '{}'::jsonb)
+                OR (jsonb_typeof(c -> 'en') = 'object' AND c -> 'en' <> '{}'::jsonb)
+              )
+          )
+          , false
+        ) AS "hasEnglish"
+      FROM menus m
+      WHERE m.enabled = true AND m.suspended_at IS NULL AND m.indexable = true
+      ORDER BY m.slug ASC
+      LIMIT ${limit}
+    `;
   }
 
   createReport(data: Prisma.MenuReportUncheckedCreateInput): Promise<MenuReport> {

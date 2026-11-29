@@ -89,10 +89,15 @@ export type PublicMenuResult =
  * followed, so the visitor is sent to the new address. Missing, paused and suspended are one
  * thing (the page doesn't say why).
  */
-export async function getPublicMenu(slug: string): Promise<PublicMenuResult> {
+export async function getPublicMenu(
+  slug: string,
+  /** The page's language (`?lang=`): English texts when the menu has them. Omitted: the menu's own. */
+  lang?: 'en' | 'es',
+): Promise<PublicMenuResult> {
   let response: Response;
+  const query = lang ? `?lang=${lang}` : '';
   try {
-    response = await fetch(`${env.API_URL}/menus/p/${encodeURIComponent(slug)}`, {
+    response = await fetch(`${env.API_URL}/menus/p/${encodeURIComponent(slug)}${query}`, {
       headers: { Accept: 'application/json' },
       redirect: 'manual',
       next: { revalidate: 300 },
@@ -117,17 +122,18 @@ export async function getPublicMenu(slug: string): Promise<PublicMenuResult> {
   return { status: 'found', menu: (await response.json()) as PublicMenu };
 }
 
-/** `{ slug, language, updatedAt }` of every menu that may be listed in the host's sitemap. */
-export async function listMenuSitemap(): Promise<
-  { slug: string; language: 'EN' | 'ES'; updatedAt: string }[]
-> {
+export type MenuSitemapItem = {
+  slug: string;
+  language: 'EN' | 'ES';
+  updatedAt: string;
+  hasEnglish: boolean;
+};
+
+/** Every menu that may be listed in the host's sitemap (`hasEnglish`: it has two addresses). */
+export async function listMenuSitemap(): Promise<MenuSitemapItem[]> {
   try {
-    return (
-      await apiFetch<{ items: { slug: string; language: 'EN' | 'ES'; updatedAt: string }[] }>(
-        '/menus/sitemap',
-        { revalidate: 3600 },
-      )
-    ).items;
+    return (await apiFetch<{ items: MenuSitemapItem[] }>('/menus/sitemap', { revalidate: 3600 }))
+      .items;
   } catch {
     // An unreachable API must not break the sitemap (or the build).
     return [];
