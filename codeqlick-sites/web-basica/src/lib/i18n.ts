@@ -48,6 +48,8 @@ interface Words {
   formDemo: string;
   reviewOnGoogle: string;
   seeMenu: string;
+  seeCatalogue: string;
+  soldOut: string;
   latestNews: string;
   allNewsHome: string;
   allNews: string;
@@ -115,6 +117,8 @@ export const ui: Record<Lang, Words> = {
     formDemo: 'Esta web es una demostración: el formulario no envía mensajes.',
     reviewOnGoogle: 'Déjanos tu opinión en Google',
     seeMenu: 'Ver la carta',
+    seeCatalogue: 'Ver el catálogo',
+    soldOut: 'Agotado',
     latestNews: 'Novedades',
     allNewsHome: 'Ver todas las noticias',
     allNews: 'Todas las noticias',
@@ -197,6 +201,8 @@ export const ui: Record<Lang, Words> = {
     formDemo: 'This website is a demo: the form does not send messages.',
     reviewOnGoogle: 'Review us on Google',
     seeMenu: 'See the menu',
+    seeCatalogue: 'See the catalogue',
+    soldOut: 'Sold out',
     latestNews: 'Latest news',
     allNewsHome: 'See all news',
     allNews: 'All news',
