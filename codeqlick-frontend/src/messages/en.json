@@ -1413,7 +1413,8 @@
         "settings": "Settings",
         "booking": "Calls",
         "site_news": "News",
-        "newsletter": "Newsletter"
+        "newsletter": "Newsletter",
+        "menu": "Menus"
       },
       "actions": {
         "post": {
@@ -1484,7 +1485,11 @@
           "invoice_deleted": "deleted an invoice of <target>{label}</target>",
           "maintenance_included": "included the maintenance plan of <target>{label}</target> at no cost",
           "maintenance_removed": "removed the included maintenance plan of <target>{label}</target>",
-          "maintenance_changed": "changed the state of the maintenance plan of <target>{label}</target>"
+          "maintenance_changed": "changed the state of the maintenance plan of <target>{label}</target>",
+          "site_menu_linked": "showed a menu of the Menu app on the website of <target>{label}</target>",
+          "site_menu_unlinked": "{reason, select, transfer {stopped showing a menu on the website of <target>{label}</target> because the project moved to another client} menu_deleted {stopped showing a menu on the website of <target>{label}</target> because the menu was deleted} other {stopped showing a menu on the website of <target>{label}</target>}}",
+          "site_menu_migrated": "moved the old menu of the website of <target>{label}</target> into the Menu app",
+          "site_menu_migration_issues": "could not move the old menu of the website of <target>{label}</target>: it needs attention"
         },
         "user": {
           "created": "created the user <target>{label}</target>",
@@ -1557,6 +1562,12 @@
         },
         "newsletter": {
           "subscriber_deleted": "deleted a subscriber from the newsletter"
+        },
+        "menu": {
+          "suspend": "suspended the menu <target>{label}</target>",
+          "unsuspend": "lifted the suspension of the menu <target>{label}</target>",
+          "report_close": "closed a report about the menu <target>{label}</target>",
+          "team_edit": "edited the menu <target>{label}</target> of a client"
         }
       },
       "details": {
@@ -2825,7 +2836,32 @@
       "enabled": "On",
       "disabled": "Off",
       "turnOn": "Turn the menu on",
-      "turnOff": "Turn the menu off"
+      "turnOff": "Turn the menu off",
+      "source": "Where /carta gets its menu from",
+      "state": {
+        "shown": "Shown",
+        "paused": "Paused",
+        "suspended": "Suspended",
+        "updating": "Updating"
+      },
+      "legacy": "Not linked: the site still shows the menu in its own content (the old form).",
+      "notLinked": "Not linked: the site has no /carta. Link a menu of the client, or the client does it from the editor.",
+      "migratedOn": "The old menu was moved to the Menu app on {date}.",
+      "issuesTitle": "The old menu could not be moved. The site keeps its old menu until it is fixed:",
+      "noteTitle": "Note from moving the old menu:",
+      "migrateHint": "Moves the content of the old menu into a menu of the client and links it. The old content is not deleted. Nothing is created if the client has an unpublished draft with a different menu, or if the menu does not fit the app.",
+      "migrate": "Move the old menu",
+      "migrating": "Moving…",
+      "migrated": "The old menu is now a menu of the Menu app, linked to the website.",
+      "skipped": "Nothing to move: it was already moved or linked, or the menu extra is off.",
+      "needsAttention": "{count, plural, one {# problem stops the move} other {# problems stop the move}}: see the note.",
+      "linkLabel": "Link a menu",
+      "linkHint": "Menus in Spanish of the project's client that no other website shows. The site is rebuilt at once.",
+      "link": "Link the menu",
+      "linking": "Linking…",
+      "noMenus": "The client has no menu to link (in Spanish and not shown by another website).",
+      "unlink": "Stop showing the menu",
+      "unlinking": "Unlinking…"
     }
   },
   "PortalSite": {
@@ -3497,6 +3533,37 @@
       "editingEnglish": "You are editing the English: each text shows the Spanish below it. Photos, links and colours are changed in “Español”.",
       "fieldLabel": "{label} (English)",
       "spanishHint": "In Spanish: {text}"
+    },
+    "menuLink": {
+      "hint": "Your menu lives in the Menu app, where you edit it. Your website shows it on its own page, /carta, linked from the menu bar and the home page.",
+      "state": {
+        "shown": "Shown on your website",
+        "paused": "Paused: not shown",
+        "suspended": "Suspended by Codeqlick: not shown",
+        "updating": "Updating"
+      },
+      "updating": "Your website updates in a minute or two.",
+      "suspendedNote": "The Codeqlick team suspended this menu. Write to hello@codeqlick.com if you think it is a mistake.",
+      "noEnglish": "Your website has an English version, but this menu has no English texts yet: /en/carta shows it in Spanish. Add them in the Menu app.",
+      "edit": "Edit the menu",
+      "newTab": "(opens in a new tab)",
+      "reload": "Reload the preview",
+      "stop": "Stop showing it on my website",
+      "stopConfirm": "Stop showing this menu on your website? /carta will disappear from it. The menu itself is not deleted.",
+      "choose": "Menu to show on your website",
+      "chooseHint": "Only menus in Spanish that no other website shows are listed.",
+      "show": "Show it on my website",
+      "linking": "Linking…",
+      "none": "You don't have a menu to show yet. Create one in the Menu app: it is free, and it also gives you a QR and a poster.",
+      "create": "Create my menu",
+      "refresh": "I've created it: refresh",
+      "errors": {
+        "extraOff": "The menu is an extra of your website and it is off.",
+        "taken": "Another website already shows this menu.",
+        "english": "A menu in English cannot be shown on your website, which is in Spanish.",
+        "notFound": "We couldn't find that menu in your account.",
+        "failed": "We couldn't do it. Try again in a moment."
+      }
     }
   },
   "ConfirmEmail": {
@@ -4008,7 +4075,14 @@
       "poster": "Scan to see the menu",
       "posterKicker": "Our menu",
       "posterHint": "Point your phone's camera at the code"
-    }
+    },
+    "notYetLinked": "Your menu is not on your website yet. It appears here a minute or two after it is linked; this page then gives you its QR.",
+    "pausedLinked": "Your menu is paused or suspended in the Menu app, so your website does not show it. Put it online there and this page gives you its QR.",
+    "notLinked": "Your website has no menu yet. Choose or create one in the website editor, in the menu part.",
+    "appTitle": "The Menu app's page is another one",
+    "appBody": "Your menu also has its own page in the Menu app ({url}), with its own QR and poster. Both work: this QR and this poster lead to your website's /carta, the Menu app's lead to that page, which says \"Made with Codeqlick\".",
+    "appEdit": "Edit the menu",
+    "appPoster": "Menu app poster"
   },
   "WebsiteCheck": {
     "metaTitle": "Free website check",
@@ -5887,7 +5961,9 @@
       "delete": "Delete",
       "deleteConfirm": "Delete \"{name}\" with all its content and its links? This cannot be undone and printed QR codes will stop working.",
       "deleteYes": "Yes, delete it",
-      "deleting": "Deleting…"
+      "deleting": "Deleting…",
+      "shownOn": "Shown on the website {name}.",
+      "deleteLinked": "This menu is shown on your website {name}: deleting it removes /carta from it."
     },
     "allergens": {
       "gluten": "Gluten",
@@ -6053,7 +6129,8 @@
         "required": "This field is required.",
         "tooLong": "This text is too long.",
         "invalid": "This value is not valid.",
-        "englishTexts": "Remove the English texts of this menu before changing its language to English."
+        "englishTexts": "Remove the English texts of this menu before changing its language to English.",
+        "linkedEnglish": "A menu shown on a website must be in Spanish, like the website."
       },
       "qrTitle": "QR code and poster",
       "qrBody": "The QR carries your short link. Download it or print the A5 poster for your tables or your shop window.",
@@ -6078,6 +6155,20 @@
         "contentLead": "The English text of each category and dish. Anything left empty shows in Spanish.",
         "remove": "Remove the English texts",
         "originalEmpty": "The Spanish text is empty: this English text is still published. Clear it to remove it."
+      },
+      "languageLinked": "A menu shown on a website must be in Spanish, like the website. English texts are added from the Español / English switch.",
+      "site": {
+        "title": "Shown on your website",
+        "body": "This menu is shown on /carta of the website {name}, without the \"Made with Codeqlick\" link. This page, in the Menu app, is the other address of the same menu.",
+        "updates": "Your website updates in a minute or two after each save.",
+        "building": "Your website is updating now. The change appears in a minute or two.",
+        "extraOff": "The menu extra of your website is off, so /carta is not shown. Ask Codeqlick to turn it on.",
+        "failed": "The last update of your website failed. It keeps showing the previous menu and we retry every few minutes.",
+        "twoPages": "Both addresses work. Search engines are pointed to the website's page once it is online.",
+        "twoPagesLive": "Both addresses work. Search engines are pointed to the website's page.",
+        "notOwner": "You are editing a menu of this account's website. Only its owner can delete it.",
+        "view": "See the website",
+        "deleteWarning": "This menu is shown on the website {name}. Deleting it removes /carta from that website."
       }
     }
   }

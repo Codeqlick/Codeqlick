@@ -133,6 +133,11 @@ export default async function MenuLandingPage({ params }: PageProps) {
                             : t('menus.paused')}
                       </span>
                     </div>
+                    {menu.site ? (
+                      <p className={styles.muted} data-testid="menu-site">
+                        {t('menus.shownOn', { name: menu.site.name })}
+                      </p>
+                    ) : null}
                     {menu.suspended ? (
                       <Alert tone="error">
                         {t('menus.suspendedBanner', { reason: reasons.get(menu.id) ?? '' })}
@@ -196,6 +201,11 @@ export default async function MenuLandingPage({ params }: PageProps) {
                         <input type="hidden" name="id" value={menu.id} />
                         <input type="hidden" name="slug" value={menu.slug} />
                         <p>{t('menus.deleteConfirm', { name: menu.businessName })}</p>
+                        {menu.site ? (
+                          <p>
+                            <strong>{t('menus.deleteLinked', { name: menu.site.name })}</strong>
+                          </p>
+                        ) : null}
                         <SubmitButton variant="danger" pendingLabel={t('menus.deleting')}>
                           {t('menus.deleteYes')}
                         </SubmitButton>

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import { z } from 'zod';
-import type { AppLocale } from '@/i18n/routing';
+import { SITE_LOCALES, type AppLocale } from '@/i18n/routing';
 import { failedState, invalidState, savedState, unconfirmedDelete } from '@/lib/actions';
 import {
   adminBuildSite,
@@ -11,10 +11,12 @@ import {
   adminCreateSite,
   adminDeleteSite,
   adminGetSite,
+  adminMigrateSiteMenu,
   adminRestoreSiteRevision,
   adminSaveSiteContent,
   adminSendSiteReport,
   adminSetSiteMenu,
+  adminSetSiteMenuLink,
   adminUpdateSite,
 } from '@/lib/api/managed-sites';
 import { SITE_PRESETS } from '@/lib/api/types';
@@ -39,6 +41,12 @@ const createSchema = z.object({
 function revalidateSite(locale: AppLocale) {
   revalidatePath(`/${locale}/admin`, 'layout');
   revalidatePath(`/${locale}/portal`, 'layout');
+}
+
+/** A menu's link or move also changes what the Menu app says about its website. */
+function revalidateMenuLink(locale: AppLocale) {
+  revalidateSite(locale);
+  for (const other of SITE_LOCALES) revalidatePath(`/${other}/menu`);
 }
 
 export async function createSiteAction(
@@ -134,6 +142,46 @@ export async function setSiteMenuAction(
   }
   revalidateSite(locale);
   return { status: 'idle' };
+}
+
+/** Shows the chosen menu of the client's account on `/carta`; no choice stops showing one. */
+export async function setSiteMenuLinkAction(
+  locale: AppLocale,
+  projectId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const chosen = formText(formData, 'menuId');
+  try {
+    await adminSetSiteMenuLink(projectId, chosen === '' ? null : chosen);
+  } catch (error) {
+    return failedState(error, locale, formData, () => 'menuId');
+  }
+  revalidateMenuLink(locale);
+  return { status: 'idle' };
+}
+
+/** Moves the site's old menu into a menu of its client (the answer says what happened). */
+export async function migrateSiteMenuAction(
+  locale: AppLocale,
+  projectId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  let result;
+  try {
+    result = await adminMigrateSiteMenu(projectId);
+  } catch (error) {
+    return failedState(error, locale, formData);
+  }
+  revalidateMenuLink(locale);
+  const t = await getTranslations({ locale, namespace: 'ManagedSite' });
+  if (result.result === 'MIGRATED') return { status: 'success', message: t('menu.migrated') };
+  if (result.result === 'SKIPPED') return { status: 'success', message: t('menu.skipped') };
+  return {
+    status: 'error',
+    message: t('menu.needsAttention', { count: result.issues.length }),
+  };
 }
 
 export async function checkSiteDomainAction(

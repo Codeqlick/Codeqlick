@@ -144,7 +144,7 @@ export function Textarea({
   );
 }
 
-export type SelectOption = { value: string; label: string };
+export type SelectOption = { value: string; label: string; disabled?: boolean };
 
 export type SelectProps = FieldBaseProps &
   Omit<ComponentPropsWithoutRef<'select'>, 'className' | 'children'> & {
@@ -183,7 +183,7 @@ export function Select({
       >
         {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option key={option.value} value={option.value} disabled={option.disabled}>
             {option.label}
           </option>
         ))}

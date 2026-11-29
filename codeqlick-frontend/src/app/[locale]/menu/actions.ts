@@ -48,10 +48,15 @@ export type SaveMenuResult =
       errors: Record<string, string>;
     };
 
-/** Pages that show a menu: its public page in both languages, and the app's own list. */
+/**
+ * Pages that show a menu: its public page in both languages, the app's own list and, when a
+ * website shows the menu, the portal and admin pages that tell its state (architecture 4.20, 2b).
+ */
 function revalidateMenu(slugs: readonly string[]) {
   for (const locale of SITE_LOCALES) {
     revalidatePath(`/${locale}/menu`);
+    revalidatePath(`/${locale}/portal`, 'layout');
+    revalidatePath(`/${locale}/admin`, 'layout');
     for (const slug of slugs) revalidatePath(`/${locale}/menu/${slug}`);
   }
 }

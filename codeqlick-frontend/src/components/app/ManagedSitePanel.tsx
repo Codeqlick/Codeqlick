@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { SiteNews } from '@/components/editor/SiteNews';
 import { APP_NAMESPACES, ClientMessages } from '@/i18n/ClientMessages';
 import { ActionForm, FormInput, FormSelect, FormTextarea } from '@/components/app/ActionForm';
+import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import type { AppLocale } from '@/i18n/routing';
@@ -12,14 +13,17 @@ import {
   type SiteNewsList,
 } from '@/lib/api/types';
 import { formatDateTime } from '@/lib/format';
+import { webappUrl } from '@/lib/webapp-seo';
 import {
   buildSiteAction,
   checkSiteDomainAction,
   createSiteAction,
   deleteSiteAction,
+  migrateSiteMenuAction,
   restoreSiteRevisionAction,
   saveSiteContentAction,
   setSiteMenuAction,
+  setSiteMenuLinkAction,
   updateSiteDomainAction,
 } from '@/app/[locale]/admin/projects/site-actions';
 import styles from './app.module.css';
@@ -158,6 +162,7 @@ export async function ManagedSitePanel({
             {site.menuEnabled ? t('menu.turnOff') : t('menu.turnOn')}
           </SubmitButton>
         </ActionForm>
+        {site.menu ? <MenuLink locale={locale} projectId={projectId} menu={site.menu} /> : null}
       </div>
 
       {news ? (
@@ -239,6 +244,112 @@ export async function ManagedSitePanel({
         confirmText={site.domain ?? site.slug}
         label={t('deleteButton')}
       />
+    </div>
+  );
+}
+
+/**
+ * Admin → project → website: where the site's `/carta` gets its menu from (architecture 4.20,
+ * part 2b): the linked menu of the Menu app and its state, the one-off move of the old menu with
+ * its note, and the choice of another menu of the client.
+ */
+async function MenuLink({
+  locale,
+  projectId,
+  menu,
+}: {
+  locale: AppLocale;
+  projectId: string;
+  menu: NonNullable<ManagedSite['menu']>;
+}) {
+  const t = await getTranslations({ locale, namespace: 'ManagedSite.menu' });
+  const { link, migration } = menu;
+  const state = !link
+    ? null
+    : link.suspended
+      ? 'suspended'
+      : !link.enabled
+        ? 'paused'
+        : menu.updating || !menu.published
+          ? 'updating'
+          : 'shown';
+  return (
+    <div className={styles.stack}>
+      <h4>{t('source')}</h4>
+      {link ? (
+        <p>
+          <a
+            href={webappUrl('menu', locale, `/editar/${link.id}`)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {link.businessName}
+          </a>{' '}
+          <code>{link.slug}</code>{' '}
+          <Badge
+            tone={state === 'shown' ? 'success' : state === 'suspended' ? 'danger' : 'warning'}
+          >
+            {t(`state.${state ?? 'shown'}` as never)}
+          </Badge>
+        </p>
+      ) : menu.legacy ? (
+        <p className={styles.muted}>{t('legacy')}</p>
+      ) : (
+        <p className={styles.muted}>{t('notLinked')}</p>
+      )}
+      {migration?.migratedAt ? (
+        <p className={styles.muted}>
+          {t('migratedOn', { date: formatDateTime(migration.migratedAt, locale) })}
+        </p>
+      ) : null}
+      {migration?.note ? (
+        <>
+          <Alert tone={menu.legacy ? 'warning' : 'info'}>
+            {menu.legacy ? t('issuesTitle') : t('noteTitle')}
+          </Alert>
+          <pre className={styles.code}>{migration.note}</pre>
+        </>
+      ) : null}
+      {menu.legacy ? (
+        <ActionForm action={migrateSiteMenuAction.bind(null, locale, projectId)}>
+          <p className={styles.muted}>{t('migrateHint')}</p>
+          <SubmitButton variant="outline" size="sm" pendingLabel={t('migrating')}>
+            {t('migrate')}
+          </SubmitButton>
+        </ActionForm>
+      ) : null}
+      {menu.available.length > 0 ? (
+        <ActionForm
+          action={setSiteMenuLinkAction.bind(null, locale, projectId)}
+          className={styles.form}
+        >
+          <FormSelect
+            name="menuId"
+            label={t('linkLabel')}
+            hint={t('linkHint')}
+            options={menu.available.map((option) => ({
+              value: option.id,
+              label: `${option.businessName} (${option.slug})`,
+            }))}
+            required
+          />
+          <div className={styles.actions}>
+            <SubmitButton variant="outline" size="sm" pendingLabel={t('linking')}>
+              {t('link')}
+            </SubmitButton>
+          </div>
+        </ActionForm>
+      ) : (
+        <p className={styles.muted}>{t('noMenus')}</p>
+      )}
+      {link ? (
+        <ActionForm action={setSiteMenuLinkAction.bind(null, locale, projectId)}>
+          <input type="hidden" name="menuId" value="" />
+          <SubmitButton variant="outline" size="sm" pendingLabel={t('unlinking')}>
+            {t('unlink')}
+          </SubmitButton>
+        </ActionForm>
+      ) : null}
     </div>
   );
 }

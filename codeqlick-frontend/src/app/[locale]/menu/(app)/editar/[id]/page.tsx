@@ -54,6 +54,10 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
   }
 
   const link = menu ? shortLink(origin, menu.slug) : '';
+  // The list is the owner's: a linked menu opened by someone else of the account, or by the team,
+  // is theirs to edit but not to delete (architecture 4.20, part 2b).
+  const owns = menu ? items.some((item) => item.id === menu.id) : true;
+  const site = menu?.site ?? null;
 
   return (
     <div className={styles.stack}>
@@ -85,7 +89,45 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
         <Alert tone="error">{t('suspendedBanner', { reason: menu.suspendedReason ?? '' })}</Alert>
       ) : null}
 
-      <MenuEditor locale={locale} menu={menu} limits={limits} origin={origin} badgeHref={origin} />
+      {site ? (
+        <section className={`${appUi.card}`} aria-labelledby="site-title">
+          <h2 id="site-title" className={appUi.cardTitle}>
+            {t('site.title')}
+          </h2>
+          <p>{t('site.body', { name: site.name })}</p>
+          {site.menuEnabled ? (
+            <output data-testid="site-updating">
+              {site.status === 'BUILDING' ? t('site.building') : t('site.updates')}
+            </output>
+          ) : (
+            <Alert tone="warning">{t('site.extraOff')}</Alert>
+          )}
+          {site.status === 'FAILED' ? <Alert tone="warning">{t('site.failed')}</Alert> : null}
+          <p className={styles.muted}>{site.live ? t('site.twoPagesLive') : t('site.twoPages')}</p>
+          {!owns ? <p className={styles.muted}>{t('site.notOwner')}</p> : null}
+          <div className={appUi.actions}>
+            <Button
+              href={site.url}
+              external
+              variant="outline"
+              size="sm"
+              target="_blank"
+              rel="noopener"
+            >
+              {t('site.view')}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
+      <MenuEditor
+        locale={locale}
+        menu={menu}
+        limits={limits}
+        origin={origin}
+        badgeHref={origin}
+        linked={site !== null}
+      />
 
       {menu ? (
         <>
@@ -123,24 +165,29 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
             </div>
           </section>
 
-          <section className={`${appUi.card} ${styles.danger}`} aria-labelledby="delete-title">
-            <h2 id="delete-title" className={appUi.cardTitle}>
-              {t('deleteTitle')}
-            </h2>
-            <p className={styles.muted}>{t('deleteBody')}</p>
-            <details className={styles.confirm}>
-              <summary>{t('delete')}</summary>
-              <form action={deleteMenuAction} className={styles.confirmForm}>
-                <input type="hidden" name="locale" value={locale} />
-                <input type="hidden" name="id" value={menu.id} />
-                <input type="hidden" name="slug" value={menu.slug} />
-                <p>{t('deleteConfirm', { name: menu.businessName })}</p>
-                <SubmitButton variant="danger" pendingLabel={t('deleting')}>
-                  {t('deleteYes')}
-                </SubmitButton>
-              </form>
-            </details>
-          </section>
+          {owns ? (
+            <section className={`${appUi.card} ${styles.danger}`} aria-labelledby="delete-title">
+              <h2 id="delete-title" className={appUi.cardTitle}>
+                {t('deleteTitle')}
+              </h2>
+              <p className={styles.muted}>{t('deleteBody')}</p>
+              {site ? (
+                <Alert tone="warning">{t('site.deleteWarning', { name: site.name })}</Alert>
+              ) : null}
+              <details className={styles.confirm}>
+                <summary>{t('delete')}</summary>
+                <form action={deleteMenuAction} className={styles.confirmForm}>
+                  <input type="hidden" name="locale" value={locale} />
+                  <input type="hidden" name="id" value={menu.id} />
+                  <input type="hidden" name="slug" value={menu.slug} />
+                  <p>{t('deleteConfirm', { name: menu.businessName })}</p>
+                  <SubmitButton variant="danger" pendingLabel={t('deleting')}>
+                    {t('deleteYes')}
+                  </SubmitButton>
+                </form>
+              </details>
+            </section>
+          ) : null}
         </>
       ) : null}
     </div>

@@ -29,6 +29,15 @@ export function setMySiteDomain(projectId: string, name: string | null) {
   });
 }
 
+/** Shows a menu of the account on the site's `/carta`, or stops showing one (`null`). */
+export function setMySiteMenuLink(projectId: string, menuId: string | null) {
+  return apiFetch<PortalSite>(`${path(projectId)}/menu-link`, {
+    method: 'PUT',
+    body: { menuId },
+    auth: 'required',
+  });
+}
+
 /** Uploads a photo; answers the `media/<file>` name the content uses. */
 export function uploadMySitePhoto(projectId: string, file: File) {
   const body = new FormData();
