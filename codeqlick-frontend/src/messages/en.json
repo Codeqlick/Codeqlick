@@ -6052,7 +6052,8 @@
         "taken": "That link is already taken.",
         "required": "This field is required.",
         "tooLong": "This text is too long.",
-        "invalid": "This value is not valid."
+        "invalid": "This value is not valid.",
+        "englishTexts": "Remove the English texts of this menu before changing its language to English."
       },
       "qrTitle": "QR code and poster",
       "qrBody": "The QR carries your short link. Download it or print the A5 poster for your tables or your shop window.",
@@ -6066,7 +6067,18 @@
       "delete": "Delete menu",
       "deleteConfirm": "Delete \"{name}\" for good? This cannot be undone.",
       "deleteYes": "Yes, delete it",
-      "deleting": "Deleting…"
+      "deleting": "Deleting…",
+      "english": {
+        "editing": "Language you are editing",
+        "editingEnglish": "You are editing the English texts: each text shows the original below it. Anything left empty shows in Spanish. The link, currency, allergens and availability are changed in “Español”.",
+        "missing": "{count, plural, one {# text is missing in English: it shows in Spanish.} other {# texts are missing in English: they show in Spanish.}}",
+        "fieldLabel": "{label} (English)",
+        "originalHint": "In Spanish: {text}",
+        "priceHint": "In Spanish: {text}. A price that is only a number is not translated.",
+        "contentLead": "The English text of each category and dish. Anything left empty shows in Spanish.",
+        "remove": "Remove the English texts",
+        "originalEmpty": "The Spanish text is empty: this English text is still published. Clear it to remove it."
+      }
     }
   }
 }

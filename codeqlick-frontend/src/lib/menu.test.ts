@@ -8,6 +8,16 @@ import {
   contentIssueCount,
   defaultTitle,
   formatMenuPrice,
+  hasEnglishTexts,
+  hasWrittenContent,
+  isNumberPrice,
+  issueMode,
+  menuLanguageAddresses,
+  menuSeoLinks,
+  missingEnglishCount,
+  modeOfErrors,
+  resolveEnglish,
+  withoutEnglish,
   isValidMenuSlug,
   issueKind,
   mapIssuePaths,
@@ -202,5 +212,192 @@ describe('the content', () => {
     expect(moveItem(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'c', 'b']);
     expect(moveItem(['a', 'b'], 0, -1)).toEqual(['a', 'b']);
     expect(moveItem(['a', 'b'], 1, 2)).toEqual(['a', 'b']);
+  });
+});
+
+describe('English texts (part 2a)', () => {
+  const texts = { title: 'Carta', intro: 'Hola', openingNote: '', note: '' };
+  const content = {
+    en: { title: 'Menu' },
+    categories: [
+      {
+        name: 'Entrantes',
+        en: { name: 'Starters' },
+        items: [
+          { name: 'Croquetas', description: 'Caseras', price: '8,50', en: { name: 'Croquettes' } },
+          { name: 'Pan', price: 'desde 3' },
+          { name: 'Agua', en: {} },
+        ],
+      },
+    ],
+  };
+
+  it('counts the originals without twin, not empty optionals nor number-only prices', () => {
+    // intro, Croquetas description, Pan name, Pan price (text), Agua name.
+    expect(missingEnglishCount(texts, content)).toBe(5);
+    expect(
+      missingEnglishCount(
+        { title: '', intro: '', openingNote: '', note: '' },
+        { categories: [{ name: '', items: [{ name: '', price: '12' }] }] },
+      ),
+    ).toBe(0);
+  });
+
+  it('is complete when every written text has its twin', () => {
+    const done = {
+      en: { title: 'Menu', intro: 'Hi' },
+      categories: [
+        { name: 'A', en: { name: 'a' }, items: [{ name: 'B', price: '9', en: { name: 'b' } }] },
+      ],
+    };
+    expect(missingEnglishCount({ ...texts }, done)).toBe(0);
+  });
+
+  it('sends only written twins, trimmed, and never an empty en', () => {
+    const sent = contentForApi(content);
+    expect(sent.en).toEqual({ title: 'Menu' });
+    expect(sent.categories[0]?.en).toEqual({ name: 'Starters' });
+    expect(sent.categories[0]?.items[0]?.en).toEqual({ name: 'Croquettes' });
+    expect(sent.categories[0]?.items[2]).toEqual({ name: 'Agua' });
+    const blank = contentForApi({
+      en: { title: '  ' },
+      categories: [{ name: 'A', en: {}, items: [{ name: 'B', en: { price: ' ' } }] }],
+    });
+    expect(JSON.stringify(blank)).not.toContain('"en"');
+  });
+
+  it('knows whether there are twins and can remove them explicitly', () => {
+    expect(hasEnglishTexts(content)).toBe(true);
+    expect(hasEnglishTexts(withoutEnglish(content))).toBe(false);
+    expect(hasEnglishTexts({ categories: [{ name: 'A', en: {}, items: [] }] })).toBe(false);
+  });
+
+  it('keeps a twin with its item when the items move', () => {
+    const items = content.categories[0]!.items;
+    const moved = moveItem(items, 0, 1);
+    expect(moved[1]?.en?.name).toBe('Croquettes');
+  });
+
+  it('resolves the English page text by text, with the original as fallback', () => {
+    const resolved = resolveEnglish(texts, content);
+    expect(resolved.texts.title).toBe('Menu');
+    expect(resolved.texts.intro).toBe('Hola');
+    expect(resolved.content.categories[0]?.name).toBe('Starters');
+    expect(resolved.content.categories[0]?.items[0]).toMatchObject({
+      name: 'Croquettes',
+      description: 'Caseras',
+      price: '8,50',
+    });
+    expect(JSON.stringify(resolved.content)).not.toContain('"en"');
+  });
+
+  it('opens the mode where the first error is', () => {
+    expect(issueMode('categories.0.items.1.en.price')).toBe('en');
+    expect(issueMode('en.title')).toBe('en');
+    expect(issueMode('categories.0.name')).toBe('original');
+    expect(issueMode('language')).toBe('original');
+    expect(modeOfErrors({ 'categories.0.en.name': 'x', slug: 'y' })).toBe('en');
+    expect(modeOfErrors({ slug: 'y', 'en.note': 'x' })).toBe('original');
+    expect(modeOfErrors({})).toBeNull();
+  });
+
+  it('recognises the API words about English texts on the language', () => {
+    expect(issueKind('Remove the English texts first')).toBe('englishTexts');
+    expect(contentIssueCount({ 'en.title': 'x', language: 'y', 'categories.0.en.name': 'z' })).toBe(
+      2,
+    );
+  });
+});
+
+describe('addresses of a menu with English', () => {
+  const urlOf = (locale: 'es' | 'en') => `https://menu.example/${locale}/bar`;
+
+  it('has one address without English: the page in the menu language, no hreflang', () => {
+    expect(menuSeoLinks({ language: 'ES', hasEnglish: false }, 'en', urlOf)).toEqual({
+      canonical: 'https://menu.example/es/bar',
+    });
+    expect(menuSeoLinks({ language: 'EN', hasEnglish: false }, 'es', urlOf)).toEqual({
+      canonical: 'https://menu.example/en/bar',
+    });
+    expect(menuLanguageAddresses({ language: 'ES', hasEnglish: false }, urlOf)).toBeUndefined();
+  });
+
+  it('with English each page is its own canonical and both name each other', () => {
+    const menu = { language: 'ES' as const, hasEnglish: true };
+    expect(menuSeoLinks(menu, 'en', urlOf)).toEqual({
+      canonical: 'https://menu.example/en/bar',
+      languages: {
+        es: 'https://menu.example/es/bar',
+        en: 'https://menu.example/en/bar',
+        'x-default': 'https://menu.example/es/bar',
+      },
+    });
+    expect(menuSeoLinks(menu, 'es', urlOf).canonical).toBe('https://menu.example/es/bar');
+    expect(menuLanguageAddresses(menu, urlOf)).toEqual({
+      es: 'https://menu.example/es/bar',
+      en: 'https://menu.example/en/bar',
+    });
+  });
+});
+
+describe('English twins, edge cases', () => {
+  it('keeps a twin of an empty original (it stays reachable and is sent)', () => {
+    const sent = contentForApi({
+      categories: [
+        { name: 'A', items: [{ name: 'B', en: { description: 'Old text', price: 'from 9' } }] },
+      ],
+    });
+    expect(sent.categories[0]?.items[0]?.en).toEqual({ description: 'Old text', price: 'from 9' });
+  });
+
+  it('has no price twin for a price that is only a number', () => {
+    expect(isNumberPrice('12,50')).toBe(true);
+    expect(isNumberPrice('desde 9')).toBe(false);
+    expect(isNumberPrice('')).toBe(false);
+    const content = {
+      categories: [{ name: 'A', items: [{ name: 'B', price: '12', en: { price: '12 euros' } }] }],
+    };
+    expect(contentForApi(content).categories[0]?.items[0]).toEqual({ name: 'B', price: '12' });
+    expect(
+      resolveEnglish({ title: '', intro: '', openingNote: '', note: '' }, content).content
+        .categories[0]?.items[0]?.price,
+    ).toBe('12');
+  });
+
+  it('counts English texts as written content for a new menu', () => {
+    expect(hasWrittenContent({ categories: [{ name: '', items: [{ name: '' }] }] })).toBe(false);
+    expect(
+      hasWrittenContent({
+        categories: [{ name: '', en: { name: 'Starters' }, items: [{ name: '' }] }],
+      }),
+    ).toBe(true);
+    expect(hasWrittenContent({ en: { title: 'Menu' }, categories: [] })).toBe(true);
+    expect(hasWrittenContent({ categories: [{ name: 'A', items: [] }] })).toBe(true);
+  });
+
+  it('removes a twin with its item or category', () => {
+    const content = {
+      categories: [
+        { name: 'A', en: { name: 'a' }, items: [{ name: 'B', en: { name: 'b' } }, { name: 'C' }] },
+        { name: 'D', en: { name: 'd' }, items: [{ name: 'E' }] },
+      ],
+    };
+    const noItem = {
+      categories: content.categories.map((c) => ({
+        ...c,
+        items: c.items.filter((i) => i.name !== 'B'),
+      })),
+    };
+    expect(JSON.stringify(contentForApi(noItem))).not.toContain('"b"');
+    const noCategory = { categories: content.categories.filter((c) => c.name !== 'A') };
+    expect(JSON.stringify(contentForApi(noCategory))).not.toContain('"a"');
+    expect(JSON.stringify(contentForApi(noCategory))).toContain('"d"');
+  });
+
+  it('names no alternates for a page hidden from search engines', () => {
+    const urlOf = (l: 'es' | 'en') => `https://m/${l}/bar`;
+    expect(
+      menuSeoLinks({ language: 'ES', hasEnglish: true, indexable: false }, 'en', urlOf),
+    ).toEqual({ canonical: 'https://m/en/bar' });
   });
 });

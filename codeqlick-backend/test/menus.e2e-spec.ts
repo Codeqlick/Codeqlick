@@ -201,6 +201,8 @@ describe('Menu (e2e)', () => {
       note: '',
       indexable: true,
       showBadge: true,
+      hasEnglish: false,
+      textsLanguage: 'ES',
       content: {
         categories: [
           {
@@ -360,13 +362,13 @@ describe('Menu (e2e)', () => {
     const entries = async () =>
       (
         (await request(server()).get('/v1/menus/sitemap').set(from()).expect(200)).body as {
-          items: Array<{ slug: string; language: string; updatedAt: string }>;
+          items: Array<{ slug: string; language: string; updatedAt: string; hasEnglish: boolean }>;
         }
       ).items.filter((item) => item.slug === slug('pepe'));
     const listed = await request(server()).get('/v1/menus/sitemap').set(from()).expect(200);
     expect(listed.headers['cache-control']).toBe('public, max-age=3600');
     expect(await entries()).toEqual([
-      { slug: slug('pepe'), language: 'ES', updatedAt: expect.any(String) },
+      { slug: slug('pepe'), language: 'ES', updatedAt: expect.any(String), hasEnglish: false },
     ]);
 
     let revision = (await get(owner, `/${menuId}`).expect(200)).body.revision;

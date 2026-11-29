@@ -15,10 +15,13 @@ import { RateWindow } from '../cloud/cloud-deploy-hooks.js';
 import { MailService } from '../mail/mail.service.js';
 import {
   defaultContent,
+  hasEnglish,
   parseContent,
   publicContent,
   readContent,
+  resolveEnglish,
   withItemFlags,
+  withoutEnglish,
   withoutAllergens,
   type ContentIssue,
   type MenuContent,
@@ -98,6 +101,10 @@ export interface PublicMenu {
   indexable: boolean;
   /** "Made with Codeqlick" (free menus). */
   showBadge: boolean;
+  /** There is English text to show (twins of hidden items do not count). */
+  hasEnglish: boolean;
+  /** The language of the texts returned: `EN` only when they were resolved to the twins. */
+  textsLanguage: 'EN' | 'ES';
 }
 
 export type PublicLookup =
@@ -107,6 +114,7 @@ export interface SitemapEntry {
   slug: string;
   language: 'EN' | 'ES';
   updatedAt: string;
+  hasEnglish: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -178,7 +186,7 @@ export class MenusService {
     const parsed =
       input.content === undefined
         ? { ok: true as const, content: defaultContent(input.kind, input.language) }
-        : parseContent(input.content, { kind: input.kind, limits });
+        : parseContent(input.content, { kind: input.kind, limits, language: input.language });
     if (!parsed.ok) errors.push(...parsed.errors);
     if (errors.length > 0) throw unprocessable(errors);
     if (!parsed.ok) throw unprocessable([]);
@@ -244,13 +252,18 @@ export class MenusService {
     }
     // Settings and content are validated together: nothing is written unless both are fine.
     let content: MenuContent | undefined;
+    const language = input.language ?? menu.language;
     if (contentInput !== undefined) {
+      // The twins are checked against the language the menu will have.
       const parsed = parseContent(contentInput, {
         kind: input.kind ?? menu.kind,
         limits: menuLimits(user),
+        language,
       });
       if (parsed.ok) content = parsed.content;
       else errors.push(...parsed.errors);
+    } else if (language === 'EN' && hasTwins(readContent(menu.content))) {
+      errors.push({ path: 'language', message: 'Remove the English texts first' });
     }
     if (errors.length > 0) throw unprocessable(errors);
 
@@ -303,7 +316,11 @@ export class MenusService {
   ): Promise<MenuView> {
     const menu = await this.own(user, id);
     if (input.revision !== menu.revision) throw staleRevision();
-    const parsed = parseContent(input.content, { kind: menu.kind, limits: menuLimits(user) });
+    const parsed = parseContent(input.content, {
+      kind: menu.kind,
+      limits: menuLimits(user),
+      language: menu.language,
+    });
     if (!parsed.ok) throw unprocessable(parsed.errors);
     const updated = await this.repository.update(
       menu.id,
@@ -377,11 +394,11 @@ export class MenusService {
    * The menu behind a link: the menu, a redirect to the new link of one renamed, or 404. A missing,
    * paused or suspended menu answers the same, so a page doesn't reveal why.
    */
-  async publicLookup(slug: string, now = new Date()): Promise<PublicLookup> {
+  async publicLookup(slug: string, lang?: 'en' | 'es', now = new Date()): Promise<PublicLookup> {
     const menu = await this.repository.findBySlug(slug);
     if (menu) {
       if (!isLive(menu)) throw notAvailable();
-      return { found: 'menu', menu: this.publicView(menu) };
+      return { found: 'menu', menu: this.publicView(menu, lang) };
     }
     const redirect = await this.repository.findRedirect(slug);
     if (redirect && redirect.expiresAt > now) {
@@ -398,6 +415,7 @@ export class MenusService {
         slug: row.slug,
         language: row.language,
         updatedAt: row.updatedAt.toISOString(),
+        hasEnglish: row.hasEnglish,
       })),
     };
   }
@@ -511,23 +529,46 @@ export class MenusService {
     };
   }
 
-  private publicView(menu: Menu): PublicMenu {
+  private publicView(menu: Menu, lang: 'en' | 'es' | undefined): PublicMenu {
+    const stored = readContent(menu.content);
+    const visible = publicContent(stored, menu.kind);
+    const english = hasEnglish(visible);
+    // Twins are resolved only for `lang=en` and a menu that has some; a menu in English has none.
+    const resolve = lang === 'en' && english && menu.language === 'ES';
+    const twin = resolve ? (visible.en ?? {}) : {};
+    const pick = (field: 'title' | 'intro' | 'openingNote' | 'note'): string => {
+      const text = twin[field];
+      return text !== undefined && text.trim() !== '' ? text : menu[field];
+    };
     return {
       slug: menu.slug,
       kind: menu.kind,
       businessName: menu.businessName,
       language: menu.language,
       currency: menu.currency,
-      title: menu.title,
-      intro: menu.intro,
+      title: pick('title'),
+      intro: pick('intro'),
       address: menu.address,
-      openingNote: menu.openingNote,
-      note: menu.note,
-      content: publicContent(readContent(menu.content), menu.kind),
+      openingNote: pick('openingNote'),
+      note: pick('note'),
+      content: resolve ? resolveEnglish(visible) : withoutEnglish(visible),
       indexable: menu.indexable,
       showBadge: menuLimits({ id: menu.ownerId }).showBadge,
+      hasEnglish: english,
+      textsLanguage: resolve ? 'EN' : menu.language,
     };
   }
+}
+
+/** Whether the content has any English twin written (stored twins are never empty). */
+function hasTwins(content: MenuContent): boolean {
+  return (
+    content.en !== undefined ||
+    content.categories.some(
+      (category) =>
+        category.en !== undefined || category.items.some((item) => item.en !== undefined),
+    )
+  );
 }
 
 /** Whether the page is served: enabled and not suspended. */

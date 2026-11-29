@@ -8,6 +8,13 @@ import {
 } from './menu-limits.js';
 import { textProblem } from './menu-text.js';
 
+/** English twins (architecture 4.20, part 2a): optional, text by text. */
+export interface MenuItemEnglish {
+  name?: string;
+  description?: string;
+  price?: string;
+}
+
 export interface MenuItem {
   key: string;
   name: string;
@@ -16,15 +23,25 @@ export interface MenuItem {
   allergens?: MenuAllergen[];
   hidden?: boolean;
   soldOut?: boolean;
+  en?: MenuItemEnglish;
 }
 
 export interface MenuCategory {
   key: string;
   name: string;
+  en?: { name?: string };
   items: MenuItem[];
 }
 
+export interface MenuContentEnglish {
+  title?: string;
+  intro?: string;
+  openingNote?: string;
+  note?: string;
+}
+
 export interface MenuContent {
+  en?: MenuContentEnglish;
   categories: MenuCategory[];
 }
 
@@ -65,6 +82,41 @@ export function plainText(min: number, max: number) {
 
 const keySchema = z.string().regex(KEY_PATTERN, '8 lowercase letters or digits').optional();
 
+// Twins have the limit of their original (0 allowed: an empty twin is left out).
+const contentEnglishSchema = z
+  .object({
+    title: plainText(0, 80).optional(),
+    intro: plainText(0, 300).optional(),
+    openingNote: plainText(0, 300).optional(),
+    note: plainText(0, 300).optional(),
+  })
+  .strict();
+const categoryEnglishSchema = z.object({ name: plainText(0, 60).optional() }).strict();
+const itemEnglishSchema = z
+  .object({
+    name: plainText(0, 80).optional(),
+    description: plainText(0, 200).optional(),
+    price: plainText(0, 20).optional(),
+  })
+  .strict();
+
+/**
+ * A price that is only a number (`12`, `12.5`, `12,50`) is formatted, not translated. Keep in step
+ * with PRICE_ONLY of codeqlick-frontend/src/lib/menu.ts.
+ */
+const PRICE_ONLY = /^\d{1,9}(?:[.,]\d{1,2})?$/;
+const numberOnly = (price: string | undefined): boolean => PRICE_ONLY.test((price ?? '').trim());
+
+/** The twin without its empty texts; undefined when nothing is left. */
+function compactEnglish<T extends object>(twin: T | undefined): T | undefined {
+  if (!twin) return undefined;
+  const out: Record<string, string> = {};
+  for (const [field, text] of Object.entries(twin)) {
+    if (typeof text === 'string' && text) out[field] = text;
+  }
+  return Object.keys(out).length > 0 ? (out as T) : undefined;
+}
+
 function contentSchema(kind: MenuKindValue, limits: MenuPlanLimits) {
   const item = z
     .object({
@@ -75,6 +127,7 @@ function contentSchema(kind: MenuKindValue, limits: MenuPlanLimits) {
       allergens: z.array(z.enum(ALLERGENS)).max(ALLERGENS.length).optional(),
       hidden: z.boolean().optional(),
       soldOut: z.boolean().optional(),
+      en: itemEnglishSchema.optional(),
     })
     .strict()
     .superRefine((value, ctx) => {
@@ -90,10 +143,16 @@ function contentSchema(kind: MenuKindValue, limits: MenuPlanLimits) {
     .object({
       key: keySchema,
       name: plainText(1, 60),
+      en: categoryEnglishSchema.optional(),
       items: z.array(item).max(limits.itemsPerCategory),
     })
     .strict();
-  return z.object({ categories: z.array(category).min(1).max(limits.categories) }).strict();
+  return z
+    .object({
+      en: contentEnglishSchema.optional(),
+      categories: z.array(category).min(1).max(limits.categories),
+    })
+    .strict();
 }
 
 /** Allergens without repeats, in the order the page shows them. */
@@ -109,7 +168,7 @@ export function normalizeAllergens(allergens: readonly MenuAllergen[]): MenuAlle
  */
 export function parseContent(
   input: unknown,
-  options: { kind: MenuKindValue; limits: MenuPlanLimits },
+  options: { kind: MenuKindValue; limits: MenuPlanLimits; language: MenuLanguageValue },
 ): ContentResult {
   const parsed = contentSchema(options.kind, options.limits).safeParse(input);
   if (!parsed.success) {
@@ -122,6 +181,18 @@ export function parseContent(
     };
   }
   const errors: ContentIssue[] = [];
+  if (options.language === 'EN') {
+    // A menu in English has no twins: an `en` anywhere is refused, even an empty one.
+    const refuse = (path: string) =>
+      errors.push({ path, message: 'A menu in English has no English texts' });
+    if (parsed.data.en !== undefined) refuse('content.en');
+    parsed.data.categories.forEach((category, c) => {
+      if (category.en !== undefined) refuse(`content.categories.${c}.en`);
+      category.items.forEach((item, i) => {
+        if (item.en !== undefined) refuse(`content.categories.${c}.items.${i}.en`);
+      });
+    });
+  }
   const used = new Set<string>();
   // Keys the client sent are claimed first, so a generated one can never collide with them.
   for (const category of parsed.data.categories) {
@@ -140,10 +211,13 @@ export function parseContent(
     used.add(fresh);
     return fresh;
   };
+  const topEnglish = compactEnglish(parsed.data.en);
   const content: MenuContent = {
+    ...(topEnglish ? { en: topEnglish } : {}),
     categories: parsed.data.categories.map((category, c) => ({
       key: claim(category.key, `content.categories.${c}.key`),
       name: category.name,
+      ...(compactEnglish(category.en) ? { en: compactEnglish(category.en) } : {}),
       items: category.items.map((item, i) => {
         const out: MenuItem = {
           key: claim(item.key, `content.categories.${c}.items.${i}.key`),
@@ -155,6 +229,11 @@ export function parseContent(
         if (allergens.length > 0) out.allergens = allergens;
         if (item.hidden) out.hidden = true;
         if (item.soldOut) out.soldOut = true;
+        const twin = compactEnglish(item.en);
+        // A number-only price is formatted, not translated: its twin is not stored.
+        if (twin && numberOnly(out.price)) delete twin.price;
+        const kept = compactEnglish(twin);
+        if (kept) out.en = kept;
         return out;
       }),
     })),
@@ -190,12 +269,16 @@ export function defaultContent(kind: MenuKindValue, language: MenuLanguageValue)
   return { categories: [{ key: newKey(), name: names[kind][language], items: [] }] };
 }
 
-/** What the public page gets: hidden items and the categories left empty by that are dropped. */
+/**
+ * What the public page gets: hidden items (with their twins) and the categories left empty by that
+ * are dropped. The visible twins stay, for `resolveEnglish` or `withoutEnglish` to take out.
+ */
 export function publicContent(content: MenuContent, kind: MenuKindValue): MenuContent {
   const categories = content.categories
     .map((category) => ({
       key: category.key,
       name: category.name,
+      ...(category.en ? { en: category.en } : {}),
       items: category.items
         .filter((item) => !item.hidden)
         .map(({ hidden: _hidden, allergens, ...item }) => ({
@@ -204,12 +287,71 @@ export function publicContent(content: MenuContent, kind: MenuKindValue): MenuCo
         })),
     }))
     .filter((category) => category.items.length > 0);
-  return { categories };
+  return { ...(content.en ? { en: content.en } : {}), categories };
+}
+
+function written(twin: object | undefined): boolean {
+  return (
+    !!twin && Object.values(twin).some((text) => typeof text === 'string' && text.trim() !== '')
+  );
+}
+
+/**
+ * Whether there is English text to show, counted on the public content: a twin of a hidden item
+ * (or of a category left empty by hiding) does not count. The sitemap's SQL
+ * (`MenusRepository.sitemap`) applies the same rule. A twin price on a number-only price is
+ * ignored here; the SQL does not test it because normalization never stores one.
+ */
+export function hasEnglish(visible: MenuContent): boolean {
+  return (
+    written(visible.en) ||
+    visible.categories.some(
+      (category) =>
+        written(category.en) ||
+        category.items.some((item) =>
+          written(numberOnly(item.price) ? { ...item.en, price: undefined } : item.en),
+        ),
+    )
+  );
+}
+
+const pick = (twin: string | undefined, original: string): string =>
+  twin !== undefined && twin.trim() !== '' ? twin : original;
+
+/** The public content with every twin removed: the originals are what is shown. */
+export function withoutEnglish(content: MenuContent): MenuContent {
+  return {
+    categories: content.categories.map(({ en: _en, items, ...category }) => ({
+      ...category,
+      items: items.map(({ en: _itemEn, ...item }) => item),
+    })),
+  };
+}
+
+/** The public content in English: twin over original, empty falls back; no twin is left in it. */
+export function resolveEnglish(content: MenuContent): MenuContent {
+  return {
+    categories: content.categories.map(({ en, items, ...category }) => ({
+      ...category,
+      name: pick(en?.name, category.name),
+      items: items.map(({ en: twin, ...item }) => {
+        const out: MenuItem = { ...item, name: pick(twin?.name, item.name) };
+        const description = pick(twin?.description, item.description ?? '');
+        if (description) out.description = description;
+        const price = numberOnly(item.price)
+          ? (item.price ?? '')
+          : pick(twin?.price, item.price ?? '');
+        if (price) out.price = price;
+        return out;
+      }),
+    })),
+  };
 }
 
 /** A catalogue has no allergens: used when a menu is turned into one. */
 export function withoutAllergens(content: MenuContent): MenuContent {
   return {
+    ...content,
     categories: content.categories.map((category) => ({
       ...category,
       items: category.items.map(({ allergens: _allergens, ...item }) => item),
@@ -239,5 +381,5 @@ export function withItemFlags(
       return next;
     }),
   }));
-  return found ? { categories } : null;
+  return found ? { ...content, categories } : null;
 }

@@ -46,6 +46,16 @@ export type MenuReportReason = (typeof MENU_REPORT_REASONS)[number];
 export const MENU_SLUG_MIN = 3;
 export const MENU_SLUG_MAX = 40;
 
+/** English twins (architecture 4.20, part 2a): each sits next to the text it translates. */
+export type MenuItemTwin = { name?: string; description?: string; price?: string };
+export type MenuCategoryTwin = { name?: string };
+export type MenuTextsTwin = {
+  title?: string;
+  intro?: string;
+  openingNote?: string;
+  note?: string;
+};
+
 export type MenuItem = {
   key?: string;
   name: string;
@@ -54,10 +64,17 @@ export type MenuItem = {
   allergens?: MenuAllergen[];
   hidden?: boolean;
   soldOut?: boolean;
+  en?: MenuItemTwin;
 };
 
-export type MenuCategory = { key?: string; name: string; items: MenuItem[] };
-export type MenuContent = { categories: MenuCategory[] };
+export type MenuCategory = {
+  key?: string;
+  name: string;
+  items: MenuItem[];
+  en?: MenuCategoryTwin;
+};
+/** A menu's content as stored. The public page's content never carries `en` (it is resolved). */
+export type MenuContent = { categories: MenuCategory[]; en?: MenuTextsTwin };
 
 /** `GET /menus/p/:slug`: what the public page shows (hidden items already left out). */
 export type PublicMenu = {
@@ -73,6 +90,10 @@ export type PublicMenu = {
   note: string;
   indexable: boolean;
   showBadge: boolean;
+  /** Any English twin is written. */
+  hasEnglish: boolean;
+  /** The language the returned texts are in (the menu's, or English when asked and available). */
+  textsLanguage: MenuLanguage;
   content: MenuContent;
 };
 
@@ -240,13 +261,14 @@ export function mapIssuePaths(issues: readonly FieldIssue[]): Record<string, str
 }
 
 export type IssueKind =
-  'reserved' | 'links' | 'taken' | 'required' | 'tooLong' | 'invalid' | 'other';
+  'englishTexts' | 'reserved' | 'links' | 'taken' | 'required' | 'tooLong' | 'invalid' | 'other';
 
 /**
  * What an API error message (English) is about, so the editor can say it in the person's
  * language; `other` keeps the API's own words.
  */
 export function issueKind(message: string): IssueKind {
+  if (/english texts/i.test(message)) return 'englishTexts';
   if (/reserved/i.test(message)) return 'reserved';
   if (/link|https?:|www\./i.test(message)) return 'links';
   if (/taken|already (?:in use|exists)/i.test(message)) return 'taken';
@@ -258,7 +280,9 @@ export function issueKind(message: string): IssueKind {
 
 /** The keys of the field errors that belong to the content, for "N problems below". */
 export function contentIssueCount(errors: Record<string, string>): number {
-  return Object.keys(errors).filter((path) => path.startsWith('categories')).length;
+  return Object.keys(errors).filter(
+    (path) => path.startsWith('categories') || path === 'en' || path.startsWith('en.'),
+  ).length;
 }
 
 /** A menu's address on its host: the short link the QR carries. */
@@ -293,30 +317,194 @@ export function buildMenuLabels(t: (key: string) => string): MenuLabels {
   };
 }
 
+/** A price that is only a number is formatted, never translated: it has no twin. */
+export function isNumberPrice(price: string | undefined): boolean {
+  return PRICE_ONLY.test((price ?? '').trim());
+}
+
+/** A twin for the API: trimmed, blanks dropped; `undefined` when nothing is left. */
+function cleanTwin<K extends string>(
+  twin: Partial<Record<K, string>> | undefined,
+  keys: readonly K[],
+): Partial<Record<K, string>> | undefined {
+  if (!twin) return undefined;
+  const out: Partial<Record<K, string>> = {};
+  for (const key of keys) {
+    const value = twin[key]?.trim();
+    if (value) out[key] = value;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+const TEXTS_TWIN_KEYS = ['title', 'intro', 'openingNote', 'note'] as const;
+const CATEGORY_TWIN_KEYS = ['name'] as const;
+const ITEM_TWIN_KEYS = ['name', 'description', 'price'] as const;
+
 /**
- * A normalised copy of the editor's content for the API: no client ids, no empty optionals, and
- * no allergens on a catalogue.
+ * A normalised copy of the editor's content for the API: no client ids, no empty optionals, no
+ * allergens on a catalogue, and English twins only where something is written (never an empty
+ * `en`, so a menu in English sends none). Twins are never dropped because of the language: the
+ * API says so when a menu in English still has them.
  */
 export function contentForApi(content: MenuContent, kind: MenuKind = 'MENU'): MenuContent {
+  const textsTwin = cleanTwin(content.en, TEXTS_TWIN_KEYS);
   return {
-    categories: content.categories.map((category) => ({
-      ...(category.key ? { key: category.key } : {}),
-      name: category.name.trim(),
-      items: category.items.map((item) => {
-        const description = item.description?.trim();
-        const price = item.price?.trim();
-        return {
-          ...(item.key ? { key: item.key } : {}),
-          name: item.name.trim(),
-          ...(description ? { description } : {}),
-          ...(price ? { price } : {}),
-          ...(kind === 'MENU' && item.allergens && item.allergens.length > 0
-            ? { allergens: item.allergens }
-            : {}),
-          ...(item.hidden ? { hidden: true } : {}),
-          ...(item.soldOut ? { soldOut: true } : {}),
-        };
-      }),
+    ...(textsTwin ? { en: textsTwin } : {}),
+    categories: content.categories.map((category) => {
+      const categoryTwin = cleanTwin(category.en, CATEGORY_TWIN_KEYS);
+      return {
+        ...(category.key ? { key: category.key } : {}),
+        name: category.name.trim(),
+        ...(categoryTwin ? { en: categoryTwin } : {}),
+        items: category.items.map((item) => {
+          const description = item.description?.trim();
+          const price = item.price?.trim();
+          const twin = cleanTwin(
+            item.en && isNumberPrice(price) ? { ...item.en, price: undefined } : item.en,
+            ITEM_TWIN_KEYS,
+          );
+          return {
+            ...(item.key ? { key: item.key } : {}),
+            name: item.name.trim(),
+            ...(description ? { description } : {}),
+            ...(price ? { price } : {}),
+            ...(kind === 'MENU' && item.allergens && item.allergens.length > 0
+              ? { allergens: item.allergens }
+              : {}),
+            ...(item.hidden ? { hidden: true } : {}),
+            ...(item.soldOut ? { soldOut: true } : {}),
+            ...(twin ? { en: twin } : {}),
+          };
+        }),
+      };
+    }),
+  };
+}
+
+/** Whether a new menu's content has anything written (an original name or an English twin). */
+export function hasWrittenContent(content: MenuContent): boolean {
+  return (
+    content.categories.some(
+      (category) => category.name || category.items.some((item) => item.name),
+    ) || hasEnglishTexts(content)
+  );
+}
+
+/** Any English twin written in the content (what the API calls `hasEnglish`). */
+export function hasEnglishTexts(content: MenuContent): boolean {
+  const clean = contentForApi(content);
+  return Boolean(clean.en) || clean.categories.some((c) => c.en || c.items.some((i) => i.en));
+}
+
+/** The content without any English twin (the editor's explicit "Remove the English texts"). */
+export function withoutEnglish(content: MenuContent): MenuContent {
+  return {
+    categories: content.categories.map(({ en: _en, items, ...category }) => ({
+      ...category,
+      items: items.map(({ en: _itemEn, ...item }) => item),
     })),
+  };
+}
+
+const present = (text: string | undefined) => (text ?? '').trim().length > 0;
+
+type MenuTexts = Pick<MenuSettings, 'title' | 'intro' | 'openingNote' | 'note'>;
+
+/**
+ * How many translatable texts have no English twin yet: the originals that are written (an empty
+ * optional original is not counted) and, for prices, only those that are text ("desde 9"): a
+ * price that is only a number is formatted, not translated.
+ */
+export function missingEnglishCount(texts: MenuTexts, content: MenuContent): number {
+  let missing = 0;
+  for (const key of TEXTS_TWIN_KEYS) {
+    if (present(texts[key]) && !present(content.en?.[key])) missing += 1;
+  }
+  for (const category of content.categories) {
+    if (present(category.name) && !present(category.en?.name)) missing += 1;
+    for (const item of category.items) {
+      if (present(item.name) && !present(item.en?.name)) missing += 1;
+      if (present(item.description) && !present(item.en?.description)) missing += 1;
+      const price = item.price?.trim() ?? '';
+      if (price && !isNumberPrice(price) && !present(item.en?.price)) missing += 1;
+    }
+  }
+  return missing;
+}
+
+/** The texts and content as the English page shows them: twin over original, empty falls back. */
+export function resolveEnglish<T extends MenuTexts>(
+  texts: T,
+  content: MenuContent,
+): { texts: T; content: { categories: MenuCategory[] } } {
+  const pick = (original: string, twin: string | undefined) =>
+    present(twin) ? (twin ?? '').trim() : original;
+  return {
+    texts: {
+      ...texts,
+      title: pick(texts.title, content.en?.title),
+      intro: pick(texts.intro, content.en?.intro),
+      openingNote: pick(texts.openingNote, content.en?.openingNote),
+      note: pick(texts.note, content.en?.note),
+    },
+    content: {
+      categories: content.categories.map(({ en, items, ...category }) => ({
+        ...category,
+        name: pick(category.name, en?.name),
+        items: items.map(({ en: twin, ...item }) => ({
+          ...item,
+          name: pick(item.name, twin?.name),
+          ...(item.description !== undefined || present(twin?.description)
+            ? { description: pick(item.description ?? '', twin?.description) }
+            : {}),
+          ...(item.price !== undefined || present(twin?.price)
+            ? {
+                price: isNumberPrice(item.price) ? item.price : pick(item.price ?? '', twin?.price),
+              }
+            : {}),
+        })),
+      })),
+    },
+  };
+}
+
+/** Which editing mode a field error (API path without `content.`) belongs to. */
+export function issueMode(path: string): 'original' | 'en' {
+  return /(^|\.)en(\.|$)/.test(path) ? 'en' : 'original';
+}
+
+/** The mode of the first field error (the API's order), so the editor opens where the fault is. */
+export function modeOfErrors(errors: Record<string, string>): 'original' | 'en' | null {
+  const first = Object.keys(errors)[0];
+  return first === undefined ? null : issueMode(first);
+}
+
+type MenuAddress = { language: MenuLanguage; hasEnglish: boolean; indexable?: boolean };
+
+/** The two addresses of a menu that has English (`es` and `en`); none without English. */
+export function menuLanguageAddresses(
+  menu: MenuAddress,
+  urlOf: (locale: 'es' | 'en') => string,
+): Record<string, string> | undefined {
+  return menu.hasEnglish ? { es: urlOf('es'), en: urlOf('en') } : undefined;
+}
+
+/**
+ * Canonical and hreflang of a menu's public page (architecture 4.20, 2a). With English each of
+ * the two pages is its own canonical and both name each other (`x-default`: the page in the
+ * menu's language); without English there is one address, the page in the menu's language.
+ */
+export function menuSeoLinks(
+  menu: MenuAddress,
+  locale: 'es' | 'en',
+  urlOf: (locale: 'es' | 'en') => string,
+): { canonical: string; languages?: Record<string, string> } {
+  const languages = menuLanguageAddresses(menu, urlOf);
+  if (!languages) return { canonical: urlOf(menuLocale(menu.language)) };
+  // A page hidden from search engines names no alternates.
+  if (menu.indexable === false) return { canonical: urlOf(locale) };
+  return {
+    canonical: urlOf(locale),
+    languages: { ...languages, 'x-default': urlOf(menuLocale(menu.language)) },
   };
 }

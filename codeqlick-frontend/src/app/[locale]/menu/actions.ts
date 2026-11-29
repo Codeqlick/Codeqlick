@@ -18,6 +18,7 @@ import {
 import { formString, formValues, type FormState } from '@/lib/forms';
 import {
   contentForApi,
+  hasWrittenContent,
   issueKind,
   mapIssuePaths,
   MENU_REPORT_REASONS,
@@ -120,9 +121,8 @@ export async function saveMenuAction(
   try {
     if (!input.id) {
       // A menu nobody has written in yet starts from the API's own empty content.
-      const written = content.categories.some(
-        (category) => category.name || category.items.some((item) => item.name),
-      );
+      // English texts count too: typed before the original, the API answers 422 for it.
+      const written = hasWrittenContent(content);
       const created = await createMenu({ ...settings, ...(written ? { content } : {}) });
       revalidateMenu([created.slug]);
       redirect(await appPath(`/${lang}/menu/editar/${created.id}?created=1`, lang));
