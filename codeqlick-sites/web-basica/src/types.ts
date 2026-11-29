@@ -41,11 +41,22 @@ export type Allergen =
 
 /** A menu or catalogue, published on its own page `/carta` (a QR on the table leads there). */
 export interface Menu {
+  /** `CATALOGUE` lists products: no allergens and no allergy note. Absent: a menu. */
+  kind?: 'MENU' | 'CATALOGUE';
+  /** Kept in the Codeqlick Menu app (architecture 4.20): the site editor does not edit it. */
+  managed?: boolean;
   title: string;
   intro?: string;
   categories: Array<{
     name: string;
-    items: Array<{ name: string; description?: string; price?: string; allergens?: Allergen[] }>;
+    items: Array<{
+      name: string;
+      description?: string;
+      price?: string;
+      allergens?: Allergen[];
+      /** Shown dimmed with the tag "Agotado" / "Sold out". */
+      soldOut?: boolean;
+    }>;
   }>;
   /** Closing line, e.g. "IVA incluido. Pan y aperitivo, 2 €". */
   note?: string;

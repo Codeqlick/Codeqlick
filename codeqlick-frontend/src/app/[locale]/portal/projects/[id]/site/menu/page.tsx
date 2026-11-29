@@ -3,12 +3,16 @@ import { getTranslations } from 'next-intl/server';
 import QRCode from 'qrcode';
 import styles from '@/components/app/app.module.css';
 import { CopyLink } from '@/components/app/CopyLink';
+import { BoundedRefresh } from '@/components/app/BoundedRefresh';
 import { PageHeader } from '@/components/app/PageHeader';
 import { PrintButton } from '@/components/app/PrintButton';
 import { Button } from '@/components/ui/Button';
 import { resolveLocale } from '@/i18n/locale';
 import { isNotFound } from '@/lib/api/errors';
 import { getMySite } from '@/lib/api/portal-site';
+import { shortLink } from '@/lib/menu';
+import { siteMenuState } from '@/lib/site-menu';
+import { webappOrigin, webappUrl } from '@/lib/webapp-seo';
 import kit from '../reviews/reviews.module.css';
 
 /**
@@ -28,13 +32,30 @@ export default async function MenuKitPage({
     throw error;
   });
   const back = { href: `/portal/projects/${id}/site`, label: t('back') };
+  // The menu lives in the Menu app once it is linked or moved there (architecture 4.20, 2b).
+  const { link, legacy } = site.menu;
 
   if (!site.menu.published) {
+    const state = siteMenuState(site.menu);
+    const notYet = !site.menu.enabled
+      ? t('notEnabled')
+      : link
+        ? state === 'suspended' || state === 'paused'
+          ? t('pausedLinked')
+          : state === 'empty'
+            ? t('emptyLinked')
+            : state === 'failed'
+              ? t('failedLinked')
+              : t('notYetLinked')
+        : legacy
+          ? t('notYet')
+          : t('notLinked');
     return (
       <div className={styles.stack}>
         <PageHeader title={t('title')} lead={t('lead')} back={back} />
         <section className={styles.panel}>
-          <p className={styles.muted}>{site.menu.enabled ? t('notYet') : t('notEnabled')}</p>
+          <p className={styles.muted}>{notYet}</p>
+          <BoundedRefresh active={site.menu.updating} slowText={t('slow')} />
           <div className={styles.actions}>
             <Button href={`/portal/projects/${id}/site/editor`} size="sm">
               {t('openEditor')}
@@ -112,6 +133,37 @@ export default async function MenuKitPage({
           </Button>
         </div>
       </section>
+
+      {link ? (
+        <section className={styles.panel} data-print="hide">
+          <h2 className={styles.panelTitle}>{t('appTitle')}</h2>
+          <p className={styles.muted}>
+            {t('appBody', { url: shortLink(webappOrigin('menu'), link.slug) })}
+          </p>
+          <div className={styles.actions}>
+            <Button
+              href={webappUrl('menu', locale, `/editar/${link.id}`)}
+              external
+              variant="outline"
+              size="sm"
+              target="_blank"
+              rel="noopener"
+            >
+              {t('appEdit')}
+            </Button>
+            <Button
+              href={webappUrl('menu', locale, `/cartel/${link.id}`)}
+              external
+              variant="outline"
+              size="sm"
+              target="_blank"
+              rel="noopener"
+            >
+              {t('appPoster')}
+            </Button>
+          </div>
+        </section>
+      ) : null}
 
       <section className={styles.panel} data-print="hide">
         <h2 className={styles.panelTitle}>{t('posterTitle')}</h2>

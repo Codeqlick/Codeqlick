@@ -1,6 +1,6 @@
 import 'server-only';
 import { apiFetch } from './client';
-import type { ManagedSite, ManagedSiteRevision } from './types';
+import type { ManagedSite, ManagedSiteRevision, SiteMenuMigration } from './types';
 
 const path = (projectId: string) => `/admin/projects/${encodeURIComponent(projectId)}/site`;
 
@@ -47,6 +47,24 @@ export function adminSetSiteMenu(projectId: string, enabled: boolean) {
     method: 'PUT',
     auth: 'required',
     body: { enabled },
+  });
+}
+
+/** Shows a menu of the client's account on the site's `/carta`, or stops (`null`); rebuilds it. */
+export function adminSetSiteMenuLink(projectId: string, menuId: string | null) {
+  return apiFetch<ManagedSite>(`${path(projectId)}/menu-link`, {
+    method: 'PUT',
+    auth: 'required',
+    body: { menuId },
+    forwardClientIp: true,
+  });
+}
+
+/** Moves the site's old `content.menu` into a menu of its client and links it (4.20). */
+export function adminMigrateSiteMenu(projectId: string) {
+  return apiFetch<SiteMenuMigration>(`${path(projectId)}/menu/migrate`, {
+    method: 'POST',
+    auth: 'required',
   });
 }
 

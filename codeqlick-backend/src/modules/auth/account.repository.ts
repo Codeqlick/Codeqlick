@@ -288,6 +288,8 @@ export class AccountRepository {
           indexable: true,
           suspendedAt: true,
           suspendedReason: true,
+          // The website that shows it on /carta (architecture 4.20, part 2b).
+          site: { select: { projectId: true } },
           redirects: {
             where: { expiresAt: { gt: new Date() } },
             orderBy: { createdAt: 'desc' },
@@ -338,7 +340,10 @@ export class AccountRepository {
       contactRequests: leads,
       meetingRooms,
       bookingPages,
-      menus,
+      menus: menus.map(({ site, ...menu }) => ({
+        ...menu,
+        linkedSite: site ? { projectId: site.projectId } : null,
+      })),
       cloud:
         cloudTeams.length + cloudTokens.length + cloudEvents.length > 0
           ? { teams: cloudTeams, tokens: cloudTokens, events: cloudEvents }

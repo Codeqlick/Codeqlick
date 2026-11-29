@@ -69,6 +69,10 @@ export const ACTIVITY_ACTIONS = [
   'project.site_created',
   'project.site_updated',
   'project.site_menu',
+  'project.site_menu_linked',
+  'project.site_menu_unlinked',
+  'project.site_menu_migrated',
+  'project.site_menu_migration_issues',
   'project.maintenance_included',
   'project.maintenance_removed',
   'project.maintenance_changed',
@@ -146,6 +150,7 @@ export const ACTIVITY_ACTIONS = [
   'newsletter.subscriber_deleted',
   'menu.suspend',
   'menu.unsuspend',
+  'menu.team_edit',
   'menu.report_close',
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];

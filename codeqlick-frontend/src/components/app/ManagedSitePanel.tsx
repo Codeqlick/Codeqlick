@@ -1,7 +1,14 @@
 import { getTranslations } from 'next-intl/server';
 import { SiteNews } from '@/components/editor/SiteNews';
 import { APP_NAMESPACES, ClientMessages } from '@/i18n/ClientMessages';
-import { ActionForm, FormInput, FormSelect, FormTextarea } from '@/components/app/ActionForm';
+import {
+  ActionForm,
+  FormCheckbox,
+  FormInput,
+  FormSelect,
+  FormTextarea,
+} from '@/components/app/ActionForm';
+import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import type { AppLocale } from '@/i18n/routing';
@@ -12,14 +19,19 @@ import {
   type SiteNewsList,
 } from '@/lib/api/types';
 import { formatDateTime } from '@/lib/format';
+import { siteMenuState } from '@/lib/site-menu';
+import { webappUrl } from '@/lib/webapp-seo';
 import {
   buildSiteAction,
   checkSiteDomainAction,
   createSiteAction,
   deleteSiteAction,
+  migrateSiteMenuAction,
   restoreSiteRevisionAction,
   saveSiteContentAction,
   setSiteMenuAction,
+  setSiteMenuLinkAction,
+  unlinkSiteMenuAction,
   updateSiteDomainAction,
 } from '@/app/[locale]/admin/projects/site-actions';
 import styles from './app.module.css';
@@ -158,6 +170,14 @@ export async function ManagedSitePanel({
             {site.menuEnabled ? t('menu.turnOff') : t('menu.turnOn')}
           </SubmitButton>
         </ActionForm>
+        {site.menu ? (
+          <MenuLink
+            locale={locale}
+            projectId={projectId}
+            menu={site.menu}
+            extraOn={site.menuEnabled}
+          />
+        ) : null}
       </div>
 
       {news ? (
@@ -239,6 +259,131 @@ export async function ManagedSitePanel({
         confirmText={site.domain ?? site.slug}
         label={t('deleteButton')}
       />
+    </div>
+  );
+}
+
+/**
+ * Admin → project → website: where the site's `/carta` gets its menu from (architecture 4.20,
+ * part 2b): the linked menu of the Menu app and its state, the one-off move of the old menu with
+ * its note, and the choice of another menu of the client.
+ */
+async function MenuLink({
+  locale,
+  projectId,
+  menu,
+  extraOn,
+}: {
+  locale: AppLocale;
+  projectId: string;
+  menu: NonNullable<ManagedSite['menu']>;
+  /** The paid extra is on (a link cannot be made while it is off). */
+  extraOn: boolean;
+}) {
+  const t = await getTranslations({ locale, namespace: 'ManagedSite.menu' });
+  const { link, migration } = menu;
+  const state = siteMenuState({ ...menu, enabled: extraOn });
+  return (
+    <div className={styles.stack}>
+      <h4>{t('source')}</h4>
+      {link ? (
+        <p>
+          <a
+            href={webappUrl('menu', locale, `/editar/${link.id}`)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {link.businessName}
+          </a>{' '}
+          <code>{link.slug}</code>{' '}
+          <Badge
+            tone={
+              state === 'shown'
+                ? 'success'
+                : state === 'suspended' || state === 'failed'
+                  ? 'danger'
+                  : 'warning'
+            }
+          >
+            {t(`state.${state ?? 'shown'}` as never)}
+          </Badge>
+        </p>
+      ) : menu.legacy ? (
+        <p className={styles.muted}>{t('legacy')}</p>
+      ) : (
+        <p className={styles.muted}>{t('notLinked')}</p>
+      )}
+      {!link && (state === 'updating' || state === 'failed') ? (
+        <p className={styles.muted}>
+          <Badge tone={state === 'failed' ? 'danger' : 'warning'}>
+            {t(`state.${state}` as never)}
+          </Badge>{' '}
+          {t('unlinkedPending')}
+        </p>
+      ) : null}
+      {state === 'extraOff' ? <Alert tone="warning">{t('extraOffNote')}</Alert> : null}
+      {state === 'empty' ? <Alert tone="warning">{t('emptyNote')}</Alert> : null}
+      {state === 'failed' ? <Alert tone="warning">{t('failedNote')}</Alert> : null}
+      {migration?.migratedAt ? (
+        <p className={styles.muted}>
+          {t('migratedOn', { date: formatDateTime(migration.migratedAt, locale) })}
+        </p>
+      ) : null}
+      {migration?.note ? (
+        <>
+          <Alert tone={menu.legacy ? 'warning' : 'info'}>
+            {menu.legacy ? t('issuesTitle') : t('noteTitle')}
+          </Alert>
+          <pre className={styles.code}>{migration.note}</pre>
+        </>
+      ) : null}
+      {menu.legacy ? (
+        <ActionForm action={migrateSiteMenuAction.bind(null, locale, projectId)}>
+          <p className={styles.muted}>{t('migrateHint')}</p>
+          <SubmitButton variant="outline" size="sm" pendingLabel={t('migrating')}>
+            {t('migrate')}
+          </SubmitButton>
+        </ActionForm>
+      ) : null}
+      {!extraOn ? (
+        <p className={styles.muted}>{t('extraOffHint')}</p>
+      ) : menu.available.length > 0 ? (
+        <ActionForm
+          action={setSiteMenuLinkAction.bind(null, locale, projectId)}
+          className={styles.form}
+        >
+          <FormSelect
+            name="menuId"
+            label={t('linkLabel')}
+            hint={t('linkHint')}
+            options={menu.available.map((option) => ({
+              value: option.id,
+              label: `${option.businessName} (${option.slug})`,
+            }))}
+            required
+          />
+          <div className={styles.actions}>
+            <SubmitButton variant="outline" size="sm" pendingLabel={t('linking')}>
+              {t('link')}
+            </SubmitButton>
+          </div>
+        </ActionForm>
+      ) : (
+        <p className={styles.muted}>{t('noMenus')}</p>
+      )}
+      {link ? (
+        <ActionForm
+          action={unlinkSiteMenuAction.bind(null, locale, projectId)}
+          className={styles.form}
+        >
+          <FormCheckbox name="confirm" label={t('unlinkConfirm')} />
+          <div className={styles.actions}>
+            <SubmitButton variant="outline" size="sm" pendingLabel={t('unlinking')}>
+              {t('unlink')}
+            </SubmitButton>
+          </div>
+        </ActionForm>
+      ) : null}
     </div>
   );
 }

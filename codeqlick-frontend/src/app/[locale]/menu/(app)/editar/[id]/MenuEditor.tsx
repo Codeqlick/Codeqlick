@@ -49,6 +49,8 @@ type EditorProps = {
   origin: string;
   /** Where "Made with Codeqlick" goes. */
   badgeHref: string;
+  /** A website shows this menu: the site is in Spanish, so the menu cannot be in English. */
+  linked?: boolean;
 };
 
 /**
@@ -112,7 +114,14 @@ function plain(categories: ECategory[], twin: MenuTextsTwin = {}): MenuContent {
   };
 }
 
-export function MenuEditor({ locale, menu, limits, origin, badgeHref }: EditorProps) {
+export function MenuEditor({
+  locale,
+  menu,
+  limits,
+  origin,
+  badgeHref,
+  linked = false,
+}: EditorProps) {
   const t = useTranslations('Menu.editor');
   const tm = useTranslations('Menu');
   const labels = useMemo(() => buildMenuLabels((key) => tm(key as never)), [tm]);
@@ -486,9 +495,9 @@ export function MenuEditor({ locale, menu, limits, origin, badgeHref }: EditorPr
                     id="menu-language"
                     label={t('language')}
                     value={settings.language}
-                    hint={t('languageHint')}
+                    hint={linked ? t('languageLinked') : t('languageHint')}
                     options={[
-                      { value: 'EN', label: 'English' },
+                      { value: 'EN', label: 'English', disabled: linked },
                       { value: 'ES', label: 'Español' },
                     ]}
                     error={errors.language}

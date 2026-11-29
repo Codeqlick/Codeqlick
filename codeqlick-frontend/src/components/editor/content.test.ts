@@ -6,6 +6,7 @@ import {
   getAt,
   isTranslatable,
   liveTexts,
+  menuCountsInEnglish,
   missingEnglish,
   noticeState,
   setAt,
@@ -118,6 +119,17 @@ describe('the English version in the editor (decision 106)', () => {
     expect(missingEnglish(bilingual, { menu: false })).not.toContain('menu.title');
     const blank = setAt(bilingual, 'en.services.title', '   ');
     expect(missingEnglish(blank)).toContain('services.title');
+  });
+
+  it('counts the site menu only while it still shows its old one', () => {
+    // Linked, or moved to the Menu app: the old `menu` is ignored and its twins are the app's.
+    expect(menuCountsInEnglish({ enabled: true, legacy: true })).toBe(true);
+    expect(menuCountsInEnglish({ enabled: true, legacy: false })).toBe(false);
+    expect(menuCountsInEnglish({ enabled: false, legacy: true })).toBe(false);
+    const linked = { enabled: true, legacy: false };
+    const missing = missingEnglish(bilingual, { menu: menuCountsInEnglish(linked) });
+    expect(missing.some((path) => path.startsWith('menu.'))).toBe(false);
+    expect(missing).toContain('services.title');
   });
 
   it('writes a later item’s twin with blank items before it, never holes', () => {

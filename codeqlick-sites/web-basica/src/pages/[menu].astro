@@ -14,6 +14,9 @@ export function getStaticPaths() {
 const { site, t, edit, href } = pageOf(Astro.url);
 
 const menu = site.menu!;
+const catalogue = menu.kind === 'CATALOGUE';
+// A menu kept in the Menu app (architecture 4.20) is not editable from the site editor.
+const editPath = (path: string) => (menu.managed ? undefined : edit(path));
 const schema = {
   '@context': 'https://schema.org',
   '@type': 'Menu',
@@ -31,14 +34,14 @@ const schema = {
 };
 ---
 
-<Base title={menu.title} description={menu.intro} schema={schema}>
+<Base title={menu.title} description={menu.intro || undefined} schema={schema}>
   <section class="section menu">
     <div class="container">
       <div class="section-head">
         <p class="eyebrow">{site.business.name}</p>
-        <h1 data-edit={edit('menu.title')}>{menu.title}</h1>
+        <h1 data-edit={editPath('menu.title')}>{menu.title}</h1>
         {menu.intro ? (
-          <p class="lead" data-edit={edit('menu.intro')}>
+          <p class="lead" data-edit={editPath('menu.intro')}>
             {menu.intro}
           </p>
         ) : null}
@@ -49,7 +52,7 @@ const schema = {
           <ul>
             {menu.categories.map((category, i) => (
               <li>
-                <a href={`#categoria-${i + 1}`} data-edit={edit(`menu.categories.${i}.name`)}>
+                <a href={`#categoria-${i + 1}`} data-edit={editPath(`menu.categories.${i}.name`)}>
                   {category.name}
                 </a>
               </li>
@@ -64,16 +67,20 @@ const schema = {
           id={`categoria-${i + 1}`}
           aria-labelledby={`categoria-${i + 1}-t`}
         >
-          <h2 id={`categoria-${i + 1}-t`} data-edit={edit(`menu.categories.${i}.name`)}>
+          <h2 id={`categoria-${i + 1}-t`} data-edit={editPath(`menu.categories.${i}.name`)}>
             {category.name}
           </h2>
           <ul class="items">
             {category.items.map((item, j) => (
-              <li>
+              <li class={item.soldOut ? 'sold-out' : undefined}>
                 <div class="line">
-                  <h3 data-edit={edit(`menu.categories.${i}.items.${j}.name`)}>{item.name}</h3>
+                  <h3 data-edit={editPath(`menu.categories.${i}.items.${j}.name`)}>{item.name}</h3>
+                  {item.soldOut ? <span class="tag">{t.soldOut}</span> : null}
                   {item.price ? (
-                    <span class="price" data-edit={edit(`menu.categories.${i}.items.${j}.price`)}>
+                    <span
+                      class="price"
+                      data-edit={editPath(`menu.categories.${i}.items.${j}.price`)}
+                    >
                       {item.price}
                     </span>
                   ) : null}
@@ -81,12 +88,12 @@ const schema = {
                 {item.description ? (
                   <p
                     class="description"
-                    data-edit={edit(`menu.categories.${i}.items.${j}.description`)}
+                    data-edit={editPath(`menu.categories.${i}.items.${j}.description`)}
                   >
                     {item.description}
                   </p>
                 ) : null}
-                {item.allergens?.length ? (
+                {!catalogue && item.allergens?.length ? (
                   <p class="allergens">
                     <span>{t.allergens}</span>{' '}
                     {item.allergens.map((allergen) => t.allergenNames[allergen]).join(', ')}
@@ -99,8 +106,8 @@ const schema = {
       ))}
 
       <div class="notes">
-        {menu.note ? <p data-edit={edit('menu.note')}>{menu.note}</p> : null}
-        <p>{t.allergyNote}</p>
+        {menu.note ? <p data-edit={editPath('menu.note')}>{menu.note}</p> : null}
+        {catalogue ? null : <p>{t.allergyNote}</p>}
       </div>
 
       <p class="actions">
@@ -194,6 +201,24 @@ const schema = {
     font-family: var(--font-body);
     font-size: 1.1rem;
     font-weight: 700;
+  }
+
+  .sold-out h3,
+  .sold-out .price,
+  .sold-out .description,
+  .sold-out .allergens {
+    opacity: 0.7;
+  }
+
+  .tag {
+    margin-right: auto;
+    padding: 0.1rem 0.6rem;
+    border: 1px solid color-mix(in srgb, var(--text) 35%, transparent);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
   }
 
   .price {

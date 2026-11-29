@@ -147,6 +147,7 @@ describe('Menu (e2e)', () => {
           businessName: 'Bar Pepe',
           enabled: true,
           suspended: false,
+          site: null,
           updatedAt: expect.any(String),
         },
       ],
@@ -203,6 +204,7 @@ describe('Menu (e2e)', () => {
       showBadge: true,
       hasEnglish: false,
       textsLanguage: 'ES',
+      site: null,
       content: {
         categories: [
           {

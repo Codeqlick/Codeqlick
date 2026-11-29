@@ -51,6 +51,7 @@ export default async function SiteEditorPage({
         presetNames={presetNames}
         liveUrl={site.url}
         newBookingPageUrl={webappUrl('citas', locale, '/editar/nueva')}
+        menuAppUrl={webappUrl('menu', locale, '/editar')}
         news={news}
       />
     </div>

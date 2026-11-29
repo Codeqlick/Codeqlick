@@ -700,6 +700,7 @@ export const ACTIVITY_TARGETS = [
   'account',
   'site_news',
   'newsletter',
+  'menu',
 ] as const;
 export type ActivityTarget = (typeof ACTIVITY_TARGETS)[number];
 
@@ -1009,9 +1010,47 @@ export type ManagedSite = {
   content: Record<string, unknown>;
   /** The menu extra is on (architecture 8.2). */
   menuEnabled: boolean;
+  /** The menu of the website; only the single-site read has it. */
+  menu?: SiteMenu;
   /** The client switched the news section on (architecture 8.2). */
   newsEnabled: boolean;
   updatedAt: string;
+};
+
+/**
+ * The menu of a website (architecture 4.20, part 2b): the paid extra, whether `/carta` exists,
+ * the linked menu of the Menu app and the account's menus that could be linked.
+ */
+export type SiteMenu = {
+  enabled: boolean;
+  /** The site's `/carta` exists. */
+  published: boolean;
+  /** Not linked, never moved into the Menu app, and the content still has its old menu. */
+  legacy: boolean;
+  /** A build for a menu change is due or running. */
+  updating: boolean;
+  /** The last build failed and one is still due: the site keeps showing the previous menu. */
+  failed: boolean;
+  /** The linked menu has something to show (not hidden entirely or empty). */
+  visible: boolean;
+  link: {
+    id: string;
+    slug: string;
+    businessName: string;
+    enabled: boolean;
+    suspended: boolean;
+    hasEnglish: boolean;
+    updatedAt: string;
+  } | null;
+  available: { id: string; slug: string; businessName: string; language: 'EN' | 'ES' }[];
+  /** Admin only: the one-off move of the old menu. */
+  migration?: { migratedAt: string | null; note: string | null };
+};
+
+export type SiteMenuMigration = {
+  result: 'MIGRATED' | 'SKIPPED' | 'NEEDS_ATTENTION';
+  menuId?: string;
+  issues: { path: string; message: string }[];
 };
 
 export const SITE_DOMAIN_STATES = ['UNREGISTERED', 'ELSEWHERE', 'LIVE'] as const;
@@ -1088,7 +1127,7 @@ export type PortalSite = {
   /** Legal data the online site lacks (its legal notice needs them). */
   legalMissing: ('taxId' | 'address')[];
   /** The menu extra: turned on by the team; published once the online site has it. */
-  menu: { enabled: boolean; published: boolean };
+  menu: SiteMenu;
   /** The online site has its English version (decision 106). */
   english: boolean;
 };
@@ -1144,6 +1183,8 @@ export type SiteEditorView = {
   bookingPages: Array<{ slug: string; title: string; url: string; enabled: boolean }>;
   /** The menu extra is on: the client can edit and publish it (architecture 8.2). */
   menuEnabled: boolean;
+  /** The website's menu: the extra, the linked menu and the ones that could be linked. */
+  menu: SiteMenu;
   /** The news section is switched on (architecture 8.2). */
   newsEnabled: boolean;
 };

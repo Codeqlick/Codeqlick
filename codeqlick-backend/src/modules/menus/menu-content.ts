@@ -105,7 +105,8 @@ const itemEnglishSchema = z
  * with PRICE_ONLY of codeqlick-frontend/src/lib/menu.ts.
  */
 const PRICE_ONLY = /^\d{1,9}(?:[.,]\d{1,2})?$/;
-const numberOnly = (price: string | undefined): boolean => PRICE_ONLY.test((price ?? '').trim());
+export const numberOnly = (price: string | undefined): boolean =>
+  PRICE_ONLY.test((price ?? '').trim());
 
 /** The twin without its empty texts; undefined when nothing is left. */
 function compactEnglish<T extends object>(twin: T | undefined): T | undefined {
@@ -382,4 +383,34 @@ export function withItemFlags(
     }),
   }));
   return found ? { ...content, categories } : null;
+}
+
+/**
+ * A price for a page: a price that is only a number (`12`, `12.5`, `12,50`) is written for the
+ * language with the currency's symbol; any other text is shown exactly as typed. The same rule
+ * (and test vectors) as `formatMenuPrice` of codeqlick-frontend/src/lib/menu.ts.
+ */
+export function formatMenuPrice(
+  price: string | undefined,
+  currency: string,
+  language: MenuLanguageValue,
+): string {
+  const text = (price ?? '').trim();
+  if (!text) return '';
+  if (!numberOnly(text)) return text;
+  const value = Number(text.replace(',', '.'));
+  try {
+    return new Intl.NumberFormat(language === 'ES' ? 'es-ES' : 'en-GB', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    }).format(value);
+  } catch {
+    return text;
+  }
+}
+
+/** Whether the content has an item that is not hidden (a menu without one is not shown). */
+export function hasVisibleItem(content: MenuContent): boolean {
+  return content.categories.some((category) => category.items.some((item) => !item.hidden));
 }

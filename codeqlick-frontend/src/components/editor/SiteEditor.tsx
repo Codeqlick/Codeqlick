@@ -21,10 +21,11 @@ import {
 import { TabList } from '@/components/ui/TabList';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import type { SiteEditorView } from '@/lib/api/types';
+import type { SiteEditorView, SiteMenu } from '@/lib/api/types';
 import {
   dayOf,
   liveTexts,
+  menuCountsInEnglish,
   missingEnglish,
   noticeState,
   setAt,
@@ -46,6 +47,8 @@ import {
   TextField,
   Toggle,
 } from './fields';
+import { needsRebuild, viewAfter, withMenu } from './editor-state';
+import { MenuLinkBlock } from './MenuLink';
 import styles from './SiteEditor.module.css';
 
 const SAVE_AFTER_MS = 900;
@@ -99,6 +102,7 @@ export function SiteEditor({
   presetNames,
   liveUrl,
   newBookingPageUrl,
+  menuAppUrl,
 }: {
   locale: AppLocale;
   projectId: string;
@@ -108,6 +112,8 @@ export function SiteEditor({
   liveUrl: string;
   /** Citas's page editor for a new page, for clients without a booking page. */
   newBookingPageUrl: string;
+  /** The Menu app's editor address, without a menu id (`…/editar`), for the linked menu. */
+  menuAppUrl: string;
 }) {
   const t = useTranslations('SiteEditor');
   const [view, setView] = useState(initial);
@@ -135,6 +141,11 @@ export function SiteEditor({
   );
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef(false);
+  /**
+   * A link or unlink asks for the preview to be built again, whatever the content says: `asked`
+   * counts the requests and `served` the last one a save carried to a successful end.
+   */
+  const forceRebuild = useRef({ asked: 0, served: 0 });
   const again = useRef(false);
   const iframe = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -166,7 +177,7 @@ export function SiteEditor({
       return false;
     }
     setErrors({});
-    setView(result.view);
+    setView((current) => viewAfter(current, result));
     if (rebuilt !== null) {
       if (result.view.draft?.previewStatus === 'READY') {
         built.current = rebuilt;
@@ -188,7 +199,8 @@ export function SiteEditor({
       inFlight.current = true;
       const snapshot = latest.current;
       const structure = structureOf(snapshot);
-      const rebuild = structure !== built.current;
+      const asked = forceRebuild.current.asked;
+      const rebuild = needsRebuild(asked > forceRebuild.current.served, structure, built.current);
       setStatus(rebuild ? 'building' : 'saving');
       const result = await saveDraftAction(locale, projectId, {
         content: snapshot,
@@ -196,6 +208,8 @@ export function SiteEditor({
         rebuild,
       });
       inFlight.current = false;
+      // Served only when the save worked: a failed one leaves the request for the next.
+      if (result.ok) forceRebuild.current.served = Math.max(forceRebuild.current.served, asked);
       apply(result, rebuild ? structure : null);
       if (again.current) {
         again.current = false;
@@ -251,6 +265,17 @@ export function SiteEditor({
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [status]);
+
+  /** The preview is wanted again (the menu was linked or unlinked, or the person asked). */
+  const reloadPreview = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    forceRebuild.current.asked += 1;
+    void save();
+  }, [save]);
+  /** The menu's state came from the site, not from the draft: show it whatever happens to the save. */
+  const takeMenu = useCallback((menu: SiteMenu) => {
+    setView((current) => withMenu(current, menu));
+  }, []);
 
   const upload = useCallback(
     async (file: File) => {
@@ -319,7 +344,9 @@ export function SiteEditor({
     const order = Array.isArray(content.sections) ? (content.sections as string[]) : [];
     return [...new Set([...order, ...SECTION_KEYS])];
   }, [content.sections]);
-  const missing = english ? missingEnglish(content, { menu: view.menuEnabled }).length : 0;
+  const missing = english
+    ? missingEnglish(content, { menu: menuCountsInEnglish(view.menu) }).length
+    : 0;
   // The preview shows the page being edited, in the language being edited.
   const previewPage = lang === 'en' ? (page ? `en/${page}` : 'en') : page;
   // The legal notice needs these: an empty one is pointed out on its part of the form.
@@ -897,10 +924,13 @@ export function SiteEditor({
             paths={['menu']}
             summary={t('parts.menu')}
             onOpen={() => {
-              if (view.menuEnabled && content.menu !== undefined) setPage('carta');
+              const shown = view.menu.link
+                ? view.menu.link.enabled && !view.menu.link.suspended
+                : view.menu.legacy && content.menu !== undefined;
+              if (view.menu.enabled && shown) setPage('carta');
             }}
           >
-            {view.menuEnabled ? (
+            {view.menu.enabled && view.menu.legacy ? (
               <>
                 <p className={styles.hint}>{t('menuHint')}</p>
                 <Toggle
@@ -979,6 +1009,22 @@ export function SiteEditor({
                   />
                 </Toggle>
               </>
+            ) : view.menu.enabled ? (
+              <MenuLinkBlock
+                locale={locale}
+                projectId={projectId}
+                menu={view.menu}
+                english={english}
+                menuAppUrl={menuAppUrl}
+                busy={busy}
+                onChanged={(menu) => {
+                  takeMenu(menu);
+                  setPage('');
+                  reloadPreview();
+                }}
+                onState={takeMenu}
+                onReload={reloadPreview}
+              />
             ) : (
               <div className={styles.stack}>
                 <p className={styles.hint}>{t('menuLocked')}</p>

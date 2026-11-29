@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { getTranslations } from 'next-intl/server';
 import { z } from 'zod';
-import type { AppLocale } from '@/i18n/routing';
+import { SITE_LOCALES, type AppLocale } from '@/i18n/routing';
 import { failedState, invalidState, savedState, unconfirmedDelete } from '@/lib/actions';
 import {
   adminBuildSite,
@@ -11,14 +11,17 @@ import {
   adminCreateSite,
   adminDeleteSite,
   adminGetSite,
+  adminMigrateSiteMenu,
   adminRestoreSiteRevision,
   adminSaveSiteContent,
   adminSendSiteReport,
   adminSetSiteMenu,
+  adminSetSiteMenuLink,
   adminUpdateSite,
 } from '@/lib/api/managed-sites';
 import { SITE_PRESETS } from '@/lib/api/types';
-import { formObject, formText, type FormState } from '@/lib/forms';
+import { isApiError } from '@/lib/api/errors';
+import { formObject, formText, formValues, type FormState } from '@/lib/forms';
 
 const optionalDomain = z
   .string()
@@ -39,6 +42,12 @@ const createSchema = z.object({
 function revalidateSite(locale: AppLocale) {
   revalidatePath(`/${locale}/admin`, 'layout');
   revalidatePath(`/${locale}/portal`, 'layout');
+}
+
+/** A menu's link or move also changes what the Menu app says about its website. */
+function revalidateMenuLink(locale: AppLocale) {
+  revalidateSite(locale);
+  for (const other of SITE_LOCALES) revalidatePath(`/${other}/menu`);
 }
 
 export async function createSiteAction(
@@ -134,6 +143,87 @@ export async function setSiteMenuAction(
   }
   revalidateSite(locale);
   return { status: 'idle' };
+}
+
+/** The API's refusals of a link or an unlink, in the team's language. */
+async function menuLinkFailure(
+  error: unknown,
+  locale: AppLocale,
+  formData: FormData,
+): Promise<FormState> {
+  if (isApiError(error)) {
+    const t = await getTranslations({ locale, namespace: 'ManagedSite.menu.errors' });
+    const values = formValues(formData);
+    if (error.status === 409 && error.code === 'MENU_EXTRA_OFF')
+      return { status: 'error', message: t('extraOff'), values };
+    if (error.status === 409 && error.code === 'MENU_LINKED')
+      return { status: 'error', message: t('taken'), values };
+    if (error.status === 422) return { status: 'error', message: t('english'), values };
+    if (error.status === 404) return { status: 'error', message: t('notFound'), values };
+  }
+  return failedState(error, locale, formData);
+}
+
+/** Shows the chosen menu of the client's account on `/carta`. An empty choice never unlinks. */
+export async function setSiteMenuLinkAction(
+  locale: AppLocale,
+  projectId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const chosen = formText(formData, 'menuId');
+  if (chosen === '') {
+    const tv = await getTranslations({ locale, namespace: 'Validation' });
+    return { status: 'error', fieldErrors: { menuId: tv('required') } };
+  }
+  try {
+    await adminSetSiteMenuLink(projectId, chosen);
+  } catch (error) {
+    return menuLinkFailure(error, locale, formData);
+  }
+  revalidateMenuLink(locale);
+  return { status: 'idle' };
+}
+
+/** Stops showing the menu, once the box "Yes, stop showing it" is ticked. */
+export async function unlinkSiteMenuAction(
+  locale: AppLocale,
+  projectId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const unconfirmed = await unconfirmedDelete(locale, formData);
+  if (unconfirmed) return unconfirmed;
+  try {
+    await adminSetSiteMenuLink(projectId, null);
+  } catch (error) {
+    return menuLinkFailure(error, locale, formData);
+  }
+  revalidateMenuLink(locale);
+  return { status: 'idle' };
+}
+
+/** Moves the site's old menu into a menu of its client (the answer says what happened). */
+export async function migrateSiteMenuAction(
+  locale: AppLocale,
+  projectId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  let result;
+  try {
+    result = await adminMigrateSiteMenu(projectId);
+  } catch (error) {
+    return failedState(error, locale, formData);
+  }
+  revalidateMenuLink(locale);
+  const t = await getTranslations({ locale, namespace: 'ManagedSite' });
+  if (result.result === 'MIGRATED') return { status: 'success', message: t('menu.migrated') };
+  if (result.result === 'SKIPPED') return { status: 'success', message: t('menu.skipped') };
+  return {
+    status: 'error',
+    message: t('menu.needsAttention', { count: result.issues.length }),
+  };
 }
 
 export async function checkSiteDomainAction(

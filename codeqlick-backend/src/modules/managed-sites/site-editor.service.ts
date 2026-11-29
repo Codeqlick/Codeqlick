@@ -11,7 +11,7 @@ import {
   sitePresetSchema,
   type SiteContent,
 } from './managed-sites.schemas.js';
-import { ManagedSitesService } from './managed-sites.service.js';
+import { ManagedSitesService, type SiteMenuBlock } from './managed-sites.service.js';
 import { PortalSitesService } from './portal-sites.service.js';
 import { SiteBuilderClient } from './site-builder.client.js';
 import { applyStyle, changedSections } from './site-editing.js';
@@ -38,6 +38,8 @@ export interface SiteEditorView {
   bookingPages: Array<{ slug: string; title: string; url: string; enabled: boolean }>;
   /** The menu extra is on: the client can edit and publish it (architecture 8.2). */
   menuEnabled: boolean;
+  /** The menu of the website: the linked menu and the ones that could be (section 4.20). */
+  menu: SiteMenuBlock;
   /** The news section is on: the "Noticias" tab shows its posts (architecture 8.2). */
   newsEnabled: boolean;
 }
@@ -168,7 +170,7 @@ export class SiteEditorService {
       preset: site.draftPreset ?? site.preset,
       base: `/site-draft/${site.draftKey!}`,
       content: {
-        ...this.sites.contentToBuild(site, site.draftContent),
+        ...(await this.sites.contentToBuild(site, site.draftContent)),
         url: this.sites.addressOf(site),
         demo: false,
         ...(news ? { news } : {}),
@@ -212,6 +214,7 @@ export class SiteEditorService {
           : null,
       bookingPages: pages.map((page) => ({ ...page, url: `${citas}/${page.slug}` })),
       menuEnabled: site.menuEnabled,
+      menu: await this.sites.menuBlock(site),
       newsEnabled: site.newsEnabled,
     };
   }
