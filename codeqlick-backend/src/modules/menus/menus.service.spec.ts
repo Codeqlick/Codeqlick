@@ -342,6 +342,89 @@ describe('MenusService (architecture 4.20)', () => {
       expect(repo.update).toHaveBeenCalledTimes(1);
     });
 
+    describe('English twins', () => {
+      const twinned = {
+        en: { title: 'Menu' },
+        categories: [
+          {
+            key: 'cat00001',
+            name: 'A',
+            en: { name: 'a' },
+            items: [{ key: 'it000001', name: 'x', allergens: ['milk'], en: { name: 'x' } }],
+          },
+        ],
+      };
+      const sent = { en: { note: 'n' }, categories: [{ name: 'A', items: [{ name: 'x' }] }] };
+
+      it('refuses twins on a menu created in English, with the path', async () => {
+        const error = await service
+          .create(owner, createInput({ language: 'EN', content: sent }), NOW)
+          .catch((e) => e);
+        expect(error).toBeInstanceOf(UnprocessableEntityException);
+        expect(error.getResponse().errors[0].path).toBe('content.en');
+        await service.create(owner, createInput({ language: 'ES', content: sent }), NOW);
+        expect(repo.createWithinLimit).toHaveBeenCalledTimes(1);
+      });
+
+      it('refuses twins in a PATCH that makes the menu English, and in a PUT of one', async () => {
+        await expect(
+          service.update(owner, 'm1', { revision: 3, language: 'EN', content: sent }, NOW),
+        ).rejects.toBeInstanceOf(UnprocessableEntityException);
+        repo.findById.mockResolvedValue(menu({ language: 'EN' }));
+        await expect(
+          service.update(owner, 'm1', { revision: 3, content: sent }, NOW),
+        ).rejects.toBeInstanceOf(UnprocessableEntityException);
+        await expect(
+          service.putContent(owner, 'm1', { revision: 3, content: sent }, NOW),
+        ).rejects.toBeInstanceOf(UnprocessableEntityException);
+        // English-free content sent together with language EN is fine.
+        repo.findById.mockResolvedValue(menu({ content: twinned }));
+        await service.update(
+          owner,
+          'm1',
+          { revision: 3, language: 'EN', content: { categories: [{ name: 'A', items: [] }] } },
+          NOW,
+        );
+        expect(repo.update).toHaveBeenCalledTimes(1);
+      });
+
+      it('refuses language EN on a menu that has twins, on language', async () => {
+        repo.findById.mockResolvedValue(menu({ content: twinned }));
+        const error = await service
+          .update(owner, 'm1', { revision: 3, language: 'EN' }, NOW)
+          .catch((e) => e);
+        expect(error).toBeInstanceOf(UnprocessableEntityException);
+        expect(error.getResponse().errors).toEqual([
+          { path: 'language', message: 'Remove the English texts first' },
+        ]);
+        expect(repo.update).not.toHaveBeenCalled();
+        // A menu without twins can become English.
+        repo.findById.mockResolvedValue(menu());
+        await service.update(owner, 'm1', { revision: 3, language: 'EN' }, NOW);
+        expect(repo.update).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps the twins in a quick change and when becoming a catalogue', async () => {
+        repo.findById.mockResolvedValue(menu({ content: twinned }));
+        await service.setItemFlags(owner, 'm1', 'it000001', { soldOut: true }, NOW);
+        const quick = repo.update.mock.calls[0]?.[2] as { content: typeof twinned };
+        expect(quick.content.en).toEqual({ title: 'Menu' });
+        expect(quick.content.categories[0]?.items[0]).toMatchObject({
+          soldOut: true,
+          en: { name: 'x' },
+        });
+        await service.update(owner, 'm1', { revision: 3, kind: 'CATALOGUE' }, NOW);
+        const data = repo.update.mock.calls[1]?.[2] as { content: typeof twinned };
+        expect(data.content.en).toEqual({ title: 'Menu' });
+        expect(data.content.categories[0]?.en).toEqual({ name: 'a' });
+        expect(data.content.categories[0]?.items[0]).toEqual({
+          key: 'it000001',
+          name: 'x',
+          en: { name: 'x' },
+        });
+      });
+    });
+
     it('takes the allergens out when a menu becomes a catalogue', async () => {
       await service.update(owner, 'm1', { revision: 3, kind: 'CATALOGUE' }, NOW);
       const data = repo.update.mock.calls[0]?.[2] as { content: typeof content };
@@ -440,7 +523,7 @@ describe('MenusService (architecture 4.20)', () => {
   describe('the public page', () => {
     it('shows a live menu without hidden items, with the badge, and no owner data', async () => {
       repo.findBySlug.mockResolvedValue(menu());
-      const found = await service.publicLookup('bar-pepe', NOW);
+      const found = await service.publicLookup('bar-pepe', undefined, NOW);
       expect(found).toMatchObject({
         found: 'menu',
         menu: { slug: 'bar-pepe', showBadge: true, indexable: true },
@@ -457,7 +540,7 @@ describe('MenusService (architecture 4.20)', () => {
       const messages = new Set<string>();
       for (const row of [null, menu({ enabled: false }), menu({ suspendedAt: NOW })]) {
         repo.findBySlug.mockResolvedValue(row);
-        const error = await service.publicLookup('bar-pepe', NOW).catch((e) => e);
+        const error = await service.publicLookup('bar-pepe', undefined, NOW).catch((e) => e);
         expect(error).toBeInstanceOf(NotFoundException);
         messages.add(error.message);
       }
@@ -471,7 +554,7 @@ describe('MenusService (architecture 4.20)', () => {
         expiresAt: new Date(NOW.getTime() + DAY),
         menu: { id: 'm1', ownerId: 'u1' },
       });
-      expect(await service.publicLookup('viejo', NOW)).toEqual({
+      expect(await service.publicLookup('viejo', undefined, NOW)).toEqual({
         found: 'redirect',
         slug: 'bar-pepe',
       });
@@ -485,16 +568,104 @@ describe('MenusService (architecture 4.20)', () => {
         menu: { id: 'm1', ownerId: 'u1' },
       });
       repo.findRedirect.mockResolvedValue(redirect(new Date(NOW.getTime() - 1)));
-      await expect(service.publicLookup('viejo', NOW)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.publicLookup('viejo', undefined, NOW)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
       repo.findRedirect.mockResolvedValue(redirect(new Date(NOW.getTime() + DAY)));
       repo.findById.mockResolvedValue(menu({ suspendedAt: NOW }));
-      await expect(service.publicLookup('viejo', NOW)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.publicLookup('viejo', undefined, NOW)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
 
-    it('lists the sitemap entries', async () => {
-      repo.sitemap.mockResolvedValue([{ slug: 'bar-pepe', language: 'ES', updatedAt: NOW }]);
+    it('lists the sitemap entries with hasEnglish', async () => {
+      repo.sitemap.mockResolvedValue([
+        { slug: 'bar-pepe', language: 'ES', updatedAt: NOW, hasEnglish: true },
+      ]);
       expect(await service.sitemap()).toEqual({
-        items: [{ slug: 'bar-pepe', language: 'ES', updatedAt: NOW.toISOString() }],
+        items: [
+          { slug: 'bar-pepe', language: 'ES', updatedAt: NOW.toISOString(), hasEnglish: true },
+        ],
+      });
+    });
+
+    describe('English texts', () => {
+      const twins = {
+        en: { title: 'Menu', note: 'Ask us' },
+        categories: [
+          {
+            key: 'cat00001',
+            name: 'Entrantes',
+            en: { name: 'Starters' },
+            items: [
+              { key: 'it000001', name: 'Croquetas', price: '9', en: { name: 'Croquettes' } },
+              { key: 'it000002', name: 'Secreto', hidden: true, en: { name: 'Secret' } },
+            ],
+          },
+        ],
+      };
+      const lookup = async (row: Menu, lang?: 'en' | 'es') => {
+        repo.findBySlug.mockResolvedValue(row);
+        const found = await service.publicLookup('bar-pepe', lang, NOW);
+        if (found.found !== 'menu') throw new Error('expected a menu');
+        return found.menu;
+      };
+
+      it('resolves the twins for lang=en, falling back text by text', async () => {
+        const page = await lookup(menu({ content: twins, title: 'Carta', note: 'Pregunta' }), 'en');
+        expect(page).toMatchObject({
+          textsLanguage: 'EN',
+          hasEnglish: true,
+          title: 'Menu',
+          note: 'Ask us',
+          intro: '',
+          language: 'ES',
+        });
+        expect(page.content.categories[0]?.name).toBe('Starters');
+        expect(page.content.categories[0]?.items).toEqual([
+          { key: 'it000001', name: 'Croquettes', price: '9' },
+        ]);
+        expect(JSON.stringify(page)).not.toContain('Secret');
+        expect(JSON.stringify(page.content)).not.toContain('"en"');
+      });
+
+      it('returns the originals for lang=es or none, still saying there is English', async () => {
+        for (const lang of ['es', undefined] as const) {
+          const page = await lookup(menu({ content: twins, title: 'Carta' }), lang);
+          expect(page).toMatchObject({ textsLanguage: 'ES', hasEnglish: true, title: 'Carta' });
+          expect(page.content.categories[0]?.name).toBe('Entrantes');
+          expect(JSON.stringify(page.content)).not.toContain('"en"');
+        }
+      });
+
+      it('does not count a twin that is only on a hidden item', async () => {
+        const hiddenOnly = {
+          categories: [
+            {
+              key: 'cat00001',
+              name: 'A',
+              items: [
+                { key: 'it000001', name: 'x', hidden: true, en: { name: 'x' } },
+                { key: 'it000002', name: 'y' },
+              ],
+            },
+          ],
+        };
+        const page = await lookup(menu({ content: hiddenOnly }), 'en');
+        expect(page).toMatchObject({ hasEnglish: false, textsLanguage: 'ES' });
+        expect(page.content.categories[0]?.items).toEqual([{ key: 'it000002', name: 'y' }]);
+      });
+
+      it('answers hasEnglish false and the menu language for a menu without twins', async () => {
+        expect(await lookup(menu(), 'en')).toMatchObject({
+          hasEnglish: false,
+          textsLanguage: 'ES',
+          content: { categories: [{ items: [{ key: 'it000001', name: 'Croquetas' }] }] },
+        });
+        expect(await lookup(menu({ language: 'EN' }), 'en')).toMatchObject({
+          hasEnglish: false,
+          textsLanguage: 'EN',
+        });
       });
     });
   });

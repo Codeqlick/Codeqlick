@@ -35,6 +35,7 @@ import {
   createMenuSchema,
   itemFlagsSchema,
   itemParamSchema,
+  publicMenuQuerySchema,
   publicSlugParamSchema,
   putContentSchema,
   reportSchema,
@@ -47,6 +48,7 @@ import {
   type CreateMenuInput,
   type ItemFlagsInput,
   type ItemParam,
+  type PublicMenuQuery,
   type PublicSlugParam,
   type PutContentInput,
   type ReportInput,
@@ -169,9 +171,10 @@ export class MenusPublicController {
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   async page(
     @Param({ schema: publicSlugParamSchema }) params: PublicSlugParam,
+    @Query({ schema: publicMenuQuerySchema }) query: PublicMenuQuery,
     @Res({ passthrough: true }) res: Response,
   ): Promise<PublicMenu | { slug: string }> {
-    const found = await this.menus.publicLookup(params.slug);
+    const found = await this.menus.publicLookup(params.slug, query.lang);
     if (found.found === 'menu') return found.menu;
     res.status(HttpStatus.PERMANENT_REDIRECT).setHeader('Location', `/v1/menus/p/${found.slug}`);
     return { slug: found.slug };

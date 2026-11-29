@@ -85,6 +85,10 @@ export const publicSlugParamSchema = z.object({
 });
 export type PublicSlugParam = z.infer<typeof publicSlugParamSchema>;
 
+/** `?lang=en|es` of the public page (architecture 4.20, part 2a); anything else is a 400. */
+export const publicMenuQuerySchema = z.object({ lang: z.enum(['en', 'es']).optional() });
+export type PublicMenuQuery = z.infer<typeof publicMenuQuerySchema>;
+
 export const REPORT_REASONS = [
   'ILLEGAL',
   'PHISHING',
