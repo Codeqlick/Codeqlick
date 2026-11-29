@@ -372,7 +372,13 @@ export class ManagedSitesService {
       legacy,
       updating: site.menuDirtyAt !== null,
       // The last build of the site failed and a menu build is still due.
-      failed: site.status === 'FAILED' && site.menuDirtyAt !== null,
+      // A failure older than the link is not about this menu.
+      failed:
+        site.status === 'FAILED' &&
+        site.menuDirtyAt !== null &&
+        (site.menuLinkedAt === null ||
+          site.lastBuildAt === null ||
+          site.lastBuildAt >= site.menuLinkedAt),
       // The linked menu has something to show (not paused or suspended, a visible item).
       visible: linked ? menuShown(linked) : false,
       link: linked

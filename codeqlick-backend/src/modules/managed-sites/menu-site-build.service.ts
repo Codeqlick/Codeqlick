@@ -19,11 +19,14 @@ const SCAN = 30;
 /**
  * Builds the websites whose menu changed (architecture 4.20, part 2b). A save only sets
  * `ManagedSite.menuDirtyAt` (60 s ahead, or now for the changes that must show quickly); this job
- * claims the due sites (their due time moves 15 minutes ahead as a lease), builds each one and
- * clears the due time only if it still holds the lease's value, so a save made during the build
- * keeps its own and a restart or a failed build loses nothing: the site is due again when the
- * lease ends. It builds the published site only. Runs in the API process (a single instance); off
- * in tests, which call `tick`.
+ * claims the due sites (their due time moves 15 minutes ahead as a lease, taken from the clock at
+ * claim time), builds each one and clears the due time only if it still holds the lease's value
+ * and the save counter (`menuDirtySeq`) is the one the claim returned, so a save made during the
+ * build keeps its own whatever the clocks say, and a restart or a failed build loses nothing: the
+ * site is due again when the lease ends. Each tick looks at up to 30 due rows, skips the sites
+ * this process is already building (they use no slot) and claims at most 3. It builds the
+ * published site only. Runs in the API process (a single instance); off in tests, which call
+ * `tick`.
  */
 @Injectable()
 export class MenuSiteBuildService implements OnApplicationBootstrap, OnApplicationShutdown {

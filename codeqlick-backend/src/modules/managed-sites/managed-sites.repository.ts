@@ -137,7 +137,9 @@ export class ManagedSitesRepository {
         where: { id: siteId },
         data: {
           menuId,
-          ...(same ? {} : { menuLinkedAt: now }),
+          // Taken here, after the locks, on the clock builds use for `startedAt`: a build that
+          // started before this commit can never count as one made after the link.
+          ...(same ? {} : { menuLinkedAt: new Date() }),
           // A site linked by hand never reads its old `content.menu` again.
           menuMigratedAt: current.menuMigratedAt ?? now,
           menuMigrationNote: null,
@@ -215,7 +217,7 @@ export class ManagedSitesRepository {
         where: { id: siteId },
         data: {
           menuId: created.id,
-          menuLinkedAt: now,
+          menuLinkedAt: new Date(),
           menuMigratedAt: now,
           menuMigrationNote: note,
           menuDirtyAt: now,
