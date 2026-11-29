@@ -106,6 +106,13 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
     jobs.clock = () => date;
     return jobs.tick(date);
   };
+  const portalMenu = async () =>
+    (
+      await request(server())
+        .get(`/v1/portal/projects/${ids.project}/site`)
+        .set(auth.owner!)
+        .expect(200)
+    ).body.menu;
   const activity = (action: string, targetId: string) =>
     prisma.activityLog.findMany({ where: { action, targetId }, orderBy: { createdAt: 'asc' } });
 
@@ -590,6 +597,12 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
       expect(builds.at(-1)!.content.menu).toBeUndefined();
       expect((await site()).menuBuiltAt).toBeNull();
       expect((await site()).menuId).toBe(ids.menu);
+      // Rebuilt without the page: not published, and nothing to show.
+      expect(await portalMenu()).toMatchObject({
+        published: false,
+        visible: false,
+        updating: false,
+      });
 
       await request(server())
         .patch(menuPath())
@@ -599,6 +612,7 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
         .expect(200);
       expect(await tickAt(new Date(Date.now() + 1_000))).toBe(1);
       expect(builds.at(-1)!.content.menu.title).toBe('Carta');
+      expect(await portalMenu()).toMatchObject({ published: true, visible: true });
 
       await request(server())
         .post(`/v1/admin/menus/${ids.menu}/suspend`)
@@ -607,6 +621,7 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
         .expect(204);
       expect(await tickAt(new Date(Date.now() + 1_000))).toBe(1);
       expect(builds.at(-1)!.content.menu).toBeUndefined();
+      expect(await portalMenu()).toMatchObject({ published: false, visible: false });
       await request(server())
         .delete(`/v1/admin/menus/${ids.menu}/suspension`)
         .set(auth.admin!)
@@ -632,6 +647,8 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
       builds.length = 0;
       expect(await tickAt(new Date(Date.now() + MINUTE + 5_000))).toBe(1);
       expect(builds.at(-1)!.content.menu).toBeUndefined();
+      // An empty menu (every item hidden) is not published after the rebuild.
+      expect(await portalMenu()).toMatchObject({ published: false, visible: false });
       await flags('owner', 'it000001', { hidden: false }).expect(200);
       expect(await tickAt(new Date(Date.now() + MINUTE + 5_000))).toBe(1);
       expect(builds.at(-1)!.content.menu.categories).toHaveLength(1);

@@ -244,6 +244,15 @@ describe('linkLive and siteAddress (the canonical test)', () => {
     expect(linkLive(menu(), { ...linked, domain: null, domainState: null })).toBe(false);
   });
 
+  it('is not live after switching from menu A to menu B until a build after the switch', () => {
+    const built = new Date(NOW.getTime() - MINUTE);
+    // Built with A, then linked to B (the link time is later than that build).
+    const switched = { ...linked, menuBuiltAt: built, menuLinkedAt: NOW };
+    expect(linkLive(menu(), switched)).toBe(false);
+    expect(linkLive(menu(), { ...switched, menuBuiltAt: new Date(NOW.getTime() + 1) })).toBe(true);
+    expect(linkLive(menu(), { ...switched, menuBuiltAt: NOW })).toBe(true);
+  });
+
   it('is not tied to the build status', () => {
     expect(linkLive(menu(), { ...linked, status: 'BUILDING' } as never)).toBe(true);
   });
