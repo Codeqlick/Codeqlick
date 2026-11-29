@@ -100,6 +100,13 @@ const itemEnglishSchema = z
   })
   .strict();
 
+/**
+ * A price that is only a number (`12`, `12.5`, `12,50`) is formatted, not translated. Keep in step
+ * with PRICE_ONLY of codeqlick-frontend/src/lib/menu.ts.
+ */
+const PRICE_ONLY = /^\d{1,9}(?:[.,]\d{1,2})?$/;
+const numberOnly = (price: string | undefined): boolean => PRICE_ONLY.test((price ?? '').trim());
+
 /** The twin without its empty texts; undefined when nothing is left. */
 function compactEnglish<T extends object>(twin: T | undefined): T | undefined {
   if (!twin) return undefined;
@@ -223,7 +230,10 @@ export function parseContent(
         if (item.hidden) out.hidden = true;
         if (item.soldOut) out.soldOut = true;
         const twin = compactEnglish(item.en);
-        if (twin) out.en = twin;
+        // A number-only price is formatted, not translated: its twin is not stored.
+        if (twin && numberOnly(out.price)) delete twin.price;
+        const kept = compactEnglish(twin);
+        if (kept) out.en = kept;
         return out;
       }),
     })),
@@ -289,13 +299,18 @@ function written(twin: object | undefined): boolean {
 /**
  * Whether there is English text to show, counted on the public content: a twin of a hidden item
  * (or of a category left empty by hiding) does not count. The sitemap's SQL
- * (`MenusRepository.sitemap`) applies the same rule.
+ * (`MenusRepository.sitemap`) applies the same rule. A twin price on a number-only price is
+ * ignored here; the SQL does not test it because normalization never stores one.
  */
 export function hasEnglish(visible: MenuContent): boolean {
   return (
     written(visible.en) ||
     visible.categories.some(
-      (category) => written(category.en) || category.items.some((item) => written(item.en)),
+      (category) =>
+        written(category.en) ||
+        category.items.some((item) =>
+          written(numberOnly(item.price) ? { ...item.en, price: undefined } : item.en),
+        ),
     )
   );
 }
@@ -323,7 +338,9 @@ export function resolveEnglish(content: MenuContent): MenuContent {
         const out: MenuItem = { ...item, name: pick(twin?.name, item.name) };
         const description = pick(twin?.description, item.description ?? '');
         if (description) out.description = description;
-        const price = pick(twin?.price, item.price ?? '');
+        const price = numberOnly(item.price)
+          ? (item.price ?? '')
+          : pick(twin?.price, item.price ?? '');
         if (price) out.price = price;
         return out;
       }),
