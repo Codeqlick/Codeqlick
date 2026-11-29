@@ -24,7 +24,9 @@ import {
   editableSiteSchema,
   sitePresetSchema,
   siteDomainBodySchema,
+  siteMenuLinkBodySchema,
   type EditableSite,
+  type SiteMenuLinkBody,
   type SiteDomainBody,
 } from './managed-sites.schemas.js';
 import { PortalSitesService, type PortalSiteView } from './portal-sites.service.js';
@@ -117,6 +119,17 @@ export class PortalSitesController {
     @Body({ schema: editBodySchema }) body: { site: EditableSite },
   ): Promise<PortalSiteView> {
     return this.sites.update(user, params.id, body.site);
+  }
+
+  /** Shows a menu of the account on `/carta`, or stops showing it (architecture 4.20, part 2b). */
+  @Put('menu-link')
+  @Throttle({ default: { limit: 30, ttl: HOUR_MS } })
+  setMenuLink(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @Body({ schema: siteMenuLinkBodySchema }) body: SiteMenuLinkBody,
+  ): Promise<PortalSiteView> {
+    return this.sites.setMenuLink(user, params.id, body.menuId);
   }
 
   @Put('domain')

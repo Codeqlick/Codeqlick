@@ -8,9 +8,10 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import type { AuthUser } from '../../common/types/auth-user.js';
+import { accountOf, type AuthUser } from '../../common/types/auth-user.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { Menu, Prisma } from '../../generated/prisma/client.js';
+import { ActivityService } from '../activity/activity.service.js';
 import { RateWindow } from '../cloud/cloud-deploy-hooks.js';
 import { MailService } from '../mail/mail.service.js';
 import {
@@ -26,6 +27,7 @@ import {
   type ContentIssue,
   type MenuContent,
 } from './menu-content.js';
+import { linkLive, siteAddress, siteHasEnglish, type LinkedSite } from './menu-link.js';
 import {
   DEFAULT_CURRENCY,
   SLUG_CHANGES_MAX,
@@ -38,7 +40,7 @@ import { menuQrSvg } from './menu-qr.js';
 import { slugProblem, type SlugProblem } from './menu-slug.js';
 import { textProblem } from './menu-text.js';
 import { menuReportEmail } from './menus-emails.js';
-import { MenusRepository } from './menus.repository.js';
+import { LinkedMenuEnglishError, MenusRepository } from './menus.repository.js';
 import type {
   CreateMenuInput,
   ItemFlagsInput,
@@ -55,7 +57,21 @@ export interface MenuSummary {
   businessName: string;
   enabled: boolean;
   suspended: boolean;
+  /** The website that shows it on /carta (section 4.20, part 2b). */
+  site: { projectId: string; name: string } | null;
   updatedAt: string;
+}
+
+/** The website that shows a menu, for the editor's notice (section 4.20, part 2b). */
+export interface MenuSiteView {
+  projectId: string;
+  name: string;
+  /** The website's address. */
+  url: string;
+  status: 'NONE' | 'BUILDING' | 'LIVE' | 'FAILED';
+  menuEnabled: boolean;
+  /** The website's page is the canonical one (section 4.20). */
+  live: boolean;
 }
 
 /** The owner's whole menu. */
@@ -81,6 +97,8 @@ export interface MenuView {
   content: MenuContent;
   /** The old slugs still redirecting here. */
   redirects: Array<{ slug: string; expiresAt: string }>;
+  /** The website that shows it (section 4.20, part 2b). */
+  site: MenuSiteView | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -105,6 +123,8 @@ export interface PublicMenu {
   hasEnglish: boolean;
   /** The language of the texts returned: `EN` only when they were resolved to the twins. */
   textsLanguage: 'EN' | 'ES';
+  /** Set while the menu is shown live inside a published website: its `canonical` goes there. */
+  site: { origin: string; english: boolean } | null;
 }
 
 export type PublicLookup =
@@ -124,6 +144,8 @@ const REPORTS_PER_DAY = 10;
 const SITEMAP_MAX = 50_000;
 /** Tries to apply a quick change when another save lands in between. */
 const QUICK_CHANGE_TRIES = 4;
+/** A save makes the website's next build due this long after (at most one build a minute). */
+export const SITE_BUILD_DELAY_MS = 60_000;
 
 function unprocessable(errors: ContentIssue[]): UnprocessableEntityException {
   return new UnprocessableEntityException({ detail: 'Validation failed', errors });
@@ -153,6 +175,7 @@ export class MenusService {
     private readonly repository: MenusRepository,
     private readonly mail: MailService,
     private readonly config: AppConfigService,
+    private readonly activity: ActivityService,
   ) {}
 
   // ---- The owner's menus ----------------------------------------------------------------------
@@ -167,6 +190,7 @@ export class MenusService {
         businessName: row.businessName,
         enabled: row.enabled,
         suspended: row.suspendedAt !== null,
+        site: row.site ? { projectId: row.site.projectId, name: row.site.project.name } : null,
         updatedAt: row.updatedAt.toISOString(),
       })),
       limits: menuLimits(user),
@@ -174,7 +198,7 @@ export class MenusService {
   }
 
   async get(user: AuthUser, id: string, now = new Date()): Promise<MenuView> {
-    return this.view(await this.own(user, id), now);
+    return this.view((await this.access(user, id)).menu, now);
   }
 
   async create(user: AuthUser, input: CreateMenuInput, now = new Date()): Promise<MenuView> {
@@ -236,8 +260,10 @@ export class MenusService {
     input: UpdateMenuInput,
     now = new Date(),
   ): Promise<MenuView> {
-    const menu = await this.own(user, id);
+    const { menu, foreign } = await this.access(user, id);
     if (input.revision !== menu.revision) throw staleRevision();
+    // Whoever edits, the owner's account decides the limits and the admin rule on slugs.
+    const limits = menuLimits({ id: menu.ownerId });
     const suspended = menu.suspendedAt !== null;
     if (suspended && input.enabled === true && !menu.enabled) {
       throw new ForbiddenException('This menu is suspended: it cannot be turned on');
@@ -247,7 +273,8 @@ export class MenusService {
     const move: { claim?: string; leave?: { slug: string; expiresAt: Date } } = {};
     if (slug !== undefined && slug !== menu.slug) {
       if (suspended) throw new ForbiddenException('This menu is suspended: its link cannot change');
-      const problem = slugProblem(slug, { admin: user.role === 'ADMIN' });
+      const admin = await this.ownerIsAdmin(user, menu, foreign);
+      const problem = slugProblem(slug, { admin });
       if (problem) errors.push({ path: 'slug', message: SLUG_MESSAGES[problem] });
     }
     // Settings and content are validated together: nothing is written unless both are fine.
@@ -257,7 +284,7 @@ export class MenusService {
       // The twins are checked against the language the menu will have.
       const parsed = parseContent(contentInput, {
         kind: input.kind ?? menu.kind,
-        limits: menuLimits(user),
+        limits,
         language,
       });
       if (parsed.ok) content = parsed.content;
@@ -270,7 +297,7 @@ export class MenusService {
     const data: Prisma.MenuUncheckedUpdateManyInput = { ...fields };
     if (content) data.content = content as unknown as Prisma.InputJsonValue;
     if (slug !== undefined && slug !== menu.slug) {
-      if (await this.slugTaken(slug, user.id, menu.id, now)) {
+      if (await this.slugTaken(slug, menu.ownerId, menu.id, now)) {
         throw new ConflictException('That link is taken');
       }
       // The changes of the last 30 days, from the menu's own record (not from the redirects).
@@ -297,14 +324,20 @@ export class MenusService {
       ) as unknown as Prisma.InputJsonValue;
     }
 
+    // Pausing or resuming reaches the website at once; any other change within a minute.
+    const quick = input.enabled !== undefined && input.enabled !== menu.enabled;
     let updated: Menu | null;
     try {
-      updated = await this.repository.update(menu.id, revision, data, move, now);
+      updated = await this.repository.update(menu.id, revision, data, move, now, {
+        at: new Date(now.getTime() + (quick ? 0 : SITE_BUILD_DELAY_MS)),
+      });
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException('That link is taken');
+      if (error instanceof LinkedMenuEnglishError) throw unprocessable([englishWhileLinked()]);
       throw error;
     }
     if (!updated) throw staleRevision();
+    await this.logTeamEdit(user, menu, foreign, 'settings');
     return this.view(updated, now);
   }
 
@@ -314,11 +347,11 @@ export class MenusService {
     input: PutContentInput,
     now = new Date(),
   ): Promise<MenuView> {
-    const menu = await this.own(user, id);
+    const { menu, foreign } = await this.access(user, id);
     if (input.revision !== menu.revision) throw staleRevision();
     const parsed = parseContent(input.content, {
       kind: menu.kind,
-      limits: menuLimits(user),
+      limits: menuLimits({ id: menu.ownerId }),
       language: menu.language,
     });
     if (!parsed.ok) throw unprocessable(parsed.errors);
@@ -328,8 +361,10 @@ export class MenusService {
       { content: parsed.content as unknown as Prisma.InputJsonValue },
       {},
       now,
+      { at: new Date(now.getTime() + SITE_BUILD_DELAY_MS) },
     );
     if (!updated) throw staleRevision();
+    await this.logTeamEdit(user, menu, foreign, 'content');
     return this.view(updated, now);
   }
 
@@ -342,7 +377,7 @@ export class MenusService {
     now = new Date(),
   ): Promise<{ revision: number }> {
     for (let attempt = 0; attempt < QUICK_CHANGE_TRIES; attempt += 1) {
-      const menu = await this.own(user, id);
+      const { menu, foreign } = await this.access(user, id);
       const content = withItemFlags(readContent(menu.content), key, flags);
       if (!content) throw new NotFoundException('Item not found');
       const updated = await this.repository.update(
@@ -351,8 +386,12 @@ export class MenusService {
         { content: content as unknown as Prisma.InputJsonValue },
         {},
         now,
+        { at: new Date(now.getTime() + SITE_BUILD_DELAY_MS) },
       );
-      if (updated) return { revision: updated.revision };
+      if (updated) {
+        await this.logTeamEdit(user, menu, foreign, 'item');
+        return { revision: updated.revision };
+      }
     }
     throw new ConflictException('The menu is being edited; try again');
   }
@@ -364,18 +403,24 @@ export class MenusService {
     now = new Date(),
   ): Promise<{ available: boolean; reason?: 'taken' | 'reserved' | 'invalid' }> {
     const wanted = slug.trim().toLowerCase();
-    const problem = slugProblem(wanted, { admin: user.role === 'ADMIN' });
+    // The slug of a linked menu checked by a person of its owner's account (or an admin) is
+    // checked for the owner.
+    const target = menuId ? await this.access(user, menuId).catch(() => null) : null;
+    const ownerId = target ? target.menu.ownerId : user.id;
+    const admin = target
+      ? await this.ownerIsAdmin(user, target.menu, target.foreign)
+      : user.role === 'ADMIN';
+    const problem = slugProblem(wanted, { admin });
     if (problem) return { available: false, reason: problem };
-    const own = menuId ? await this.repository.findById(menuId) : null;
-    const except = own && own.ownerId === user.id ? own.id : undefined;
-    if (await this.slugTaken(wanted, user.id, except, now)) {
+    const except = target?.menu.id;
+    if (await this.slugTaken(wanted, ownerId, except, now)) {
       return { available: false, reason: 'taken' };
     }
     return { available: true };
   }
 
   async qr(user: AuthUser, id: string): Promise<string> {
-    const menu = await this.own(user, id);
+    const { menu } = await this.access(user, id);
     const es = menu.language === 'ES';
     return menuQrSvg(
       this.link(menu.slug),
@@ -383,9 +428,18 @@ export class MenusService {
     );
   }
 
-  async remove(user: AuthUser, id: string): Promise<void> {
-    await this.own(user, id);
-    await this.repository.delete(id);
+  /** Owner only. A website that showed it loses `/carta` (the job rebuilds it at once). */
+  async remove(user: AuthUser, id: string, now = new Date()): Promise<void> {
+    const menu = await this.own(user, id);
+    const site = await this.repository.delete(id, now);
+    if (site) {
+      await this.activity.record(user, {
+        action: 'project.site_menu_unlinked',
+        targetId: site.projectId,
+        targetLabel: site.projectName,
+        details: { menuId: menu.id, slug: menu.slug, reason: 'menu_deleted' },
+      });
+    }
   }
 
   // ---- Public -----------------------------------------------------------------------------------
@@ -398,7 +452,8 @@ export class MenusService {
     const menu = await this.repository.findBySlug(slug);
     if (menu) {
       if (!isLive(menu)) throw notAvailable();
-      return { found: 'menu', menu: this.publicView(menu, lang) };
+      const site = await this.repository.linkedSite(menu.id);
+      return { found: 'menu', menu: this.publicView(menu, lang, site) };
     }
     const redirect = await this.repository.findRedirect(slug);
     if (redirect && redirect.expiresAt > now) {
@@ -499,8 +554,47 @@ export class MenusService {
     return menu;
   }
 
+  /**
+   * The menu for reading or editing it (architecture 4.20): the owner's, or a **linked** menu for
+   * the people of its owner's account and for admins (so the team can fix a client's menu). Any
+   * other menu is the owner's alone and answers 404 to everyone else.
+   */
+  private async access(user: AuthUser, id: string): Promise<{ menu: Menu; foreign: boolean }> {
+    const menu = await this.repository.findById(id);
+    if (!menu) throw new NotFoundException('Menu not found');
+    if (menu.ownerId === user.id) return { menu, foreign: false };
+    const team = user.role === 'ADMIN' || accountOf(user) === menu.ownerId;
+    if (!team || !(await this.repository.linkedSite(id))) {
+      throw new NotFoundException('Menu not found');
+    }
+    return { menu, foreign: true };
+  }
+
+  /** Whether the menu's owner is an admin (the slug rule on `codeqlick` is the owner's). */
+  private async ownerIsAdmin(user: AuthUser, menu: Menu, foreign: boolean): Promise<boolean> {
+    if (!foreign) return user.role === 'ADMIN';
+    return (await this.repository.roleOf(menu.ownerId)) === 'ADMIN';
+  }
+
+  /** An admin saving a menu that is not theirs is logged (`menu.team_edit`). */
+  private async logTeamEdit(
+    user: AuthUser,
+    menu: Menu,
+    foreign: boolean,
+    part: 'settings' | 'content' | 'item',
+  ): Promise<void> {
+    if (!foreign || user.role !== 'ADMIN') return;
+    await this.activity.record(user, {
+      action: 'menu.team_edit',
+      targetId: menu.id,
+      targetLabel: menu.slug,
+      details: { part },
+    });
+  }
+
   private async view(menu: Menu, now: Date): Promise<MenuView> {
     const redirects = await this.repository.activeRedirects(menu.id, now);
+    const site = await this.repository.linkedSite(menu.id);
     return {
       id: menu.id,
       slug: menu.slug,
@@ -524,12 +618,26 @@ export class MenusService {
         slug: row.slug,
         expiresAt: row.expiresAt.toISOString(),
       })),
+      site: site
+        ? {
+            projectId: site.projectId,
+            name: site.project.name,
+            url: siteAddress(site, this.config.sitesPreviewDomain),
+            status: site.status,
+            menuEnabled: site.menuEnabled,
+            live: linkLive(menu, site),
+          }
+        : null,
       createdAt: menu.createdAt.toISOString(),
       updatedAt: menu.updatedAt.toISOString(),
     };
   }
 
-  private publicView(menu: Menu, lang: 'en' | 'es' | undefined): PublicMenu {
+  private publicView(
+    menu: Menu,
+    lang: 'en' | 'es' | undefined,
+    site: LinkedSite | null,
+  ): PublicMenu {
     const stored = readContent(menu.content);
     const visible = publicContent(stored, menu.kind);
     const english = hasEnglish(visible);
@@ -556,6 +664,10 @@ export class MenusService {
       showBadge: menuLimits({ id: menu.ownerId }).showBadge,
       hasEnglish: english,
       textsLanguage: resolve ? 'EN' : menu.language,
+      site:
+        site && linkLive(menu, site)
+          ? { origin: `https://${site.domain}`, english: siteHasEnglish(site) }
+          : null,
     };
   }
 }
@@ -574,6 +686,13 @@ function hasTwins(content: MenuContent): boolean {
 /** Whether the page is served: enabled and not suspended. */
 export function isLive(menu: Pick<Menu, 'enabled' | 'suspendedAt'>): boolean {
   return menu.enabled && menu.suspendedAt === null;
+}
+
+function englishWhileLinked(): ContentIssue {
+  return {
+    path: 'language',
+    message: 'This menu is shown on a website, which is in Spanish: it cannot be in English',
+  };
 }
 
 function notAvailable(): NotFoundException {

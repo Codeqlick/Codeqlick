@@ -8,7 +8,7 @@ import { detectImageType } from '../media/image-type.js';
 import { MediaService } from '../media/media.service.js';
 import { ManagedSitesRepository, type SiteRow } from './managed-sites.repository.js';
 import { siteContentSchema, type EditableSite, type SiteContent } from './managed-sites.schemas.js';
-import { ManagedSitesService } from './managed-sites.service.js';
+import { ManagedSitesService, type SiteMenuBlock } from './managed-sites.service.js';
 import { applyEdits, changedParts, editableOf } from './site-editing.js';
 import { SiteDomainsService } from './site-domains.service.js';
 
@@ -40,9 +40,10 @@ export interface PortalSiteView {
   legalMissing: ('taxId' | 'address')[];
   /**
    * The menu extra (architecture 8.2): `enabled` by the team; `published` once the online site
-   * has it, so its QR poster can be printed.
+   * has it, so its QR poster can be printed; the linked menu of the Menu app and the account's
+   * menus that could be linked (section 4.20, part 2b).
    */
-  menu: { enabled: boolean; published: boolean };
+  menu: SiteMenuBlock;
   /** The online site has its English version (decision 106): the menu's QR has an English twin. */
   english: boolean;
 }
@@ -65,6 +66,20 @@ export class PortalSitesService {
   ) {}
 
   async get(caller: AuthUser, projectId: string): Promise<PortalSiteView> {
+    return this.view(await this.findOwn(caller, projectId));
+  }
+
+  /**
+   * Shows a menu of the account on the site's `/carta`, or stops showing it (architecture 4.20,
+   * part 2b); the site is rebuilt at once.
+   */
+  async setMenuLink(
+    caller: AuthUser,
+    projectId: string,
+    menuId: string | null,
+  ): Promise<PortalSiteView> {
+    await this.findOwn(caller, projectId);
+    await this.sites.setMenuLink(caller, projectId, menuId);
     return this.view(await this.findOwn(caller, projectId));
   }
 
@@ -153,7 +168,7 @@ export class PortalSitesService {
     return site;
   }
 
-  private view(site: SiteRow): PortalSiteView {
+  private async view(site: SiteRow): Promise<PortalSiteView> {
     const content = site.content as SiteContent;
     const previewUrl = `https://${site.slug}.${this.config.sitesPreviewDomain}`;
     return {
@@ -178,7 +193,7 @@ export class PortalSitesService {
           ? site.draftUpdatedAt.toISOString()
           : null,
       legalMissing: (['taxId', 'address'] as const).filter((key) => !content.legal[key]?.trim()),
-      menu: { enabled: site.menuEnabled, published: site.menuEnabled && !!content.menu },
+      menu: await this.sites.menuBlock(site),
       english: content.english === true,
     };
   }

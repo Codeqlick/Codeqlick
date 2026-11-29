@@ -8,6 +8,26 @@ import type {
   Prisma,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import type { LinkedSite } from './menu-link.js';
+
+/** A menu of the owner's list, with the website that shows it. */
+export type MenuWithSite = Menu & { site: { projectId: string; project: { name: string } } | null };
+/** The website a deleted menu was shown on. */
+export interface UnlinkedSite {
+  projectId: string;
+  projectName: string;
+}
+/** Raised inside the revision-guarded update when the menu is linked and would become English. */
+export class LinkedMenuEnglishError extends Error {
+  constructor() {
+    super('A menu shown on a website cannot be in English');
+  }
+}
+/** What a save does to the website that shows the menu. */
+export interface DirtyRequest {
+  /** When the website's next build is due. */
+  at: Date;
+}
 
 export type MenuWithOwner = Menu & {
   owner: { id: string; name: string; email: string; locale: Locale };
@@ -33,8 +53,57 @@ export interface SlugMove {
 export class MenusRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  listByOwner(ownerId: string): Promise<Menu[]> {
-    return this.prisma.menu.findMany({ where: { ownerId }, orderBy: { createdAt: 'asc' } });
+  listByOwner(ownerId: string): Promise<MenuWithSite[]> {
+    return this.prisma.menu.findMany({
+      where: { ownerId },
+      orderBy: { createdAt: 'asc' },
+      include: { site: { select: { projectId: true, project: { select: { name: true } } } } },
+    });
+  }
+
+  /** The website that shows the menu, if any (architecture 4.20, part 2b). */
+  linkedSite(menuId: string): Promise<LinkedSite | null> {
+    return this.prisma.managedSite.findUnique({
+      where: { menuId },
+      select: {
+        id: true,
+        projectId: true,
+        slug: true,
+        domain: true,
+        domainState: true,
+        status: true,
+        menuEnabled: true,
+        menuLinkedAt: true,
+        menuBuiltAt: true,
+        menuDirtyAt: true,
+        content: true,
+        project: { select: { name: true } },
+      },
+    });
+  }
+
+  /** The role of a user: the owner's, when someone else edits a menu on their behalf. */
+  async roleOf(userId: string): Promise<'ADMIN' | 'CLIENT'> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true },
+    });
+    return user?.role ?? 'CLIENT';
+  }
+
+  /**
+   * Makes the linked, extra-on website's next build due at `at` unless it is due sooner (the
+   * request's whole cost: one UPDATE). A lease further ahead is brought forward.
+   */
+  async markSiteDirty(menuId: string, at: Date, tx?: Prisma.TransactionClient): Promise<void> {
+    await (tx ?? this.prisma).managedSite.updateMany({
+      where: {
+        menuId,
+        menuEnabled: true,
+        OR: [{ menuDirtyAt: null }, { menuDirtyAt: { gt: at } }],
+      },
+      data: { menuDirtyAt: at },
+    });
   }
 
   findById(id: string): Promise<Menu | null> {
@@ -90,6 +159,7 @@ export class MenusRepository {
     data: Prisma.MenuUncheckedUpdateManyInput,
     move: SlugMove,
     now: Date,
+    dirty?: DirtyRequest,
   ): Promise<Menu | null> {
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.menu.findUnique({ where: { id }, select: { ownerId: true } });
@@ -100,6 +170,12 @@ export class MenusRepository {
       });
       // Stale revision: nothing else is touched (the transaction would commit it).
       if (count === 0) return null;
+      // Checked while this transaction holds the menu's row, and the link is made under the same
+      // lock: a race between `language: 'EN'` and linking cannot leave an English menu linked.
+      if (data.language === 'EN' && (await tx.managedSite.count({ where: { menuId: id } })) > 0) {
+        throw new LinkedMenuEnglishError();
+      }
+      if (dirty) await this.markSiteDirty(id, dirty.at, tx);
       if (move.claim !== undefined) {
         await tx.menuSlugRedirect.deleteMany({
           where: {
@@ -119,8 +195,20 @@ export class MenusRepository {
     });
   }
 
-  async delete(id: string): Promise<void> {
-    await this.prisma.menu.delete({ where: { id } });
+  /**
+   * Deletes the menu. A website that showed it loses the link (SetNull) and is due a build at
+   * once; it is returned so the caller can log the unlink.
+   */
+  async delete(id: string, now: Date): Promise<UnlinkedSite | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const site = await tx.managedSite.findUnique({
+        where: { menuId: id },
+        select: { projectId: true, project: { select: { name: true } } },
+      });
+      if (site) await this.markSiteDirty(id, now, tx);
+      await tx.menu.delete({ where: { id } });
+      return site ? { projectId: site.projectId, projectName: site.project.name } : null;
+    });
   }
 
   // ---- Public ---------------------------------------------------------------------------------
@@ -158,6 +246,28 @@ export class MenusRepository {
         ) AS "hasEnglish"
       FROM menus m
       WHERE m.enabled = true AND m.suspended_at IS NULL AND m.indexable = true
+        AND NOT EXISTS (
+          SELECT 1
+          FROM managed_sites s
+          WHERE s.menu_id = m.id
+            AND s.menu_enabled = true
+            AND s.domain_state = 'LIVE'
+            AND s.menu_linked_at IS NOT NULL
+            AND s.menu_built_at IS NOT NULL
+            AND s.menu_built_at >= s.menu_linked_at
+            AND EXISTS (
+              SELECT 1
+              FROM jsonb_array_elements(
+                CASE WHEN jsonb_typeof(m.content -> 'categories') = 'array'
+                  THEN m.content -> 'categories' ELSE '[]'::jsonb END
+              ) AS vc
+              CROSS JOIN LATERAL jsonb_array_elements(
+                CASE WHEN jsonb_typeof(vc -> 'items') = 'array'
+                  THEN vc -> 'items' ELSE '[]'::jsonb END
+              ) AS vi
+              WHERE COALESCE(vi ->> 'hidden', 'false') <> 'true'
+            )
+        )
       ORDER BY m.slug ASC
       LIMIT ${limit}
     `;
@@ -210,10 +320,16 @@ export class MenusRepository {
     });
   }
 
-  async setSuspension(id: string, suspendedAt: Date | null, reason: string | null): Promise<void> {
-    await this.prisma.menu.update({
-      where: { id },
-      data: { suspendedAt, suspendedReason: reason },
+  /** Suspends or lifts; a website that shows the menu is due a build at once. */
+  async setSuspension(
+    id: string,
+    suspendedAt: Date | null,
+    reason: string | null,
+    now: Date,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.menu.update({ where: { id }, data: { suspendedAt, suspendedReason: reason } });
+      await this.markSiteDirty(id, now, tx);
     });
   }
 

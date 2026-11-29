@@ -161,6 +161,38 @@ export class ProjectsRepository {
     });
   }
 
+  /**
+   * Changes the project when its client changes: the menu its website shows is unlinked in the
+   * same transaction (the menu stays with its owner) and the site is due a build at once, so
+   * /carta goes (architecture 4.20, part 2b). Returns the menu unlinked.
+   */
+  async updateUnlinkingMenu(
+    id: string,
+    data: Prisma.ClientProjectUncheckedUpdateInput,
+    now: Date,
+  ): Promise<{ project: ProjectWithUpdates; unlinked: { menuId: string; slug: string } | null }> {
+    return this.prisma.$transaction(async (tx) => {
+      const site = await tx.managedSite.findUnique({
+        where: { projectId: id },
+        select: { id: true, menuId: true, menu: { select: { slug: true } } },
+      });
+      let unlinked: { menuId: string; slug: string } | null = null;
+      if (site?.menuId && site.menu) {
+        await tx.managedSite.update({
+          where: { id: site.id },
+          data: { menuId: null, menuLinkedAt: null, menuBuiltAt: null, menuDirtyAt: now },
+        });
+        unlinked = { menuId: site.menuId, slug: site.menu.slug };
+      }
+      const project = await tx.clientProject.update({
+        where: { id },
+        data,
+        include: detailInclude,
+      });
+      return { project, unlinked };
+    });
+  }
+
   /** The slug of the project's managed site, if it has one. */
   async siteSlugOf(projectId: string): Promise<string | null> {
     const site = await this.prisma.managedSite.findUnique({
