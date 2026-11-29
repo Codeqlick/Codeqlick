@@ -190,8 +190,7 @@ describe('Menu: English texts (e2e)', () => {
 
   it('counts only visible twins for hasEnglish, on the page and in the sitemap', async () => {
     const current = await read();
-    const items = current.content.categories[0].items as Array<{ key: string; name: string }>;
-    // Hide every item that has a twin: the English that is left is only the top-level one.
+    // The only item with a twin is hidden: the English that is left is only the top-level one.
     const content = {
       categories: [
         {
@@ -204,7 +203,11 @@ describe('Menu: English texts (e2e)', () => {
       ],
     };
     const saved = await patch({ revision: current.revision, content }).expect(200);
-    expect(items.length).toBeGreaterThan(0);
+    // The twin of the hidden item survives the change (it is only not counted).
+    expect(saved.body.content.categories[0].items[0]).toMatchObject({
+      hidden: true,
+      en: { name: 'Croquettes' },
+    });
     expect((await page(slug('bar'), 'en').expect(200)).body).toMatchObject({
       hasEnglish: false,
       textsLanguage: 'ES',

@@ -191,6 +191,38 @@ describe('English twins (architecture 4.20, part 2a)', () => {
     expect(withoutEnglish(visible).categories[0]?.items[0]?.name).toBe('Croquetas');
   });
 
+  it('drops the twin price of a number-only price, on save and in the public rules', () => {
+    const saved = parse({
+      categories: [
+        {
+          name: 'A',
+          items: [
+            { name: 'x', price: '12,50', en: { name: 'x', price: '12.50' } },
+            { name: 'y', price: '12,50', en: { price: '12.50' } },
+            { name: 'z', price: 'desde 9', en: { price: 'from 9' } },
+          ],
+        },
+      ],
+    });
+    expect(saved.ok && saved.content.categories[0]?.items.map((item) => item.en)).toEqual([
+      { name: 'x' },
+      undefined,
+      { price: 'from 9' },
+    ]);
+    // Content stored before the rule: ignored by the English page and by hasEnglish.
+    const stored: MenuContent = {
+      categories: [
+        {
+          key: 'cat00001',
+          name: 'A',
+          items: [{ key: 'it000001', name: 'x', price: '9', en: { price: '9.00' } }],
+        },
+      ],
+    };
+    expect(resolveEnglish(publicContent(stored, 'MENU')).categories[0]?.items[0]?.price).toBe('9');
+    expect(hasEnglish(publicContent(stored, 'MENU'))).toBe(false);
+  });
+
   it('leaves the content of a menu without twins byte for byte as it was', () => {
     const plain: MenuContent = {
       categories: [
