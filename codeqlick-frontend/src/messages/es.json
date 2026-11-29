@@ -499,7 +499,7 @@
     "metaDescription": "Crea tu cuenta de cliente en Codeqlick para seguir tus proyectos y gestionar tu web desde un solo sitio.",
     "title": "Crea tu cuenta",
     "subtitle": "Para seguir tus proyectos, ver tus propuestas y editar tu web.",
-    "invitedSubtitle": "Te estábamos esperando: elige tu contraseña y entra a tu área de cliente.",
+    "invitedSubtitle": "Te estábamos esperando: elige tu nombre de usuario y tu contraseña y entra a tu área de cliente.",
     "invitedEmailHint": "La invitación es para este correo.",
     "invitationExpired": "La invitación ha caducado o ya se usó. Puedes crear tu cuenta igualmente con el mismo correo.",
     "name": "Nombre",
@@ -524,7 +524,8 @@
     "rateLimited": "Demasiados intentos. Espera un minuto y vuelve a intentarlo.",
     "error": "Ahora mismo no podemos crear tu cuenta. Vuelve a intentarlo.",
     "captcha": "No hemos podido comprobar que eres una persona. Espera a que termine la verificación y vuelve a intentarlo.",
-    "disposableEmail": "No aceptamos correos temporales. Usa tu correo de siempre."
+    "disposableEmail": "No aceptamos correos temporales. Usa tu correo de siempre.",
+    "usernameTakenSinceSignup": "Alguien ha elegido ese nombre de usuario después de que te registraras. Elige otro para terminar de crear tu cuenta."
   },
   "TwoFactorLogin": {
     "title": "Verificación en dos pasos",
@@ -633,13 +634,13 @@
     "emailDisposable": "No aceptamos correos temporales. Usa tu correo de siempre.",
     "username": {
       "label": "Nombre de usuario",
-      "hint": "Entre 3 y 20 caracteres: letras sin acentos, números, punto y guion bajo. Puedes cambiarlo cuando quieras; el anterior queda libre para otras personas.",
+      "hint": "Entre 3 y 20 caracteres: letras sin acentos (se respetan las mayúsculas tal como las escribas), números, punto y guion bajo. Puedes cambiarlo cuando quieras; el anterior queda libre para otras personas.",
       "checking": "Comprobando…",
       "available": "@{username} está libre.",
       "yours": "@{username} es tu nombre de usuario.",
-      "taken": "Ese nombre de usuario está ocupado. Prueba con otro.",
+      "taken": "Ese nombre de usuario está ocupado (las mayúsculas no cuentan: Ana y ana son el mismo). Prueba con otro.",
       "reserved": "Ese nombre está reservado. Prueba con otro.",
-      "invalid": "Usa entre 3 y 20 caracteres: letras sin acentos, números, punto y guion bajo, empezando y terminando por letra o número.",
+      "invalid": "Usa entre 3 y 20 caracteres: letras sin acentos (mayúsculas o minúsculas), números, punto y guion bajo, empezando y terminando por letra o número.",
       "save": "Guardar nombre de usuario",
       "saved": "Listo: ahora eres @{username}.",
       "removed": "Has quitado tu nombre de usuario.",
@@ -728,7 +729,8 @@
     },
     "clients": {
       "account": "Cuenta de Codeqlick",
-      "site": "codeqlick.com"
+      "site": "codeqlick.com",
+      "ageofvelkara": "Age of Velkara"
     },
     "failed": {
       "title": "No se completó el inicio de sesión",
@@ -938,7 +940,8 @@
       "previews": "Vistas previas",
       "cloud": "Cloud",
       "newsletter": "Boletín",
-      "securityChecks": "Security checks"
+      "securityChecks": "Security checks",
+      "menus": "Cartas"
     },
     "dashboard": {
       "title": "Panel",
@@ -1893,6 +1896,44 @@
         "DONE": "Hecho",
         "FAILED": "Fallido"
       }
+    },
+    "menus": {
+      "title": "Cartas",
+      "tabsLabel": "Sección de cartas",
+      "tabMenus": "Cartas",
+      "tabReports": "Denuncias",
+      "status": "Estado",
+      "statusOPEN": "Abiertas",
+      "statusCLOSED": "Cerradas",
+      "noReports": "No hay denuncias aquí.",
+      "openPage": "Abrir la página",
+      "alreadySuspended": "ya suspendida",
+      "menuGone": "La carta ya no existe.",
+      "closedOn": "Cerrada el {date}",
+      "note": "Nota",
+      "optional": "opcional",
+      "close": "Cerrar denuncia",
+      "closed": "Denuncia cerrada.",
+      "search": "Buscar",
+      "searchPlaceholder": "Enlace, negocio o correo del dueño",
+      "suspendedFilter": "Suspensión",
+      "onlySuspended": "Solo suspendidas",
+      "noMenus": "No se han encontrado cartas.",
+      "stateSuspended": "Suspendida",
+      "stateOnline": "En línea",
+      "statePaused": "En pausa",
+      "kind": {
+        "MENU": "Carta",
+        "CATALOGUE": "Catálogo"
+      },
+      "reports": "{count, plural, =0 {sin denuncias} one {# denuncia} other {# denuncias}}",
+      "unsuspend": "Levantar suspensión",
+      "suspend": "Suspender",
+      "reason": "Motivo",
+      "reasonHint": "Entre 5 y 500 caracteres. El dueño lo recibe por correo.",
+      "suspendConfirm": "Suspender carta",
+      "suspended": "Carta suspendida y dueño avisado.",
+      "unsuspended": "Suspensión levantada."
     }
   },
   "Sessions": {
@@ -3536,6 +3577,12 @@
       "badge": "Para developers",
       "body": "Despliega webs estáticas desde tu terminal con una orden: una dirección de vista previa por despliegue, vuelta atrás al instante, tus dominios con HTTPS, equipos y tokens de API para tu CI. Plan gratuito.",
       "open": "Abrir Cloud"
+    },
+    "menu": {
+      "title": "Menu",
+      "badge": "Para negocios",
+      "body": "Tu carta o catálogo en internet con un enlace y un código QR: precios, alérgenos con palabras, platos agotados con un toque y un cartel listo para imprimir. Gratis.",
+      "open": "Abrir Menu"
     }
   },
   "AppSwitcher": {
@@ -3555,6 +3602,10 @@
       "cloud": {
         "name": "Cloud",
         "body": "Despliega webs estáticas"
+      },
+      "menu": {
+        "name": "Menu",
+        "body": "Tu carta o catálogo con QR"
       }
     }
   },
@@ -4190,7 +4241,8 @@
         "errorTitle": "Has alcanzado los límites de tu plan",
         "item": "{label}: {used} de {limit} ({percent} %)",
         "link": "Ver el uso"
-      }
+      },
+      "surfaceDomains": "Dominios vigilados"
     },
     "project": {
       "tabs": {
@@ -5043,8 +5095,8 @@
       "formsLoadErrorNew": "No se han podido cargar los formularios del proyecto: un aviso nuevo recibe todos; edítalo después para elegir algunos.",
       "formsEmail": "Los avisos por email no pueden llevar envíos de formularios: los formularios ya avisan por email a sus destinatarios. Elige Slack, Discord o webhook.",
       "formsTooMany": "Elige hasta 20 formularios.",
-      "onMonitors": "Avisos de monitores y bajadas de la revisión web",
-      "onMonitorsNew": "Avisos de monitores y bajadas de la revisión web (Slack, Discord o webhook)",
+      "onMonitors": "Avisos de monitores, bajadas de la revisión web y cambios de seguridad",
+      "onMonitorsNew": "Avisos de monitores, bajadas de la revisión web y cambios de seguridad (Slack, Discord o webhook)",
       "onMonitorsHint": "Solo avisan aquí los monitores vinculados a este proyecto. Las personas elegidas en cada monitor siguen recibiendo su email.",
       "monitorAlertsEmail": "Los avisos de monitores van a Slack, Discord o un webhook: los monitores ya envían un email a las personas elegidas en ellos.",
       "newTitle": "Nuevo aviso",
@@ -5193,7 +5245,8 @@
         "monitorsPerTeam": "Monitores",
         "analyticsEventsPerMonth": "Eventos de analítica al mes",
         "kvKeysPerProject": "Claves KV por proyecto",
-        "kvBytesPerProject": "Tamaño KV por proyecto"
+        "kvBytesPerProject": "Tamaño KV por proyecto",
+        "surfaceDomains": "Dominios vigilados"
       }
     },
     "databases": {
@@ -5395,6 +5448,77 @@
       "reopen": "Reabrir",
       "openOnPreview": "Abrir en la vista previa",
       "comment": "Comentar"
+    },
+    "surface": {
+      "title": "Monitor de seguridad",
+      "pageTitle": "Monitor de seguridad",
+      "on": "Activo",
+      "off": "Desactivado",
+      "label": "Vigilar la seguridad de este dominio cada día",
+      "hint": "Pasa cada día las comprobaciones pasivas del Security check y avisa al equipo cuando algo empeora.",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "saved": "Guardado.",
+      "adminsOnly": "Solo los administradores del equipo pueden cambiarlo.",
+      "link": "Seguridad",
+      "gradeBadge": "Nota {grade}",
+      "failedBadge": "Fallido",
+      "lastScan": "Último análisis: {when}",
+      "next": "Próximo análisis: {when} (hora de Madrid)",
+      "first": "El primer análisis se hará el {when} (hora de Madrid) y fijará el punto de partida.",
+      "limitReached": "Tu equipo ha llegado al límite de dominios vigilados de su plan. Desactiva otro o mejora el plan.",
+      "verifyFirst": "Verifica primero el dominio.",
+      "passiveNote": "Solo se hacen comprobaciones pasivas: un análisis visita la página de inicio y security.txt, hace tres conexiones TLS y consulta el DNS.",
+      "olderNotice": "Estás viendo un análisis anterior.",
+      "seeLatest": "Ver el último",
+      "emptyTitle": "Todavía no hay análisis",
+      "emptyOff": "El monitor está desactivado en este dominio, así que no se ha analizado nada.",
+      "turnOn": "Actívalo en Dominios",
+      "scanTitle": "Análisis del {when}",
+      "gradeLabel": "Nota {grade}, puntuación {score} sobre 100",
+      "previous": "Análisis anterior: nota {grade}, {score}/100 ({when})",
+      "baseline": "Este análisis es el punto de partida: los siguientes se comparan con él.",
+      "failedTitle": "No se ha podido completar este análisis",
+      "failedNote": "Los análisis fallidos no se comparan con otros ni envían avisos.",
+      "failedReasons": {
+        "not_found": "El dominio no ha respondido o no se resuelve.",
+        "timeout": "El análisis tardó demasiado y se detuvo.",
+        "error": "Ha pasado algo inesperado durante el análisis."
+      },
+      "changesTitle": "Cambios desde el análisis anterior",
+      "changesBaseline": "Todavía no hay nada con lo que comparar.",
+      "changesNone": "Sin cambios.",
+      "changes": {
+        "check": "{title}: {from} → {to}",
+        "certExpiry": "El certificado caduca en {days, plural, one {# día} other {# días}} (umbral: {threshold} días)",
+        "certIssuer": "Ha cambiado el emisor del certificado: {from} → {to}",
+        "records": "Ha cambiado: {record}",
+        "libs": "{count, plural, one {# librería vulnerable nueva} other {# librerías vulnerables nuevas}}"
+      },
+      "status": {
+        "pass": "Correcto",
+        "warn": "Mejorar",
+        "fail": "Corregir ya"
+      },
+      "records": {
+        "mx": "Registros MX",
+        "spf": "Registro SPF",
+        "dmarc": "Registro DMARC",
+        "caa": "Registros CAA",
+        "mta-sts": "Registro MTA-STS",
+        "ns": "Servidores de nombres",
+        "dnssec": "DNSSEC"
+      },
+      "removed": "Quitado:",
+      "added": "Añadido:",
+      "historyTitle": "Historial",
+      "historyCaption": "Los últimos 30 análisis, del más reciente al más antiguo",
+      "date": "Fecha",
+      "grade": "Nota",
+      "result": "Resultado",
+      "changesBadge": "{count, plural, one {# cambio} other {# cambios}}",
+      "steady": "Sin cambios",
+      "more": "+{count} más"
     }
   },
   "AdminCloud": {
@@ -5557,7 +5681,8 @@
       "cloud": "Cloud",
       "citas": "Citas",
       "meetings": "Meetings",
-      "portal": "Portal de clientes"
+      "portal": "Portal de clientes",
+      "menu": "Menu"
     },
     "people": {
       "title": "Personas",
@@ -5710,6 +5835,238 @@
       "ctaBody": "Codeqlick Security puede arreglar lo que ha encontrado este informe y vigilarlo. Cuéntanos de tu web y te decimos cómo y cuánto costaría, sin compromiso.",
       "ctaContact": "Habla con Codeqlick Security",
       "contactMessage": "Hola, he pasado el Security check a {domain} (nota {grade}, {score}/100) y me gustaría ayuda para arreglar lo que ha encontrado."
+    }
+  },
+  "Menu": {
+    "metaTitle": "Menu: tu carta o catálogo con código QR",
+    "metaDescription": "Pon tu carta o catálogo en internet con un enlace y un código QR: precios, alérgenos, platos agotados y un cartel para imprimir. Gratis.",
+    "brand": "menu",
+    "homeLabel": "Inicio de Codeqlick Menu",
+    "signIn": "Entrar",
+    "signOut": "Cerrar sesión",
+    "nav": {
+      "new": "Nueva carta"
+    },
+    "landing": {
+      "eyebrow": "Menu de Codeqlick",
+      "title": "Tu carta, a un QR de distancia.",
+      "lead": "Pon tu carta o tu catálogo en internet, con sus precios y alérgenos, e imprime un cartel con un código QR para tus mesas o tu escaparate. Lo cambias desde el móvil y tus clientes lo ven al momento.",
+      "createAccount": "Crear mi cuenta gratis",
+      "newMenu": "Nueva carta",
+      "featuresTitle": "Cómo funciona",
+      "feature1Title": "Una página propia",
+      "feature1": "El nombre de tu negocio, tus categorías, platos o productos con sus precios, en un enlace que eliges tú. Carga rápido y no hace falta ninguna app.",
+      "feature2Title": "Alérgenos con palabras",
+      "feature2": "Marca los 14 alérgenos de cada plato y la página los muestra con claridad, con el aviso que pide la ley.",
+      "feature3Title": "Agotado con un toque",
+      "feature3": "Marca un plato como agotado u ocúltalo desde el móvil, sin abrir el editor. Se cambia en la página al instante.",
+      "feature4Title": "QR y cartel incluidos",
+      "feature4": "Descarga el QR en SVG o imprime el cartel A5 ya preparado. Si cambias el enlace, el QR antiguo sigue funcionando."
+    },
+    "menus": {
+      "title": "Mi carta",
+      "empty": "Todavía no tienes ninguna carta. Créala e imprime su código QR.",
+      "loadError": "No hemos podido cargar tus cartas. Recarga en un momento.",
+      "paused": "En pausa",
+      "suspended": "Suspendida",
+      "suspendedBanner": "El equipo de Codeqlick ha suspendido esta carta y el público no puede verla. Motivo: {reason}. Escribe a hello@codeqlick.com si crees que es un error.",
+      "kind": {
+        "MENU": "Carta",
+        "CATALOGUE": "Catálogo"
+      },
+      "copy": "Copiar enlace",
+      "copied": "Enlace copiado",
+      "qrAlt": "Código QR de {url}",
+      "downloadQr": "Descargar SVG",
+      "poster": "Cartel para imprimir",
+      "view": "Ver página",
+      "edit": "Editar",
+      "availability": "Disponibilidad",
+      "pause": "Pausar",
+      "resume": "Poner en línea",
+      "delete": "Eliminar",
+      "deleteConfirm": "¿Eliminar \"{name}\" con todo su contenido y sus enlaces? No se puede deshacer y los QR impresos dejarán de funcionar.",
+      "deleteYes": "Sí, eliminarla",
+      "deleting": "Eliminando…"
+    },
+    "allergens": {
+      "gluten": "Gluten",
+      "crustaceans": "Crustáceos",
+      "eggs": "Huevos",
+      "fish": "Pescado",
+      "peanuts": "Cacahuetes",
+      "soybeans": "Soja",
+      "milk": "Leche",
+      "nuts": "Frutos de cáscara",
+      "celery": "Apio",
+      "mustard": "Mostaza",
+      "sesame": "Sésamo",
+      "sulphites": "Sulfitos",
+      "lupin": "Altramuces",
+      "molluscs": "Moluscos"
+    },
+    "view": {
+      "jump": "Categorías",
+      "soldOut": "Agotado",
+      "contains": "Contiene:",
+      "allergenNote": "Si tienes alguna alergia o intolerancia, pregúntanos.",
+      "madeWith": "Hecho con Codeqlick",
+      "report": "Denunciar esta carta",
+      "metaDescription": "Carta de {name}.",
+      "unavailableTitle": "Esta carta no está disponible",
+      "unavailableBody": "Puede que el enlace sea incorrecto o que la página no esté en línea ahora mismo.",
+      "unavailableLink": "Crea tu propia carta con Codeqlick"
+    },
+    "poster": {
+      "title": "Cartel",
+      "back": "Volver al editor",
+      "print": "Imprimir o guardar como PDF",
+      "switch": {
+        "en": "English version",
+        "es": "Versión en español"
+      },
+      "scanMenu": "Escanea para ver la carta",
+      "scanCatalogue": "Escanea para ver el catálogo",
+      "madeWith": "Hecho con Codeqlick"
+    },
+    "report": {
+      "title": "Denunciar una carta",
+      "lead": "Cuéntanos si una página de carta tiene contenido ilegal, se hace pasar por otro negocio o incumple nuestras normas. Nuestro equipo revisa cada denuncia; nada se retira de forma automática.",
+      "back": "Volver a la carta",
+      "slug": "Enlace de la carta",
+      "slugHint": "La última parte de su dirección, por ejemplo mi-bar.",
+      "reason": "Motivo",
+      "reasons": {
+        "ILLEGAL": "Contenido ilegal",
+        "PHISHING": "Phishing o estafa",
+        "IMPERSONATION": "Se hace pasar por otro negocio",
+        "COPYRIGHT": "Derechos de autor",
+        "SEXUAL": "Contenido sexual",
+        "SPAM": "Spam",
+        "OTHER": "Otro motivo"
+      },
+      "details": "Qué ocurre",
+      "detailsHint": "Entre 10 y 1.000 caracteres.",
+      "email": "Tu correo electrónico",
+      "optional": "opcional",
+      "emailHint": "Solo si quieres que podamos responderte. No lo compartimos con el dueño de la carta.",
+      "send": "Enviar denuncia",
+      "sending": "Enviando…",
+      "sent": "Gracias. Hemos recibido tu denuncia y nuestro equipo la revisará.",
+      "invalid": "Revisa los campos marcados.",
+      "notFound": "No hemos encontrado ninguna carta con ese enlace.",
+      "tooMany": "Demasiadas denuncias en poco tiempo. Inténtalo más tarde.",
+      "failed": "No hemos podido enviar la denuncia. Inténtalo de nuevo en un momento."
+    },
+    "availability": {
+      "title": "Disponibilidad",
+      "lead": "Marca lo que se ha agotado u ocúltalo por hoy: {name}. Los cambios se ven en la página al instante.",
+      "back": "Mi carta",
+      "edit": "Abrir el editor",
+      "empty": "Todavía no hay platos ni productos.",
+      "suspended": "Esta carta está suspendida: los cambios se guardan, pero la página no es visible.",
+      "soldOut": "Agotado",
+      "hidden": "Oculto",
+      "on": "Sí",
+      "off": "No"
+    },
+    "editor": {
+      "newTitle": "Nueva carta",
+      "editTitle": "Editar carta",
+      "back": "Mi carta",
+      "availability": "Disponibilidad",
+      "view": "Ver página",
+      "createdNotice": "Tu carta ya está en línea. Descarga el QR o imprime el cartel que hay más abajo y ponlo donde tus clientes lo vean.",
+      "suspendedBanner": "El equipo de Codeqlick ha suspendido esta carta y el público no puede verla. Motivo: {reason}. Puedes seguir editándola. Escribe a hello@codeqlick.com si crees que es un error.",
+      "limit": "Has alcanzado el límite de cartas de tu plan.",
+      "viewLabel": "Vista del editor",
+      "tabEdit": "Editar",
+      "tabPreview": "Vista previa",
+      "businessTitle": "Tu negocio",
+      "businessName": "Nombre del negocio",
+      "kind": "Qué es",
+      "kindMenu": "Una carta (comida y bebida)",
+      "kindCatalogue": "Un catálogo (productos)",
+      "language": "Idioma de la página",
+      "languageHint": "El idioma de tus textos. No se traduce.",
+      "slug": "Enlace de la página",
+      "slugHint": "Letras minúsculas, números y guiones (de 3 a 40). Tu enlace:",
+      "slugChecking": "comprobando…",
+      "slugAvailable": "disponible",
+      "slugChange": "Los QR impresos con el enlace antiguo siguen funcionando durante 180 días; imprime el cartel nuevo. Puedes cambiar el enlace hasta 3 veces en 30 días.",
+      "currency": "Moneda",
+      "title": "Título de la página",
+      "intro": "Introducción",
+      "optional": "opcional",
+      "address": "Dirección",
+      "addressHint": "Enlaza a un mapa. Sin enlaces en los textos, por favor.",
+      "openingNote": "Horario",
+      "openingNoteHint": "Texto libre, por ejemplo \"Lun-Sáb 13:00-16:00 y 20:00-23:30\".",
+      "note": "Nota final",
+      "noteHint": "Se muestra al final de la página, por ejemplo \"IVA incluido\".",
+      "visibilityTitle": "Visibilidad",
+      "enabled": "Página en línea",
+      "enabledHint": "Desactívala para pausar la página: dirá que no está disponible. El enlace se conserva.",
+      "noindex": "Ocultar esta página de Google",
+      "noindexHint": "Cualquiera con el enlace podrá seguir abriéndola.",
+      "contentTitle": "Contenido",
+      "contentLead": "Categorías con sus platos o productos. Usa las flechas para ordenarlos.",
+      "allergenWarning": "Eres responsable de que la información de alérgenos sea correcta. Compruébala en cada plato antes de guardar: un dato erróneo puede poner en riesgo la salud de las personas.",
+      "contentErrors": "{count, plural, one {# problema en el contenido: revisa los campos marcados.} other {# problemas en el contenido: revisa los campos marcados.}}",
+      "categoryName": "Nombre de la categoría",
+      "categoryPlaceholder": "Entrantes, Principales, Postres…",
+      "categoryN": "Categoría {n}",
+      "itemN": "Plato {n}",
+      "moveUp": "Subir {name}",
+      "moveDown": "Bajar {name}",
+      "removeCategory": "Quitar la categoría {name}",
+      "remove": "Quitar",
+      "itemName": "Nombre",
+      "itemPrice": "Precio",
+      "itemDescription": "Descripción",
+      "allergens": "Alérgenos ({count})",
+      "itemSoldOut": "Agotado",
+      "itemHidden": "Oculto",
+      "removeItem": "Quitar {name}",
+      "addItem": "Añadir plato o producto",
+      "limitItems": "Una categoría puede tener hasta {count} elementos.",
+      "addCategory": "Añadir categoría",
+      "limitCategories": "Puedes tener hasta {count} categorías.",
+      "previewTitle": "Vista previa",
+      "previewNote": "Así se ve tu página con lo que has escrito. No se publica nada hasta que guardes.",
+      "reload": "Recargar",
+      "unsaved": "Tienes cambios sin guardar.",
+      "saving": "Guardando…",
+      "create": "Crear la carta",
+      "save": "Guardar",
+      "saved": "Guardado. La página está al día.",
+      "invalid": "Algunos campos necesitan tu atención: revisa los marcados más abajo.",
+      "stale": "Esta carta ha cambiado en otro sitio (otra pestaña u otro dispositivo). Recarga para ver la última versión; lo que has escrito aquí se perderá.",
+      "slugLimit": "Has cambiado el enlace demasiadas veces en los últimos 30 días. Inténtalo más tarde.",
+      "suspended": "Esta carta está suspendida, así que no se puede activar ni cambiar su enlace.",
+      "notFound": "Esta carta ya no existe.",
+      "failed": "No hemos podido guardar. Inténtalo de nuevo en un momento.",
+      "issues": {
+        "reserved": "Ese enlace está reservado. Elige otro.",
+        "links": "No se permiten enlaces en los textos.",
+        "taken": "Ese enlace ya está en uso.",
+        "required": "Este campo es obligatorio.",
+        "tooLong": "Este texto es demasiado largo.",
+        "invalid": "Este valor no es válido."
+      },
+      "qrTitle": "Código QR y cartel",
+      "qrBody": "El QR lleva tu enlace corto. Descárgalo o imprime el cartel A5 para tus mesas o tu escaparate.",
+      "qrAlt": "Código QR de {url}",
+      "copy": "Copiar enlace",
+      "copied": "Enlace copiado",
+      "downloadQr": "Descargar SVG",
+      "posterLink": "Cartel para imprimir",
+      "deleteTitle": "Eliminar esta carta",
+      "deleteBody": "Elimina la carta con su contenido y sus enlaces. Los QR impresos dejarán de funcionar.",
+      "delete": "Eliminar carta",
+      "deleteConfirm": "¿Eliminar \"{name}\" para siempre? No se puede deshacer.",
+      "deleteYes": "Sí, eliminarla",
+      "deleting": "Eliminando…"
     }
   }
 }

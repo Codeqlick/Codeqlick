@@ -69,8 +69,13 @@ model User {
   email              String    @unique
   passwordHash       String    @map("password_hash")
   name               String
-  /// Optional unique username (lower-cased, shown as @name); freed when changed or deleted.
-  username           String?   @unique
+  /// Optional username (shown as @name), kept with the capitals it was chosen with; freed when
+  /// changed or deleted.
+  username           String?
+  /// The username in lower case. Its unique index makes usernames unique ignoring capitals, so
+  /// nobody can pass for someone else by changing a letter's case; a check constraint in the
+  /// database keeps it equal to lower(username).
+  usernameLower      String?   @unique @map("username_lower")
   /// Profile photo (file name under UPLOADS_DIR/avatars).
   avatarKey          String?   @map("avatar_key")
   role               Role      @default(CLIENT)
@@ -135,6 +140,7 @@ model User {
   leadReplies              LeadReply[]
   meetingRooms             MeetingRoom[]
   bookingPages             BookingPage[]
+  menus                    Menu[]
   appointments             Appointment[]
   cloudMemberships         CloudMember[]
   cloudInvitesSent         CloudInvite[]
@@ -164,8 +170,8 @@ model Session {
   replacedById   String?   @map("replaced_by_id") @db.Uuid
   userAgent      String?   @map("user_agent")
   ip             String?
-  /// Single sign-on (decision 108): the host this session belongs to (`site` or a web app); null
-  /// for a sign-in on the account host itself.
+  /// Single sign-on (decision 108): the host this session belongs to (`site` or a web app) or the
+  /// desktop program (`ageofvelkara`); null for a sign-in on the account host itself.
   client         String?
   /// The account host's session (its family) whose code made this one; revoked with it.
   parentFamilyId String?   @map("parent_family_id") @db.Uuid
@@ -181,7 +187,7 @@ model Session {
 }
 
 /// A one-time single sign-on code (architecture 4.3, decision 108): only its SHA-256 is kept, for
-/// 60 seconds, bound to the user, the client host, the PKCE challenge and the account session.
+/// 60 seconds, bound to the user, the client, the PKCE challenge and the account session.
 model SsoCode {
   id             String    @id @default(uuid()) @db.Uuid
   codeHash       String    @unique @map("code_hash")
@@ -189,6 +195,9 @@ model SsoCode {
   client         String
   /// base64url(SHA-256(code_verifier)): PKCE S256.
   codeChallenge  String    @map("code_challenge")
+  /// A desktop program's loopback redirect (`http://127.0.0.1:<port>/callback`): the exchange
+  /// must name it again, exactly. Null for the website and the web apps, whose callbacks are fixed.
+  redirectUri    String?   @map("redirect_uri")
   /// The account host's session family that asked for the code.
   parentFamilyId String    @map("parent_family_id") @db.Uuid
   expiresAt      DateTime  @map("expires_at") @db.Timestamptz(3)
@@ -297,6 +306,9 @@ model SignupToken {
   usedAt       DateTime? @map("used_at") @db.Timestamptz(3)
   /// The web app the sign-up came from; becomes the account's `signupApp`.
   app          String?
+  /// The username chosen at sign-up, checked again when the email is confirmed (null only for
+  /// sign-ups made before a username was required).
+  username     String?
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@index([email])
@@ -1884,6 +1896,7 @@ model CloudProject {
   protectionBypassCreatedBy User?                 @relation("CloudBypassCreator", fields: [protectionBypassCreatedById], references: [id], onDelete: SetNull)
   deployments               CloudDeployment[]     @relation("CloudDeployments")
   domains                   CloudDomain[]
+  surfaceScans              SurfaceScan[]
   reports                   CloudReport[]
   forms                     CloudForm[]
   envVars                   CloudEnvVar[]
@@ -1952,14 +1965,52 @@ model CloudDomain {
   verifiedAt        DateTime?        @map("verified_at") @db.Timestamptz(3)
   checkedAt         DateTime?        @map("checked_at") @db.Timestamptz(3)
   lastError         String?          @map("last_error") @db.VarChar(300)
+  /// The Surface monitor (decision 147): a daily passive scan of this domain, opt-in.
+  surfaceMonitor    Boolean          @default(false) @map("surface_monitor")
+  /// The next scan; null while the monitor is off. The slot itself is computed, never stored.
+  surfaceNextAt     DateTime?        @map("surface_next_at") @db.Timestamptz(3)
   createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  project CloudProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project      CloudProject  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  surfaceScans SurfaceScan[]
 
   @@index([projectId])
   @@index([state, checkedAt])
+  @@index([surfaceMonitor, surfaceNextAt])
   @@map("cloud_domains")
+}
+
+/// One scan of the Surface monitor (decision 147); kept 90 days. Changes are computed from two
+/// scans, never stored.
+model SurfaceScan {
+  id        String            @id @default(uuid()) @db.Uuid
+  domainId  String            @map("domain_id") @db.Uuid
+  projectId String            @map("project_id") @db.Uuid
+  /// The team that owned the project at the time; a transfer leaves the scans with the source.
+  teamId    String            @map("team_id") @db.Uuid
+  status    SurfaceScanStatus
+  /// `not_found`, `timeout` or `error`, when FAILED.
+  error     String?           @db.VarChar(20)
+  score     Int?
+  grade     String?           @db.VarChar(2)
+  /// `[{ id, status, values }]` of every check; no texts.
+  result    Json
+  /// What is compared between scans (DNS record sets, certificate issuer and expiry).
+  snapshot  Json
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  domain  CloudDomain  @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  project CloudProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([domainId, createdAt])
+  @@index([createdAt])
+  @@map("surface_scans")
+}
+
+enum SurfaceScanStatus {
+  DONE
+  FAILED
 }
 
 /// Everything that changed in a team, newest first in the console; kept 365 days.
@@ -2711,4 +2762,102 @@ model CloudComment {
 
   @@index([threadId, createdAt])
   @@map("cloud_comments")
+}
+
+enum MenuKind {
+  MENU
+  CATALOGUE
+}
+
+enum MenuLanguage {
+  EN
+  ES
+}
+
+enum MenuReportReason {
+  ILLEGAL
+  PHISHING
+  IMPERSONATION
+  COPYRIGHT
+  SEXUAL
+  SPAM
+  OTHER
+}
+
+enum MenuReportStatus {
+  OPEN
+  CLOSED
+}
+
+/// Menu (architecture 4.20): a person's QR menu or catalogue at menu.codeqlick.com/<slug>.
+model Menu {
+  id              String       @id @default(uuid()) @db.Uuid
+  ownerId         String       @map("owner_id") @db.Uuid
+  /// The public link; 3-40 lowercase letters, digits and single dashes.
+  slug            String       @unique @db.VarChar(40)
+  kind            MenuKind     @default(MENU)
+  businessName    String       @map("business_name") @db.VarChar(80)
+  language        MenuLanguage
+  /// ISO 4217 code from a short list (see menu-limits.ts).
+  currency        String       @default("EUR") @db.VarChar(3)
+  title           String       @db.VarChar(80)
+  intro           String       @default("") @db.VarChar(300)
+  address         String       @default("") @db.VarChar(160)
+  openingNote     String       @default("") @map("opening_note") @db.VarChar(300)
+  note            String       @default("") @db.VarChar(300)
+  /// Categories and items (MenuContent), validated as a whole.
+  content         Json
+  /// +1 on every change; guards against two tabs overwriting each other.
+  revision        Int          @default(1)
+  enabled         Boolean      @default(true)
+  indexable       Boolean      @default(true)
+  suspendedAt     DateTime?    @map("suspended_at") @db.Timestamptz(3)
+  suspendedReason String?      @map("suspended_reason") @db.VarChar(500)
+  /// When the link changed, the last 30 days only: the limit of 3 changes counts these.
+  slugChangedAt   DateTime[]   @default([]) @map("slug_changed_at") @db.Timestamptz(3)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner     User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  redirects MenuSlugRedirect[]
+  reports   MenuReport[]
+
+  @@index([ownerId, createdAt])
+  @@map("menus")
+}
+
+/// An old slug of a menu, redirecting to the current one until `expiresAt` (180 days).
+model MenuSlugRedirect {
+  id        String   @id @default(uuid()) @db.Uuid
+  menuId    String   @map("menu_id") @db.Uuid
+  slug      String   @unique @db.VarChar(40)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  menu Menu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+
+  @@index([menuId, createdAt])
+  @@index([expiresAt])
+  @@map("menu_slug_redirects")
+}
+
+/// An abuse report on a menu; kept 12 months with a copy of the slug and name.
+model MenuReport {
+  id           String           @id @default(uuid()) @db.Uuid
+  menuId       String?          @map("menu_id") @db.Uuid
+  slug         String           @db.VarChar(40)
+  businessName String           @map("business_name") @db.VarChar(80)
+  reason       MenuReportReason
+  details      String           @db.VarChar(1000)
+  email        String?          @db.VarChar(254)
+  status       MenuReportStatus @default(OPEN)
+  note         String?          @db.VarChar(1000)
+  closedAt     DateTime?        @map("closed_at") @db.Timestamptz(3)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  menu Menu? @relation(fields: [menuId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@map("menu_reports")
 }

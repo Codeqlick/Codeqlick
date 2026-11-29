@@ -27,7 +27,8 @@ import {
 import { CloudTeamsService } from '../cloud/cloud-teams.service.js';
 import { AccountRepository } from './account.repository.js';
 import { AvatarStorage, processAvatar } from './avatar.storage.js';
-import { normalizeUsername, UsernameService } from './username.service.js';
+import { normalizeUsername } from './username.js';
+import { UsernameService } from './username.service.js';
 import { hashRefreshToken, toAuthUser } from './auth.service.js';
 import { PasswordService } from './password.service.js';
 
@@ -45,7 +46,7 @@ export interface AccountActivity {
 }
 
 export interface AccountApp {
-  app: 'admin' | 'portal' | 'cloud' | 'meetings' | 'citas';
+  app: 'admin' | 'portal' | 'cloud' | 'meetings' | 'citas' | 'menu';
   count: number;
 }
 
@@ -104,7 +105,8 @@ export class AccountService {
     return toAuthUser(user);
   }
 
-  async usernameAvailable(userId: string, raw: string) {
+  /** Whether a username is free for `userId`, or (null) for an account still to be made. */
+  async usernameAvailable(userId: string | null, raw: string) {
     const username = normalizeUsername(raw);
     const reason = await this.usernames.problem(userId, username);
     return reason ? { username, available: false, reason } : { username, available: true };
@@ -242,6 +244,7 @@ export class AccountService {
     if (usage.teams > 0) items.push({ app: 'cloud', count: usage.teams });
     if (usage.rooms > 0) items.push({ app: 'meetings', count: usage.rooms });
     if (usage.pages > 0) items.push({ app: 'citas', count: usage.pages });
+    if (usage.menus > 0) items.push({ app: 'menu', count: usage.menus });
     return { items };
   }
 
