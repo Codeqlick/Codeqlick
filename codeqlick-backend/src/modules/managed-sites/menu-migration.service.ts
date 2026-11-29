@@ -121,7 +121,6 @@ export class MenuMigrationService implements OnApplicationBootstrap, OnApplicati
     plan: Extract<ReturnType<typeof planMenuMigration>, { ok: true }>,
     now: Date,
   ): Promise<MenuMigrationResult | 'STALE'> {
-    const lease = this.sites.lease();
     const note =
       plan.normalized.length > 0
         ? `Control characters were turned into spaces in: ${plan.normalized.join(', ')}`.slice(
@@ -149,7 +148,6 @@ export class MenuMigrationService implements OnApplicationBootstrap, OnApplicati
             content: plan.menu.content as unknown as Prisma.InputJsonValue,
           },
           now,
-          lease,
           note,
         );
       } catch (error) {
@@ -173,8 +171,7 @@ export class MenuMigrationService implements OnApplicationBootstrap, OnApplicati
         targetLabel: site.project.name,
         details: { menuId: moved.menuId, slug, normalized: plan.normalized.length > 0 },
       });
-      // The site is rebuilt from the menu at once; a failure is retried by the job.
-      await this.sites.buildHolding(site.projectId, { lease, seq: moved.site.menuDirtySeq });
+      // The site is due a build now: the job makes it within a tick.
       return { result: 'MIGRATED', menuId: moved.menuId, issues: [] };
     }
     return this.needsAttention(site, [{ path: 'slug', message: 'No free link for the menu' }]);

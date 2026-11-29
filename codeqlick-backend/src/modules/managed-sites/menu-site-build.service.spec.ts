@@ -6,7 +6,11 @@ const MINUTE = 60_000;
 
 describe('MenuSiteBuildService (architecture 4.20, the debounced job)', () => {
   let repository: Record<string, ReturnType<typeof vi.fn>>;
-  let sites: { lease: ReturnType<typeof vi.fn>; buildHolding: ReturnType<typeof vi.fn> };
+  let sites: {
+    lease: ReturnType<typeof vi.fn>;
+    buildHolding: ReturnType<typeof vi.fn>;
+    isBuilding: ReturnType<typeof vi.fn>;
+  };
   const config = (nodeEnv: string) => ({ nodeEnv }) as never;
 
   beforeEach(() => {
@@ -18,6 +22,7 @@ describe('MenuSiteBuildService (architecture 4.20, the debounced job)', () => {
     sites = {
       lease: vi.fn((now: Date) => new Date(now.getTime() + 15 * MINUTE)),
       buildHolding: vi.fn().mockResolvedValue({ status: 'LIVE' }),
+      isBuilding: vi.fn().mockReturnValue(false),
     };
   });
 
@@ -35,9 +40,9 @@ describe('MenuSiteBuildService (architecture 4.20, the debounced job)', () => {
   it('claims up to 3 due sites with a lease 15 minutes ahead and builds each one holding it', async () => {
     repository.dueMenuBuilds!.mockResolvedValue([dueRow('a'), dueRow('b'), dueRow('c')]);
     expect(await job().tick(NOW)).toBe(3);
-    expect(repository.dueMenuBuilds).toHaveBeenCalledWith(NOW, 3);
+    expect(repository.dueMenuBuilds).toHaveBeenCalledWith(NOW, 30);
     const lease = new Date(NOW.getTime() + 15 * MINUTE);
-    expect(repository.claimMenuBuild).toHaveBeenCalledWith('a', NOW, lease, NOW);
+    expect(repository.claimMenuBuild).toHaveBeenCalledWith('a', NOW, lease);
     expect(sites.buildHolding).toHaveBeenNthCalledWith(1, 'p-a', { lease, seq: 5 });
     expect(sites.buildHolding).toHaveBeenCalledTimes(3);
   });
@@ -68,10 +73,31 @@ describe('MenuSiteBuildService (architecture 4.20, the debounced job)', () => {
       NOW.getTime() + 35 * MINUTE,
       NOW.getTime() + 55 * MINUTE,
     ]);
-    for (const call of claims) {
-      // The claim and the lease use the same moment, which is after the tick began.
-      expect((call[2] as Date).getTime() - (call[3] as Date).getTime()).toBe(15 * MINUTE);
-    }
+  });
+
+  it('does not use a slot on a site this process is building, nor starve the healthy ones', async () => {
+    const rows = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => dueRow(id));
+    repository.dueMenuBuilds!.mockResolvedValue(rows);
+    // Three sites are stuck being built (a slow build, a request's build): they are skipped...
+    sites.isBuilding.mockImplementation((project: string) =>
+      ['p-a', 'p-b', 'p-c'].includes(project),
+    );
+    expect(await job().tick(NOW)).toBe(3);
+    // ...and the three after them still get their turn in the same tick.
+    expect(sites.buildHolding.mock.calls.map((call) => call[0])).toEqual(['p-d', 'p-e', 'p-f']);
+    expect(repository.claimMenuBuild).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not read the status column: a site left BUILDING by a crash is claimed like any other', async () => {
+    repository.dueMenuBuilds!.mockResolvedValue([dueRow('a')]);
+    expect(await job().tick(NOW)).toBe(1);
+    expect(repository.claimMenuBuild!.mock.calls[0]).toHaveLength(3);
+  });
+
+  it('goes on to the next site when a claim is lost, without it using a slot', async () => {
+    repository.dueMenuBuilds!.mockResolvedValue(['a', 'b', 'c', 'd'].map((id) => dueRow(id)));
+    repository.claimMenuBuild!.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    expect(await job().tick(NOW)).toBe(2);
   });
 
   it('survives a build that throws: the lease stays and the next site still builds', async () => {

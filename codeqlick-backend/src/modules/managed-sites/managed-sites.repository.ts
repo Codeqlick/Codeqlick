@@ -5,8 +5,6 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { maintenanceOn } from './site-maintenance.js';
 
 const KEEP_REVISIONS = 20;
-/** A site that says BUILDING and was touched this recently is being built by someone. */
-const MENU_BUILD_STALE_MS = 15 * 60_000;
 
 /** The outcome of linking a menu to a site (architecture 4.20, part 2b). */
 export type LinkOutcome =
@@ -102,15 +100,10 @@ export class ManagedSitesRepository {
    * then site**. With the project locked its client is the one the menu's owner must match (a
    * transfer cannot slip in between), and the menu's row is locked while the checks and the link
    * are made, so a change to English (which takes the same lock) cannot leave an English menu
-   * linked. The site is due a build, held by `lease` (and the counter, for `settleMenuBuild`).
+   * linked. The site is due a build now (the job makes it; the request does not wait for it).
+   * `menuBuiltAt` is left alone: it says what the online site still has until it is rebuilt.
    */
-  linkMenu(
-    siteId: string,
-    projectId: string,
-    menuId: string,
-    now: Date,
-    lease: Date,
-  ): Promise<LinkOutcome> {
+  linkMenu(siteId: string, projectId: string, menuId: string, now: Date): Promise<LinkOutcome> {
     return this.prisma.$transaction(async (tx): Promise<LinkOutcome> => {
       const projects = await tx.$queryRaw<
         Array<{ clientId: string }>
@@ -144,11 +137,11 @@ export class ManagedSitesRepository {
         where: { id: siteId },
         data: {
           menuId,
-          ...(same ? {} : { menuLinkedAt: now, menuBuiltAt: null }),
+          ...(same ? {} : { menuLinkedAt: now }),
           // A site linked by hand never reads its old `content.menu` again.
           menuMigratedAt: current.menuMigratedAt ?? now,
           menuMigrationNote: null,
-          menuDirtyAt: lease,
+          menuDirtyAt: now,
           menuDirtySeq: { increment: 1 },
         },
         include,
@@ -157,17 +150,14 @@ export class ManagedSitesRepository {
     });
   }
 
-  /** Unlinks the site's menu; it is due a build, held by `lease`. */
-  unlinkMenu(siteId: string, lease: Date): Promise<SiteRow> {
+  /**
+   * Unlinks the site's menu; it is due a build now. `menuBuiltAt` stays: `/carta` is online until
+   * the rebuild, and the rebuild clears it.
+   */
+  unlinkMenu(siteId: string, now: Date): Promise<SiteRow> {
     return this.prisma.managedSite.update({
       where: { id: siteId },
-      data: {
-        menuId: null,
-        menuLinkedAt: null,
-        menuBuiltAt: null,
-        menuDirtyAt: lease,
-        menuDirtySeq: { increment: 1 },
-      },
+      data: { menuId: null, menuLinkedAt: null, menuDirtyAt: now, menuDirtySeq: { increment: 1 } },
       include,
     });
   }
@@ -193,7 +183,6 @@ export class ManagedSitesRepository {
     planned: { content: unknown; draftContent: unknown },
     menu: MigratedMenu,
     now: Date,
-    lease: Date,
     note: string | null,
   ): Promise<
     { ok: true; menuId: string; site: SiteRow } | { ok: false; reason: 'STALE' | 'SLUG_TAKEN' }
@@ -227,10 +216,9 @@ export class ManagedSitesRepository {
         data: {
           menuId: created.id,
           menuLinkedAt: now,
-          menuBuiltAt: null,
           menuMigratedAt: now,
           menuMigrationNote: note,
-          menuDirtyAt: lease,
+          menuDirtyAt: now,
           menuDirtySeq: { increment: 1 },
         },
         include,
@@ -278,18 +266,16 @@ export class ManagedSitesRepository {
   }
 
   /**
-   * Takes the due time of a site as the lease (moved ahead from `now`, the clock when claiming);
-   * returns the save counter the build starts from, or null when another run (or a save) moved the
-   * due time first, or the site is being built by another process (its last update is recent).
+   * Takes the due time of a site as the lease; returns the save counter the build starts from, or
+   * null when another run (or a save) moved the due time first. Atomic: one UPDATE on the value
+   * that was seen. (A site being built by this process is skipped by the job before this; the
+   * `status` column is not used, since nothing resets it after a crash.)
    */
-  async claimMenuBuild(siteId: string, seen: Date, lease: Date, now: Date): Promise<number | null> {
-    const stale = new Date(now.getTime() - MENU_BUILD_STALE_MS);
+  async claimMenuBuild(siteId: string, seen: Date, lease: Date): Promise<number | null> {
     const rows = await this.prisma.$queryRaw<Array<{ seq: number }>>`
       UPDATE managed_sites
       SET menu_dirty_at = ${lease}::timestamptz
-      WHERE id = ${siteId}::uuid
-        AND menu_dirty_at = ${seen}::timestamptz
-        AND NOT (status = 'BUILDING' AND updated_at > ${stale}::timestamptz)
+      WHERE id = ${siteId}::uuid AND menu_dirty_at = ${seen}::timestamptz
       RETURNING menu_dirty_seq AS seq
     `;
     return rows[0]?.seq ?? null;
@@ -391,14 +377,16 @@ export class ManagedSitesRepository {
    * is turned off.
    */
   async remove(siteId: string, projectId: string): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.managedSite.delete({ where: { id: siteId } }),
-      this.prisma.clientProject.update({
+    // Lock order everywhere: project, then menu, then site.
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM client_projects WHERE id = ${projectId}::uuid FOR UPDATE`;
+      await tx.managedSite.delete({ where: { id: siteId } });
+      await tx.clientProject.update({
         where: { id: projectId },
         data: { stagingUrl: null, productionUrl: null },
-      }),
-      this.prisma.siteMonitor.updateMany({ where: { projectId }, data: { enabled: false } }),
-    ]);
+      });
+      await tx.siteMonitor.updateMany({ where: { projectId }, data: { enabled: false } });
+    });
   }
 
   /** The project's preview (staging) and live (production) addresses follow the site's. */

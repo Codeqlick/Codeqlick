@@ -333,13 +333,16 @@ describe('ManagedSitesService.setMenuLink (architecture 4.20, part 2b)', () => {
     ).toMatchObject({ code: 'MENU_LINKED' });
   });
 
-  it('links, logs, holds a lease while it builds and releases it when the build works', async () => {
+  it('links and logs it, and answers without building: the site is due and the job builds it', async () => {
     await service.setMenuLink(admin, 'p1', 'm1');
-    const lease = repo.linkMenu!.mock.calls[0]![4] as Date;
-    expect(lease.getTime() - Date.now()).toBeGreaterThan(14 * MINUTE);
     expect(repo.linkMenu!.mock.calls[0]!.slice(0, 3)).toEqual(['s1', 'p1', 'm1']);
-    expect(service.build).toHaveBeenCalledWith('p1');
-    expect(repo.settleMenuBuild).toHaveBeenCalledWith('p1', lease, 7);
+    // Due now (no lease): the fourth argument is the moment of the request.
+    expect(
+      Math.abs((repo.linkMenu!.mock.calls[0]![3] as Date).getTime() - Date.now()),
+    ).toBeLessThan(5_000);
+    expect(repo.linkMenu!.mock.calls[0]).toHaveLength(4);
+    expect(service.build).not.toHaveBeenCalled();
+    expect(repo.settleMenuBuild).not.toHaveBeenCalled();
     expect(activity.record).toHaveBeenCalledWith(
       admin,
       expect.objectContaining({
@@ -347,12 +350,6 @@ describe('ManagedSitesService.setMenuLink (architecture 4.20, part 2b)', () => {
         details: { menuId: 'm1', slug: 'bar-pepe' },
       }),
     );
-  });
-
-  it('keeps the lease when the build fails, so the job retries', async () => {
-    vi.spyOn(service, 'build').mockResolvedValue({ status: 'FAILED' } as never);
-    await service.setMenuLink(admin, 'p1', 'm1');
-    expect(repo.settleMenuBuild).not.toHaveBeenCalled();
   });
 
   it('logs the unlink of the menu a site is switched away from', async () => {
@@ -384,6 +381,6 @@ describe('ManagedSitesService.setMenuLink (architecture 4.20, part 2b)', () => {
         details: { menuId: 'm1', slug: 'bar-pepe', reason: 'manual' },
       }),
     );
-    expect(service.build).toHaveBeenCalledWith('p1');
+    expect(service.build).not.toHaveBeenCalled();
   });
 });

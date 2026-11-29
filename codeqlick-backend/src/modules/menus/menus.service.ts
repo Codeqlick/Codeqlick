@@ -77,6 +77,8 @@ export interface MenuSiteView {
 /** The owner's whole menu. */
 export interface MenuView {
   id: string;
+  /** The caller owns it (a linked menu is also open to the account's people and the team). */
+  owned: boolean;
   slug: string;
   /** The short link the QR and the poster carry. */
   url: string;
@@ -198,7 +200,7 @@ export class MenusService {
   }
 
   async get(user: AuthUser, id: string, now = new Date()): Promise<MenuView> {
-    return this.view((await this.access(user, id)).menu, now);
+    return this.view((await this.access(user, id)).menu, now, user);
   }
 
   async create(user: AuthUser, input: CreateMenuInput, now = new Date()): Promise<MenuView> {
@@ -251,7 +253,7 @@ export class MenusService {
         code: 'MENU_LIMIT',
       });
     }
-    return this.view(created, now);
+    return this.view(created, now, user);
   }
 
   async update(
@@ -338,7 +340,7 @@ export class MenusService {
     }
     if (!updated) throw staleRevision();
     await this.logTeamEdit(user, menu, foreign, 'settings');
-    return this.view(updated, now);
+    return this.view(updated, now, user);
   }
 
   async putContent(
@@ -365,7 +367,7 @@ export class MenusService {
     );
     if (!updated) throw staleRevision();
     await this.logTeamEdit(user, menu, foreign, 'content');
-    return this.view(updated, now);
+    return this.view(updated, now, user);
   }
 
   /** The availability page's quick change: applied to the stored content, no revision needed. */
@@ -595,11 +597,12 @@ export class MenusService {
     });
   }
 
-  private async view(menu: Menu, now: Date): Promise<MenuView> {
+  private async view(menu: Menu, now: Date, viewer: AuthUser): Promise<MenuView> {
     const redirects = await this.repository.activeRedirects(menu.id, now);
     const site = await this.repository.linkedSite(menu.id);
     return {
       id: menu.id,
+      owned: menu.ownerId === viewer.id,
       slug: menu.slug,
       url: this.link(menu.slug),
       kind: menu.kind,

@@ -97,7 +97,12 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
   const flags = (who: string, key: string, body: object) =>
     request(server()).patch(`${menuPath()}/items/${key}`).set(auth[who]!).set(from()).send(body);
   /** A tick at a moment of the job's own clock (every lease is taken from it). */
-  const tickAt = (date: Date) => {
+  const tickAt = async (date: Date) => {
+    // Only the sites of the test in hand are due (the other two are left alone).
+    await prisma.managedSite.updateMany({
+      where: { projectId: { in: [ids.second!, ids.foreign!] } },
+      data: { menuDirtyAt: null },
+    });
     jobs.clock = () => date;
     return jobs.tick(date);
   };
@@ -243,15 +248,18 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
       expect((await site()).menuId).toBeNull();
     });
 
-    it('links the menu, builds it and logs it', async () => {
+    it('links the menu without building in the request, then the job builds it, and logs it', async () => {
       builds.length = 0;
       const before = Date.now();
       const res = await link(ids.project!, ids.menu!).expect(200);
       expect(res.body.menu).toMatchObject({
         enabled: true,
-        published: true,
+        // Not built yet: nothing claims it is shown, and it says it is updating.
+        published: false,
         legacy: false,
-        updating: false,
+        updating: true,
+        failed: false,
+        visible: true,
         link: { id: ids.menu, slug: `pepe-${tag}`, businessName: 'Bar Pepe', hasEnglish: true },
       });
       expect(res.body.menu.available.map((m: { id: string }) => m.id)).not.toContain(ids.menu);
@@ -260,9 +268,14 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
       expect(row.menuId).toBe(ids.menu);
       expect(row.menuLinkedAt!.getTime()).toBeGreaterThanOrEqual(before);
       expect(row.menuMigratedAt).not.toBeNull();
-      // The build succeeded, so the lease was released and the menu was in it.
-      expect(row.menuDirtyAt).toBeNull();
-      expect(row.menuBuiltAt!.getTime()).toBeGreaterThanOrEqual(row.menuLinkedAt!.getTime());
+      expect(row.menuDirtyAt).not.toBeNull();
+      expect(row.menuBuiltAt).toBeNull();
+      expect(builds).toHaveLength(0);
+      // The job builds it within a tick: the lease is released and the menu was in it.
+      expect(await tickAt(new Date(Date.now() + 1_000))).toBe(1);
+      const built = await site();
+      expect(built.menuDirtyAt).toBeNull();
+      expect(built.menuBuiltAt!.getTime()).toBeGreaterThanOrEqual(row.menuLinkedAt!.getTime());
 
       expect(builds).toHaveLength(1);
       const sent = builds[0]!.content;
@@ -939,6 +952,186 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
     it('puts the menu back for the next tests', async () => {
       const back = await link(ids.project!, ids.menu!).expect(200);
       expect(back.body.menu.link.id).toBe(ids.menu);
+    });
+  });
+
+  describe('the job does not depend on the status column', () => {
+    /** A website of the owner with the menu extra on and a build due (not linked: not needed). */
+    const dueSite = async (name: string, status: 'BUILDING' | 'LIVE', dueMinutesAgo: number) => {
+      const project = await prisma.clientProject.create({
+        data: { clientId: ids.owner!, name: `Job ${name}` },
+      });
+      const created = await prisma.managedSite.create({
+        data: {
+          projectId: project.id,
+          slug: `job-${name}-${tag}`,
+          preset: 'peluqueria',
+          content: siteContent,
+          menuEnabled: true,
+          status,
+          menuDirtyAt: new Date(Date.now() - dueMinutesAgo * MINUTE),
+        },
+      });
+      return { projectId: project.id, id: created.id, slug: created.slug };
+    };
+    const get = (projectId: string) =>
+      prisma.managedSite.findUniqueOrThrow({ where: { projectId } });
+
+    it('builds a site left BUILDING by a crash, with a fresh or an old updatedAt', async () => {
+      await prisma.managedSite.update({
+        where: { projectId: ids.project! },
+        data: { menuDirtyAt: null },
+      });
+      const fresh = await dueSite('fresh', 'BUILDING', 5);
+      // Something else (the domain check, a draft autosave) touched the row in between.
+      await prisma.managedSite.update({
+        where: { id: fresh.id },
+        data: { domainCheckedAt: new Date() },
+      });
+      const old = await dueSite('old', 'BUILDING', 4);
+      await prisma.$executeRaw`UPDATE managed_sites SET updated_at = now() - interval '2 hours' WHERE id = ${old.id}::uuid`;
+      builds.length = 0;
+      expect(await tickAt(new Date(Date.now() + 1_000))).toBe(2);
+      for (const row of [fresh, old]) {
+        const done = await get(row.projectId);
+        expect(done.menuDirtyAt).toBeNull();
+        expect(done.status).toBe('LIVE');
+      }
+      expect(builds.map((b) => b.slug).toSorted()).toEqual([fresh.slug, old.slug].toSorted());
+    });
+
+    it('lets three stuck sites and a healthy one all get built, in two ticks', async () => {
+      await prisma.managedSite.update({
+        where: { projectId: ids.project! },
+        data: { menuDirtyAt: null },
+      });
+      const stuck = [
+        await dueSite('stuck1', 'BUILDING', 9),
+        await dueSite('stuck2', 'BUILDING', 8),
+        await dueSite('stuck3', 'BUILDING', 7),
+      ];
+      const healthy = await dueSite('healthy', 'LIVE', 6);
+      builds.length = 0;
+      expect(await tickAt(new Date(Date.now() + 1_000))).toBe(3);
+      expect(await tickAt(new Date(Date.now() + 1_000))).toBe(1);
+      for (const row of [...stuck, healthy]) {
+        expect((await get(row.projectId)).menuDirtyAt).toBeNull();
+      }
+      expect(builds.some((b) => b.slug === healthy.slug)).toBe(true);
+    });
+  });
+
+  describe('races with a save and with a claim', () => {
+    const menuFor = (name: string) =>
+      prisma.menu.create({
+        data: {
+          ownerId: ids.owner!,
+          slug: `${name}-${tag}`,
+          kind: 'MENU',
+          businessName: name,
+          language: 'ES',
+          title: 'Carta',
+          content: {
+            categories: [{ key: 'cat00004', name: 'A', items: [{ key: 'it000004', name: 'B' }] }],
+          },
+        },
+      });
+    const save = (menuId: string, soldOut: boolean) =>
+      request(server())
+        .patch(`/v1/menus/${menuId}/items/it000004`)
+        .set(auth.owner!)
+        .set({ 'X-Forwarded-For': `10.6.${tag.charCodeAt(0)}.${++ip}` })
+        .send({ soldOut });
+
+    it('ends consistent when a transfer, a save and a claim come at once', async () => {
+      for (let round = 0; round < 4; round += 1) {
+        const menu = await menuFor(`tr${round}`);
+        await link(ids.project!, menu.id).expect(200);
+        const [moved, saved] = await Promise.all([
+          request(server())
+            .patch(`/v1/admin/projects/${ids.project}`)
+            .set(auth.admin!)
+            .send({ clientId: ids.other }),
+          save(menu.id, round % 2 === 0),
+          tickAt(new Date(Date.now() + 1_000)),
+        ]);
+        expect(moved.status).toBe(200);
+        expect([200, 404]).toContain(saved.status);
+        const row = await site();
+        expect(row.menuId).toBeNull();
+        await request(server())
+          .patch(`/v1/admin/projects/${ids.project}`)
+          .set(auth.admin!)
+          .send({ clientId: ids.owner })
+          .expect(200);
+        // Nothing is left half done: a later tick settles whatever is due.
+        await tickAt(new Date(Date.now() + 2_000));
+        expect((await site()).menuDirtyAt).toBeNull();
+      }
+    });
+
+    it('ends consistent when the menu is deleted while a save and a claim run', async () => {
+      for (let round = 0; round < 4; round += 1) {
+        const menu = await menuFor(`dl${round}`);
+        await link(ids.project!, menu.id).expect(200);
+        const [deleted, saved] = await Promise.all([
+          request(server())
+            .delete(`/v1/menus/${menu.id}`)
+            .set(auth.owner!)
+            .set({ 'X-Forwarded-For': `10.5.${tag.charCodeAt(0)}.${++ip}` }),
+          save(menu.id, true),
+          tickAt(new Date(Date.now() + 1_000)),
+        ]);
+        expect(deleted.status).toBe(204);
+        expect([200, 404]).toContain(saved.status);
+        expect((await site()).menuId).toBeNull();
+        await tickAt(new Date(Date.now() + 2_000));
+        const row = await site();
+        expect(row.menuDirtyAt).toBeNull();
+        expect(row.menuBuiltAt).toBeNull();
+      }
+    });
+
+    it('lets the site be taken down while a save and a claim run', async () => {
+      const builder = app.get(SiteBuilderClient);
+      vi.spyOn(builder, 'remove').mockResolvedValue(undefined as never);
+      vi.spyOn(builder, 'removeDraft').mockResolvedValue(undefined as never);
+      for (let round = 0; round < 4; round += 1) {
+        const menu = await menuFor(`rm${round}`);
+        const project = await prisma.clientProject.create({
+          data: { clientId: ids.owner!, name: `Quitar ${round}` },
+        });
+        await prisma.managedSite.create({
+          data: {
+            projectId: project.id,
+            slug: `quitar${round}-${tag}`,
+            preset: 'peluqueria',
+            content: siteContent,
+            menuEnabled: true,
+            menuId: menu.id,
+            menuLinkedAt: new Date(),
+            menuDirtyAt: new Date(),
+          },
+        });
+        const [removed, saved] = await Promise.all([
+          request(server()).delete(`/v1/admin/projects/${project.id}/site`).set(auth.admin!),
+          save(menu.id, true),
+          tickAt(new Date(Date.now() + 1_000)),
+        ]);
+        expect(removed.status).toBe(204);
+        expect(saved.status).toBe(200);
+        expect(await prisma.managedSite.count({ where: { projectId: project.id } })).toBe(0);
+        // The menu stays, unlinked, with its owner.
+        const kept = await prisma.menu.findUniqueOrThrow({ where: { id: menu.id } });
+        expect(kept.ownerId).toBe(ids.owner);
+        expect(await prisma.managedSite.count({ where: { menuId: menu.id } })).toBe(0);
+      }
+    });
+
+    it('puts the menu back for the next tests', async () => {
+      const back = await link(ids.project!, ids.menu!).expect(200);
+      expect(back.body.menu.link.id).toBe(ids.menu);
+      await tickAt(new Date(Date.now() + 1_000));
     });
   });
 

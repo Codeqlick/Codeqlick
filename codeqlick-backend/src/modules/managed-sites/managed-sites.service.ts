@@ -12,6 +12,7 @@ import { AppConfigService } from '../../config/app-config.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { hasEnglish, publicContent, readContent } from '../menus/menu-content.js';
+import { menuShown } from '../menus/menu-link.js';
 import { DomainsService } from '../domains/domains.service.js';
 import { SiteFormsService } from '../site-forms/site-forms.service.js';
 import { UmamiClient } from '../stats/umami.client.js';
@@ -51,6 +52,10 @@ export interface SiteMenuBlock {
   legacy: boolean;
   /** A build for a menu change is due or running. */
   updating: boolean;
+  /** The last build of the site failed and a menu build is still due. */
+  failed: boolean;
+  /** The linked menu is shown: not paused or suspended, with a visible item (false: no link). */
+  visible: boolean;
   link: {
     id: string;
     slug: string;
@@ -295,18 +300,18 @@ export class ManagedSitesService {
    */
   async setMenuLink(actor: AuthUser, projectId: string, menuId: string | null): Promise<SiteView> {
     const site = await this.findSite(projectId);
-    const lease = this.lease();
     if (menuId === null) {
       if (!site.menuId) return this.view(site);
       const previous = await this.repository.findMenu(site.menuId);
-      const unlinked = await this.repository.unlinkMenu(site.id, lease);
+      const unlinked = await this.repository.unlinkMenu(site.id, new Date());
       await this.activity.record(actor, {
         action: 'project.site_menu_unlinked',
         targetId: projectId,
         targetLabel: site.project.name,
         details: { menuId: site.menuId, slug: previous?.slug ?? null, reason: 'manual' },
       });
-      return this.buildHolding(projectId, { lease, seq: unlinked.menuDirtySeq });
+      // Not built here: the site is due now and the job builds it within a tick.
+      return this.view(unlinked);
     }
     if (!site.menuEnabled) {
       throw new ConflictException({
@@ -322,7 +327,7 @@ export class ManagedSitesService {
     if (other && other.id !== site.id) throw menuLinked();
     let outcome;
     try {
-      outcome = await this.repository.linkMenu(site.id, projectId, menuId, new Date(), lease);
+      outcome = await this.repository.linkMenu(site.id, projectId, menuId, new Date());
     } catch (error) {
       if ((error as { code?: unknown } | null)?.code === 'P2002') throw menuLinked();
       throw error;
@@ -345,7 +350,12 @@ export class ManagedSitesService {
       targetLabel: site.project.name,
       details: { menuId: menu.id, slug: menu.slug },
     });
-    return this.buildHolding(projectId, { lease, seq: outcome.site.menuDirtySeq });
+    return this.view(outcome.site);
+  }
+
+  /** Whether this process is building the site (or has a build waiting for it). */
+  isBuilding(projectId: string): boolean {
+    return this.building.has(projectId) || this.queued.has(projectId);
   }
 
   /** The state of the site's menu, for the portal, the editor and the admin (section 4.20). */
@@ -353,15 +363,18 @@ export class ManagedSitesService {
     const content = site.content as SiteContent;
     const linked = site.menuId ? await this.repository.findMenu(site.menuId) : null;
     const legacy = !site.menuId && !site.menuMigratedAt && content.menu !== undefined;
-    const included =
-      site.menuBuiltAt !== null &&
-      site.menuLinkedAt !== null &&
-      site.menuBuiltAt >= site.menuLinkedAt;
     return {
       enabled: site.menuEnabled,
-      published: site.menuEnabled && (site.menuId ? included : legacy),
+      // `/carta` exists: the last build included a menu (`menuBuiltAt`, which only a build
+      // changes: a link is not published until built, and an unlink stays so until rebuilt), or
+      // the site still shows its old menu.
+      published: site.menuEnabled && (legacy || site.menuBuiltAt !== null),
       legacy,
       updating: site.menuDirtyAt !== null,
+      // The last build of the site failed and a menu build is still due.
+      failed: site.status === 'FAILED' && site.menuDirtyAt !== null,
+      // The linked menu has something to show (not paused or suspended, a visible item).
+      visible: linked ? menuShown(linked) : false,
       link: linked
         ? {
             id: linked.id,
