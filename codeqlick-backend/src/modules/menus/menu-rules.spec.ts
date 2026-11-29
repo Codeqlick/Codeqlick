@@ -19,7 +19,7 @@ import { reportsCutoff } from './menus-maintenance.service.js';
 
 const limits = menuLimits({ id: 'u' });
 const parse = (input: unknown, kind: 'MENU' | 'CATALOGUE' = 'MENU') =>
-  parseContent(input, { kind, limits });
+  parseContent(input, { kind, limits, language: 'ES' });
 const items = (count: number) =>
   Array.from({ length: count }, (_, index) => ({ name: `Plato ${index}` }));
 
