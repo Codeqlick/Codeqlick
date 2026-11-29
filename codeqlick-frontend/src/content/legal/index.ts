@@ -265,7 +265,7 @@ Antes de consumir un producto, las personas con alergias o intolerancias deben c
 
 ## Legislación aplicable
 
-Estas condiciones se rigen por la legislación española. Si tienes cualquier duda o reclamación, escríbenos a [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}). También puedes acudir a la plataforma europea de resolución de litigios en línea: [ec.europa.eu/consumers/odr](https://ec.europa.eu/consumers/odr).`;
+Estas condiciones se rigen por la legislación española. Si tienes cualquier duda o reclamación, escríbenos a [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).`;
   }
   return `These terms apply when you buy your business's basic website from its preview on codeqlick.com. The section "Menu (menus and catalogues)" applies to anyone who publishes a menu or catalogue with Menu, even if they buy nothing.
 
@@ -320,7 +320,7 @@ Before consuming a product, people with allergies or intolerances should confirm
 
 ## Governing law
 
-These terms are governed by Spanish law. For any question or complaint, write to us at [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}). You can also use the European online dispute resolution platform: [ec.europa.eu/consumers/odr](https://ec.europa.eu/consumers/odr).`;
+These terms are governed by Spanish law. For any question or complaint, write to us at [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).`;
 }
 
 export function legalDocument(
