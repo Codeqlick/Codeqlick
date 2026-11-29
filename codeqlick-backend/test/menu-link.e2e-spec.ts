@@ -10,6 +10,7 @@ import { configureApp } from '../src/app.setup.js';
 import { Prisma, Role } from '../src/generated/prisma/client.js';
 import { MenuSiteBuildService } from '../src/modules/managed-sites/menu-site-build.service.js';
 import { SiteBuilderClient } from '../src/modules/managed-sites/site-builder.client.js';
+import { MENU_TERMS_VERSION } from '../src/modules/menus/menu-limits.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 // Architecture 4.20, part 2b: the link between a website and a menu, who may edit a linked menu,
@@ -181,6 +182,8 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
         ownerId: owner.id,
         slug: `pepe-${tag}`,
         kind: 'MENU',
+        termsVersion: MENU_TERMS_VERSION,
+        termsAcceptedAt: new Date(),
         businessName: 'Bar Pepe',
         language: 'ES',
         title: 'Carta',
@@ -194,6 +197,8 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
         ownerId: owner.id,
         slug: `pepe-en-${tag}`,
         kind: 'MENU',
+        termsVersion: MENU_TERMS_VERSION,
+        termsAcceptedAt: new Date(),
         businessName: 'Bar Pepe',
         language: 'EN',
         title: 'Menu',
@@ -210,6 +215,8 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
         ownerId: other.id,
         slug: `otro-${tag}`,
         kind: 'MENU',
+        termsVersion: MENU_TERMS_VERSION,
+        termsAcceptedAt: new Date(),
         businessName: 'Otro',
         language: 'ES',
         title: 'Carta',
@@ -480,6 +487,8 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
           ownerId: ids.owner!,
           slug: `plain-${tag}`,
           kind: 'MENU',
+          termsVersion: MENU_TERMS_VERSION,
+          termsAcceptedAt: new Date(),
           businessName: 'Plain',
           language: 'ES',
           title: 'Carta',
@@ -823,6 +832,8 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
           ownerId,
           slug: `${slug}-${tag}`,
           kind: 'MENU',
+          termsVersion: MENU_TERMS_VERSION,
+          termsAcceptedAt: new Date(),
           businessName: slug,
           language: 'ES',
           title: 'Carta',
@@ -1045,6 +1056,8 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
           ownerId: ids.owner!,
           slug: `${name}-${tag}`,
           kind: 'MENU',
+          termsVersion: MENU_TERMS_VERSION,
+          termsAcceptedAt: new Date(),
           businessName: name,
           language: 'ES',
           title: 'Carta',
@@ -1209,6 +1222,8 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
           ownerId: ids.owner!,
           slug: `shown-${tag}`,
           kind: 'MENU',
+          termsVersion: MENU_TERMS_VERSION,
+          termsAcceptedAt: new Date(),
           businessName: 'Shown',
           language: 'ES',
           title: 'Carta',

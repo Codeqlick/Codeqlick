@@ -3586,7 +3586,6 @@
       "emptyNote": "This menu has nothing to show (every item is hidden or it is empty), so /carta is not shown. Add or show items in the Menu app.",
       "failedNote": "The last update of your website failed. It keeps showing the previous menu and we retry every few minutes.",
       "slow": "It is taking a little longer than usual. You can keep working: your website will update by itself.",
-      "checking": "Checking the state of your website…",
       "stopping": "Stopping…",
       "done": {
         "linked": "The menu is linked. Your website updates in a minute or two.",
@@ -5972,6 +5971,7 @@
       "title": "My menu",
       "empty": "You don't have a menu yet. Create it and print its QR code.",
       "loadError": "We couldn't load your menus. Reload in a moment.",
+      "toggleFailed": "We couldn't change it. Try again in a moment.",
       "paused": "Paused",
       "suspended": "Suspended",
       "suspendedBanner": "This menu was suspended by the Codeqlick team and is not visible to the public. Reason: {reason}. Write to hello@codeqlick.com if you think it is a mistake.",
@@ -6153,6 +6153,20 @@
       "suspended": "This menu is suspended, so it cannot be turned on or have its link changed.",
       "notFound": "This menu no longer exists.",
       "failed": "We couldn't save. Try again in a moment.",
+      "terms": {
+        "title": "Terms of Menu",
+        "label": "I accept the <link>terms of Menu</link>",
+        "newTab": "(opens in a new tab)",
+        "why": "We need you to accept the current terms to save changes.",
+        "resume": "Accept the terms to show this menu again, then turn it on and save.",
+        "resumeBanner": "To put this menu online again you first need to accept the terms of Menu.",
+        "resumeLink": "Go to the terms",
+        "required": "Accept the terms of Menu to create your menu.",
+        "asked": "Accept the terms of Menu to save your changes.",
+        "changed": "The terms of Menu have changed. Read them and accept them again to continue.",
+        "askedNotice": "Nothing was saved yet: accept the terms of Menu below and press Save again. What you typed is still here.",
+        "changedNotice": "The terms of Menu have changed. Accept them below and press the button again. What you typed is still here."
+      },
       "issues": {
         "reserved": "That link is reserved. Choose another.",
         "links": "Links are not allowed in the texts.",

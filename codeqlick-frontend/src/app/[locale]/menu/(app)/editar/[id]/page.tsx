@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveLocale } from '@/i18n/locale';
+import { env, legalOwner } from '@/lib/env';
+import { menuTermsHref } from '@/lib/app-menus';
 import { isNotFound } from '@/lib/api/errors';
 import { getMenu, listMenus } from '@/lib/api/menus';
 import { shortLink } from '@/lib/menu';
@@ -18,7 +20,7 @@ import { MenuEditor } from './MenuEditor';
 
 type PageProps = {
   params: Promise<{ locale: string; id: string }>;
-  searchParams: Promise<{ created?: string }>;
+  searchParams: Promise<{ created?: string; terms?: string }>;
 };
 
 export const metadata: Metadata = { robots: { index: false } };
@@ -26,11 +28,12 @@ export const metadata: Metadata = { robots: { index: false } };
 /** Creates (`nueva`) or edits one of the signed-in person's menus. */
 export default async function MenuEditorPage({ params, searchParams }: PageProps) {
   const { locale: raw, id } = await params;
-  const created = (await searchParams).created === '1';
+  const query = await searchParams;
+  const created = query.created === '1';
   const locale = resolveLocale(raw);
   const t = await getTranslations({ locale, namespace: 'Menu.editor' });
   const isNew = id === 'nueva';
-  const { items, limits } = await listMenus();
+  const { items, limits, termsVersion } = await listMenus();
   const menu = isNew
     ? null
     : await getMenu(id).catch((error: unknown) => {
@@ -85,6 +88,11 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
         }
       />
       {created ? <Alert tone="success">{t('createdNotice')}</Alert> : null}
+      {menu && owns && !menu.termsAccepted && query.terms === '1' ? (
+        <Alert tone="warning">
+          {t('terms.resumeBanner')} <a href="#menu-terms">{t('terms.resumeLink')}</a>
+        </Alert>
+      ) : null}
       {menu?.suspended ? (
         <Alert tone="error">{t('suspendedBanner', { reason: menu.suspendedReason ?? '' })}</Alert>
       ) : null}
@@ -128,6 +136,14 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
         origin={origin}
         badgeHref={origin}
         linked={site !== null}
+        terms={{
+          version: menu?.termsVersion ?? termsVersion,
+          // A new menu always accepts; an existing one only its owner, and only while it lacks it.
+          ask: menu ? owns && !menu.termsAccepted : true,
+          // Sent here by the list's resume switch: say why.
+          resume: query.terms === '1',
+          href: legalOwner ? menuTermsHref(env.SITE_URL, locale) : null,
+        }}
       />
 
       {menu ? (

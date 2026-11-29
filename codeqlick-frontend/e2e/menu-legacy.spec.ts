@@ -119,6 +119,8 @@ test('the old menu form shows only while legacy, and the team moves it and edits
     await expect(editor.getByRole('heading', { name: 'Se muestra en tu web' })).toBeVisible();
     await expect(editor.getByLabel('Nombre del negocio')).toBeVisible();
     await expect(editor.getByText('Eliminar carta', { exact: true })).toHaveCount(0);
+    // The team cannot accept the terms of Menu for the owner: no box for them (decision 149).
+    await expect(editor.getByLabel('Acepto las condiciones de Menu')).toHaveCount(0);
 
     // After the site stops showing it, the team loses access (the menu stays its owner's).
     const unlink = await request.put(`${API_URL}/admin/projects/${projectId}/site/menu-link`, {
@@ -130,6 +132,49 @@ test('the old menu form shows only while legacy, and the team moves it and edits
     expect(gone?.status()).toBe(404);
   } finally {
     await teamContext.close();
+  }
+
+  // The migrated menu has no accepted terms: its owner is asked on the next save, and what they
+  // typed stays while the box is empty (decision 149).
+  const ownerContext = await browser.newContext({ baseURL: base });
+  try {
+    const owner = await ownerContext.newPage();
+    await signIn(owner, client, '/es');
+    // Pausing never asks for the terms; putting it back online does, so the switch sends the
+    // owner to the editor with the reason instead of failing silently.
+    await owner.getByRole('button', { name: 'Pausar' }).click();
+    await owner.getByRole('button', { name: 'Poner en línea' }).click();
+    await expect(owner).toHaveURL(new RegExp(`/es/editar/${menuId}[?]terms=1$`));
+    await expect(
+      owner.getByText('Acepta las condiciones para volver a mostrar esta carta'),
+    ).toBeVisible();
+    await expect(owner.getByLabel('Nombre del negocio')).toBeVisible();
+    // The reason is also at the top of the page, with a link down to the box.
+    await expect(owner.getByRole('link', { name: 'Ir a las condiciones' })).toBeVisible();
+    const terms = owner.getByLabel('Acepto las condiciones de Menu');
+    await expect(terms).toBeVisible();
+    await expect(terms).not.toBeChecked();
+    // Saving with nothing changed and the box unticked never says "Saved".
+    await owner.getByRole('button', { name: 'Guardar' }).click();
+    await expect(owner.getByText('Guardado. La página está al día.')).toHaveCount(0);
+    await expect(terms).toBeFocused();
+    await owner.getByLabel('Título de la página').fill('Carta nueva');
+    await owner.getByRole('button', { name: 'Guardar' }).click();
+    await expect(
+      owner.getByText('Acepta las condiciones de Menu para guardar tus cambios.'),
+    ).toBeVisible();
+    await expect(terms).toBeFocused();
+    await expect(owner.getByLabel('Título de la página')).toHaveValue('Carta nueva');
+    await terms.check();
+    await owner.getByRole('button', { name: 'Guardar' }).click();
+    await expect(owner.getByText('Guardado. La página está al día.')).toBeVisible();
+    // Accepted: the box is gone and a later save goes through without it.
+    await expect(owner.getByLabel('Acepto las condiciones de Menu')).toHaveCount(0);
+    await owner.getByLabel('Título de la página').fill('Carta de otoño');
+    await owner.getByRole('button', { name: 'Guardar' }).click();
+    await expect(owner.getByText('Guardado. La página está al día.')).toBeVisible();
+  } finally {
+    await ownerContext.close();
   }
 });
 

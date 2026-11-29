@@ -30,6 +30,7 @@ import {
 import { linkLive, siteAddress, siteHasEnglish, type LinkedSite } from './menu-link.js';
 import {
   DEFAULT_CURRENCY,
+  MENU_TERMS_VERSION,
   SLUG_CHANGES_MAX,
   SLUG_CHANGES_WINDOW_DAYS,
   SLUG_REDIRECT_DAYS,
@@ -96,6 +97,10 @@ export interface MenuView {
   suspended: boolean;
   suspendedReason: string | null;
   revision: number;
+  /** The current version of the terms of Menu (decision 149). */
+  termsVersion: string;
+  /** The menu's owner accepted the current version; if not, their next editor save asks for it. */
+  termsAccepted: boolean;
   content: MenuContent;
   /** The old slugs still redirecting here. */
   redirects: Array<{ slug: string; expiresAt: string }>;
@@ -182,7 +187,9 @@ export class MenusService {
 
   // ---- The owner's menus ----------------------------------------------------------------------
 
-  async list(user: AuthUser): Promise<{ items: MenuSummary[]; limits: MenuPlanLimits }> {
+  async list(
+    user: AuthUser,
+  ): Promise<{ items: MenuSummary[]; limits: MenuPlanLimits; termsVersion: string }> {
     const rows = await this.repository.listByOwner(user.id);
     return {
       items: rows.map((row) => ({
@@ -196,6 +203,7 @@ export class MenusService {
         updatedAt: row.updatedAt.toISOString(),
       })),
       limits: menuLimits(user),
+      termsVersion: MENU_TERMS_VERSION,
     };
   }
 
@@ -209,6 +217,11 @@ export class MenusService {
     const errors: ContentIssue[] = [];
     if (problem) errors.push({ path: 'slug', message: SLUG_MESSAGES[problem] });
     errors.push(...this.textIssues(input));
+    if (input.acceptTerms !== true) {
+      errors.push({ path: 'acceptTerms', message: 'Accept the terms of Menu to create a menu' });
+    } else if (input.termsVersion === undefined) {
+      errors.push({ path: 'termsVersion', message: 'Say which version of the terms you accept' });
+    }
     const parsed =
       input.content === undefined
         ? { ok: true as const, content: defaultContent(input.kind, input.language) }
@@ -216,6 +229,8 @@ export class MenusService {
     if (!parsed.ok) errors.push(...parsed.errors);
     if (errors.length > 0) throw unprocessable(errors);
     if (!parsed.ok) throw unprocessable([]);
+    // After the field errors and before anything that looks at other menus (slug, limit).
+    if (input.termsVersion !== MENU_TERMS_VERSION) throw termsChanged();
 
     if (await this.slugTaken(input.slug, user.id, undefined, now)) {
       throw new ConflictException('That link is taken');
@@ -240,6 +255,8 @@ export class MenusService {
           enabled: input.enabled ?? true,
           indexable: input.indexable ?? true,
           content: parsed.content as unknown as Prisma.InputJsonValue,
+          termsVersion: MENU_TERMS_VERSION,
+          termsAcceptedAt: now,
         },
         now,
       );
@@ -271,7 +288,8 @@ export class MenusService {
       throw new ForbiddenException('This menu is suspended: it cannot be turned on');
     }
     const errors = this.textIssues(input);
-    const { revision, slug, content: contentInput, ...fields } = input;
+    const { revision, slug, content: contentInput, acceptTerms, termsVersion, ...fields } = input;
+    if (!foreign) errors.push(...termsIssues({ acceptTerms, termsVersion }));
     const move: { claim?: string; leave?: { slug: string; expiresAt: Date } } = {};
     if (slug !== undefined && slug !== menu.slug) {
       if (suspended) throw new ForbiddenException('This menu is suspended: its link cannot change');
@@ -295,8 +313,18 @@ export class MenusService {
       errors.push({ path: 'language', message: 'Remove the English texts first' });
     }
     if (errors.length > 0) throw unprocessable(errors);
+    // The owner's save of a menu without the current terms: nothing is written without them, and
+    // nothing already checked above depended on them (a stale revision answered before).
+    const onlyPause =
+      contentInput === undefined &&
+      slug === undefined &&
+      Object.entries(fields).filter(([, value]) => value !== undefined).length === 1 &&
+      fields.enabled === false;
+    const acceptance = foreign
+      ? null
+      : this.termsDecision(menu, { acceptTerms, termsVersion }, onlyPause, now);
 
-    const data: Prisma.MenuUncheckedUpdateManyInput = { ...fields };
+    const data: Prisma.MenuUncheckedUpdateManyInput = { ...fields, ...acceptance };
     if (content) data.content = content as unknown as Prisma.InputJsonValue;
     if (slug !== undefined && slug !== menu.slug) {
       if (await this.slugTaken(slug, menu.ownerId, menu.id, now)) {
@@ -356,11 +384,15 @@ export class MenusService {
       limits: menuLimits({ id: menu.ownerId }),
       language: menu.language,
     });
-    if (!parsed.ok) throw unprocessable(parsed.errors);
+    const errors = parsed.ok ? [] : [...parsed.errors];
+    const terms = { acceptTerms: input.acceptTerms, termsVersion: input.termsVersion };
+    if (!foreign) errors.push(...termsIssues(terms));
+    if (!parsed.ok || errors.length > 0) throw unprocessable(errors);
+    const acceptance = foreign ? null : this.termsDecision(menu, terms, false, now);
     const updated = await this.repository.update(
       menu.id,
       input.revision,
-      { content: parsed.content as unknown as Prisma.InputJsonValue },
+      { content: parsed.content as unknown as Prisma.InputJsonValue, ...acceptance },
       {},
       now,
       { at: new Date(now.getTime() + SITE_BUILD_DELAY_MS) },
@@ -368,6 +400,31 @@ export class MenusService {
     if (!updated) throw staleRevision();
     await this.logTeamEdit(user, menu, foreign, 'content');
     return this.view(updated, now, user);
+  }
+
+  /**
+   * What the owner's save must also write, or a refusal (decision 149). Nothing when the menu
+   * already has the current terms (the stored date is kept), the acceptance when the request
+   * carries it, and `409` `MENU_TERMS_REQUIRED` when it doesn't and the save is not just a pause
+   * (pausing makes a menu safer). The acceptance goes in the same revision-guarded update as the
+   * save, so a save that fails or loses the race writes none.
+   */
+  private termsDecision(
+    menu: Menu,
+    given: { acceptTerms?: boolean; termsVersion?: string },
+    onlyPause: boolean,
+    now: Date,
+  ): { termsVersion: string; termsAcceptedAt: Date } | null {
+    const accepted = menu.termsVersion === MENU_TERMS_VERSION;
+    if (given.acceptTerms !== true) {
+      if (accepted || onlyPause) return null;
+      throw new ConflictException({
+        message: 'Accept the terms of Menu to save this menu',
+        code: 'MENU_TERMS_REQUIRED',
+      });
+    }
+    if (given.termsVersion !== MENU_TERMS_VERSION) throw termsChanged();
+    return accepted ? null : { termsVersion: MENU_TERMS_VERSION, termsAcceptedAt: now };
   }
 
   /** The availability page's quick change: applied to the stored content, no revision needed. */
@@ -619,6 +676,8 @@ export class MenusService {
       suspended: menu.suspendedAt !== null,
       suspendedReason: menu.suspendedAt ? menu.suspendedReason : null,
       revision: menu.revision,
+      termsVersion: MENU_TERMS_VERSION,
+      termsAccepted: menu.termsVersion === MENU_TERMS_VERSION,
       content: readContent(menu.content),
       redirects: redirects.map((row) => ({
         slug: row.slug,
@@ -703,6 +762,20 @@ function englishWhileLinked(): ContentIssue {
 
 function notAvailable(): NotFoundException {
   return new NotFoundException('This menu is not available');
+}
+
+/** `acceptTerms` needs the version it refers to. */
+function termsIssues(input: { acceptTerms?: boolean; termsVersion?: string }): ContentIssue[] {
+  return input.acceptTerms === true && input.termsVersion === undefined
+    ? [{ path: 'termsVersion', message: 'Say which version of the terms you accept' }]
+    : [];
+}
+
+function termsChanged(): ConflictException {
+  return new ConflictException({
+    message: 'The terms of Menu changed; read and accept them again',
+    code: 'MENU_TERMS_CHANGED',
+  });
 }
 
 function staleRevision(): ConflictException {

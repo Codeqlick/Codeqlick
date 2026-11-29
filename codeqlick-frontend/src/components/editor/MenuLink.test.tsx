@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { redirect } from 'next/navigation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SiteMenu } from '@/lib/api/types';
 import { siteMenuState } from '@/lib/site-menu';
@@ -281,17 +282,70 @@ describe('the Carta part without a linked menu', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it('reads the state when the answer is unsure, and says nothing failed', async () => {
+  it('takes the change as made when the answer is unsure but the state shows it', async () => {
     action.mockResolvedValue({ ok: false, reason: 'unsure' });
     const latest = { ...base, link, updating: true };
     read.mockResolvedValue(latest);
+    const onChanged = vi.fn();
     const onState = vi.fn();
-    show({ ...base, available: [only] }, { onState });
+    show({ ...base, available: [{ ...only, id: link.id }] }, { onChanged, onState });
     await act(async () => button('show')?.click());
     await flush();
     expect(read).toHaveBeenCalledWith('es', 'p1');
-    expect(onState).toHaveBeenCalledWith(latest);
+    // The editor rebuilds its preview through onChanged, as after a successful answer.
+    expect(onChanged).toHaveBeenCalledWith(latest);
     expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('says it failed when the answer is unsure and the state shows nothing changed', async () => {
+    action.mockResolvedValue({ ok: false, reason: 'unsure' });
+    const unchanged = { ...base, available: [only] };
+    read.mockResolvedValue(unchanged);
+    const onChanged = vi.fn();
+    const onState = vi.fn();
+    show({ ...base, available: [only] }, { onChanged, onState });
+    await act(async () => button('show')?.click());
+    await flush();
+    expect(onChanged).not.toHaveBeenCalled();
+    // The editor still takes the state it just read.
+    expect(onState).toHaveBeenCalledWith(unchanged);
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('errors.failed');
+  });
+
+  it('checks the unlink the same way: made when the link is gone, failed when it is still there', async () => {
+    action.mockResolvedValue({ ok: false, reason: 'unsure' });
+    vi.stubGlobal(
+      'confirm',
+      vi.fn(() => true),
+    );
+    const onChanged = vi.fn();
+    read.mockResolvedValue({ ...base, link });
+    show({ ...base, link }, { onChanged });
+    await act(async () => button('stop')?.click());
+    await flush();
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('errors.failed');
+    const gone = { ...base, available: [only] };
+    read.mockResolvedValue(gone);
+    await act(async () => button('stop')?.click());
+    await flush();
+    expect(onChanged).toHaveBeenCalledWith(gone);
+  });
+
+  it('does not hold the focus for later when the link id did not change', async () => {
+    // The answer leaves the same link in place: the block does not swap, so nothing is waiting
+    // for the focus, and a later poll that does swap it must not take it.
+    action.mockResolvedValue({ ok: true, menu: { ...base, link, updating: true } });
+    vi.stubGlobal(
+      'confirm',
+      vi.fn(() => true),
+    );
+    show({ ...base, link });
+    await act(async () => button('stop')?.click());
+    await flush();
+    const block = container.querySelector<HTMLElement>('[data-testid="menu-link"]');
+    show({ ...base, available: [only] });
+    expect(document.activeElement).not.toBe(block);
   });
 
   it('says it could not be checked when the state cannot be read either', async () => {
@@ -361,5 +415,36 @@ describe('reading the state again while a build is due', () => {
     read.mockClear();
     await act(async () => void vi.advanceTimersByTime(POLL_EVERY_MS * 5));
     expect(read).not.toHaveBeenCalled();
+  });
+});
+
+/** What a Server Action that redirects rejects with (a session that ended, for one). */
+function redirectError(): unknown {
+  try {
+    redirect('/es/login');
+  } catch (error) {
+    return error;
+  }
+  throw new Error('redirect did not throw');
+}
+
+describe('Next redirects of the actions are not swallowed', () => {
+  it('lets a redirect of the link action through, without reading the state or saying failed', async () => {
+    const error = redirectError();
+    action.mockRejectedValue(error);
+    show({ ...base, available: [only] });
+    // The rejection reaches React (and so Next) instead of being turned into a message.
+    await expect(act(async () => button('show')?.click())).rejects.toBe(error);
+    expect(read).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('lets a redirect of the state read through while unsure', async () => {
+    action.mockRejectedValue(new Error('network'));
+    const error = redirectError();
+    read.mockRejectedValue(error);
+    show({ ...base, available: [only] });
+    await expect(act(async () => button('show')?.click())).rejects.toBe(error);
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 });

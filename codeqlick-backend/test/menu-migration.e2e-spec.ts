@@ -206,6 +206,9 @@ describe('Moving the old website menu into the Menu app (e2e)', () => {
       openingNote: '',
       enabled: true,
       indexable: true,
+      // Nobody accepted the terms of Menu for it: its owner is asked on their next editor save.
+      termsVersion: null,
+      termsAcceptedAt: null,
     });
     const content = menu.content as {
       en: Record<string, string>;

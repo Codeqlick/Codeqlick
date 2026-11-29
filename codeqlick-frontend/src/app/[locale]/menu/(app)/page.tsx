@@ -15,7 +15,10 @@ import { deleteMenuAction, toggleMenuAction } from '../actions';
 import appUi from '@/components/layout/AppPage.module.css';
 import styles from './menu.module.css';
 
-type PageProps = { params: Promise<{ locale: string }> };
+type PageProps = {
+  params: Promise<{ locale: string }>;
+  searchParams?: Promise<{ error?: string }>;
+};
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveLocale((await params).locale);
@@ -24,8 +27,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 /** menu.codeqlick.com: what it is and, signed in, the person's menu with its QR and poster. */
-export default async function MenuLandingPage({ params }: PageProps) {
+export default async function MenuLandingPage({ params, searchParams }: PageProps) {
   const locale = resolveLocale((await params).locale);
+  const toggleFailed = (await searchParams)?.error === 'toggle';
   const t = await getTranslations({ locale, namespace: 'Menu' });
   const user = await getCurrentUser();
   let menus: MenuSummary[] | null = null;
@@ -103,6 +107,7 @@ export default async function MenuLandingPage({ params }: PageProps) {
           <h2 id="menus-title" className={appUi.sectionTitle}>
             {t('menus.title')}
           </h2>
+          {toggleFailed ? <Alert tone="error">{t('menus.toggleFailed')}</Alert> : null}
           {menus === null ? (
             <p className={styles.muted}>{t('menus.loadError')}</p>
           ) : menus.length === 0 ? (
