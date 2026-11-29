@@ -12,8 +12,8 @@ import type {
 const path = (projectId: string) => `/portal/projects/${encodeURIComponent(projectId)}/site`;
 
 /** The client's managed website; 404 when the project has none. */
-export function getMySite(projectId: string) {
-  return apiFetch<PortalSite>(path(projectId), { auth: 'required' });
+export function getMySite(projectId: string, options: { forwardClientIp?: boolean } = {}) {
+  return apiFetch<PortalSite>(path(projectId), { auth: 'required', ...options });
 }
 
 export function saveMySite(projectId: string, site: EditableSite) {
@@ -35,6 +35,7 @@ export function setMySiteMenuLink(projectId: string, menuId: string | null) {
     method: 'PUT',
     body: { menuId },
     auth: 'required',
+    forwardClientIp: true,
   });
 }
 

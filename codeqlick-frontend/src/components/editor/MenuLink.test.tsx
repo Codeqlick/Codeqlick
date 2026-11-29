@@ -39,8 +39,10 @@ const base: SiteMenu = {
 const only = { id: 'a', slug: 'bar-alba', businessName: 'Bar Alba', language: 'ES' as const };
 
 describe('the state of the linked menu', () => {
-  it('has none without a link', () => {
+  it('has none without a link, unless a build is due or failed (the page is losing /carta)', () => {
     expect(siteMenuState(base)).toBeNull();
+    expect(siteMenuState({ ...base, updating: true })).toBe('updating');
+    expect(siteMenuState({ ...base, updating: true, failed: true })).toBe('failed');
   });
 
   it('puts what blocks the page first: extra off, suspended, paused, nothing to show', () => {
@@ -128,6 +130,7 @@ describe('the Carta part with a linked menu', () => {
     show({ ...base, link, failed: true, updating: true });
     expect(container.textContent).toContain('failedNote');
     expect(container.textContent).not.toContain('state.updating');
+    expect(live()).toBe('state.failed');
   });
 
   it('names a menu without English texts only when the site has an English version', () => {
@@ -141,7 +144,7 @@ describe('the Carta part with a linked menu', () => {
     const after = { ...base, available: [only] };
     action.mockResolvedValue({ ok: true, menu: after });
     const onChanged = vi.fn();
-    show({ ...base, link }, { onChanged });
+    show({ ...base, link, updating: true }, { onChanged });
     vi.stubGlobal(
       'confirm',
       vi.fn(() => false),
@@ -173,13 +176,40 @@ describe('the Carta part with a linked menu', () => {
     await act(async () => finish({ ok: true, menu: base }));
   });
 
-  it('moves the keyboard to the block when it swaps between linked and choose', async () => {
-    show({ ...base, link });
+  it('moves the keyboard to the block after the person own change, not after a poll', async () => {
+    action.mockResolvedValue({ ok: true, menu: { ...base, available: [only] } });
+    vi.stubGlobal(
+      'confirm',
+      vi.fn(() => true),
+    );
+    show({ ...base, link, updating: true });
     const block = container.querySelector<HTMLElement>('[data-testid="menu-link"]');
     expect(block?.tabIndex).toBe(-1);
-    expect(document.activeElement).not.toBe(block);
+    // The state changed under them (a poll, another tab): the focus stays where it is.
     show({ ...base, available: [only] });
+    expect(document.activeElement).not.toBe(block);
+    show({ ...base, link, updating: true });
+    await act(async () => button('stop')?.click());
+    await flush();
+    show({ ...base, available: [only], updating: true });
     expect(document.activeElement).toBe(block);
+  });
+
+  it('lets a failed or slow update win over the confirmation, and drops it once done', async () => {
+    action.mockResolvedValue({ ok: true, menu: base });
+    vi.stubGlobal(
+      'confirm',
+      vi.fn(() => true),
+    );
+    show({ ...base, link, updating: true });
+    await act(async () => button('stop')?.click());
+    await flush();
+    expect(live()).toBe('done.stopped');
+    show({ ...base, link, updating: true, failed: true });
+    expect(live()).toBe('state.failed');
+    // Nothing due any more: the old confirmation is not repeated.
+    show({ ...base, link });
+    expect(live()).toBe('');
   });
 });
 
@@ -242,25 +272,37 @@ describe('the Carta part without a linked menu', () => {
     expect(onChanged).not.toHaveBeenCalled();
   });
 
-  it('looks at the state instead of saying it failed when the answer is unsure', async () => {
-    action.mockResolvedValue({ ok: false, reason: 'unsure' });
-    const onReload = vi.fn();
-    show({ ...base, available: [only] }, { onReload });
+  it('says a definite refusal plainly, without looking at the state', async () => {
+    action.mockResolvedValue({ ok: false, reason: 'failed' });
+    show({ ...base, available: [only] });
     await act(async () => button('show')?.click());
     await flush();
-    expect(onReload).toHaveBeenCalledTimes(1);
-    expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(live()).toBe('checking');
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('errors.failed');
+    expect(read).not.toHaveBeenCalled();
   });
 
-  it('never lets a throwing action reach the error boundary', async () => {
-    action.mockRejectedValue(new Error('network'));
-    const onReload = vi.fn();
-    show({ ...base, available: [only] }, { onReload });
+  it('reads the state when the answer is unsure, and says nothing failed', async () => {
+    action.mockResolvedValue({ ok: false, reason: 'unsure' });
+    const latest = { ...base, link, updating: true };
+    read.mockResolvedValue(latest);
+    const onState = vi.fn();
+    show({ ...base, available: [only] }, { onState });
     await act(async () => button('show')?.click());
     await flush();
-    expect(onReload).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledWith('es', 'p1');
+    expect(onState).toHaveBeenCalledWith(latest);
     expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('says it could not be checked when the state cannot be read either', async () => {
+    action.mockRejectedValue(new Error('network'));
+    read.mockResolvedValue(null);
+    const onState = vi.fn();
+    show({ ...base, available: [only] }, { onState });
+    await act(async () => button('show')?.click());
+    await flush();
+    expect(onState).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe('errors.unchecked');
   });
 
   it('offers to create one in the app when there is none', () => {
@@ -287,6 +329,19 @@ describe('reading the state again while a build is due', () => {
     read.mockClear();
     await act(async () => void vi.advanceTimersByTime(POLL_EVERY_MS * 3));
     expect(read).not.toHaveBeenCalled();
+  });
+
+  it('never overlaps two reads: a slow answer is waited for', async () => {
+    vi.useFakeTimers();
+    let answer: (menu: SiteMenu) => void = () => undefined;
+    read.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    show({ ...base, link, updating: true });
+    await act(async () => void vi.advanceTimersByTime(POLL_EVERY_MS * 4));
+    expect(read).toHaveBeenCalledTimes(1);
+    await act(async () => answer({ ...base, link, updating: true }));
+    read.mockResolvedValue({ ...base, link, updating: true });
+    await act(async () => void vi.advanceTimersByTime(POLL_EVERY_MS));
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it('does not ask in a hidden tab', async () => {

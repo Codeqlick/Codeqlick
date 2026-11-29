@@ -100,8 +100,11 @@ export type MenuLinkResult =
   | { ok: true; menu: SiteMenu }
   | {
       ok: false;
-      /** `unsure`: the answer did not arrive (timeout, 503): look at the state again. */
-      reason: 'extraOff' | 'taken' | 'english' | 'notFound' | 'unsure';
+      /**
+       * `unsure`: the answer did not arrive (timeout, 5xx, dropped connection): look at the state.
+       * `failed`: a definite refusal (429, another 4xx): a plain error.
+       */
+      reason: 'extraOff' | 'taken' | 'english' | 'notFound' | 'failed' | 'unsure';
     };
 
 /**
@@ -126,6 +129,7 @@ export async function setMenuLinkAction(
         return { ok: false, reason: 'taken' };
       if (error.status === 422) return { ok: false, reason: 'english' };
       if (error.status === 404) return { ok: false, reason: 'notFound' };
+      if (error.status < 500) return { ok: false, reason: 'failed' };
     }
     // A timeout, a 5xx or a dropped connection: the change may have been made.
     return { ok: false, reason: 'unsure' };
@@ -141,7 +145,7 @@ export async function getMenuStateAction(
   projectId: string,
 ): Promise<SiteMenu | null> {
   try {
-    return (await getMySite(projectId)).menu;
+    return (await getMySite(projectId, { forwardClientIp: true })).menu;
   } catch (error) {
     if (isApiError(error) && error.status === 401) redirect(`/${locale}/login`);
     return null;

@@ -56,6 +56,7 @@ export function adminSetSiteMenuLink(projectId: string, menuId: string | null) {
     method: 'PUT',
     auth: 'required',
     body: { menuId },
+    forwardClientIp: true,
   });
 }
 
