@@ -197,4 +197,259 @@ const draftSpanish = await (
 ).text();
 has(draftSpanish, /data-edit="hero\.title"/);
 await fetch(`${base}/drafts/ci-english`, { method: "DELETE", headers: auth });
+
+// Old content shape: no kind, managed or soldOut builds as it always did.
+hasNot(carta, /Agotado|Sold out/, "no sold-out tag");
+hasNot(carta, /class="[^"]*sold-out/, "no sold-out item");
+has(carta, /If you have any allergy or intolerance/);
+const spanishCarta = read(es, "carta.html");
+has(spanishCarta, /Ver la carta|Carta/);
+hasNot(spanishCarta, /Agotado/);
+has(spanishCarta, /Alérgenos:/);
+has(spanishCarta, /Si tienes alguna alergia/);
+
+// A menu kept in the Menu app (architecture 4.20): sold-out items, prices formatted by the API,
+// an item without English, and nothing editable from the site editor.
+const managed = {
+  title: "Carta",
+  managed: true,
+  kind: "MENU",
+  note: "Pan y aperitivo, 2,00 €",
+  categories: [
+    {
+      name: "Arroces",
+      items: [
+        {
+          name: "Paella valenciana",
+          price: "17,00 €",
+          allergens: ["celery"],
+          soldOut: true,
+        },
+        { name: "Arroz negro", description: "Con sepia.", price: "18,00 €" },
+        { name: "Fideuà", price: "16,00 €" },
+      ],
+    },
+  ],
+};
+const managedEn = {
+  menu: {
+    title: "Menu",
+    note: "Bread and starter, €2.00",
+    categories: [
+      {
+        name: "Rice dishes",
+        items: [
+          { name: "Valencian paella", price: "€17.00" },
+          {
+            name: "Black rice",
+            description: "With cuttlefish.",
+            price: "€18.00",
+          },
+          {},
+        ],
+      },
+    ],
+  },
+};
+const managedSite = await build("ci-managed", {
+  ...preset.content,
+  menu: managed,
+  english: true,
+  en: managedEn,
+});
+const managedEs = read(managedSite, "carta.html");
+has(managedEs, /class="[^"]*sold-out/, "sold-out item");
+has(managedEs, /Agotado/);
+has(managedEs, /Paella valenciana/);
+has(managedEs, /Alérgenos:/);
+has(managedEs, /Si tienes alguna alergia/);
+has(managedEs, /Pan y aperitivo, 2,00 €/);
+hasNot(managedEs, /data-edit/, "no data-edit on a managed menu");
+hasNot(
+  managedEs,
+  /Made with Codeqlick|Hecho con Codeqlick/i,
+  "no badge on /carta",
+);
+has(
+  managedEs,
+  /<link rel="canonical" href="https:\/\/ci-managed\.demo\.codeqlick\.com\/carta"/,
+);
+const managedEnPage = read(managedSite, "en/carta.html");
+has(managedEnPage, /Sold out/);
+has(managedEnPage, /Valencian paella/);
+has(managedEnPage, /Black rice/);
+has(managedEnPage, /€17\.00/);
+has(managedEnPage, /Fideuà/, "an item without English keeps the original");
+has(managedEnPage, /Bread and starter, €2\.00/);
+has(managedEnPage, /Allergens:/);
+has(managedEnPage, /If you have any allergy or intolerance/);
+has(
+  managedEnPage,
+  /<link rel="canonical" href="https:\/\/ci-managed\.demo\.codeqlick\.com\/en\/carta"/,
+);
+has(read(managedSite, "index.html"), /Ver la carta/);
+has(read(managedSite, "en.html"), /See the menu/);
+
+// A catalogue: no allergens, no allergy note, "Ver el catálogo" on the teaser.
+const catalogue = {
+  title: "Productos",
+  managed: true,
+  kind: "CATALOGUE",
+  categories: [
+    {
+      name: "Velas",
+      items: [
+        { name: "Vela de soja", price: "12,00 €", allergens: ["milk"] },
+        { name: "Vela de cera", price: "9,00 €", soldOut: true },
+      ],
+    },
+  ],
+};
+const catalogueSite = await build("ci-catalogue", {
+  ...preset.content,
+  menu: catalogue,
+  english: true,
+  en: {
+    menu: {
+      title: "Products",
+      categories: [{ name: "Candles", items: [{ name: "Soy candle" }] }],
+    },
+  },
+});
+const catalogueEs = read(catalogueSite, "carta.html");
+has(catalogueEs, /Vela de soja/);
+has(catalogueEs, /Agotado/);
+hasNot(catalogueEs, /Alérgenos|Milk|Leche/, "no allergens in a catalogue");
+hasNot(catalogueEs, /alergia/, "no allergy note in a catalogue");
+const catalogueEn = read(catalogueSite, "en/carta.html");
+has(catalogueEn, /Soy candle/);
+has(catalogueEn, /Sold out/);
+hasNot(
+  catalogueEn,
+  /Allergens|allergy/,
+  "no allergens in an English catalogue",
+);
+has(read(catalogueSite, "index.html"), /Ver el catálogo/);
+has(read(catalogueSite, "en.html"), /See the catalogue/);
+
+// Texts that exist only in English come with the Spanish key as an empty string: the Spanish
+// page renders no empty element for them, and /en/carta shows the English.
+const onlyEnglish = await build("ci-only-english", {
+  ...preset.content,
+  menu: {
+    title: "Carta",
+    managed: true,
+    intro: "",
+    note: "",
+    categories: [
+      {
+        name: "Arroces",
+        items: [
+          { name: "Paella", description: "", price: "" },
+          { name: "Arroz negro", description: "Con sepia.", price: "18,00 €" },
+        ],
+      },
+    ],
+  },
+  english: true,
+  en: {
+    menu: {
+      intro: "Only English intro",
+      note: "Only English note",
+      categories: [
+        {
+          items: [
+            { description: "Only English description", price: "€17.00" },
+            {},
+          ],
+        },
+      ],
+    },
+  },
+});
+const onlyEs = read(onlyEnglish, "carta.html");
+hasNot(onlyEs, /Only English/, "Spanish page shows no English text");
+hasNot(onlyEs, /class="lead/, "no empty intro");
+hasNot(onlyEs, /class="notes[^>]*>\s*<\/div>/, "notes block is not empty");
+hasNot(onlyEs, /<p class="description[^>]*>\s*<\/p>/, "no empty description");
+hasNot(onlyEs, /<span class="price[^>]*>\s*<\/span>/, "no empty price");
+assert.equal((onlyEs.match(/class="description/g) ?? []).length, 1);
+assert.equal((onlyEs.match(/<span class="price/g) ?? []).length, 1);
+hasNot(
+  onlyEs,
+  /<meta (name|property)="(og:)?description" content=""/,
+  "no empty meta description",
+);
+hasNot(onlyEs, /content=""/, "no empty content attribute");
+has(
+  onlyEs,
+  /<meta name="description" content="[^"]+"/,
+  "meta description falls back to the site",
+);
+has(
+  onlyEs,
+  /<meta property="og:description" content="[^"]+"/,
+  "og description falls back",
+);
+const onlyEn = read(onlyEnglish, "en/carta.html");
+has(onlyEn, /<meta name="description" content="Only English intro"/);
+has(onlyEn, /<meta property="og:description" content="Only English intro"/);
+has(onlyEn, /Only English intro/);
+has(onlyEn, /Only English note/);
+has(onlyEn, /Only English description/);
+has(onlyEn, /€17\.00/);
+
+// A menu that is paused (the API leaves it out): the same site built with and then without it.
+await build("ci-paused", {
+  ...preset.content,
+  menu: managed,
+  english: true,
+  en: managedEn,
+});
+assert.ok(existsSync(join(sites, "ci-paused", "current", "carta.html")));
+const paused = await build("ci-paused", {
+  ...preset.content,
+  english: true,
+  en: managedEn,
+});
+assert.equal(existsSync(join(paused, "carta.html")), false);
+assert.equal(existsSync(join(paused, "en", "carta.html")), false);
+hasNot(read(paused, "index.html"), /id="carta"/, "no teaser");
+hasNot(read(paused, "index.html"), /href="\/carta"/, "no link to /carta");
+hasNot(
+  read(paused, "en.html"),
+  /href="\/en\/carta"/,
+  "no English link to /carta",
+);
+hasNot(read(paused, "sitemap-0.xml"), /carta/, "not in the sitemap");
+
+// A managed menu's draft preview marks nothing for live editing; a plain one still does.
+async function draftCarta(slug, menuContent) {
+  const response = await fetch(`${base}/drafts`, {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      slug,
+      preset: "restaurante",
+      base: `/site-draft/${slug}-draft-key-01`,
+      content: {
+        ...preset.content,
+        url: `https://${slug}.demo.codeqlick.com`,
+        menu: menuContent,
+      },
+    }),
+  });
+  assert.equal((await response.json()).ok, true);
+  const html = await (
+    await fetch(`${base}/drafts/${slug}/carta`, { headers: auth })
+  ).text();
+  await fetch(`${base}/drafts/${slug}`, { method: "DELETE", headers: auth });
+  return html;
+}
+hasNot(
+  await draftCarta("ci-managed-draft", managed),
+  /data-edit="(en\.)?menu\./,
+  "managed draft: no data-edit on the menu",
+);
+has(await draftCarta("ci-plain-draft", menu), /data-edit="menu\.title"/);
 console.log("english ok");

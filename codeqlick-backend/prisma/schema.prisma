@@ -1211,46 +1211,61 @@ enum SiteBuildStatus {
 /// A basic website whose content lives here and which site-builder builds from the web-basica
 /// template (architecture 8.2): one per project. Previewed at <slug>.<SITES_PREVIEW_DOMAIN>.
 model ManagedSite {
-  id              String           @id @default(uuid()) @db.Uuid
-  projectId       String           @unique @map("project_id") @db.Uuid
+  id                String           @id @default(uuid()) @db.Uuid
+  projectId         String           @unique @map("project_id") @db.Uuid
   /// Folder and preview subdomain: [a-z0-9-].
-  slug            String           @unique
+  slug              String           @unique
   /// The demo it started from; its images are available by name.
-  preset          String
+  preset            String
   /// The template's `Site` object (without `url`, `form` and `demo`, which are set when built).
-  content         Json
+  content           Json
   /// The client's own domain, when there is one.
-  domain          String?          @unique
+  domain            String?          @unique
   /// Null without a domain; the canonical address is the domain only once LIVE.
-  domainState     SiteDomainState? @map("domain_state")
-  domainCheckedAt DateTime?        @map("domain_checked_at") @db.Timestamptz(3)
+  domainState       SiteDomainState? @map("domain_state")
+  domainCheckedAt   DateTime?        @map("domain_checked_at") @db.Timestamptz(3)
   /// Where the domain's email goes (its MX records), checked with the domain.
-  mailState       SiteMailState?   @map("mail_state")
-  status          SiteBuildStatus  @default(NONE)
-  lastBuildAt     DateTime?        @map("last_build_at") @db.Timestamptz(3)
-  lastBuildError  String?          @map("last_build_error")
-  release         String?
+  mailState         SiteMailState?   @map("mail_state")
+  status            SiteBuildStatus  @default(NONE)
+  lastBuildAt       DateTime?        @map("last_build_at") @db.Timestamptz(3)
+  lastBuildError    String?          @map("last_build_error")
+  release           String?
   /// `yyyy-mm`: the last month its monthly report went out for.
-  reportedMonth   String?          @map("reported_month")
+  reportedMonth     String?          @map("reported_month")
   /// Its website in Umami (cookieless visit statistics), created on its first build.
-  umamiWebsiteId  String?          @map("umami_website_id")
+  umamiWebsiteId    String?          @map("umami_website_id")
   /// The draft the client is editing (decision 18): the whole content, valid as `content`.
-  draftContent    Json?            @map("draft_content")
+  draftContent      Json?            @map("draft_content")
   /// The style the draft starts from, when the client changed it.
-  draftPreset     String?          @map("draft_preset")
-  draftUpdatedAt  DateTime?        @map("draft_updated_at") @db.Timestamptz(3)
+  draftPreset       String?          @map("draft_preset")
+  draftUpdatedAt    DateTime?        @map("draft_updated_at") @db.Timestamptz(3)
   /// Random: the draft's preview is served at /site-draft/<key>/.
-  draftKey        String?          @unique @map("draft_key")
+  draftKey          String?          @unique @map("draft_key")
   /// The menu extra (architecture 8.2): turned on by the team, billed apart.
-  menuEnabled     Boolean          @default(false) @map("menu_enabled")
+  menuEnabled       Boolean          @default(false) @map("menu_enabled")
   /// The client has switched on the news section (architecture 8.2, decision 55).
-  newsEnabled     Boolean          @default(false) @map("news_enabled")
+  newsEnabled       Boolean          @default(false) @map("news_enabled")
   /// When the last successful build started: a post that expired after it is still online.
-  newsBuiltAt     DateTime?        @map("news_built_at") @db.Timestamptz(3)
-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  newsBuiltAt       DateTime?        @map("news_built_at") @db.Timestamptz(3)
+  /// The menu its /carta shows (architecture 4.20, part 2b): one menu, one website.
+  menuId            String?          @unique @map("menu_id") @db.Uuid
+  /// When the link was made.
+  menuLinkedAt      DateTime?        @map("menu_linked_at") @db.Timestamptz(3)
+  /// The start of the last successful build that included the menu; null when it left it out.
+  menuBuiltAt       DateTime?        @map("menu_built_at") @db.Timestamptz(3)
+  /// When the next build for menu changes is due (also the job's lease); null when none.
+  menuDirtyAt       DateTime?        @map("menu_dirty_at") @db.Timestamptz(3)
+  /// +1 on every save that marks the site due: a build clears the due time only if it is unchanged.
+  menuDirtySeq      Int              @default(0) @map("menu_dirty_seq")
+  /// Set once the old `content.menu` was moved (or a menu was linked by hand): never read again.
+  menuMigratedAt    DateTime?        @map("menu_migrated_at") @db.Timestamptz(3)
+  /// The problems that stopped the migration of the old menu, one `path: problem` per line.
+  menuMigrationNote String?          @map("menu_migration_note") @db.VarChar(2000)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   project   ClientProject         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  menu      Menu?                 @relation(fields: [menuId], references: [id], onDelete: SetNull)
   revisions ManagedSiteRevision[]
   newsPosts SiteNewsPost[]
 
@@ -2821,6 +2836,8 @@ model Menu {
   owner     User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   redirects MenuSlugRedirect[]
   reports   MenuReport[]
+  /// The website that shows it on /carta (part 2b), if any.
+  site      ManagedSite?
 
   @@index([ownerId, createdAt])
   @@map("menus")

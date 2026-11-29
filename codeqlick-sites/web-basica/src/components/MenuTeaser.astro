@@ -5,18 +5,20 @@ import { pageOf } from '../lib/site';
 const { site, t, edit, href } = pageOf(Astro.url);
 
 const menu = site.menu!;
+// A menu kept in the Menu app is not editable from the site editor.
+const editPath = (path: string) => (menu.managed ? undefined : edit(path));
 ---
 
 <section class="teaser" id="carta" aria-labelledby="carta-title">
   <div class="container inner">
     <div class="copy">
-      <h2 id="carta-title" data-edit={edit('menu.title')}>
+      <h2 id="carta-title" data-edit={editPath('menu.title')}>
         {menu.title}
       </h2>
       <p>{menu.categories.map((category) => category.name).join(' · ')}</p>
     </div>
     <a class="button" href={href(MENU_PATH)}>
-      {t.seeMenu}
+      {menu.kind === 'CATALOGUE' ? t.seeCatalogue : t.seeMenu}
     </a>
   </div>
 </section>

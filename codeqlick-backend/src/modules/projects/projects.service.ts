@@ -353,7 +353,20 @@ export class ProjectsService {
     if (input.productionUrl !== undefined) data.productionUrl = input.productionUrl;
     if (input.showHours !== undefined) data.showHours = input.showHours;
 
-    const project = await this.repository.update(id, data);
+    // Another client: the website stops showing the old one's menu (the menu stays with them).
+    const transfer = input.clientId !== undefined && input.clientId !== existing.clientId;
+    const moved = transfer
+      ? await this.repository.updateUnlinkingMenu(id, data, new Date())
+      : { project: await this.repository.update(id, data), unlinked: null };
+    const project = moved.project;
+    if (moved.unlinked) {
+      await this.activity.record(actor, {
+        action: 'project.site_menu_unlinked',
+        targetId: id,
+        targetLabel: project.name,
+        details: { ...moved.unlinked, reason: 'transfer' },
+      });
+    }
     // The client sees phase and progress first: worth spelling out when they move.
     const details: Record<string, unknown> = {};
     if (input.phase !== undefined && input.phase !== existing.phase) details.phase = input.phase;

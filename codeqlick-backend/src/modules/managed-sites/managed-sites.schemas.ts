@@ -428,6 +428,10 @@ export function presetContent(content: Record<string, unknown>): Record<string, 
 export const siteMenuBodySchema = z.object({ enabled: z.boolean() }).strict();
 export type SiteMenuBody = z.infer<typeof siteMenuBodySchema>;
 
+/** The menu a website shows on `/carta` (null: none), architecture 4.20, part 2b. */
+export const siteMenuLinkBodySchema = z.object({ menuId: z.uuid().nullable() }).strict();
+export type SiteMenuLinkBody = z.infer<typeof siteMenuLinkBodySchema>;
+
 /** The client's own domain, chosen from the portal. */
 export const siteDomainBodySchema = z.object({ name: domain.nullable() }).strict();
 export type SiteDomainBody = z.infer<typeof siteDomainBodySchema>;

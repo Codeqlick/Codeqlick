@@ -5,11 +5,14 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
+import { hasEnglish, publicContent, readContent } from '../menus/menu-content.js';
+import { menuShown } from '../menus/menu-link.js';
 import { DomainsService } from '../domains/domains.service.js';
 import { SiteFormsService } from '../site-forms/site-forms.service.js';
 import { UmamiClient } from '../stats/umami.client.js';
@@ -22,10 +25,50 @@ import {
   type SiteContent,
   type UpdateSiteInput,
 } from './managed-sites.schemas.js';
+import { buildMenu } from './menu-site-content.js';
 import { SiteBuilderClient } from './site-builder.client.js';
 import { toBuildPost, type BuildNewsPost } from './site-news.js';
 import { SiteNewsRepository } from './site-news.repository.js';
 import { contentFromRequest, type SiteRequest } from './site-request.js';
+
+/** How long a site's due build is held by whoever is making it (and retried after). */
+export const MENU_LEASE_MS = 15 * 60_000;
+
+/**
+ * The menu of a website (architecture 4.20, part 2b): the extra, whether `/carta` exists, the
+ * linked menu and the account's menus that could be linked.
+ */
+/** A due time a build holds and the save counter it started from (see `settleMenuBuild`). */
+export interface MenuHold {
+  lease: Date;
+  seq: number;
+}
+
+export interface SiteMenuBlock {
+  enabled: boolean;
+  /** The site's `/carta` exists. */
+  published: boolean;
+  /** The site still shows its old `menu` (never moved into the Menu app). */
+  legacy: boolean;
+  /** A build for a menu change is due or running. */
+  updating: boolean;
+  /** The last build of the site failed and a menu build is still due. */
+  failed: boolean;
+  /** The linked menu is shown: not paused or suspended, with a visible item (false: no link). */
+  visible: boolean;
+  link: {
+    id: string;
+    slug: string;
+    businessName: string;
+    enabled: boolean;
+    suspended: boolean;
+    hasEnglish: boolean;
+    updatedAt: string;
+  } | null;
+  available: Array<{ id: string; slug: string; businessName: string; language: 'EN' | 'ES' }>;
+  /** Admin only: the move of the old menu. */
+  migration?: { migratedAt: string | null; note: string | null };
+}
 
 export interface SiteView {
   projectId: string;
@@ -51,6 +94,8 @@ export interface SiteView {
   menuEnabled: boolean;
   /** The news section is switched on (architecture 8.2, decision 55). */
   newsEnabled: boolean;
+  /** The menu of the website; only the single-site read (`get`) fills it. */
+  menu?: SiteMenuBlock;
   updatedAt: string;
 }
 
@@ -90,7 +135,7 @@ export class ManagedSitesService {
   async get(projectId: string): Promise<SiteView | null> {
     await this.findProject(projectId);
     const row = await this.repository.findByProject(projectId);
-    return row ? this.view(row) : null;
+    return row ? { ...this.view(row), menu: await this.menuBlock(row, true) } : null;
   }
 
   /**
@@ -211,26 +256,198 @@ export class ManagedSitesService {
   /** Turns the menu extra on or off (architecture 8.2) and rebuilds the site. */
   async setMenu(actor: AuthUser, projectId: string, enabled: boolean): Promise<SiteView> {
     const site = await this.findSite(projectId);
-    await this.repository.update(site.id, { menuEnabled: enabled });
+    // A linked menu is held until the build works, so a failed one is retried.
+    const lease = site.menuId ? this.lease() : undefined;
+    const row = await this.repository.update(site.id, {
+      menuEnabled: enabled,
+      ...(lease ? { menuDirtyAt: lease, menuDirtySeq: { increment: 1 } } : {}),
+    });
     await this.activity.record(actor, {
       action: 'project.site_menu',
       targetId: projectId,
       targetLabel: site.project.name,
       details: { enabled },
     });
-    return this.build(projectId);
+    return lease
+      ? this.buildHolding(projectId, { lease, seq: row.menuDirtySeq })
+      : this.build(projectId);
+  }
+
+  /** The due time a request holds while it builds (cleared when the build works). */
+  lease(now = new Date()): Date {
+    return new Date(now.getTime() + MENU_LEASE_MS);
+  }
+
+  /**
+   * Builds the site and, when that works, releases the due time held (only if it still holds the
+   * lease and no save has counted since: a save made meanwhile keeps its own, whatever the
+   * clocks say). A build that fails leaves it, so the job retries.
+   */
+  async buildHolding(projectId: string, hold: MenuHold): Promise<SiteView> {
+    const view = await this.build(projectId);
+    if (view.status === 'LIVE') {
+      await this.repository.settleMenuBuild(projectId, hold.lease, hold.seq);
+    }
+    return view;
+  }
+
+  /**
+   * Shows a menu of the project's client on the site's `/carta`, or stops showing it
+   * (`menuId: null`), and rebuilds at once (architecture 4.20). The caller has already checked the
+   * project is theirs. Errors, in this order: the extra is off (409 `MENU_EXTRA_OFF`), the menu is
+   * not the client's (404, never 403), it is in English (422), another site shows it (409
+   * `MENU_LINKED`).
+   */
+  async setMenuLink(actor: AuthUser, projectId: string, menuId: string | null): Promise<SiteView> {
+    const site = await this.findSite(projectId);
+    if (menuId === null) {
+      if (!site.menuId) return this.view(site);
+      const previous = await this.repository.findMenu(site.menuId);
+      const unlinked = await this.repository.unlinkMenu(site.id, new Date());
+      await this.activity.record(actor, {
+        action: 'project.site_menu_unlinked',
+        targetId: projectId,
+        targetLabel: site.project.name,
+        details: { menuId: site.menuId, slug: previous?.slug ?? null, reason: 'manual' },
+      });
+      // Not built here: the site is due now and the job builds it within a tick.
+      return this.view(unlinked);
+    }
+    if (!site.menuEnabled) {
+      throw new ConflictException({
+        message: 'The menu extra is not switched on for this website',
+        code: 'MENU_EXTRA_OFF',
+      });
+    }
+    const menu = await this.repository.findMenu(menuId);
+    if (!menu || menu.ownerId !== site.project.client.id)
+      throw new NotFoundException('Menu not found');
+    if (menu.language !== 'ES') throw menuInEnglish();
+    const other = await this.repository.siteOfMenu(menuId);
+    if (other && other.id !== site.id) throw menuLinked();
+    let outcome;
+    try {
+      outcome = await this.repository.linkMenu(site.id, projectId, menuId, new Date());
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code === 'P2002') throw menuLinked();
+      throw error;
+    }
+    if (!outcome.ok) {
+      if (outcome.reason === 'NOT_FOUND') throw new NotFoundException('Menu not found');
+      throw outcome.reason === 'ENGLISH' ? menuInEnglish() : menuLinked();
+    }
+    if (outcome.previous) {
+      await this.activity.record(actor, {
+        action: 'project.site_menu_unlinked',
+        targetId: projectId,
+        targetLabel: site.project.name,
+        details: { menuId: outcome.previous.id, slug: outcome.previous.slug, reason: 'manual' },
+      });
+    }
+    await this.activity.record(actor, {
+      action: 'project.site_menu_linked',
+      targetId: projectId,
+      targetLabel: site.project.name,
+      details: { menuId: menu.id, slug: menu.slug },
+    });
+    return this.view(outcome.site);
+  }
+
+  /** Whether this process is building the site (or has a build waiting for it). */
+  isBuilding(projectId: string): boolean {
+    return this.building.has(projectId) || this.queued.has(projectId);
+  }
+
+  /** The state of the site's menu, for the portal, the editor and the admin (section 4.20). */
+  async menuBlock(site: SiteRow, admin = false): Promise<SiteMenuBlock> {
+    const content = site.content as SiteContent;
+    const linked = site.menuId ? await this.repository.findMenu(site.menuId) : null;
+    const legacy = !site.menuId && !site.menuMigratedAt && content.menu !== undefined;
+    return {
+      enabled: site.menuEnabled,
+      // `/carta` exists: the last build included a menu (`menuBuiltAt`, which only a build
+      // changes: a link is not published until built, and an unlink stays so until rebuilt), or
+      // the site still shows its old menu.
+      published: site.menuEnabled && (legacy || site.menuBuiltAt !== null),
+      legacy,
+      updating: site.menuDirtyAt !== null,
+      // The last build of the site failed and a menu build is still due.
+      // A failure older than the link is not about this menu.
+      failed:
+        site.status === 'FAILED' &&
+        site.menuDirtyAt !== null &&
+        (site.menuLinkedAt === null ||
+          site.lastBuildAt === null ||
+          site.lastBuildAt >= site.menuLinkedAt),
+      // The linked menu has something to show (not paused or suspended, a visible item).
+      visible: linked ? menuShown(linked) : false,
+      link: linked
+        ? {
+            id: linked.id,
+            slug: linked.slug,
+            businessName: linked.businessName,
+            enabled: linked.enabled,
+            suspended: linked.suspendedAt !== null,
+            hasEnglish: hasEnglish(publicContent(readContent(linked.content), linked.kind)),
+            updatedAt: linked.updatedAt.toISOString(),
+          }
+        : null,
+      available: await this.repository.availableMenus(site.project.client.id),
+      ...(admin
+        ? {
+            migration: {
+              migratedAt: site.menuMigratedAt?.toISOString() ?? null,
+              note: site.menuMigrationNote,
+            },
+          }
+        : {}),
+    };
   }
 
   /**
    * The content a build gets: extras the site doesn't have turned on are left out, and so is the
    * English version while it is off (its texts stay in the content), so those builds are as before.
    */
-  contentToBuild(site: SiteRow, content: unknown): Record<string, unknown> {
+  async contentToBuild(site: SiteRow, content: unknown): Promise<Record<string, unknown>> {
+    return (await this.composeContent(site, content)).content;
+  }
+
+  /**
+   * The same, saying whether the menu of the Menu app is in it (architecture 4.20, part 2b). Once
+   * a site is migrated or linked its own `menu` (and `en.menu`) is ignored, so a restored
+   * revision never brings an old menu back; the menu comes only from the linked one, composed
+   * with the public API's filter, while the extra is on and the menu is shown.
+   */
+  async composeContent(
+    site: SiteRow,
+    content: unknown,
+  ): Promise<{ content: Record<string, unknown>; menuIncluded: boolean }> {
     const { menu, english, en, ...rest } = content as Record<string, unknown>;
+    const withEnglish = english === true;
+    if (!site.menuId && !site.menuMigratedAt) {
+      return {
+        content: {
+          ...rest,
+          ...(site.menuEnabled && menu !== undefined ? { menu } : {}),
+          ...(withEnglish ? { english, ...(en !== undefined ? { en } : {}) } : {}),
+        },
+        menuIncluded: false,
+      };
+    }
+    const row =
+      site.menuEnabled && site.menuId ? await this.repository.findMenu(site.menuId) : null;
+    const built = row ? buildMenu(row, withEnglish) : null;
+    const { menu: _ownEnglishMenu, ...enRest } = (en ?? {}) as Record<string, unknown>;
+    const englishContent = { ...enRest, ...(built?.en ? { menu: built.en } : {}) };
     return {
-      ...rest,
-      ...(site.menuEnabled && menu !== undefined ? { menu } : {}),
-      ...(english === true ? { english, ...(en !== undefined ? { en } : {}) } : {}),
+      content: {
+        ...rest,
+        ...(built ? { menu: built.menu } : {}),
+        ...(withEnglish
+          ? { english, ...(Object.keys(englishContent).length > 0 ? { en: englishContent } : {}) }
+          : {}),
+      },
+      menuIncluded: built !== null,
     };
   }
 
@@ -285,19 +502,22 @@ export class ManagedSitesService {
   }
 
   private async runBuild(projectId: string): Promise<SiteView> {
+    // Taken before the site is read: `menuBuiltAt` then never claims a build that started after a
+    // link for one that read the site before it.
+    const startedAt = new Date();
     const site = await this.findSite(projectId);
     await this.repository.update(site.id, { status: 'BUILDING' });
     const form = await this.forms.get(projectId);
     const websiteId = await this.analyticsOf(site);
     // The posts it shows are those published and not expired from this moment on.
-    const startedAt = new Date();
     const news = await this.newsToBuild(site, startedAt, englishOn(site.content));
+    const { content: siteContent, menuIncluded } = await this.composeContent(site, site.content);
     const result = await this.builder.build({
       slug: site.slug,
       preset: site.preset,
       domains: this.domainsOf(site),
       content: {
-        ...this.contentToBuild(site, site.content),
+        ...siteContent,
         url: this.urlOf(site),
         demo: false,
         ...(form?.enabled ? { form: { key: form.key, api: this.config.publicApiUrl } } : {}),
@@ -312,6 +532,7 @@ export class ManagedSitesService {
             status: 'LIVE',
             lastBuildAt: new Date(),
             newsBuiltAt: startedAt,
+            menuBuiltAt: menuIncluded ? startedAt : null,
             lastBuildError: null,
             release: result.release,
           }
@@ -445,7 +666,7 @@ export class ManagedSitesService {
     return site;
   }
 
-  private view(row: SiteRow): SiteView {
+  view(row: SiteRow): SiteView {
     return {
       projectId: row.projectId,
       project: { id: row.project.id, name: row.project.name },
@@ -468,4 +689,23 @@ export class ManagedSitesService {
       updatedAt: row.updatedAt.toISOString(),
     };
   }
+}
+
+function menuInEnglish(): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    detail: 'Validation failed',
+    errors: [
+      {
+        path: 'menuId',
+        message: 'A menu in English cannot be shown on the website, which is in Spanish',
+      },
+    ],
+  });
+}
+
+function menuLinked(): ConflictException {
+  return new ConflictException({
+    message: 'Another website already shows that menu',
+    code: 'MENU_LINKED',
+  });
 }

@@ -17,6 +17,30 @@ const result = await response.json();
 console.log(response.status, result);
 if (!result.ok) process.exit(1);
 
+// A menu of the Menu app (architecture 4.20) builds /carta with its sold-out tag.
+const menuContent = {
+  ...content,
+  menu: {
+    title: 'Carta',
+    managed: true,
+    kind: 'MENU',
+    categories: [{ name: 'Platos', items: [{ name: 'Paella', price: '17,00 €', soldOut: true }] }],
+  },
+};
+const withMenu = await fetch(`${base}/build`, {
+  method: 'POST',
+  headers: { ...auth, 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    slug: 'ci-demo-menu',
+    preset: presets[0].key,
+    domains: ['ci-demo-menu.demo.codeqlick.com'],
+    content: { ...menuContent, url: 'https://ci-demo-menu.demo.codeqlick.com' },
+  }),
+});
+const menuResult = await withMenu.json();
+console.log(withMenu.status, menuResult);
+if (!menuResult.ok) process.exit(1);
+
 // A draft's preview: built under its base path and served by the builder.
 const draft = await fetch(`${base}/drafts`, {
   method: 'POST',

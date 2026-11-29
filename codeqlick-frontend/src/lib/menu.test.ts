@@ -340,6 +340,42 @@ describe('addresses of a menu with English', () => {
   });
 });
 
+describe('canonical of a menu shown inside a website', () => {
+  const urlOf = (locale: 'es' | 'en') => `https://menu.example/${locale}/bar`;
+  const site = { origin: 'https://bar-alba.es', english: true };
+
+  it('points both pages to the website page of the same language, with no hreflang', () => {
+    const menu = { language: 'ES' as const, hasEnglish: true, indexable: true, site };
+    expect(menuSeoLinks(menu, 'es', urlOf)).toEqual({ canonical: 'https://bar-alba.es/carta' });
+    expect(menuSeoLinks(menu, 'en', urlOf)).toEqual({ canonical: 'https://bar-alba.es/en/carta' });
+  });
+
+  it('sends the English page to /carta when the website has no English version', () => {
+    const menu = {
+      language: 'ES' as const,
+      hasEnglish: true,
+      site: { origin: 'https://bar-alba.es', english: false },
+    };
+    expect(menuSeoLinks(menu, 'en', urlOf).canonical).toBe('https://bar-alba.es/carta');
+  });
+
+  it('names no website for a menu hidden from search engines', () => {
+    const menu = { language: 'ES' as const, hasEnglish: true, indexable: false, site };
+    expect(menuSeoLinks(menu, 'en', urlOf)).toEqual({ canonical: 'https://menu.example/en/bar' });
+  });
+
+  it('keeps its own canonical while the link is not live (no site)', () => {
+    const menu = { language: 'ES' as const, hasEnglish: false, site: null };
+    expect(menuSeoLinks(menu, 'en', urlOf)).toEqual({ canonical: 'https://menu.example/es/bar' });
+  });
+
+  it('knows the API words for an English menu on a website', () => {
+    expect(
+      issueKind('This menu is shown on a website, which is in Spanish: it cannot be in English'),
+    ).toBe('linkedEnglish');
+  });
+});
+
 describe('English twins, edge cases', () => {
   it('keeps a twin of an empty original (it stays reachable and is sent)', () => {
     const sent = contentForApi({

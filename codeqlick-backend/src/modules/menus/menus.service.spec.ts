@@ -68,6 +68,7 @@ const createInput = (over: Record<string, unknown> = {}) =>
 describe('MenusService (architecture 4.20)', () => {
   let repo: Record<string, ReturnType<typeof vi.fn>>;
   let mail: { send: ReturnType<typeof vi.fn> };
+  let activity: { record: ReturnType<typeof vi.fn> };
   let service: MenusService;
   const config = {
     webappUrl: () => 'https://menu.codeqlick.com',
@@ -88,12 +89,15 @@ describe('MenusService (architecture 4.20)', () => {
         .mockImplementation(async (_id, revision, data) =>
           menu({ ...data, revision: revision + 1 } as Partial<Menu>),
         ),
-      delete: vi.fn().mockResolvedValue(undefined),
+      delete: vi.fn().mockResolvedValue(null),
+      linkedSite: vi.fn().mockResolvedValue(null),
+      roleOf: vi.fn().mockResolvedValue('CLIENT'),
       sitemap: vi.fn().mockResolvedValue([]),
       createReport: vi.fn().mockResolvedValue({}),
     };
     mail = { send: vi.fn().mockResolvedValue(undefined) };
-    service = new MenusService(repo as never, mail as never, config as never);
+    activity = { record: vi.fn().mockResolvedValue(undefined) };
+    service = new MenusService(repo as never, mail as never, config as never, activity as never);
   });
 
   describe('create', () => {
@@ -227,6 +231,7 @@ describe('MenusService (architecture 4.20)', () => {
           leave: { slug: 'bar-pepe', expiresAt: new Date(NOW.getTime() + 180 * DAY) },
         },
         NOW,
+        { at: new Date(NOW.getTime() + 60_000) },
       );
     });
 
@@ -758,7 +763,7 @@ describe('MenusAdminService', () => {
 
   it('suspends, logs it and emails the owner the reason in their language', async () => {
     await service.suspend(admin, 'm1', 'Spam page', NOW);
-    expect(repo.setSuspension).toHaveBeenCalledWith('m1', NOW, 'Spam page');
+    expect(repo.setSuspension).toHaveBeenCalledWith('m1', NOW, 'Spam page', NOW);
     expect(activity.record).toHaveBeenCalledWith(admin, {
       action: 'menu.suspend',
       targetId: 'm1',
@@ -784,8 +789,8 @@ describe('MenusAdminService', () => {
   });
 
   it('lifts a suspension and logs it', async () => {
-    await service.unsuspend(admin, 'm1');
-    expect(repo.setSuspension).toHaveBeenCalledWith('m1', null, null);
+    await service.unsuspend(admin, 'm1', NOW);
+    expect(repo.setSuspension).toHaveBeenCalledWith('m1', null, null, NOW);
     expect(activity.record).toHaveBeenCalledWith(
       admin,
       expect.objectContaining({ action: 'menu.unsuspend' }),

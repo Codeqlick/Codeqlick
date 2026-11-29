@@ -101,6 +101,15 @@ export const isTranslatable = (path: string) => TRANSLATABLE.some((pattern) => p
 export const twinPath = (path: string) => `en.${path}`;
 
 /**
+ * Whether the website's own `menu` texts count in the English version. Once the menu lives in the
+ * Menu app (linked, or moved there) the site's old `menu` is ignored and its English twins are
+ * counted in the app (architecture 4.20, part 2b): only a site that still shows its old menu counts it.
+ */
+export function menuCountsInEnglish(menu: { enabled: boolean; legacy: boolean }): boolean {
+  return menu.enabled && menu.legacy;
+}
+
+/**
  * The Spanish texts whose English twin is still empty (the English page shows them in Spanish).
  * Prices are left out: they are usually the same in both. So is the menu while it is off.
  */
