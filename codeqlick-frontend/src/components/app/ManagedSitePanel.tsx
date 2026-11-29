@@ -1,7 +1,13 @@
 import { getTranslations } from 'next-intl/server';
 import { SiteNews } from '@/components/editor/SiteNews';
 import { APP_NAMESPACES, ClientMessages } from '@/i18n/ClientMessages';
-import { ActionForm, FormInput, FormSelect, FormTextarea } from '@/components/app/ActionForm';
+import {
+  ActionForm,
+  FormCheckbox,
+  FormInput,
+  FormSelect,
+  FormTextarea,
+} from '@/components/app/ActionForm';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { SubmitButton } from '@/components/ui/SubmitButton';
@@ -13,6 +19,7 @@ import {
   type SiteNewsList,
 } from '@/lib/api/types';
 import { formatDateTime } from '@/lib/format';
+import { siteMenuState } from '@/lib/site-menu';
 import { webappUrl } from '@/lib/webapp-seo';
 import {
   buildSiteAction,
@@ -24,6 +31,7 @@ import {
   saveSiteContentAction,
   setSiteMenuAction,
   setSiteMenuLinkAction,
+  unlinkSiteMenuAction,
   updateSiteDomainAction,
 } from '@/app/[locale]/admin/projects/site-actions';
 import styles from './app.module.css';
@@ -162,7 +170,14 @@ export async function ManagedSitePanel({
             {site.menuEnabled ? t('menu.turnOff') : t('menu.turnOn')}
           </SubmitButton>
         </ActionForm>
-        {site.menu ? <MenuLink locale={locale} projectId={projectId} menu={site.menu} /> : null}
+        {site.menu ? (
+          <MenuLink
+            locale={locale}
+            projectId={projectId}
+            menu={site.menu}
+            extraOn={site.menuEnabled}
+          />
+        ) : null}
       </div>
 
       {news ? (
@@ -257,22 +272,17 @@ async function MenuLink({
   locale,
   projectId,
   menu,
+  extraOn,
 }: {
   locale: AppLocale;
   projectId: string;
   menu: NonNullable<ManagedSite['menu']>;
+  /** The paid extra is on (a link cannot be made while it is off). */
+  extraOn: boolean;
 }) {
   const t = await getTranslations({ locale, namespace: 'ManagedSite.menu' });
   const { link, migration } = menu;
-  const state = !link
-    ? null
-    : link.suspended
-      ? 'suspended'
-      : !link.enabled
-        ? 'paused'
-        : menu.updating || !menu.published
-          ? 'updating'
-          : 'shown';
+  const state = siteMenuState({ ...menu, enabled: extraOn });
   return (
     <div className={styles.stack}>
       <h4>{t('source')}</h4>
@@ -287,7 +297,13 @@ async function MenuLink({
           </a>{' '}
           <code>{link.slug}</code>{' '}
           <Badge
-            tone={state === 'shown' ? 'success' : state === 'suspended' ? 'danger' : 'warning'}
+            tone={
+              state === 'shown'
+                ? 'success'
+                : state === 'suspended' || state === 'failed'
+                  ? 'danger'
+                  : 'warning'
+            }
           >
             {t(`state.${state ?? 'shown'}` as never)}
           </Badge>
@@ -297,6 +313,9 @@ async function MenuLink({
       ) : (
         <p className={styles.muted}>{t('notLinked')}</p>
       )}
+      {state === 'extraOff' ? <Alert tone="warning">{t('extraOffNote')}</Alert> : null}
+      {state === 'empty' ? <Alert tone="warning">{t('emptyNote')}</Alert> : null}
+      {state === 'failed' ? <Alert tone="warning">{t('failedNote')}</Alert> : null}
       {migration?.migratedAt ? (
         <p className={styles.muted}>
           {t('migratedOn', { date: formatDateTime(migration.migratedAt, locale) })}
@@ -318,7 +337,9 @@ async function MenuLink({
           </SubmitButton>
         </ActionForm>
       ) : null}
-      {menu.available.length > 0 ? (
+      {!extraOn ? (
+        <p className={styles.muted}>{t('extraOffHint')}</p>
+      ) : menu.available.length > 0 ? (
         <ActionForm
           action={setSiteMenuLinkAction.bind(null, locale, projectId)}
           className={styles.form}
@@ -343,11 +364,16 @@ async function MenuLink({
         <p className={styles.muted}>{t('noMenus')}</p>
       )}
       {link ? (
-        <ActionForm action={setSiteMenuLinkAction.bind(null, locale, projectId)}>
-          <input type="hidden" name="menuId" value="" />
-          <SubmitButton variant="outline" size="sm" pendingLabel={t('unlinking')}>
-            {t('unlink')}
-          </SubmitButton>
+        <ActionForm
+          action={unlinkSiteMenuAction.bind(null, locale, projectId)}
+          className={styles.form}
+        >
+          <FormCheckbox name="confirm" label={t('unlinkConfirm')} />
+          <div className={styles.actions}>
+            <SubmitButton variant="outline" size="sm" pendingLabel={t('unlinking')}>
+              {t('unlink')}
+            </SubmitButton>
+          </div>
         </ActionForm>
       ) : null}
     </div>

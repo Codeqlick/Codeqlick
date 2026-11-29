@@ -125,6 +125,8 @@ export type MenuView = MenuSettings & {
   redirects: { slug: string; expiresAt: string }[];
   /** The website that shows it on `/carta` (architecture 4.20, part 2b). */
   site: MenuSite | null;
+  /** The caller owns the menu (a member or the team editing a linked menu does not). */
+  owned?: boolean;
   createdAt: string;
   updatedAt: string;
 };

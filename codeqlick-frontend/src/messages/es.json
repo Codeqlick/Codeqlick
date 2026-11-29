@@ -2842,7 +2842,10 @@
         "shown": "Se muestra",
         "paused": "Pausada",
         "suspended": "Suspendida",
-        "updating": "Actualizando"
+        "updating": "Actualizando",
+        "extraOff": "Extra desactivado",
+        "empty": "Nada que mostrar",
+        "failed": "Falló la última actualización"
       },
       "legacy": "Sin enlazar: la web sigue mostrando la carta de su propio contenido (el formulario antiguo).",
       "notLinked": "Sin enlazar: la web no tiene /carta. Enlaza una carta del cliente, o que lo haga él desde el editor.",
@@ -2861,7 +2864,18 @@
       "linking": "Enlazando…",
       "noMenus": "El cliente no tiene ninguna carta que enlazar (en español y que no muestre otra web).",
       "unlink": "Dejar de mostrar la carta",
-      "unlinking": "Desenlazando…"
+      "unlinking": "Desenlazando…",
+      "extraOffNote": "El extra de la carta está desactivado: la web no muestra /carta, y el enlace se conserva para cuando se active.",
+      "extraOffHint": "Activa el extra de la carta para enlazar otra carta.",
+      "emptyNote": "La carta enlazada no tiene nada que mostrar (vacía o con todo oculto), así que /carta no se muestra.",
+      "failedNote": "La última construcción de la web falló y hay otra pendiente. La web sigue mostrando la carta anterior.",
+      "unlinkConfirm": "Sí, dejar de mostrar la carta en esta web",
+      "errors": {
+        "extraOff": "El extra de la carta está desactivado: actívalo antes de enlazar una carta.",
+        "taken": "Otra web ya muestra esta carta.",
+        "english": "Una carta en inglés no se puede mostrar en una web, que está en español.",
+        "notFound": "Esa carta no es del cliente, o el proyecto no tiene web."
+      }
     }
   },
   "PortalSite": {
@@ -3540,7 +3554,10 @@
         "shown": "Se muestra en tu web",
         "paused": "Pausada: no se muestra",
         "suspended": "Suspendida por Codeqlick: no se muestra",
-        "updating": "Actualizando"
+        "updating": "Actualizando",
+        "extraOff": "El extra de la carta está desactivado",
+        "empty": "Nada que mostrar",
+        "failed": "Falló la última actualización"
       },
       "updating": "Tu web se actualiza en uno o dos minutos.",
       "suspendedNote": "El equipo de Codeqlick suspendió esta carta. Escribe a hello@codeqlick.com si crees que es un error.",
@@ -3563,6 +3580,15 @@
         "english": "Una carta en inglés no se puede mostrar en tu web, que está en español.",
         "notFound": "No encontramos esa carta en tu cuenta.",
         "failed": "No hemos podido hacerlo. Inténtalo de nuevo en un momento."
+      },
+      "emptyNote": "Esta carta no tiene nada que mostrar (todo está oculto o está vacía), así que /carta no se muestra. Añade o muestra platos en la app Carta.",
+      "failedNote": "La última actualización de tu web falló. Sigue mostrando la carta anterior y reintentamos cada pocos minutos.",
+      "slow": "Está tardando un poco más de lo normal. Puedes seguir trabajando: tu web se actualizará sola.",
+      "checking": "Comprobando el estado de tu web…",
+      "stopping": "Dejando de mostrarla…",
+      "done": {
+        "linked": "La carta está enlazada. Tu web se actualiza en uno o dos minutos.",
+        "stopped": "La carta ya no se muestra en tu web."
       }
     }
   },
@@ -4082,7 +4108,10 @@
     "appTitle": "La página de la app Carta es otra",
     "appBody": "Tu carta también tiene su propia página en la app Carta ({url}), con su QR y su cartel. Funcionan las dos: este QR y este cartel llevan a /carta de tu web; los de la app Carta, a esa página, que dice \"Hecho con Codeqlick\".",
     "appEdit": "Editar la carta",
-    "appPoster": "Cartel de la app Carta"
+    "appPoster": "Cartel de la app Carta",
+    "emptyLinked": "Tu carta enlazada no tiene nada que mostrar (está vacía o con todo oculto), así que tu web no tiene /carta. Añade o muestra platos en la app Carta.",
+    "failedLinked": "La última actualización de tu web falló, así que /carta aún no está. Reintentamos cada pocos minutos.",
+    "slow": "Está tardando un poco más de lo normal. Esta página se actualiza sola."
   },
   "WebsiteCheck": {
     "metaTitle": "Revisión gratuita de tu web",
@@ -6168,7 +6197,8 @@
         "twoPagesLive": "Las dos direcciones funcionan. Los buscadores se dirigen a la página de la web.",
         "notOwner": "Estás editando una carta de la web de esta cuenta. Solo su propietario puede borrarla.",
         "view": "Ver la web",
-        "deleteWarning": "Esta carta se muestra en la web {name}. Al borrarla, /carta desaparece de esa web."
+        "deleteWarning": "Esta carta se muestra en la web {name}. Al borrarla, /carta desaparece de esa web.",
+        "newTab": "(se abre en una pestaña nueva)"
       }
     }
   }

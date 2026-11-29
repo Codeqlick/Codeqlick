@@ -52,11 +52,13 @@ export type SaveMenuResult =
  * Pages that show a menu: its public page in both languages, the app's own list and, when a
  * website shows the menu, the portal and admin pages that tell its state (architecture 4.20, 2b).
  */
-function revalidateMenu(slugs: readonly string[]) {
+function revalidateMenu(slugs: readonly string[], shownOnSite = false) {
   for (const locale of SITE_LOCALES) {
     revalidatePath(`/${locale}/menu`);
-    revalidatePath(`/${locale}/portal`, 'layout');
-    revalidatePath(`/${locale}/admin`, 'layout');
+    if (shownOnSite) {
+      revalidatePath(`/${locale}/portal`, 'layout');
+      revalidatePath(`/${locale}/admin`, 'layout');
+    }
     for (const slug of slugs) revalidatePath(`/${locale}/menu/${slug}`);
   }
 }
@@ -144,7 +146,7 @@ export async function saveMenuAction(
         : await getMenu(input.id);
     // A renamed menu's old link now redirects: refresh it too (newest first, from the API).
     const old = menu.redirects?.[0]?.slug;
-    revalidateMenu(old && old !== menu.slug ? [menu.slug, old] : [menu.slug]);
+    revalidateMenu(old && old !== menu.slug ? [menu.slug, old] : [menu.slug], Boolean(menu.site));
     return { ok: true, menu };
   } catch (error) {
     // `redirect` throws its own signal: let it through.
@@ -173,7 +175,7 @@ export async function toggleMenuAction(formData: FormData): Promise<void> {
   try {
     const menu = await getMenu(id);
     await updateMenuSettings(id, { enabled, revision: menu.revision });
-    revalidateMenu([menu.slug]);
+    revalidateMenu([menu.slug], Boolean(menu.site));
   } catch {
     revalidatePath(`/${locale}/menu`);
   }
@@ -186,7 +188,10 @@ export async function deleteMenuAction(formData: FormData): Promise<void> {
   // The slug comes from the API, never from the form.
   const menu = await getMenu(id).catch(() => null);
   await deleteMenu(id).catch(() => undefined);
-  revalidateMenu(menu ? [menu.slug, ...(menu.redirects ?? []).map((r) => r.slug)] : []);
+  revalidateMenu(
+    menu ? [menu.slug, ...(menu.redirects ?? []).map((r) => r.slug)] : [],
+    Boolean(menu?.site),
+  );
   redirect(await appPath(`/${locale}/menu`, locale));
 }
 
@@ -201,7 +206,7 @@ export async function setItemFlagAction(formData: FormData): Promise<void> {
   try {
     await setMenuItemFlags(id, key, { [field]: value });
     const menu = await getMenu(id).catch(() => null);
-    revalidateMenu(menu ? [menu.slug] : []);
+    revalidateMenu(menu ? [menu.slug] : [], Boolean(menu?.site));
   } catch {
     // The page reloads with what the API has.
   }
