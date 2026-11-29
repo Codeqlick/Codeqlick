@@ -21,8 +21,8 @@ export type LegalPage = 'legal' | 'privacy' | 'terms';
 const UPDATED = { es: '28 de octubre de 2026', en: '28 October 2026' } as const;
 /** The privacy policy changed later (newsletter; status page subscribers, decision 105). */
 const PRIVACY_UPDATED = { es: '17 de noviembre de 2026', en: '17 November 2026' } as const;
-/** The terms of sale changed later (the maintenance plan, decision 110). */
-const TERMS_UPDATED = { es: '17 de noviembre de 2026', en: '17 November 2026' } as const;
+/** The terms of sale changed later (the maintenance plan, decision 110; the Menu section). */
+const TERMS_UPDATED = { es: '29 de noviembre de 2026', en: '29 November 2026' } as const;
 
 export function ownerLines(owner: LegalOwner, locale: SiteLocale): string {
   const es = locale === 'es';
@@ -207,12 +207,12 @@ We use no advertising or analytics cookies.`;
 }
 
 /**
- * Terms of sale of a basic website bought online (architecture 8.2, decision 20). A draft for a
- * gestor to review before buying online is switched on.
+ * Terms of sale of a basic website bought online (architecture 8.2, decision 20), and of using Menu
+ * (architecture 4.20). A draft for a gestor to review before buying online is switched on.
  */
 function termsOfSale(owner: LegalOwner, locale: SiteLocale): string {
   if (locale === 'es') {
-    return `Estas condiciones se aplican cuando compras en codeqlick.com la web básica de tu negocio a partir de su vista previa.
+    return `Estas condiciones se aplican cuando compras en codeqlick.com la web básica de tu negocio a partir de su vista previa. La sección «Menu (cartas y catálogos)» se aplica a quien publica una carta o un catálogo con Menu, aunque no compre nada.
 
 ## Quién te la vende
 
@@ -257,11 +257,17 @@ Es opcional: lo que incluye la compra de tu web no cambia ni caduca si no lo con
 - **Desistimiento:** como consumidor, puedes desistir en los 14 días siguientes a contratarlo escribiéndonos. Al contratarlo nos pides que empecemos a prestarlo enseguida, así que te devolvemos el primer mes descontando la parte proporcional del servicio ya prestado.
 - **Cambios de precio:** te avisaremos por email con al menos un mes de antelación, y podrás cancelarlo antes de que se aplique.
 
+## Menu (cartas y catálogos)
+
+Quien publica una carta o un catálogo en Menu (menu.codeqlick.com) es responsable de su contenido, incluidos los precios y la información sobre alérgenos, y de mantenerlo correcto y actualizado. Codeqlick no verifica esos datos. Si detectamos un uso indebido o contenido ilícito, o lo denuncia un tercero, podemos suspender la página.
+
+Antes de consumir un producto, las personas con alergias o intolerancias deben confirmar la información con el establecimiento.
+
 ## Legislación aplicable
 
-Estas condiciones se rigen por la legislación española. Si tienes cualquier duda o reclamación, escríbenos a [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}). También puedes acudir a la plataforma europea de resolución de litigios en línea: [ec.europa.eu/consumers/odr](https://ec.europa.eu/consumers/odr).`;
+Estas condiciones se rigen por la legislación española. Si tienes cualquier duda o reclamación, escríbenos a [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).`;
   }
-  return `These terms apply when you buy your business's basic website from its preview on codeqlick.com.
+  return `These terms apply when you buy your business's basic website from its preview on codeqlick.com. The section "Menu (menus and catalogues)" applies to anyone who publishes a menu or catalogue with Menu, even if they buy nothing.
 
 ## Who sells it
 
@@ -306,9 +312,15 @@ It is optional: what buying your website includes doesn't change or expire if yo
 - **Withdrawal:** as a consumer, you can withdraw within 14 days of taking it by writing to us. By taking it you ask us to start providing it at once, so we refund the first month minus the proportional part of the service already provided.
 - **Price changes:** we will tell you by email at least one month before, and you can cancel before they apply.
 
+## Menu (menus and catalogues)
+
+Whoever publishes a menu or catalogue on Menu (menu.codeqlick.com) is responsible for its content, including the prices and the allergen information, and for keeping it correct and up to date. Codeqlick doesn't verify that information. If we detect misuse or unlawful content, or a third party reports it, we may suspend the page.
+
+Before consuming a product, people with allergies or intolerances should confirm the information with the establishment.
+
 ## Governing law
 
-These terms are governed by Spanish law. For any question or complaint, write to us at [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}). You can also use the European online dispute resolution platform: [ec.europa.eu/consumers/odr](https://ec.europa.eu/consumers/odr).`;
+These terms are governed by Spanish law. For any question or complaint, write to us at [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).`;
 }
 
 export function legalDocument(
@@ -321,8 +333,8 @@ export function legalDocument(
     return {
       title: es ? 'Condiciones de contratación' : 'Terms of sale',
       description: es
-        ? 'Qué incluye la web básica que compras en codeqlick.com, su precio, el pago, la entrega, tu derecho de desistimiento y el plan de mantenimiento opcional.'
-        : 'What the basic website you buy on codeqlick.com includes, its price, payment, delivery, your right to cancel and the optional maintenance plan.',
+        ? 'Qué incluye la web básica que compras en codeqlick.com, su precio, el pago, la entrega, tu derecho de desistimiento, el plan de mantenimiento opcional y las condiciones de Menu.'
+        : 'What the basic website you buy on codeqlick.com includes, its price, payment, delivery, your right to cancel, the optional maintenance plan and the terms of Menu.',
       updated: TERMS_UPDATED[locale],
       markdown: termsOfSale(owner, locale),
     };
