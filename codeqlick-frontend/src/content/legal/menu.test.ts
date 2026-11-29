@@ -33,8 +33,7 @@ describe('the Menu section of the terms (architecture 4.20)', () => {
     const { heading, intro, section } = TEXTS[locale];
     const [before = '', after = ''] = legalDocument('terms', OWNER, locale).markdown.split(heading);
     expect(before).toContain(intro);
-    const text = after.split('
-## ')[0];
+    const text = after.split('\n## ')[0];
     for (const part of section) expect(text).toContain(part);
   });
 });
