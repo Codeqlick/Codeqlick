@@ -21,7 +21,7 @@ import {
 import { TabList } from '@/components/ui/TabList';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import type { SiteEditorView } from '@/lib/api/types';
+import type { SiteEditorView, SiteMenu } from '@/lib/api/types';
 import {
   dayOf,
   liveTexts,
@@ -47,6 +47,7 @@ import {
   TextField,
   Toggle,
 } from './fields';
+import { needsRebuild, viewAfter, withMenu } from './editor-state';
 import { MenuLinkBlock } from './MenuLink';
 import styles from './SiteEditor.module.css';
 
@@ -140,6 +141,8 @@ export function SiteEditor({
   );
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef(false);
+  /** A link or unlink asked for the preview to be built again, whatever the content says. */
+  const forceRebuild = useRef(false);
   const again = useRef(false);
   const iframe = useRef<HTMLIFrameElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -171,7 +174,7 @@ export function SiteEditor({
       return false;
     }
     setErrors({});
-    setView(result.view);
+    setView((current) => viewAfter(current, result));
     if (rebuilt !== null) {
       if (result.view.draft?.previewStatus === 'READY') {
         built.current = rebuilt;
@@ -193,7 +196,9 @@ export function SiteEditor({
       inFlight.current = true;
       const snapshot = latest.current;
       const structure = structureOf(snapshot);
-      const rebuild = structure !== built.current;
+      const rebuild = needsRebuild(forceRebuild.current, structure, built.current);
+      // Asked for once: a save already in flight finishing later cannot take it back.
+      forceRebuild.current = false;
       setStatus(rebuild ? 'building' : 'saving');
       const result = await saveDraftAction(locale, projectId, {
         content: snapshot,
@@ -257,12 +262,16 @@ export function SiteEditor({
     return () => window.removeEventListener('beforeunload', warn);
   }, [status]);
 
-  /** The menu was linked or unlinked (or the preview is wanted again): load the new state. */
+  /** The preview is wanted again (the menu was linked or unlinked, or the person asked). */
   const reloadPreview = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
-    built.current = null;
+    forceRebuild.current = true;
     void save();
   }, [save]);
+  /** The menu's state came from the site, not from the draft: show it whatever happens to the save. */
+  const takeMenu = useCallback((menu: SiteMenu) => {
+    setView((current) => withMenu(current, menu));
+  }, []);
 
   const upload = useCallback(
     async (file: File) => {
@@ -1004,10 +1013,12 @@ export function SiteEditor({
                 english={english}
                 menuAppUrl={menuAppUrl}
                 busy={busy}
-                onChanged={() => {
+                onChanged={(menu) => {
+                  takeMenu(menu);
                   setPage('');
                   reloadPreview();
                 }}
+                onState={takeMenu}
                 onReload={reloadPreview}
               />
             ) : (

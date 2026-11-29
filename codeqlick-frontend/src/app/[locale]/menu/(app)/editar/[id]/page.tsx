@@ -56,7 +56,7 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
   const link = menu ? shortLink(origin, menu.slug) : '';
   // The list is the owner's: a linked menu opened by someone else of the account, or by the team,
   // is theirs to edit but not to delete (architecture 4.20, part 2b).
-  const owns = menu ? items.some((item) => item.id === menu.id) : true;
+  const owns = menu ? (menu.owned ?? items.some((item) => item.id === menu.id)) : true;
   const site = menu?.site ?? null;
 
   return (
@@ -115,6 +115,7 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
               rel="noopener"
             >
               {t('site.view')}
+              <span className="visually-hidden"> {t('site.newTab')}</span>
             </Button>
           </div>
         </section>

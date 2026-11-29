@@ -2842,7 +2842,10 @@
         "shown": "Shown",
         "paused": "Paused",
         "suspended": "Suspended",
-        "updating": "Updating"
+        "updating": "Updating",
+        "extraOff": "Extra off",
+        "empty": "Nothing to show",
+        "failed": "Last update failed"
       },
       "legacy": "Not linked: the site still shows the menu in its own content (the old form).",
       "notLinked": "Not linked: the site has no /carta. Link a menu of the client, or the client does it from the editor.",
@@ -2861,7 +2864,18 @@
       "linking": "Linking…",
       "noMenus": "The client has no menu to link (in Spanish and not shown by another website).",
       "unlink": "Stop showing the menu",
-      "unlinking": "Unlinking…"
+      "unlinking": "Unlinking…",
+      "extraOffNote": "The menu extra is off: the site shows no /carta, and the link is kept for when it is turned on.",
+      "extraOffHint": "Turn the menu extra on to link another menu.",
+      "emptyNote": "The linked menu has nothing to show (empty or every item hidden), so /carta is not shown.",
+      "failedNote": "The last build of the site failed and one is still due. The site keeps showing the previous menu.",
+      "unlinkConfirm": "Yes, stop showing the menu on this website",
+      "errors": {
+        "extraOff": "The menu extra is off: turn it on before linking a menu.",
+        "taken": "Another website already shows this menu.",
+        "english": "A menu in English cannot be shown on a website, which is in Spanish.",
+        "notFound": "That menu is not one of the client's, or the project has no website."
+      }
     }
   },
   "PortalSite": {
@@ -3540,7 +3554,10 @@
         "shown": "Shown on your website",
         "paused": "Paused: not shown",
         "suspended": "Suspended by Codeqlick: not shown",
-        "updating": "Updating"
+        "updating": "Updating",
+        "extraOff": "The menu extra is off",
+        "empty": "Nothing to show",
+        "failed": "Last update failed"
       },
       "updating": "Your website updates in a minute or two.",
       "suspendedNote": "The Codeqlick team suspended this menu. Write to hello@codeqlick.com if you think it is a mistake.",
@@ -3563,6 +3580,15 @@
         "english": "A menu in English cannot be shown on your website, which is in Spanish.",
         "notFound": "We couldn't find that menu in your account.",
         "failed": "We couldn't do it. Try again in a moment."
+      },
+      "emptyNote": "This menu has nothing to show (every item is hidden or it is empty), so /carta is not shown. Add or show items in the Menu app.",
+      "failedNote": "The last update of your website failed. It keeps showing the previous menu and we retry every few minutes.",
+      "slow": "It is taking a little longer than usual. You can keep working: your website will update by itself.",
+      "checking": "Checking the state of your website…",
+      "stopping": "Stopping…",
+      "done": {
+        "linked": "The menu is linked. Your website updates in a minute or two.",
+        "stopped": "The menu is no longer shown on your website."
       }
     }
   },
@@ -4082,7 +4108,10 @@
     "appTitle": "The Menu app's page is another one",
     "appBody": "Your menu also has its own page in the Menu app ({url}), with its own QR and poster. Both work: this QR and this poster lead to your website's /carta, the Menu app's lead to that page, which says \"Made with Codeqlick\".",
     "appEdit": "Edit the menu",
-    "appPoster": "Menu app poster"
+    "appPoster": "Menu app poster",
+    "emptyLinked": "Your linked menu has nothing to show (it is empty or every item is hidden), so your website has no /carta. Add or show items in the Menu app.",
+    "failedLinked": "The last update of your website failed, so /carta is not there yet. We retry every few minutes.",
+    "slow": "It is taking a little longer than usual. This page updates by itself."
   },
   "WebsiteCheck": {
     "metaTitle": "Free website check",
@@ -6168,7 +6197,8 @@
         "twoPagesLive": "Both addresses work. Search engines are pointed to the website's page.",
         "notOwner": "You are editing a menu of this account's website. Only its owner can delete it.",
         "view": "See the website",
-        "deleteWarning": "This menu is shown on the website {name}. Deleting it removes /carta from that website."
+        "deleteWarning": "This menu is shown on the website {name}. Deleting it removes /carta from that website.",
+        "newTab": "(opens in a new tab)"
       }
     }
   }

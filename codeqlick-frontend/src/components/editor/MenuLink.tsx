@@ -1,22 +1,20 @@
 'use client';
 
-import { useId, useState, useTransition } from 'react';
+import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
-import { setMenuLinkAction } from '@/app/[locale]/portal/projects/[id]/site/editor/actions';
+import {
+  getMenuStateAction,
+  setMenuLinkAction,
+  type MenuLinkResult,
+} from '@/app/[locale]/portal/projects/[id]/site/editor/actions';
 import type { AppLocale } from '@/i18n/routing';
 import type { SiteMenu } from '@/lib/api/types';
+import { siteMenuState } from '@/lib/site-menu';
 import styles from './SiteEditor.module.css';
 
-/** What the linked menu is doing, for the label next to its name. */
-export function menuLinkState(
-  menu: Pick<SiteMenu, 'link' | 'published' | 'updating'>,
-): 'suspended' | 'paused' | 'updating' | 'shown' | null {
-  const { link } = menu;
-  if (!link) return null;
-  if (link.suspended) return 'suspended';
-  if (!link.enabled) return 'paused';
-  return menu.updating || !menu.published ? 'updating' : 'shown';
-}
+/** How often the state is read again while a build is due, and for how long at most. */
+export const POLL_EVERY_MS = 5_000;
+export const POLL_FOR_MS = 3 * 60_000;
 
 /**
  * The "Carta" part of the website editor once the menu lives in the Menu app (architecture 4.20,
@@ -32,6 +30,7 @@ export function MenuLinkBlock({
   busy,
   onChanged,
   onReload,
+  onState,
 }: {
   locale: AppLocale;
   projectId: string;
@@ -41,24 +40,84 @@ export function MenuLinkBlock({
   /** The Menu app's editor address, without a menu id (`…/editar`). */
   menuAppUrl: string;
   busy: boolean;
-  /** The link or unlink worked: the editor loads the site's new state and its preview. */
-  onChanged: () => void;
+  /** The link or unlink worked: the editor takes the new state and rebuilds its preview. */
+  onChanged: (menu: SiteMenu) => void;
+  /** The preview is wanted again (also the way to look at the state when the answer is unsure). */
   onReload: () => void;
+  /** The state was read again while a build was due. */
+  onState: (menu: SiteMenu) => void;
 }) {
   const t = useTranslations('SiteEditor.menuLink');
   const selectId = useId();
-  const [chosen, setChosen] = useState(menu.available[0]?.id ?? '');
+  const [chosen, setChosen] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [doing, setDoing] = useState<'link' | 'stop' | null>(null);
+  const [slow, setSlow] = useState(false);
   const [pending, start] = useTransition();
-  const state = menuLinkState(menu);
+  const root = useRef<HTMLDivElement>(null);
+  const state = siteMenuState(menu);
   const link = menu.link;
+  // What is chosen is always one of the menus on offer: after an unlink the list is new.
+  const selected = menu.available.some((option) => option.id === chosen)
+    ? chosen
+    : (menu.available[0]?.id ?? '');
+
+  // The block swaps between "linked" and "choose": keep the keyboard where the person was.
+  const linkId = link?.id ?? null;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    root.current?.focus();
+  }, [linkId]);
+
+  // While a build is due, read the state again every few seconds, for a bounded time, never in
+  // a hidden tab.
+  const updating = menu.updating;
+  useEffect(() => {
+    if (!updating) return;
+    const started = Date.now();
+    const run = { stopped: false };
+    const tick = async () => {
+      if (run.stopped || document.hidden) return;
+      setSlow(false);
+      if (Date.now() - started > POLL_FOR_MS) {
+        run.stopped = true;
+        setSlow(true);
+        return;
+      }
+      const latest = await getMenuStateAction(locale, projectId).catch(() => null);
+      if (!run.stopped && latest) onState(latest);
+    };
+    const timer = setInterval(() => void tick(), POLL_EVERY_MS);
+    return () => {
+      run.stopped = true;
+      clearInterval(timer);
+    };
+  }, [updating, locale, projectId, onState]);
 
   const change = (menuId: string | null) => {
     setProblem(null);
+    setDone(null);
+    setDoing(menuId === null ? 'stop' : 'link');
     start(async () => {
-      const result = await setMenuLinkAction(locale, projectId, menuId);
-      if (result.ok) onChanged();
-      else setProblem(t(`errors.${result.reason}`));
+      const result = await setMenuLinkAction(locale, projectId, menuId).catch(
+        (): MenuLinkResult => ({ ok: false, reason: 'unsure' }),
+      );
+      setDoing(null);
+      if (result.ok) {
+        setDone(t(menuId === null ? 'done.stopped' : 'done.linked'));
+        onChanged(result.menu);
+      } else if (result.reason === 'unsure') {
+        // The answer did not arrive: it may have worked. Look instead of saying it failed.
+        setDone(t('checking'));
+        onReload();
+      } else {
+        setProblem(t(`errors.${result.reason}`));
+      }
     });
   };
 
@@ -66,8 +125,13 @@ export function MenuLinkBlock({
     if (window.confirm(t('stopConfirm'))) change(null);
   };
 
+  // One live region says what is happening and then how it ended.
+  const message = pending
+    ? t(doing === 'stop' ? 'stopping' : 'linking')
+    : (done ?? (slow && updating ? t('slow') : state === 'updating' ? t('updating') : null));
+
   return (
-    <div className={styles.stack}>
+    <div className={styles.stack} ref={root} tabIndex={-1} data-testid="menu-link">
       <p className={styles.hint}>{t('hint')}</p>
       {link ? (
         <>
@@ -77,8 +141,9 @@ export function MenuLinkBlock({
               {t(`state.${state ?? 'shown'}`)}
             </span>
           </p>
-          {state === 'updating' ? <output className={styles.hint}>{t('updating')}</output> : null}
           {state === 'suspended' ? <p className={styles.warning}>{t('suspendedNote')}</p> : null}
+          {state === 'empty' ? <p className={styles.warning}>{t('emptyNote')}</p> : null}
+          {state === 'failed' ? <p className={styles.warning}>{t('failedNote')}</p> : null}
           {english && !link.hasEnglish ? <p className={styles.hint}>{t('noEnglish')}</p> : null}
           <p className={styles.links}>
             <a
@@ -94,7 +159,7 @@ export function MenuLinkBlock({
               {t('reload')}
             </button>
             <button type="button" className={styles.small} onClick={stop} disabled={pending}>
-              {t('stop')}
+              {pending && doing === 'stop' ? t('stopping') : t('stop')}
             </button>
           </p>
         </>
@@ -108,7 +173,7 @@ export function MenuLinkBlock({
               <select
                 id={selectId}
                 className={styles.input}
-                value={chosen}
+                value={selected}
                 onChange={(event) => setChosen(event.target.value)}
               >
                 {menu.available.map((option) => (
@@ -121,10 +186,10 @@ export function MenuLinkBlock({
               <button
                 type="button"
                 className={styles.small}
-                onClick={() => change(chosen)}
-                disabled={pending || !chosen}
+                onClick={() => change(selected)}
+                disabled={pending || !selected}
               >
-                {pending ? t('linking') : t('show')}
+                {pending && doing === 'link' ? t('linking') : t('show')}
               </button>
             </div>
           ) : (
@@ -141,6 +206,7 @@ export function MenuLinkBlock({
           </p>
         </>
       )}
+      <output className={styles.hint}>{message}</output>
       {problem ? (
         <p className={styles.error} role="alert">
           {problem}

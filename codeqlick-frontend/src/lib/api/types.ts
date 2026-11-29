@@ -1029,6 +1029,10 @@ export type SiteMenu = {
   legacy: boolean;
   /** A build for a menu change is due or running. */
   updating: boolean;
+  /** The last build failed and one is still due: the site keeps showing the previous menu. */
+  failed: boolean;
+  /** The linked menu has something to show (not hidden entirely or empty). */
+  visible: boolean;
   link: {
     id: string;
     slug: string;

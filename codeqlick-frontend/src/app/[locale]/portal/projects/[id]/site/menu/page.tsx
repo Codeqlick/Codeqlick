@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import QRCode from 'qrcode';
 import styles from '@/components/app/app.module.css';
 import { CopyLink } from '@/components/app/CopyLink';
+import { BoundedRefresh } from '@/components/app/BoundedRefresh';
 import { PageHeader } from '@/components/app/PageHeader';
 import { PrintButton } from '@/components/app/PrintButton';
 import { Button } from '@/components/ui/Button';
@@ -10,6 +11,7 @@ import { resolveLocale } from '@/i18n/locale';
 import { isNotFound } from '@/lib/api/errors';
 import { getMySite } from '@/lib/api/portal-site';
 import { shortLink } from '@/lib/menu';
+import { siteMenuState } from '@/lib/site-menu';
 import { webappOrigin, webappUrl } from '@/lib/webapp-seo';
 import kit from '../reviews/reviews.module.css';
 
@@ -34,12 +36,17 @@ export default async function MenuKitPage({
   const { link, legacy } = site.menu;
 
   if (!site.menu.published) {
+    const state = siteMenuState(site.menu);
     const notYet = !site.menu.enabled
       ? t('notEnabled')
       : link
-        ? link.enabled && !link.suspended
-          ? t('notYetLinked')
-          : t('pausedLinked')
+        ? state === 'suspended' || state === 'paused'
+          ? t('pausedLinked')
+          : state === 'empty'
+            ? t('emptyLinked')
+            : state === 'failed'
+              ? t('failedLinked')
+              : t('notYetLinked')
         : legacy
           ? t('notYet')
           : t('notLinked');
@@ -48,6 +55,7 @@ export default async function MenuKitPage({
         <PageHeader title={t('title')} lead={t('lead')} back={back} />
         <section className={styles.panel}>
           <p className={styles.muted}>{notYet}</p>
+          <BoundedRefresh active={site.menu.updating} slowText={t('slow')} />
           <div className={styles.actions}>
             <Button href={`/portal/projects/${id}/site/editor`} size="sm">
               {t('openEditor')}

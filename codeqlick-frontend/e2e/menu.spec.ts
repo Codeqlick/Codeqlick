@@ -394,19 +394,17 @@ test('a client shows their menu on the website and the Menu app says so', async 
     /\/es\/editar\/nueva$/,
   );
   await page.getByRole('button', { name: 'Mostrarla en mi web' }).click();
-  // Linking rebuilds the site before it answers: give the builder time.
-  const slow = { timeout: 90_000 };
-  await expect(page.getByText(/Se muestra en tu web|Actualizando/).first()).toBeVisible(slow);
+  // The API answers at once; the site is rebuilt in the background.
+  await expect(page.getByText(/Se muestra en tu web|Actualizando/).first()).toBeVisible();
   await expect(page.getByRole('link', { name: /Editar la carta/ })).toHaveAttribute(
     'href',
     new RegExp(`/es/editar/${menuId}$`),
-    slow,
   );
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Dejar de mostrarla en mi web' }).click();
-  await expect(page.getByLabel('Carta que mostrar en tu web')).toBeVisible(slow);
+  await expect(page.getByLabel('Carta que mostrar en tu web')).toBeVisible();
   await page.getByRole('button', { name: 'Mostrarla en mi web' }).click();
-  await expect(page.getByRole('link', { name: /Editar la carta/ })).toBeVisible(slow);
+  await expect(page.getByRole('link', { name: /Editar la carta/ })).toBeVisible();
 
   // Admin sees the link and the move of the old menu is not offered (nothing old to move).
   const adminContext = await browser.newContext();

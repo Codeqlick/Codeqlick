@@ -20,7 +20,8 @@ import {
   adminUpdateSite,
 } from '@/lib/api/managed-sites';
 import { SITE_PRESETS } from '@/lib/api/types';
-import { formObject, formText, type FormState } from '@/lib/forms';
+import { isApiError } from '@/lib/api/errors';
+import { formObject, formText, formValues, type FormState } from '@/lib/forms';
 
 const optionalDomain = z
   .string()
@@ -144,7 +145,26 @@ export async function setSiteMenuAction(
   return { status: 'idle' };
 }
 
-/** Shows the chosen menu of the client's account on `/carta`; no choice stops showing one. */
+/** The API's refusals of a link or an unlink, in the team's language. */
+async function menuLinkFailure(
+  error: unknown,
+  locale: AppLocale,
+  formData: FormData,
+): Promise<FormState> {
+  if (isApiError(error)) {
+    const t = await getTranslations({ locale, namespace: 'ManagedSite.menu.errors' });
+    const values = formValues(formData);
+    if (error.status === 409 && error.code === 'MENU_EXTRA_OFF')
+      return { status: 'error', message: t('extraOff'), values };
+    if (error.status === 409 && error.code === 'MENU_LINKED')
+      return { status: 'error', message: t('taken'), values };
+    if (error.status === 422) return { status: 'error', message: t('english'), values };
+    if (error.status === 404) return { status: 'error', message: t('notFound'), values };
+  }
+  return failedState(error, locale, formData);
+}
+
+/** Shows the chosen menu of the client's account on `/carta`. An empty choice never unlinks. */
 export async function setSiteMenuLinkAction(
   locale: AppLocale,
   projectId: string,
@@ -152,10 +172,32 @@ export async function setSiteMenuLinkAction(
   formData: FormData,
 ): Promise<FormState> {
   const chosen = formText(formData, 'menuId');
+  if (chosen === '') {
+    const tv = await getTranslations({ locale, namespace: 'Validation' });
+    return { status: 'error', fieldErrors: { menuId: tv('required') } };
+  }
   try {
-    await adminSetSiteMenuLink(projectId, chosen === '' ? null : chosen);
+    await adminSetSiteMenuLink(projectId, chosen);
   } catch (error) {
-    return failedState(error, locale, formData, () => 'menuId');
+    return menuLinkFailure(error, locale, formData);
+  }
+  revalidateMenuLink(locale);
+  return { status: 'idle' };
+}
+
+/** Stops showing the menu, once the box "Yes, stop showing it" is ticked. */
+export async function unlinkSiteMenuAction(
+  locale: AppLocale,
+  projectId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const unconfirmed = await unconfirmedDelete(locale, formData);
+  if (unconfirmed) return unconfirmed;
+  try {
+    await adminSetSiteMenuLink(projectId, null);
+  } catch (error) {
+    return menuLinkFailure(error, locale, formData);
   }
   revalidateMenuLink(locale);
   return { status: 'idle' };
