@@ -37,6 +37,12 @@ export const MENU_LEASE_MS = 15 * 60_000;
  * The menu of a website (architecture 4.20, part 2b): the extra, whether `/carta` exists, the
  * linked menu and the account's menus that could be linked.
  */
+/** A due time a build holds and the save counter it started from (see `settleMenuBuild`). */
+export interface MenuHold {
+  lease: Date;
+  seq: number;
+}
+
 export interface SiteMenuBlock {
   enabled: boolean;
   /** The site's `/carta` exists. */
@@ -247,9 +253,9 @@ export class ManagedSitesService {
     const site = await this.findSite(projectId);
     // A linked menu is held until the build works, so a failed one is retried.
     const lease = site.menuId ? this.lease() : undefined;
-    await this.repository.update(site.id, {
+    const row = await this.repository.update(site.id, {
       menuEnabled: enabled,
-      ...(lease ? { menuDirtyAt: lease } : {}),
+      ...(lease ? { menuDirtyAt: lease, menuDirtySeq: { increment: 1 } } : {}),
     });
     await this.activity.record(actor, {
       action: 'project.site_menu',
@@ -257,7 +263,9 @@ export class ManagedSitesService {
       targetLabel: site.project.name,
       details: { enabled },
     });
-    return lease ? this.buildHolding(projectId, lease) : this.build(projectId);
+    return lease
+      ? this.buildHolding(projectId, { lease, seq: row.menuDirtySeq })
+      : this.build(projectId);
   }
 
   /** The due time a request holds while it builds (cleared when the build works). */
@@ -266,12 +274,15 @@ export class ManagedSitesService {
   }
 
   /**
-   * Builds the site and, when that works, releases the due time `lease` (only if it still holds
-   * it: a save made meanwhile keeps its own). A build that fails leaves it, so the job retries.
+   * Builds the site and, when that works, releases the due time held (only if it still holds the
+   * lease and no save has counted since: a save made meanwhile keeps its own, whatever the
+   * clocks say). A build that fails leaves it, so the job retries.
    */
-  async buildHolding(projectId: string, lease: Date): Promise<SiteView> {
+  async buildHolding(projectId: string, hold: MenuHold): Promise<SiteView> {
     const view = await this.build(projectId);
-    if (view.status === 'LIVE') await this.repository.settleMenuBuild(projectId, lease);
+    if (view.status === 'LIVE') {
+      await this.repository.settleMenuBuild(projectId, hold.lease, hold.seq);
+    }
     return view;
   }
 
@@ -288,14 +299,14 @@ export class ManagedSitesService {
     if (menuId === null) {
       if (!site.menuId) return this.view(site);
       const previous = await this.repository.findMenu(site.menuId);
-      await this.repository.unlinkMenu(site.id, lease);
+      const unlinked = await this.repository.unlinkMenu(site.id, lease);
       await this.activity.record(actor, {
         action: 'project.site_menu_unlinked',
         targetId: projectId,
         targetLabel: site.project.name,
         details: { menuId: site.menuId, slug: previous?.slug ?? null, reason: 'manual' },
       });
-      return this.buildHolding(projectId, lease);
+      return this.buildHolding(projectId, { lease, seq: unlinked.menuDirtySeq });
     }
     if (!site.menuEnabled) {
       throw new ConflictException({
@@ -303,15 +314,15 @@ export class ManagedSitesService {
         code: 'MENU_EXTRA_OFF',
       });
     }
-    const clientId = site.project.client.id;
     const menu = await this.repository.findMenu(menuId);
-    if (!menu || menu.ownerId !== clientId) throw new NotFoundException('Menu not found');
+    if (!menu || menu.ownerId !== site.project.client.id)
+      throw new NotFoundException('Menu not found');
     if (menu.language !== 'ES') throw menuInEnglish();
     const other = await this.repository.siteOfMenu(menuId);
     if (other && other.id !== site.id) throw menuLinked();
     let outcome;
     try {
-      outcome = await this.repository.linkMenu(site.id, menuId, clientId, new Date(), lease);
+      outcome = await this.repository.linkMenu(site.id, projectId, menuId, new Date(), lease);
     } catch (error) {
       if ((error as { code?: unknown } | null)?.code === 'P2002') throw menuLinked();
       throw error;
@@ -334,7 +345,7 @@ export class ManagedSitesService {
       targetLabel: site.project.name,
       details: { menuId: menu.id, slug: menu.slug },
     });
-    return this.buildHolding(projectId, lease);
+    return this.buildHolding(projectId, { lease, seq: outcome.site.menuDirtySeq });
   }
 
   /** The state of the site's menu, for the portal, the editor and the admin (section 4.20). */
@@ -472,12 +483,14 @@ export class ManagedSitesService {
   }
 
   private async runBuild(projectId: string): Promise<SiteView> {
+    // Taken before the site is read: `menuBuiltAt` then never claims a build that started after a
+    // link for one that read the site before it.
+    const startedAt = new Date();
     const site = await this.findSite(projectId);
     await this.repository.update(site.id, { status: 'BUILDING' });
     const form = await this.forms.get(projectId);
     const websiteId = await this.analyticsOf(site);
     // The posts it shows are those published and not expired from this moment on.
-    const startedAt = new Date();
     const news = await this.newsToBuild(site, startedAt, englishOn(site.content));
     const { content: siteContent, menuIncluded } = await this.composeContent(site, site.content);
     const result = await this.builder.build({

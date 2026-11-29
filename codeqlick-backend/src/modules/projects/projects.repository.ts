@@ -171,7 +171,16 @@ export class ProjectsRepository {
     data: Prisma.ClientProjectUncheckedUpdateInput,
     now: Date,
   ): Promise<{ project: ProjectWithUpdates; unlinked: { menuId: string; slug: string } | null }> {
+    // Lock order everywhere (linking, the menu's deletion, the migration): project, then menu,
+    // then site. The project row is locked first and updated before the menu is unlinked, so a
+    // link made at the same time either sees the new client (and is refused) or is undone here.
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM client_projects WHERE id = ${id}::uuid FOR UPDATE`;
+      const project = await tx.clientProject.update({
+        where: { id },
+        data,
+        include: detailInclude,
+      });
       const site = await tx.managedSite.findUnique({
         where: { projectId: id },
         select: { id: true, menuId: true, menu: { select: { slug: true } } },
@@ -180,15 +189,16 @@ export class ProjectsRepository {
       if (site?.menuId && site.menu) {
         await tx.managedSite.update({
           where: { id: site.id },
-          data: { menuId: null, menuLinkedAt: null, menuBuiltAt: null, menuDirtyAt: now },
+          data: {
+            menuId: null,
+            menuLinkedAt: null,
+            menuBuiltAt: null,
+            menuDirtyAt: now,
+            menuDirtySeq: { increment: 1 },
+          },
         });
         unlinked = { menuId: site.menuId, slug: site.menu.slug };
       }
-      const project = await tx.clientProject.update({
-        where: { id },
-        data,
-        include: detailInclude,
-      });
       return { project, unlinked };
     });
   }

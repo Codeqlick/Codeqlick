@@ -1255,6 +1255,8 @@ model ManagedSite {
   menuBuiltAt       DateTime?        @map("menu_built_at") @db.Timestamptz(3)
   /// When the next build for menu changes is due (also the job's lease); null when none.
   menuDirtyAt       DateTime?        @map("menu_dirty_at") @db.Timestamptz(3)
+  /// +1 on every save that marks the site due: a build clears the due time only if it is unchanged.
+  menuDirtySeq      Int              @default(0) @map("menu_dirty_seq")
   /// Set once the old `content.menu` was moved (or a menu was linked by hand): never read again.
   menuMigratedAt    DateTime?        @map("menu_migrated_at") @db.Timestamptz(3)
   /// The problems that stopped the migration of the old menu, one `path: problem` per line.

@@ -119,6 +119,29 @@ describe('buildMenu (architecture 4.20, what a build gets)', () => {
     expect(built.en!.categories.map((c) => c.items.length)).toEqual([2, 1]);
   });
 
+  it('sends the Spanish key empty for an optional text written only in English', () => {
+    const content = {
+      en: { intro: 'Welcome', note: 'Ask us' },
+      categories: [
+        {
+          key: 'c1',
+          name: 'A',
+          items: [
+            { key: 'i1', name: 'B', en: { description: 'Fresh', price: 'from 5' } },
+            { key: 'i2', name: 'C', description: 'Casero', price: '3' },
+          ],
+        },
+      ],
+    };
+    const built = buildMenu(menu({ content }), true)!;
+    expect(built.menu.intro).toBe('');
+    expect(built.menu.note).toBe('');
+    expect(built.menu.categories[0]!.items[0]).toEqual({ name: 'B', description: '', price: '' });
+    expect(built.en!.categories[0]!.items[0]).toEqual({ description: 'Fresh', price: 'from 5' });
+    // Without the English version nothing changes.
+    expect(buildMenu(menu({ content }), false)!.menu.intro).toBeUndefined();
+  });
+
   it('leaves the English version out when no visible text has a twin', () => {
     const content = { categories: [{ key: 'c1', name: 'A', items: [{ key: 'i1', name: 'B' }] }] };
     expect(buildMenu(menu({ content }), true)!.en).toBeUndefined();

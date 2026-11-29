@@ -5,6 +5,7 @@
 -- AlterTable
 ALTER TABLE "managed_sites" ADD COLUMN     "menu_built_at" TIMESTAMPTZ(3),
 ADD COLUMN     "menu_dirty_at" TIMESTAMPTZ(3),
+ADD COLUMN     "menu_dirty_seq" INTEGER NOT NULL DEFAULT 0,
 ADD COLUMN     "menu_id" UUID,
 ADD COLUMN     "menu_linked_at" TIMESTAMPTZ(3),
 ADD COLUMN     "menu_migrated_at" TIMESTAMPTZ(3),

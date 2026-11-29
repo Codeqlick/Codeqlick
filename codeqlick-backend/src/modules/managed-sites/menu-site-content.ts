@@ -108,5 +108,17 @@ export function buildMenu(
       }),
     })),
   };
+  // A text written only in English must show on /en/carta as it does on the app's page. The
+  // template reads English texts only where the Spanish content has the key, so the Spanish key
+  // is sent empty (it renders nothing in Spanish: the template tests for a non-empty text).
+  if (english.intro && built.intro === undefined) built.intro = '';
+  if (english.note && built.note === undefined) built.note = '';
+  built.categories.forEach((category, c) =>
+    category.items.forEach((item, i) => {
+      const twin = english.categories[c]?.items[i];
+      if (twin?.description && item.description === undefined) item.description = '';
+      if (twin?.price && item.price === undefined) item.price = '';
+    }),
+  );
   return { menu: built, en: english };
 }
