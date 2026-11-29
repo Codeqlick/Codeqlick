@@ -8,6 +8,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import type { Menu } from '../../generated/prisma/client.js';
+import { MENU_TERMS_VERSION } from './menu-limits.js';
 import { MenusAdminService } from './menus-admin.service.js';
 import { MenusService } from './menus.service.js';
 
@@ -50,6 +51,8 @@ function menu(over: Partial<Menu> = {}): Menu {
     suspendedAt: null,
     suspendedReason: null,
     slugChangedAt: [],
+    termsVersion: MENU_TERMS_VERSION,
+    termsAcceptedAt: NOW,
     createdAt: NOW,
     updatedAt: NOW,
     ...over,
@@ -62,6 +65,8 @@ const createInput = (over: Record<string, unknown> = {}) =>
     kind: 'MENU',
     businessName: 'Bar Nuevo',
     language: 'ES',
+    acceptTerms: true,
+    termsVersion: MENU_TERMS_VERSION,
     ...over,
   }) as never;
 

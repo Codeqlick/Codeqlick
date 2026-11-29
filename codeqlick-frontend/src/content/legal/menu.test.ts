@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { getOutline } from '@/lib/markdown-outline';
+import { MENU_TERMS_ANCHOR } from './anchors';
 import { legalDocument } from './index';
 
 const OWNER = { name: 'Owner Name' };
@@ -35,5 +37,10 @@ describe('the Menu section of the terms (architecture 4.20)', () => {
     expect(before).toContain(intro);
     const text = after.split('\n## ')[0];
     for (const part of section) expect(text).toContain(part);
+  });
+
+  it.each(['en', 'es'] as const)('the terms have the section the checkbox links (%s)', (locale) => {
+    const { markdown } = legalDocument('terms', OWNER, locale);
+    expect(getOutline(markdown).map((entry) => entry.id)).toContain(MENU_TERMS_ANCHOR[locale]);
   });
 });

@@ -288,6 +288,9 @@ export class AccountRepository {
           indexable: true,
           suspendedAt: true,
           suspendedReason: true,
+          // The terms of Menu the owner accepted (decision 149).
+          termsVersion: true,
+          termsAcceptedAt: true,
           // The website that shows it on /carta (architecture 4.20, part 2b).
           site: { select: { projectId: true } },
           redirects: {

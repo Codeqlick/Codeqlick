@@ -4,6 +4,7 @@ import type { AuthUser } from '../../common/types/auth-user.js';
 import type { Menu } from '../../generated/prisma/client.js';
 import { ManagedSitesService } from '../managed-sites/managed-sites.service.js';
 import { linkLive, siteAddress } from './menu-link.js';
+import { MENU_TERMS_VERSION } from './menu-limits.js';
 import { LinkedMenuEnglishError } from './menus.repository.js';
 import { MenusService } from './menus.service.js';
 
@@ -44,6 +45,8 @@ const menu = (over: Partial<Menu> = {}): Menu =>
     suspendedAt: null,
     suspendedReason: null,
     slugChangedAt: [],
+    termsVersion: MENU_TERMS_VERSION,
+    termsAcceptedAt: NOW,
     createdAt: NOW,
     updatedAt: NOW,
     ...over,

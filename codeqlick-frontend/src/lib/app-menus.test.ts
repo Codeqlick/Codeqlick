@@ -9,6 +9,7 @@ import {
   isCurrentPath,
   meetingsMenu,
   menuAppMenu,
+  menuTermsHref,
   type AppMenuConfig,
 } from './app-menus';
 import { WEBAPPS, type Webapp } from './webapps';
@@ -196,5 +197,17 @@ describe('appFooter', () => {
     for (const key of ['label', 'copyright']) {
       expect(typeof message(`AppMenu.footer.${key}`), key).toBe('string');
     }
+  });
+});
+
+describe('menuTermsHref', () => {
+  it('is absolute to the website, in its language, at the Menu section', () => {
+    expect(menuTermsHref('https://codeqlick.com/', 'es')).toBe(
+      'https://codeqlick.com/es/terms#menu-cartas-y-catalogos',
+    );
+    expect(menuTermsHref('https://codeqlick.com', 'en')).toBe(
+      'https://codeqlick.com/en/terms#menu-menus-and-catalogues',
+    );
+    expect(menuTermsHref('https://codeqlick.com', 'fr')).toContain('/en/terms#');
   });
 });

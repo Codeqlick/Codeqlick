@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
+import { unstable_rethrow } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
   getMenuStateAction,
@@ -15,6 +16,12 @@ import styles from './SiteEditor.module.css';
 /** How often the state is read again while a build is due, and for how long at most. */
 export const POLL_EVERY_MS = 5_000;
 export const POLL_FOR_MS = 3 * 60_000;
+
+/** A state read that failed is "unknown", but Next's own redirects (a session that ended) pass. */
+function unreadable(error: unknown): null {
+  unstable_rethrow(error);
+  return null;
+}
 
 /**
  * The "Carta" part of the website editor once the menu lives in the Menu app (architecture 4.20,
@@ -42,7 +49,7 @@ export function MenuLinkBlock({
   busy: boolean;
   /** The link or unlink worked: the editor takes the new state and rebuilds its preview. */
   onChanged: (menu: SiteMenu) => void;
-  /** The preview is wanted again (also the way to look at the state when the answer is unsure). */
+  /** The preview is wanted again (the "reload" link). */
   onReload: () => void;
   /** The state was read again while a build was due. */
   onState: (menu: SiteMenu) => void;
@@ -92,7 +99,7 @@ export function MenuLinkBlock({
       setSlow(false);
       run.reading = true;
       const latest = await getMenuStateAction(locale, projectId)
-        .catch(() => null)
+        .catch(unreadable)
         .finally(() => (run.reading = false));
       if (!run.stopped && latest) onState(latest);
     };
@@ -109,20 +116,30 @@ export function MenuLinkBlock({
     setDoing(menuId === null ? 'stop' : 'link');
     start(async () => {
       const result = await setMenuLinkAction(locale, projectId, menuId).catch(
-        (): MenuLinkResult => ({ ok: false, reason: 'unsure' }),
+        (error: unknown): MenuLinkResult => {
+          unstable_rethrow(error);
+          return { ok: false, reason: 'unsure' };
+        },
       );
       setDoing(null);
       if (result.ok) {
-        ownChange.current = true;
+        // Focus moves only when the block is about to swap (the link id changes).
+        ownChange.current = (result.menu.link?.id ?? null) !== linkId;
         setDone(t(menuId === null ? 'done.stopped' : 'done.linked'));
         onChanged(result.menu);
       } else if (result.reason === 'unsure') {
         // The answer did not arrive: it may have worked. Look instead of saying it failed.
-        const latest = await getMenuStateAction(locale, projectId).catch(() => null);
-        if (latest) {
-          ownChange.current = true;
+        const latest = await getMenuStateAction(locale, projectId).catch(unreadable);
+        if (!latest) setProblem(t('errors.unchecked'));
+        else if ((latest.link?.id ?? null) !== menuId) {
+          setProblem(t('errors.failed'));
           onState(latest);
-        } else setProblem(t('errors.unchecked'));
+        } else {
+          // It was made: take the state like a successful answer, so the preview rebuilds.
+          ownChange.current = (latest.link?.id ?? null) !== linkId;
+          setDone(t(menuId === null ? 'done.stopped' : 'done.linked'));
+          onChanged(latest);
+        }
       } else {
         setProblem(t(`errors.${result.reason}`));
       }

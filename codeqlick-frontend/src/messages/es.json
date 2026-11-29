@@ -3586,7 +3586,6 @@
       "emptyNote": "Esta carta no tiene nada que mostrar (todo está oculto o está vacía), así que /carta no se muestra. Añade o muestra platos en la app Carta.",
       "failedNote": "La última actualización de tu web falló. Sigue mostrando la carta anterior y reintentamos cada pocos minutos.",
       "slow": "Está tardando un poco más de lo normal. Puedes seguir trabajando: tu web se actualizará sola.",
-      "checking": "Comprobando el estado de tu web…",
       "stopping": "Dejando de mostrarla…",
       "done": {
         "linked": "La carta está enlazada. Tu web se actualiza en uno o dos minutos.",
@@ -5972,6 +5971,7 @@
       "title": "Mi carta",
       "empty": "Todavía no tienes ninguna carta. Créala e imprime su código QR.",
       "loadError": "No hemos podido cargar tus cartas. Recarga en un momento.",
+      "toggleFailed": "No hemos podido cambiarla. Inténtalo de nuevo en un momento.",
       "paused": "En pausa",
       "suspended": "Suspendida",
       "suspendedBanner": "El equipo de Codeqlick ha suspendido esta carta y el público no puede verla. Motivo: {reason}. Escribe a hello@codeqlick.com si crees que es un error.",
@@ -6153,6 +6153,20 @@
       "suspended": "Esta carta está suspendida, así que no se puede activar ni cambiar su enlace.",
       "notFound": "Esta carta ya no existe.",
       "failed": "No hemos podido guardar. Inténtalo de nuevo en un momento.",
+      "terms": {
+        "title": "Condiciones de Menu",
+        "label": "Acepto las <link>condiciones de Menu</link>",
+        "newTab": "(se abre en una pestaña nueva)",
+        "why": "Necesitamos que aceptes las condiciones actuales para guardar cambios.",
+        "resume": "Acepta las condiciones para volver a mostrar esta carta, actívala y guarda.",
+        "resumeBanner": "Para volver a poner esta carta en línea primero debes aceptar las condiciones de Menu.",
+        "resumeLink": "Ir a las condiciones",
+        "required": "Acepta las condiciones de Menu para crear tu carta.",
+        "asked": "Acepta las condiciones de Menu para guardar tus cambios.",
+        "changed": "Las condiciones de Menu han cambiado. Léelas y acéptalas de nuevo para continuar.",
+        "askedNotice": "Aún no se ha guardado nada: acepta abajo las condiciones de Menu y pulsa Guardar otra vez. Lo que has escrito sigue aquí.",
+        "changedNotice": "Las condiciones de Menu han cambiado. Acéptalas abajo y pulsa el botón otra vez. Lo que has escrito sigue aquí."
+      },
       "issues": {
         "reserved": "Ese enlace está reservado. Elige otro.",
         "links": "No se permiten enlaces en los textos.",

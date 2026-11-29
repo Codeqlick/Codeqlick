@@ -127,6 +127,9 @@ export type MenuView = MenuSettings & {
   site: MenuSite | null;
   /** The caller owns the menu (a member or the team editing a linked menu does not). */
   owned?: boolean;
+  /** The terms' current version (decision 149) and whether this menu has it accepted. */
+  termsVersion: string;
+  termsAccepted: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -547,4 +550,32 @@ export function menuSeoLinks(
     canonical: urlOf(locale),
     languages: { ...languages, 'x-default': urlOf(menuLocale(menu.language)) },
   };
+}
+
+/**
+ * Whether a save only pauses the menu (the one change is `enabled` going from on to off): that is
+ * sent alone and the terms of Menu are never asked for it (decision 149). `saved` is the settings
+ * as loaded or last saved, as JSON.
+ */
+export function isPauseOnly(saved: string, settings: MenuSettings, contentDirty: boolean): boolean {
+  if (contentDirty || settings.enabled) return false;
+  try {
+    const before = JSON.parse(saved) as MenuSettings | null;
+    return (
+      before?.enabled === true &&
+      JSON.stringify({ ...before, enabled: false }) === JSON.stringify(settings)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Pressing save with nothing changed while the terms are asked and unticked saves nothing. */
+export function termsBlockEmptySave(state: {
+  asking: boolean;
+  accepted: boolean;
+  isNew: boolean;
+  dirty: boolean;
+}): boolean {
+  return state.asking && !state.accepted && !state.isNew && !state.dirty;
 }

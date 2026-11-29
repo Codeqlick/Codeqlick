@@ -2828,6 +2828,10 @@ model Menu {
   indexable       Boolean      @default(true)
   suspendedAt     DateTime?    @map("suspended_at") @db.Timestamptz(3)
   suspendedReason String?      @map("suspended_reason") @db.VarChar(500)
+  /// The version of the terms of Menu the owner accepted (MENU_TERMS_VERSION when it was); null
+  /// for menus made before it existed. Decision 149.
+  termsVersion    String?      @map("terms_version") @db.VarChar(20)
+  termsAcceptedAt DateTime?    @map("terms_accepted_at") @db.Timestamptz(3)
   /// When the link changed, the last 30 days only: the limit of 3 changes counts these.
   slugChangedAt   DateTime[]   @default([]) @map("slug_changed_at") @db.Timestamptz(3)
   createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
