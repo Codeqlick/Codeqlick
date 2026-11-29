@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { MenusRepository } from '../src/modules/menus/menus.repository.js';
+import { MENU_TERMS_VERSION } from '../src/modules/menus/menu-limits.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 const tag = randomUUID().slice(0, 8);
@@ -68,7 +69,14 @@ describe('Menu: one save for settings and content, slug changes, export (e2e)', 
       .post('/v1/menus')
       .set(auth)
       .set(from())
-      .send({ slug: slug('base'), kind: 'MENU', businessName: 'Bar Base', language: 'ES' })
+      .send({
+        slug: slug('base'),
+        kind: 'MENU',
+        businessName: 'Bar Base',
+        language: 'ES',
+        acceptTerms: true,
+        termsVersion: MENU_TERMS_VERSION,
+      })
       .expect(201);
     menuId = created.body.id;
     expect(created.body.revision).toBe(1);

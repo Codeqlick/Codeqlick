@@ -14,6 +14,12 @@ const kind = z.enum(['MENU', 'CATALOGUE']);
 const language = z.enum(['EN', 'ES']);
 const currency = z.enum(CURRENCIES);
 
+/** Acceptance of the terms of Menu (decision 149); the service decides what it means. */
+const terms = {
+  acceptTerms: z.boolean().optional(),
+  termsVersion: z.string().trim().max(20).optional(),
+};
+
 const fields = {
   slug: slugInput,
   kind,
@@ -44,6 +50,7 @@ export const createMenuSchema = z
     enabled: fields.enabled.optional(),
     indexable: fields.indexable.optional(),
     content: z.unknown().optional(),
+    ...terms,
   })
   .strict();
 export type CreateMenuInput = z.infer<typeof createMenuSchema>;
@@ -53,11 +60,11 @@ const revision = z.number().int().min(1);
 export const updateMenuSchema = z
   .object({ ...fields })
   .partial()
-  .extend({ revision, content: z.unknown().optional() })
+  .extend({ revision, content: z.unknown().optional(), ...terms })
   .strict();
 export type UpdateMenuInput = z.infer<typeof updateMenuSchema>;
 
-export const putContentSchema = z.object({ revision, content: z.unknown() }).strict();
+export const putContentSchema = z.object({ revision, content: z.unknown(), ...terms }).strict();
 export type PutContentInput = z.infer<typeof putContentSchema>;
 
 export const itemParamSchema = z.object({
