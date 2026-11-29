@@ -42,7 +42,7 @@ export function MenuLinkBlock({
   busy: boolean;
   /** The link or unlink worked: the editor takes the new state and rebuilds its preview. */
   onChanged: (menu: SiteMenu) => void;
-  /** The preview is wanted again (also the way to look at the state when the answer is unsure). */
+  /** The preview is wanted again (the "reload" link). */
   onReload: () => void;
   /** The state was read again while a build was due. */
   onState: (menu: SiteMenu) => void;
@@ -113,16 +113,21 @@ export function MenuLinkBlock({
       );
       setDoing(null);
       if (result.ok) {
-        ownChange.current = true;
+        // Focus moves only when the block is about to swap (the link id changes).
+        ownChange.current = (result.menu.link?.id ?? null) !== linkId;
         setDone(t(menuId === null ? 'done.stopped' : 'done.linked'));
         onChanged(result.menu);
       } else if (result.reason === 'unsure') {
         // The answer did not arrive: it may have worked. Look instead of saying it failed.
         const latest = await getMenuStateAction(locale, projectId).catch(() => null);
-        if (latest) {
-          ownChange.current = true;
-          onState(latest);
-        } else setProblem(t('errors.unchecked'));
+        if (!latest) setProblem(t('errors.unchecked'));
+        else if ((latest.link?.id ?? null) !== menuId) setProblem(t('errors.failed'));
+        else {
+          // It was made: take the state like a successful answer, so the preview rebuilds.
+          ownChange.current = (latest.link?.id ?? null) !== linkId;
+          setDone(t(menuId === null ? 'done.stopped' : 'done.linked'));
+          onChanged(latest);
+        }
       } else {
         setProblem(t(`errors.${result.reason}`));
       }

@@ -29,6 +29,21 @@
   min-width: 0;
 }
 
+.terms {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-blush);
+  min-width: 0;
+}
+
+.terms a {
+  color: var(--color-fuchsia-dark);
+  font-weight: 600;
+}
+
 .cardTitle {
   font-family: var(--font-family-display);
   font-size: 1.25rem;

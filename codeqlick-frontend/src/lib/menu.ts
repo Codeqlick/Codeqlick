@@ -127,6 +127,9 @@ export type MenuView = MenuSettings & {
   site: MenuSite | null;
   /** The caller owns the menu (a member or the team editing a linked menu does not). */
   owned?: boolean;
+  /** The terms' current version (decision 149) and whether this menu has it accepted. */
+  termsVersion: string;
+  termsAccepted: boolean;
   createdAt: string;
   updatedAt: string;
 };

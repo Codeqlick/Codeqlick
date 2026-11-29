@@ -1,0 +1,143 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api/errors';
+import type { MenuSettings } from '@/lib/menu';
+import { saveMenuAction, type SaveMenuInput } from './actions';
+
+const api = vi.hoisted(() => ({
+  create: vi.fn(),
+  update: vi.fn(),
+  get: vi.fn(),
+  list: vi.fn(),
+}));
+vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
+vi.mock('next/navigation', () => ({
+  redirect: (url: string) => {
+    throw new Error(`redirect:${url}`);
+  },
+}));
+vi.mock('next-intl/server', () => ({
+  getTranslations: async () => (key: string) => key,
+}));
+vi.mock('@/lib/webapp-request', () => ({ appPath: async (path: string) => path }));
+vi.mock('@/lib/api/menus', () => ({
+  createMenu: api.create,
+  updateMenuSettings: api.update,
+  getMenu: api.get,
+  listMenus: api.list,
+  checkMenuSlug: vi.fn(),
+  deleteMenu: vi.fn(),
+  reportMenu: vi.fn(),
+  setMenuItemFlags: vi.fn(),
+}));
+
+const settings: MenuSettings = {
+  slug: 'bar-alba',
+  kind: 'MENU',
+  businessName: 'Bar Alba',
+  language: 'ES',
+  currency: 'EUR',
+  title: 'Carta',
+  intro: '',
+  address: '',
+  openingNote: '',
+  note: '',
+  enabled: true,
+  indexable: true,
+};
+const content = { categories: [{ name: 'Entrantes', items: [{ name: 'Croquetas' }] }] };
+const input = (extra: Partial<SaveMenuInput> = {}): SaveMenuInput => ({
+  id: null,
+  revision: 0,
+  settings,
+  content,
+  changed: { settings: true, content: true },
+  ...extra,
+});
+const saved: Record<string, unknown> = {
+  ...settings,
+  id: 'm1',
+  revision: 2,
+  redirects: [],
+};
+const refused = (code: string) => new ApiError(409, { title: 'Conflict', code });
+
+beforeEach(() => {
+  for (const fn of Object.values(api)) fn.mockReset();
+});
+
+describe('saveMenuAction and the terms of Menu (decision 149)', () => {
+  it('sends the acceptance and the version with a new menu', async () => {
+    api.create.mockResolvedValue({ ...saved, id: 'm1' });
+    await expect(
+      saveMenuAction('es', input({ terms: { accepted: true, version: '2026-11-29' } })),
+    ).rejects.toThrow('redirect:/es/menu/editar/m1?created=1');
+    expect(api.create).toHaveBeenCalledWith(
+      expect.objectContaining({ acceptTerms: true, termsVersion: '2026-11-29' }),
+    );
+  });
+
+  it('sends nothing about the terms while the box is unticked', async () => {
+    api.update.mockResolvedValue(saved);
+    await saveMenuAction(
+      'es',
+      input({ id: 'm1', revision: 1, terms: { accepted: false, version: 'v' } }),
+    );
+    const body = api.update.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(body).not.toHaveProperty('acceptTerms');
+    expect(body).not.toHaveProperty('termsVersion');
+  });
+
+  it('saves the acceptance alone when nothing else changed', async () => {
+    api.update.mockResolvedValue(saved);
+    const result = await saveMenuAction(
+      'es',
+      input({
+        id: 'm1',
+        revision: 1,
+        changed: { settings: false, content: false },
+        terms: { accepted: true, version: '2026-11-29' },
+      }),
+    );
+    expect(result.ok).toBe(true);
+    expect(api.update).toHaveBeenCalledWith(
+      'm1',
+      expect.objectContaining({ acceptTerms: true, termsVersion: '2026-11-29', revision: 1 }),
+    );
+    expect(api.get).not.toHaveBeenCalled();
+  });
+
+  it('answers termsRequired for MENU_TERMS_REQUIRED', async () => {
+    api.update.mockRejectedValue(refused('MENU_TERMS_REQUIRED'));
+    const result = await saveMenuAction('es', input({ id: 'm1', revision: 1 }));
+    expect(result).toEqual({ ok: false, reason: 'termsRequired', errors: {} });
+  });
+
+  it('answers termsChanged with the current version for MENU_TERMS_CHANGED', async () => {
+    api.update.mockRejectedValue(refused('MENU_TERMS_CHANGED'));
+    api.list.mockResolvedValue({ items: [], limits: {}, termsVersion: '2027-01-01' });
+    const result = await saveMenuAction('es', input({ id: 'm1', revision: 1 }));
+    expect(result).toEqual({
+      ok: false,
+      reason: 'termsChanged',
+      errors: {},
+      termsVersion: '2027-01-01',
+    });
+  });
+
+  it('still answers termsChanged when the current version cannot be read', async () => {
+    api.create.mockRejectedValue(refused('MENU_TERMS_CHANGED'));
+    api.list.mockRejectedValue(new Error('down'));
+    const result = await saveMenuAction('es', input());
+    expect(result).toEqual({ ok: false, reason: 'termsChanged', errors: {} });
+  });
+
+  it('keeps a taken slug (409 without a code) as a slug error', async () => {
+    api.update.mockRejectedValue(new ApiError(409, { title: 'Conflict' }));
+    const result = await saveMenuAction('es', input({ id: 'm1', revision: 1 }));
+    expect(result).toMatchObject({
+      ok: false,
+      reason: 'invalid',
+      errors: { slug: 'issues.taken' },
+    });
+  });
+});

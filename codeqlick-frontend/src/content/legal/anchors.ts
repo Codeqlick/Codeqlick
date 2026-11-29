@@ -13,3 +13,9 @@ export const MAINTENANCE_TERMS_ANCHOR = {
   es: 'plan-de-mantenimiento',
   en: 'maintenance-plan',
 } as const;
+
+/** The terms' section "Menu (menus and catalogues)", which whoever creates a menu accepts (decision 149). */
+export const MENU_TERMS_ANCHOR = {
+  es: 'menu-cartas-y-catalogos',
+  en: 'menu-menus-and-catalogues',
+} as const;

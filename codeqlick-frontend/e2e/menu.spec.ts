@@ -7,6 +7,9 @@ import { adminHeaders, API_URL, apiLogin, asAdmin, runTag, signIn } from './help
  * page (allergens in words, the price for the language), sends a report and meets the neutral 404
  * of a link that doesn't exist.
  */
+/** The box every new menu needs (decision 149): its label, the same for owners asked on a save. */
+const TERMS = 'Acepto las condiciones de Menu';
+
 function menuUrl(baseURL: string | undefined): string {
   const url = new URL(baseURL ?? 'http://localhost:3001');
   url.hostname = `menu.${url.hostname}`;
@@ -52,9 +55,31 @@ test('an owner publishes a menu and a visitor reads it, reports it and meets the
     await host.getByLabel('Gluten').check();
     await expect(host.getByText('Alérgenos (1)')).toBeVisible();
     await expect(host.getByText('Contiene: gluten')).toBeVisible();
+    // Without accepting the terms of Menu nothing is created, and nothing typed is lost.
+    await host.getByRole('button', { name: 'Crear la carta' }).click();
+    await expect(
+      host.getByText('Acepta las condiciones de Menu para crear tu carta.'),
+    ).toBeVisible();
+    await expect(host.getByLabel(TERMS)).toBeFocused();
+    await expect(host).toHaveURL(`${base}/es/editar/nueva`);
+    await expect(host.getByLabel('Nombre del negocio')).toHaveValue(`Bar ${tag}`);
+    await expect(host.getByLabel('Precio')).toHaveValue('8,50');
+    // The link opens the website's terms (in the website's language) in a new tab; the legal
+    // pages exist only where the owner is set, so the link may be missing in a bare setup.
+    const terms = host.getByRole('link', { name: /condiciones de Menu/ });
+    if ((await terms.count()) > 0) {
+      await expect(terms).toHaveAttribute('target', '_blank');
+      await expect(terms).toHaveAttribute(
+        'href',
+        /^https?:\/\/.+\/es\/terms#menu-cartas-y-catalogos$/,
+      );
+    }
+    await host.getByLabel(TERMS).check();
     await host.getByRole('button', { name: 'Crear la carta' }).click();
     await expect(host).toHaveURL(/\/es\/editar\/[^/]+\?created=1$/);
     await expect(host.getByText('Tu carta ya está en línea')).toBeVisible();
+    // A menu created with the terms accepted never asks again.
+    await expect(host.getByLabel(TERMS)).toHaveCount(0);
 
     // Editing an item: the preview follows what is typed; saving says so.
     await host.getByLabel('Nombre', { exact: true }).fill('Croquetas caseras');
@@ -178,6 +203,7 @@ test('an owner adds English texts and the page answers in both languages', async
     await host.getByLabel('Precio').fill('desde 9');
     await host.getByRole('button', { name: 'Añadir plato o producto' }).click();
     await host.getByLabel('Nombre', { exact: true }).nth(1).fill('Pan');
+    await host.getByLabel(TERMS).check();
     await host.getByRole('button', { name: 'Crear la carta' }).click();
     await expect(host).toHaveURL(/\/es\/editar\/[^/]+\?created=1$/);
 
@@ -369,9 +395,15 @@ test('a client shows their menu on the website and the Menu app says so', async 
 
   const slug = `bar-link-${tag}`;
   const token = await apiLogin(request, client);
+  const listed = await request.get(`${API_URL}/menus`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const { termsVersion } = (await listed.json()) as { termsVersion: string };
   const made = await request.post(`${API_URL}/menus`, {
     headers: { Authorization: `Bearer ${token}` },
     data: {
+      acceptTerms: true,
+      termsVersion,
       slug,
       kind: 'MENU',
       businessName: `Bar ${tag}`,
