@@ -13,6 +13,8 @@ const TICK_MS = 15_000;
 const FIRST_TICK_DELAY_MS = 60_000;
 /** Sites claimed per tick. */
 const BATCH = 3;
+/** Due sites looked at per tick to find them: a site skipped is not a slot. */
+const SCAN = 30;
 
 /**
  * Builds the websites whose menu changed (architecture 4.20, part 2b). A save only sets
@@ -59,13 +61,17 @@ export class MenuSiteBuildService implements OnApplicationBootstrap, OnApplicati
     this.running = true;
     let built = 0;
     try {
-      for (const due of await this.repository.dueMenuBuilds(now, BATCH)) {
+      for (const due of await this.repository.dueMenuBuilds(now, SCAN)) {
+        if (built >= BATCH) break;
         if (!due.menuDirtyAt) continue;
+        // Being built by this process (a request's build, or the previous one): it is not due
+        // for the job, and it does not use a slot. The build already folds what was saved.
+        if (this.sites.isBuilding(due.projectId)) continue;
         // Builds are slow and one after the other: the lease starts when the site is claimed,
         // not when the tick did, so it is never already over by then.
         const claimedAt = this.clock();
         const lease = this.sites.lease(claimedAt);
-        const seq = await this.repository.claimMenuBuild(due.id, due.menuDirtyAt, lease, claimedAt);
+        const seq = await this.repository.claimMenuBuild(due.id, due.menuDirtyAt, lease);
         if (seq === null) continue;
         try {
           await this.sites.buildHolding(due.projectId, { lease, seq });

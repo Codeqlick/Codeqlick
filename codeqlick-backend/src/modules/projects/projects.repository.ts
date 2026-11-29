@@ -192,7 +192,6 @@ export class ProjectsRepository {
           data: {
             menuId: null,
             menuLinkedAt: null,
-            menuBuiltAt: null,
             menuDirtyAt: now,
             menuDirtySeq: { increment: 1 },
           },

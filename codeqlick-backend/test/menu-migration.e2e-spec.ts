@@ -11,6 +11,7 @@ import { Role } from '../src/generated/prisma/client.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { ManagedSitesRepository } from '../src/modules/managed-sites/managed-sites.repository.js';
 import { MenuMigrationService } from '../src/modules/managed-sites/menu-migration.service.js';
+import { MenuSiteBuildService } from '../src/modules/managed-sites/menu-site-build.service.js';
 import { SiteBuilderClient } from '../src/modules/managed-sites/site-builder.client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -76,6 +77,7 @@ describe('Moving the old website menu into the Menu app (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let migration: MenuMigrationService;
+  let jobs: MenuSiteBuildService;
   const builds: Array<{ slug: string; content: Record<string, any> }> = [];
   const sent: MailMessage[] = [];
   const ids: Record<string, string> = {};
@@ -114,6 +116,15 @@ describe('Moving the old website menu into the Menu app (e2e)', () => {
     });
     return { clientId: client.id, projectId: project.id, slug: `${name}-${tag}` };
   };
+  /** Runs the job until the site has no due build left (others may be due too). */
+  const drain = async (projectId: string) => {
+    for (let i = 0; i < 10; i += 1) {
+      jobs.clock = () => new Date(Date.now() + 1_000);
+      await jobs.tick();
+      if ((await siteOf(projectId)).menuDirtyAt === null) return;
+    }
+  };
+  const builtFor = (slug: string) => builds.filter((b) => b.slug === slug);
   const siteOf = (projectId: string) =>
     prisma.managedSite.findUniqueOrThrow({ where: { projectId } });
 
@@ -124,6 +135,7 @@ describe('Moving the old website menu into the Menu app (e2e)', () => {
     await app.init();
     prisma = app.get(PrismaService);
     migration = app.get(MenuMigrationService);
+    jobs = app.get(MenuSiteBuildService);
     vi.spyOn(app.get(SiteBuilderClient), 'build').mockImplementation((input) => {
       builds.push(input as never);
       return Promise.resolve({ ok: true, release: 'r', ms: 1 });
@@ -230,12 +242,17 @@ describe('Moving the old website menu into the Menu app (e2e)', () => {
     expect(site).toMatchObject({ menuId: menu.id });
     expect(site.menuMigratedAt).not.toBeNull();
     expect(site.menuLinkedAt).not.toBeNull();
-    expect(site.menuBuiltAt).not.toBeNull();
-    expect(site.menuDirtyAt).toBeNull();
+    // Answered at once, not built: the site is due and the job builds it.
+    expect(site.menuBuiltAt).toBeNull();
+    expect(site.menuDirtyAt).not.toBeNull();
+    expect(builtFor(pepe.slug)).toHaveLength(0);
+    await drain(pepe.projectId);
+    expect((await siteOf(pepe.projectId)).menuDirtyAt).toBeNull();
+    expect((await siteOf(pepe.projectId)).menuBuiltAt).not.toBeNull();
     // The old JSON stays untouched (a rollback of the release restores the old behaviour).
     expect((site.content as { menu: unknown }).menu).toEqual(oldMenu);
 
-    const sent1 = builds.at(-1)!.content;
+    const sent1 = builtFor(pepe.slug).at(-1)!.content;
     expect(sent1.menu).toMatchObject({ managed: true, kind: 'MENU', title: 'Carta' });
     expect(sent1.menu.categories[0].items[0].price).toMatch(/^12\s€$/);
     expect(sent1.en.menu.categories[0].name).toBe('Starters');
@@ -255,13 +272,27 @@ describe('Moving the old website menu into the Menu app (e2e)', () => {
     expect(await prisma.menu.count({ where: { ownerId: pepe.clientId } })).toBe(2);
     expect(builds).toHaveLength(0);
 
-    // Unlinking never brings the old menu back.
-    await request(server())
+    // Unlinking never brings the old menu back, and says what is true until it is rebuilt: the
+    // website still has its /carta (published), and is updating.
+    const unlinked = await request(server())
       .put(`/v1/admin/projects/${pepe.projectId}/site/menu-link`)
       .set(admin)
       .send({ menuId: null })
       .expect(200);
-    expect(builds.at(-1)!.content.menu).toBeUndefined();
+    expect(unlinked.body.menu).toMatchObject({
+      published: true,
+      updating: true,
+      link: null,
+      visible: false,
+      legacy: false,
+    });
+    await drain(pepe.projectId);
+    expect(builtFor(pepe.slug).at(-1)!.content.menu).toBeUndefined();
+    const after = await request(server())
+      .get(`/v1/admin/projects/${pepe.projectId}/site`)
+      .set(admin)
+      .expect(200);
+    expect(after.body.menu).toMatchObject({ published: false, updating: false });
     expect((await migrate(pepe.projectId).expect(200)).body.result).toBe('SKIPPED');
   });
 
@@ -489,7 +520,6 @@ describe('Moving the old website menu into the Menu app (e2e)', () => {
         planned,
         data(s.clientId, slug),
         new Date(),
-        new Date(Date.now() + 900_000),
         null,
       );
     };
@@ -569,6 +599,7 @@ describe('Moving the old website menu into the Menu app (e2e)', () => {
       const site = await siteOf(s.projectId);
       expect(site.menuId).not.toBeNull();
       expect(site.menuDirtyAt).not.toBeNull();
+      expect(site.menuBuiltAt).toBeNull();
       expect(site.menuDirtySeq).toBeGreaterThan(0);
     });
 
@@ -581,7 +612,6 @@ describe('Moving the old website menu into the Menu app (e2e)', () => {
           crash.projectId,
           { content: {}, draftContent: null },
           data(crash.clientId, slug),
-          new Date(),
           new Date(),
           null,
         ),
