@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
 import type { MenuSettings } from '@/lib/menu';
-import { saveMenuAction, type SaveMenuInput } from './actions';
+import { saveMenuAction, toggleMenuAction, type SaveMenuInput } from './actions';
 
 const api = vi.hoisted(() => ({
   create: vi.fn(),
@@ -139,5 +139,36 @@ describe('saveMenuAction and the terms of Menu (decision 149)', () => {
       reason: 'invalid',
       errors: { slug: 'issues.taken' },
     });
+  });
+});
+
+describe('toggleMenuAction (the pause and resume switch of the list)', () => {
+  const form = (enabled: 'on' | 'off') => {
+    const data = new FormData();
+    data.set('locale', 'es');
+    data.set('id', 'm1');
+    data.set('enabled', enabled);
+    return data;
+  };
+
+  it('puts the menu online again and stays on the list', async () => {
+    api.get.mockResolvedValue({ id: 'm1', slug: 'bar-alba', revision: 3, site: null });
+    api.update.mockResolvedValue(saved);
+    await expect(toggleMenuAction(form('on'))).resolves.toBeUndefined();
+    expect(api.update).toHaveBeenCalledWith('m1', { enabled: true, revision: 3 });
+  });
+
+  it('sends the owner to the editor when the terms are needed to resume', async () => {
+    api.get.mockResolvedValue({ id: 'm1', slug: 'bar-alba', revision: 3, site: null });
+    api.update.mockRejectedValue(refused('MENU_TERMS_REQUIRED'));
+    await expect(toggleMenuAction(form('on'))).rejects.toThrow(
+      'redirect:/es/menu/editar/m1?terms=1',
+    );
+  });
+
+  it('says so on the list for any other failure, instead of failing silently', async () => {
+    api.get.mockResolvedValue({ id: 'm1', slug: 'bar-alba', revision: 3, site: null });
+    api.update.mockRejectedValue(new ApiError(500, { title: 'Server error' }));
+    await expect(toggleMenuAction(form('off'))).rejects.toThrow('redirect:/es/menu?error=toggle');
   });
 });
