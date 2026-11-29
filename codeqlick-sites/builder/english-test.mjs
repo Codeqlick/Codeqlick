@@ -332,6 +332,79 @@ hasNot(
 has(read(catalogueSite, "index.html"), /Ver el catálogo/);
 has(read(catalogueSite, "en.html"), /See the catalogue/);
 
+// Texts that exist only in English come with the Spanish key as an empty string: the Spanish
+// page renders no empty element for them, and /en/carta shows the English.
+const onlyEnglish = await build("ci-only-english", {
+  ...preset.content,
+  menu: {
+    title: "Carta",
+    managed: true,
+    intro: "",
+    note: "",
+    categories: [
+      {
+        name: "Arroces",
+        items: [
+          { name: "Paella", description: "", price: "" },
+          { name: "Arroz negro", description: "Con sepia.", price: "18,00 €" },
+        ],
+      },
+    ],
+  },
+  english: true,
+  en: {
+    menu: {
+      intro: "Only English intro",
+      note: "Only English note",
+      categories: [
+        {
+          items: [
+            { description: "Only English description", price: "€17.00" },
+            {},
+          ],
+        },
+      ],
+    },
+  },
+});
+const onlyEs = read(onlyEnglish, "carta.html");
+hasNot(onlyEs, /Only English/, "Spanish page shows no English text");
+hasNot(onlyEs, /class="lead/, "no empty intro");
+hasNot(onlyEs, /class="notes[^>]*>\s*<\/div>/, "notes block is not empty");
+hasNot(onlyEs, /<p class="description[^>]*>\s*<\/p>/, "no empty description");
+hasNot(onlyEs, /<span class="price[^>]*>\s*<\/span>/, "no empty price");
+assert.equal((onlyEs.match(/class="description/g) ?? []).length, 1);
+assert.equal((onlyEs.match(/<span class="price/g) ?? []).length, 1);
+const onlyEn = read(onlyEnglish, "en/carta.html");
+has(onlyEn, /Only English intro/);
+has(onlyEn, /Only English note/);
+has(onlyEn, /Only English description/);
+has(onlyEn, /€17\.00/);
+
+// A menu that is paused (the API leaves it out): the same site built with and then without it.
+await build("ci-paused", {
+  ...preset.content,
+  menu: managed,
+  english: true,
+  en: managedEn,
+});
+assert.ok(existsSync(join(sites, "ci-paused", "current", "carta.html")));
+const paused = await build("ci-paused", {
+  ...preset.content,
+  english: true,
+  en: managedEn,
+});
+assert.equal(existsSync(join(paused, "carta.html")), false);
+assert.equal(existsSync(join(paused, "en", "carta.html")), false);
+hasNot(read(paused, "index.html"), /id="carta"/, "no teaser");
+hasNot(read(paused, "index.html"), /href="\/carta"/, "no link to /carta");
+hasNot(
+  read(paused, "en.html"),
+  /href="\/en\/carta"/,
+  "no English link to /carta",
+);
+hasNot(read(paused, "sitemap-0.xml"), /carta/, "not in the sitemap");
+
 // A managed menu's draft preview marks nothing for live editing; a plain one still does.
 async function draftCarta(slug, menuContent) {
   const response = await fetch(`${base}/drafts`, {
