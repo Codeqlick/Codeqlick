@@ -139,7 +139,15 @@ test('the old menu form shows only while legacy, and the team moves it and edits
   const ownerContext = await browser.newContext({ baseURL: base });
   try {
     const owner = await ownerContext.newPage();
-    await signIn(owner, client, `/es/editar/${menuId}`);
+    await signIn(owner, client, '/es');
+    // Pausing never asks for the terms; putting it back online does, so the switch sends the
+    // owner to the editor with the reason instead of failing silently.
+    await owner.getByRole('button', { name: 'Pausar' }).click();
+    await owner.getByRole('button', { name: 'Poner en línea' }).click();
+    await expect(owner).toHaveURL(new RegExp(`/es/editar/${menuId}[?]terms=1$`));
+    await expect(
+      owner.getByText('Acepta las condiciones para volver a mostrar esta carta'),
+    ).toBeVisible();
     await expect(owner.getByLabel('Nombre del negocio')).toBeVisible();
     const terms = owner.getByLabel('Acepto las condiciones de Menu');
     await expect(terms).toBeVisible();

@@ -20,7 +20,7 @@ import { MenuEditor } from './MenuEditor';
 
 type PageProps = {
   params: Promise<{ locale: string; id: string }>;
-  searchParams: Promise<{ created?: string }>;
+  searchParams: Promise<{ created?: string; terms?: string }>;
 };
 
 export const metadata: Metadata = { robots: { index: false } };
@@ -28,7 +28,8 @@ export const metadata: Metadata = { robots: { index: false } };
 /** Creates (`nueva`) or edits one of the signed-in person's menus. */
 export default async function MenuEditorPage({ params, searchParams }: PageProps) {
   const { locale: raw, id } = await params;
-  const created = (await searchParams).created === '1';
+  const query = await searchParams;
+  const created = query.created === '1';
   const locale = resolveLocale(raw);
   const t = await getTranslations({ locale, namespace: 'Menu.editor' });
   const isNew = id === 'nueva';
@@ -134,6 +135,8 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
           version: menu?.termsVersion ?? termsVersion,
           // A new menu always accepts; an existing one only its owner, and only while it lacks it.
           ask: menu ? owns && !menu.termsAccepted : true,
+          // Sent here by the list's resume switch: say why.
+          resume: query.terms === '1',
           href: legalOwner ? menuTermsHref(env.SITE_URL, locale) : null,
         }}
       />

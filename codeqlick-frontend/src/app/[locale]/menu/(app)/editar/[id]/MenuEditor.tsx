@@ -59,6 +59,8 @@ type EditorProps = {
     ask: boolean;
     /** The website's section of the terms (absolute); none while the legal pages don't exist. */
     href: string | null;
+    /** Arrived from the list's "resume" switch, which needs the terms first. */
+    resume?: boolean;
   };
 };
 
@@ -161,7 +163,11 @@ export function MenuEditor({
     content: JSON.stringify(menu ? contentForApi(menu.content, menu.kind) : null),
     slug: menu?.slug ?? '',
   }));
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string>>(() =>
+    terms.ask && terms.resume && menu
+      ? { terms: t('terms.resume') }
+      : ({} as Record<string, string>),
+  );
   const [notice, setNotice] = useState<Notice | null>(null);
   const [view, setView] = useState<'edit' | 'preview'>('edit');
   // The English twins (architecture 4.20, 2a): the texts of the page itself, and which texts the

@@ -208,13 +208,21 @@ export async function toggleMenuAction(formData: FormData): Promise<void> {
   const locale = localeOrDefault(formData.get('locale'));
   const id = formString(formData, 'id');
   const enabled = formString(formData, 'enabled') === 'on';
+  let problem: 'terms' | 'failed' | null = null;
   try {
     const menu = await getMenu(id);
     await updateMenuSettings(id, { enabled, revision: menu.revision });
     revalidateMenu([menu.slug], Boolean(menu.site));
-  } catch {
+  } catch (error) {
     revalidatePath(`/${locale}/menu`);
+    // Putting a menu back online asks its owner for the terms of Menu (decision 149).
+    problem = isApiError(error) && error.code === 'MENU_TERMS_REQUIRED' ? 'terms' : 'failed';
   }
+  // `redirect` throws: outside the try.
+  if (problem === 'terms') {
+    redirect(await appPath(`/${locale}/menu/editar/${encodeURIComponent(id)}?terms=1`, locale));
+  }
+  if (problem) redirect(await appPath(`/${locale}/menu?error=toggle`, locale));
 }
 
 /** Deletes a menu: its content and old links go with it. Back to the app's home. */
