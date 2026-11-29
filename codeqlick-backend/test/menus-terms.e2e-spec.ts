@@ -171,19 +171,67 @@ describe('Menu: terms acceptance (e2e, decision 149)', () => {
 
   it('a save that fails or loses the race writes no acceptance and no revision', async () => {
     const menu = await legacy(ids.owner!, 'falla');
-    // Stale: nothing is accepted.
-    await patch('owner', menu.id, { revision: 7, title: 'x', ...accept }).expect(409);
-    // Invalid: nothing is accepted.
-    await patch('owner', menu.id, { revision: 1, intro: 'Mira www.bar.com', ...accept }).expect(
-      422,
-    );
-    // A taken link: the update fails inside the transaction, nothing is accepted.
-    await patch('owner', menu.id, { revision: 1, slug: `nuevo-${tag}`, ...accept }).expect(409);
+    const untouched = async () =>
+      expect(await row(menu.id)).toMatchObject({
+        revision: 1,
+        title: 'Carta',
+        termsVersion: null,
+        termsAcceptedAt: null,
+      });
+    // Stale revision: refused before anything, and not as a terms error.
+    const stale = await patch('owner', menu.id, { revision: 7, title: 'x', ...accept }).expect(409);
+    expect(stale.body.code).toBe('STALE_REVISION');
+    await untouched();
+    // Invalid text: 422 with its path.
+    const invalid = await patch('owner', menu.id, {
+      revision: 1,
+      intro: 'Mira www.bar.com',
+      ...accept,
+    }).expect(422);
+    expect(invalid.body.errors[0].path).toBe('intro');
+    await untouched();
+    // A taken link: refused after the terms were accepted in the request, before any write.
+    const taken = await patch('owner', menu.id, {
+      revision: 1,
+      slug: `nuevo-${tag}`,
+      ...accept,
+    }).expect(409);
+    expect(taken.body.detail).toBe('That link is taken');
+    expect(taken.body.code).toBeUndefined();
+    await untouched();
+  });
+
+  it('a failure inside the transaction, after the guarded update, rolls the acceptance back', async () => {
+    const menu = await legacy(ids.owner!, 'revierte');
+    const project = await prisma.clientProject.create({
+      data: { clientId: ids.owner!, name: 'Bar 2' },
+    });
+    await prisma.managedSite.create({
+      data: {
+        projectId: project.id,
+        slug: `revierte-${tag}`,
+        preset: 'peluqueria',
+        content: {},
+        menuEnabled: true,
+        menuId: menu.id,
+      },
+    });
+    // Only the repository sees the link under the lock: the service has already accepted.
+    const refused = await patch('owner', menu.id, {
+      revision: 1,
+      language: 'EN',
+      ...accept,
+    }).expect(422);
+    expect(refused.body.errors).toEqual([{ path: 'language', message: expect.any(String) }]);
     expect(await row(menu.id)).toMatchObject({
       revision: 1,
+      language: 'ES',
       termsVersion: null,
       termsAcceptedAt: null,
     });
+    // The same save without the language change works and accepts.
+    await patch('owner', menu.id, { revision: 1, title: 'Ok', ...accept }).expect(200);
+    expect((await row(menu.id)).termsVersion).toBe(MENU_TERMS_VERSION);
   });
 
   it('a save of the owner with the acceptance stores it with the save, once', async () => {
