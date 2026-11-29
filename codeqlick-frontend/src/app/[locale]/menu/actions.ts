@@ -41,6 +41,8 @@ export type SaveMenuInput = {
   changed: { settings: boolean; content: boolean };
   /** The terms box (decision 149): ticked, and the version the person was shown. */
   terms?: { accepted: boolean; version: string };
+  /** The only change is pausing: sent alone, so the terms are not asked for it. */
+  pauseOnly?: boolean;
 };
 
 export type SaveMenuResult =
@@ -163,14 +165,16 @@ export async function saveMenuAction(
     // One call: settings and content are written together, in one transaction. A failure
     // writes nothing, so the revision the editor holds stays the right one.
     const menu: MenuView =
-      input.changed.settings || input.changed.content || terms.acceptTerms
-        ? await updateMenuSettings(input.id, {
-            ...settings,
-            revision: input.revision,
-            ...(input.changed.content ? { content } : {}),
-            ...terms,
-          })
-        : await getMenu(input.id);
+      input.pauseOnly && !terms.acceptTerms
+        ? await updateMenuSettings(input.id, { revision: input.revision, enabled: false })
+        : input.changed.settings || input.changed.content || terms.acceptTerms
+          ? await updateMenuSettings(input.id, {
+              ...settings,
+              revision: input.revision,
+              ...(input.changed.content ? { content } : {}),
+              ...terms,
+            })
+          : await getMenu(input.id);
     // A renamed menu's old link now redirects: refresh it too (newest first, from the API).
     const old = menu.redirects?.[0]?.slug;
     revalidateMenu(old && old !== menu.slug ? [menu.slug, old] : [menu.slug], Boolean(menu.site));
@@ -218,7 +222,9 @@ export async function toggleMenuAction(formData: FormData): Promise<void> {
     // Putting a menu back online asks its owner for the terms of Menu (decision 149).
     problem = isApiError(error) && error.code === 'MENU_TERMS_REQUIRED' ? 'terms' : 'failed';
   }
-  // `redirect` throws: outside the try.
+  // `redirect` throws: outside the try. Every answer lands on a clean list URL, so a message of
+  // an earlier try never stays next to a later success.
+  if (problem === null) redirect(await appPath(`/${locale}/menu`, locale));
   if (problem === 'terms') {
     redirect(await appPath(`/${locale}/menu/editar/${encodeURIComponent(id)}?terms=1`, locale));
   }

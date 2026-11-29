@@ -149,9 +149,15 @@ test('the old menu form shows only while legacy, and the team moves it and edits
       owner.getByText('Acepta las condiciones para volver a mostrar esta carta'),
     ).toBeVisible();
     await expect(owner.getByLabel('Nombre del negocio')).toBeVisible();
+    // The reason is also at the top of the page, with a link down to the box.
+    await expect(owner.getByRole('link', { name: 'Ir a las condiciones' })).toBeVisible();
     const terms = owner.getByLabel('Acepto las condiciones de Menu');
     await expect(terms).toBeVisible();
     await expect(terms).not.toBeChecked();
+    // Saving with nothing changed and the box unticked never says "Saved".
+    await owner.getByRole('button', { name: 'Guardar' }).click();
+    await expect(owner.getByText('Guardado. La página está al día.')).toHaveCount(0);
+    await expect(terms).toBeFocused();
     await owner.getByLabel('Título de la página').fill('Carta nueva');
     await owner.getByRole('button', { name: 'Guardar' }).click();
     await expect(

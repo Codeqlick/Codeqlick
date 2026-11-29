@@ -121,8 +121,10 @@ export function MenuLinkBlock({
         // The answer did not arrive: it may have worked. Look instead of saying it failed.
         const latest = await getMenuStateAction(locale, projectId).catch(() => null);
         if (!latest) setProblem(t('errors.unchecked'));
-        else if ((latest.link?.id ?? null) !== menuId) setProblem(t('errors.failed'));
-        else {
+        else if ((latest.link?.id ?? null) !== menuId) {
+          setProblem(t('errors.failed'));
+          onState(latest);
+        } else {
           // It was made: take the state like a successful answer, so the preview rebuilds.
           ownChange.current = (latest.link?.id ?? null) !== linkId;
           setDone(t(menuId === null ? 'done.stopped' : 'done.linked'));
