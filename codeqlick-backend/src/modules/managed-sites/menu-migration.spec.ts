@@ -122,6 +122,11 @@ describe('planMenuMigration (architecture 4.20, migration)', () => {
     ]);
   });
 
+  it('refuses a title that is only control characters', () => {
+    const result = plan({ menu: { ...menu, title: '' } });
+    expect(refusedWith(result).map((issue) => issue.path)).toContain('menu.title');
+  });
+
   it('refuses a business name the app cannot hold', () => {
     const result = planMenuMigration(
       { content: { business: { name: 'B'.repeat(81) }, menu }, draftContent: null },

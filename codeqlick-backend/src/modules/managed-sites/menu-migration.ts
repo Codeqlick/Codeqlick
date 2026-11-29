@@ -135,6 +135,13 @@ export function planMenuMigration(
     const problem = textProblem(text);
     if (problem) issues.push({ path, message: problem });
   }
+  if (old.title === '') {
+    // Only control characters: nothing is left of it, and the app needs a title.
+    issues.push({
+      path: 'menu.title',
+      message: 'The title is empty once control characters are removed',
+    });
+  }
   if (businessName === '' || businessName.length > 80) {
     issues.push({ path: 'business.name', message: 'Must have 1 to 80 characters in the menu app' });
   }

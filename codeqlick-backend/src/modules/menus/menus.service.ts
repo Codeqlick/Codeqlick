@@ -564,7 +564,10 @@ export class MenusService {
     if (!menu) throw new NotFoundException('Menu not found');
     if (menu.ownerId === user.id) return { menu, foreign: false };
     const team = user.role === 'ADMIN' || accountOf(user) === menu.ownerId;
-    if (!team || !(await this.repository.linkedSite(id))) {
+    const site = team ? await this.repository.linkedSite(id) : null;
+    // People of the account also need the website's project to still be the owner's (a transfer
+    // unlinks, but this is checked on its own).
+    if (!site || (user.role !== 'ADMIN' && site.project.clientId !== menu.ownerId)) {
       throw new NotFoundException('Menu not found');
     }
     return { menu, foreign: true };

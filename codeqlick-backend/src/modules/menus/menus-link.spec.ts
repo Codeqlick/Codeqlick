@@ -60,8 +60,8 @@ const linked = {
   menuLinkedAt: new Date(NOW.getTime() - MINUTE),
   menuBuiltAt: NOW,
   menuDirtyAt: null,
-  content: { english: true },
-  project: { name: 'Bar Pepe' },
+  english: true,
+  project: { name: 'Bar Pepe', clientId: 'u1' },
 };
 
 describe('who edits a linked menu (architecture 4.20, part 2b)', () => {
@@ -106,6 +106,12 @@ describe('who edits a linked menu (architecture 4.20, part 2b)', () => {
       await expect(service.get(user, 'm1', NOW)).rejects.toBeInstanceOf(NotFoundException);
     }
     expect((await service.get(owner, 'm1', NOW)).site).toBeNull();
+  });
+
+  it('also needs the website project to be the owner for the account people (not for admins)', async () => {
+    repo.linkedSite!.mockResolvedValue({ ...linked, project: { name: 'X', clientId: 'u9' } });
+    await expect(service.get(member, 'm1', NOW)).rejects.toBeInstanceOf(NotFoundException);
+    expect((await service.get(admin, 'm1', NOW)).id).toBe('m1');
   });
 
   it('keeps delete for the owner: a member or an admin gets 404', async () => {
@@ -257,6 +263,7 @@ describe('ManagedSitesService.setMenuLink (architecture 4.20, part 2b)', () => {
     menuEnabled: true,
     menuId: null,
     updatedAt: NOW,
+    menuDirtySeq: 7,
     project: { id: 'p1', name: 'Bar Pepe', client: { id: 'u1', name: 'Pepe', email: 'p@x.test' } },
     ...over,
   });
@@ -330,9 +337,9 @@ describe('ManagedSitesService.setMenuLink (architecture 4.20, part 2b)', () => {
     await service.setMenuLink(admin, 'p1', 'm1');
     const lease = repo.linkMenu!.mock.calls[0]![4] as Date;
     expect(lease.getTime() - Date.now()).toBeGreaterThan(14 * MINUTE);
-    expect(repo.linkMenu!.mock.calls[0]![2]).toBe('u1');
+    expect(repo.linkMenu!.mock.calls[0]!.slice(0, 3)).toEqual(['s1', 'p1', 'm1']);
     expect(service.build).toHaveBeenCalledWith('p1');
-    expect(repo.settleMenuBuild).toHaveBeenCalledWith('p1', lease);
+    expect(repo.settleMenuBuild).toHaveBeenCalledWith('p1', lease, 7);
     expect(activity.record).toHaveBeenCalledWith(
       admin,
       expect.objectContaining({

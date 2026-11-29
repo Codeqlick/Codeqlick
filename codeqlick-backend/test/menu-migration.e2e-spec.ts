@@ -462,33 +462,174 @@ describe('Moving the old website menu into the Menu app (e2e)', () => {
     expect(await prisma.menu.count({ where: { ownerId: good.clientId } })).toBe(menus);
   });
 
-  it('writes the menu, the link and the due build in one transaction', async () => {
-    const repository = app.get(ManagedSitesRepository);
-    const crash = await makeSite('crash', { ...base, menu: oldMenu });
-    const slug = `rolled-${tag}`;
-    // The site does not exist: the link fails after the menu was created, and all of it rolls back.
-    await expect(
-      repository.migrateMenu(
-        randomUUID(),
-        {
-          ownerId: crash.clientId,
-          slug,
-          kind: 'MENU',
-          businessName: 'X',
-          language: 'ES',
-          currency: 'EUR',
-          title: 'Carta',
-          intro: '',
-          note: '',
-          content: { categories: [] },
-        },
+  describe('the transaction checks what was planned, under the locks', () => {
+    const repository = () => app.get(ManagedSitesRepository);
+    const data = (ownerId: string, slug: string) => ({
+      ownerId,
+      slug,
+      kind: 'MENU' as const,
+      businessName: 'X',
+      language: 'ES' as const,
+      currency: 'EUR',
+      title: 'Carta',
+      intro: '',
+      note: '',
+      content: { categories: [] },
+    });
+    /** Tries to write the migration of what `planned` says the site was. */
+    const attempt = async (
+      s: { clientId: string; projectId: string; slug: string },
+      planned: { content: unknown; draftContent: unknown },
+      slug = `m-${randomUUID().slice(0, 6)}-${tag}`,
+    ) => {
+      const site = await siteOf(s.projectId);
+      return repository().migrateMenu(
+        site.id,
+        s.projectId,
+        planned,
+        data(s.clientId, slug),
         new Date(),
-        new Date(),
+        new Date(Date.now() + 900_000),
         null,
-      ),
-    ).rejects.toThrow(/Record|not found|No record/i);
-    expect(await prisma.menu.findUnique({ where: { slug } })).toBeNull();
-    // Nothing was left half done: the site can still be migrated.
-    expect((await migrate(crash.projectId).expect(200)).body.result).toBe('MIGRATED');
+      );
+    };
+    const intact = (s: { projectId: string }) => async () => {
+      const site = await siteOf(s.projectId);
+      return { content: site.content, draftContent: site.draftContent };
+    };
+
+    it('writes nothing, and says STALE, when the content or the draft changed since the plan', async () => {
+      const s = await makeSite('stale1', { ...base, menu: oldMenu });
+      const planned = await intact(s)();
+      await prisma.managedSite.update({
+        where: { projectId: s.projectId },
+        data: { content: { ...base, menu: { ...oldMenu, title: 'Editada por el cliente' } } },
+      });
+      expect(await attempt(s, planned)).toEqual({ ok: false, reason: 'STALE' });
+      const fresh = await intact(s)();
+      await prisma.managedSite.update({
+        where: { projectId: s.projectId },
+        data: { draftContent: { ...base, menu: oldMenu } },
+      });
+      expect(await attempt(s, fresh)).toEqual({ ok: false, reason: 'STALE' });
+      expect(await prisma.menu.count({ where: { ownerId: s.clientId } })).toBe(0);
+    });
+
+    it('does not overwrite a menu linked by hand, a migration or the extra switched off', async () => {
+      const s = await makeSite('stale2', { ...base, menu: oldMenu });
+      const planned = await intact(s)();
+      const manual = await prisma.menu.create({
+        data: { ...data(s.clientId, `manual-${tag}`), content: { categories: [] } },
+      });
+      await prisma.managedSite.update({
+        where: { projectId: s.projectId },
+        data: { menuId: manual.id, menuMigratedAt: new Date() },
+      });
+      expect(await attempt(s, planned)).toEqual({ ok: false, reason: 'STALE' });
+      expect((await siteOf(s.projectId)).menuId).toBe(manual.id);
+      await prisma.managedSite.update({
+        where: { projectId: s.projectId },
+        data: { menuId: null, menuMigratedAt: null, menuEnabled: false },
+      });
+      expect(await attempt(s, planned)).toEqual({ ok: false, reason: 'STALE' });
+      expect(await prisma.menu.count({ where: { ownerId: s.clientId } })).toBe(1);
+    });
+
+    it('does not create a menu for the old client of a project that was transferred', async () => {
+      const s = await makeSite('stale3', { ...base, menu: oldMenu });
+      const planned = await intact(s)();
+      const other = await prisma.user.create({
+        data: {
+          email: `e2e-mm-newowner-${tag}@codeqlick.test`,
+          name: 'Nuevo',
+          role: Role.CLIENT,
+          passwordHash: 'x',
+        },
+      });
+      await prisma.clientProject.update({
+        where: { id: s.projectId },
+        data: { clientId: other.id },
+      });
+      expect(await attempt(s, planned)).toEqual({ ok: false, reason: 'STALE' });
+      expect(await prisma.menu.count({ where: { ownerId: s.clientId } })).toBe(0);
+    });
+
+    it('answers SLUG_TAKEN for a taken slug, and writes the whole migration otherwise', async () => {
+      const s = await makeSite('stale4', { ...base, menu: oldMenu });
+      const planned = await intact(s)();
+      await prisma.menu.create({
+        data: { ...data(s.clientId, `taken-${tag}`), content: { categories: [] } },
+      });
+      expect(await attempt(s, planned, `taken-${tag}`)).toEqual({
+        ok: false,
+        reason: 'SLUG_TAKEN',
+      });
+      const done = await attempt(s, planned, `free-${tag}`);
+      expect(done.ok).toBe(true);
+      const site = await siteOf(s.projectId);
+      expect(site.menuId).not.toBeNull();
+      expect(site.menuDirtyAt).not.toBeNull();
+      expect(site.menuDirtySeq).toBeGreaterThan(0);
+    });
+
+    it('rolls the menu back when the link cannot be written', async () => {
+      const crash = await makeSite('crash', { ...base, menu: oldMenu });
+      const slug = `rolled-${tag}`;
+      await expect(
+        repository().migrateMenu(
+          randomUUID(),
+          crash.projectId,
+          { content: {}, draftContent: null },
+          data(crash.clientId, slug),
+          new Date(),
+          new Date(),
+          null,
+        ),
+      ).resolves.toEqual({ ok: false, reason: 'STALE' });
+      expect(await prisma.menu.findUnique({ where: { slug } })).toBeNull();
+      expect((await migrate(crash.projectId).expect(200)).body.result).toBe('MIGRATED');
+    });
+  });
+
+  it('moves a site once when two requests come at the same time', async () => {
+    for (let round = 0; round < 3; round += 1) {
+      const s = await makeSite(`twice${round}`, { ...base, menu: oldMenu });
+      const answers = await Promise.all([migrate(s.projectId), migrate(s.projectId)]);
+      expect(answers.map((res) => res.status)).toEqual([200, 200]);
+      expect(answers.map((res) => res.body.result).toSorted()).toEqual(['MIGRATED', 'SKIPPED']);
+      expect(await prisma.menu.count({ where: { ownerId: s.clientId } })).toBe(1);
+      // No `-carta` twin from a lost race.
+      expect((await prisma.menu.findFirstOrThrow({ where: { ownerId: s.clientId } })).slug).toBe(
+        s.slug,
+      );
+    }
+  });
+
+  it('never links a menu of another client when the project is transferred meanwhile', async () => {
+    const target = await prisma.user.create({
+      data: {
+        email: `e2e-mm-target-${tag}@codeqlick.test`,
+        name: 'Destino',
+        role: Role.CLIENT,
+        passwordHash: 'x',
+      },
+    });
+    for (let round = 0; round < 4; round += 1) {
+      const s = await makeSite(`move${round}`, { ...base, menu: oldMenu });
+      const [, moved] = await Promise.all([
+        migrate(s.projectId),
+        request(server())
+          .patch(`/v1/admin/projects/${s.projectId}`)
+          .set(admin)
+          .send({ clientId: target.id }),
+      ]);
+      expect(moved.status).toBe(200);
+      const site = await siteOf(s.projectId);
+      const menu = site.menuId
+        ? await prisma.menu.findUniqueOrThrow({ where: { id: site.menuId } })
+        : null;
+      const project = await prisma.clientProject.findUniqueOrThrow({ where: { id: s.projectId } });
+      expect(menu === null || menu.ownerId === project.clientId).toBe(true);
+    }
   });
 });

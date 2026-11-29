@@ -28,6 +28,8 @@ export class MenuSiteBuildService implements OnApplicationBootstrap, OnApplicati
   private readonly logger = new Logger(MenuSiteBuildService.name);
   private timer: NodeJS.Timeout | undefined;
   private running = false;
+  /** The clock, replaceable in tests: every lease is taken from it when the site is claimed. */
+  clock: () => Date = () => new Date();
 
   constructor(
     private readonly repository: ManagedSitesRepository,
@@ -52,17 +54,21 @@ export class MenuSiteBuildService implements OnApplicationBootstrap, OnApplicati
    * Builds up to 3 due sites, one after the other. Never throws; a tick that finds the previous
    * one still running does nothing. Returns how many sites it built.
    */
-  async tick(now = new Date()): Promise<number> {
+  async tick(now = this.clock()): Promise<number> {
     if (this.running) return 0;
     this.running = true;
     let built = 0;
     try {
       for (const due of await this.repository.dueMenuBuilds(now, BATCH)) {
         if (!due.menuDirtyAt) continue;
-        const lease = this.sites.lease(now);
-        if (!(await this.repository.claimMenuBuild(due.id, due.menuDirtyAt, lease))) continue;
+        // Builds are slow and one after the other: the lease starts when the site is claimed,
+        // not when the tick did, so it is never already over by then.
+        const claimedAt = this.clock();
+        const lease = this.sites.lease(claimedAt);
+        const seq = await this.repository.claimMenuBuild(due.id, due.menuDirtyAt, lease, claimedAt);
+        if (seq === null) continue;
         try {
-          await this.sites.buildHolding(due.projectId, lease);
+          await this.sites.buildHolding(due.projectId, { lease, seq });
           built += 1;
         } catch (error) {
           // The lease stays: the site is due again when it ends.

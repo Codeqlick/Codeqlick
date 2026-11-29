@@ -13,7 +13,7 @@ describe('MenuSiteBuildService (architecture 4.20, the debounced job)', () => {
     vi.useFakeTimers();
     repository = {
       dueMenuBuilds: vi.fn().mockResolvedValue([]),
-      claimMenuBuild: vi.fn().mockResolvedValue(true),
+      claimMenuBuild: vi.fn().mockResolvedValue(5),
     };
     sites = {
       lease: vi.fn((now: Date) => new Date(now.getTime() + 15 * MINUTE)),
@@ -25,8 +25,11 @@ describe('MenuSiteBuildService (architecture 4.20, the debounced job)', () => {
     vi.useRealTimers();
   });
 
-  const job = (nodeEnv = 'test') =>
-    new MenuSiteBuildService(repository as never, sites as never, config(nodeEnv));
+  const job = (nodeEnv = 'test') => {
+    const service = new MenuSiteBuildService(repository as never, sites as never, config(nodeEnv));
+    service.clock = () => NOW;
+    return service;
+  };
   const dueRow = (id: string, at = NOW) => ({ id, projectId: `p-${id}`, menuDirtyAt: at });
 
   it('claims up to 3 due sites with a lease 15 minutes ahead and builds each one holding it', async () => {
@@ -34,17 +37,41 @@ describe('MenuSiteBuildService (architecture 4.20, the debounced job)', () => {
     expect(await job().tick(NOW)).toBe(3);
     expect(repository.dueMenuBuilds).toHaveBeenCalledWith(NOW, 3);
     const lease = new Date(NOW.getTime() + 15 * MINUTE);
-    expect(repository.claimMenuBuild).toHaveBeenCalledWith('a', NOW, lease);
-    expect(sites.buildHolding).toHaveBeenNthCalledWith(1, 'p-a', lease);
+    expect(repository.claimMenuBuild).toHaveBeenCalledWith('a', NOW, lease, NOW);
+    expect(sites.buildHolding).toHaveBeenNthCalledWith(1, 'p-a', { lease, seq: 5 });
     expect(sites.buildHolding).toHaveBeenCalledTimes(3);
   });
 
   it('skips a site that another run or a save moved first', async () => {
     repository.dueMenuBuilds!.mockResolvedValue([dueRow('a'), dueRow('b')]);
-    repository.claimMenuBuild!.mockResolvedValueOnce(false);
+    repository.claimMenuBuild!.mockResolvedValueOnce(null);
     expect(await job().tick(NOW)).toBe(1);
     expect(sites.buildHolding).toHaveBeenCalledTimes(1);
-    expect(sites.buildHolding).toHaveBeenCalledWith('p-b', expect.any(Date));
+    expect(sites.buildHolding).toHaveBeenCalledWith('p-b', { lease: expect.any(Date), seq: 5 });
+  });
+
+  it('takes each lease from the clock when the site is claimed, not from the start of the tick', async () => {
+    let clock = NOW.getTime();
+    const service = job();
+    service.clock = () => new Date(clock);
+    repository.dueMenuBuilds!.mockResolvedValue([dueRow('a'), dueRow('b'), dueRow('c')]);
+    // Every build takes 20 minutes: longer than a lease, so a lease taken at the start of the tick
+    // would be over before the last site is even claimed.
+    sites.buildHolding.mockImplementation(async () => {
+      clock += 20 * MINUTE;
+      return { status: 'LIVE' };
+    });
+    expect(await service.tick(NOW)).toBe(3);
+    const claims = repository.claimMenuBuild!.mock.calls;
+    expect(claims.map((call) => (call[2] as Date).getTime())).toEqual([
+      NOW.getTime() + 15 * MINUTE,
+      NOW.getTime() + 35 * MINUTE,
+      NOW.getTime() + 55 * MINUTE,
+    ]);
+    for (const call of claims) {
+      // The claim and the lease use the same moment, which is after the tick began.
+      expect((call[2] as Date).getTime() - (call[3] as Date).getTime()).toBe(15 * MINUTE);
+    }
   });
 
   it('survives a build that throws: the lease stays and the next site still builds', async () => {

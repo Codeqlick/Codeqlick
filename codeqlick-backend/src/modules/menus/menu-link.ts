@@ -13,9 +13,9 @@ export interface LinkedSite {
   menuLinkedAt: Date | null;
   menuBuiltAt: Date | null;
   menuDirtyAt: Date | null;
-  /** The published content (only its `english` flag is read). */
-  content: unknown;
-  project: { name: string };
+  /** The published site has its English version (read in SQL: the content is not loaded). */
+  english: boolean;
+  project: { name: string; clientId: string };
 }
 
 /** Whether the app's page is served: enabled and not suspended, with a visible item. */
@@ -53,6 +53,6 @@ export function siteAddress(
 }
 
 /** The site's published content has its English version. */
-export function siteHasEnglish(site: Pick<LinkedSite, 'content'>): boolean {
-  return (site.content as { english?: unknown } | null)?.english === true;
+export function siteHasEnglish(site: Pick<LinkedSite, 'english'>): boolean {
+  return site.english;
 }

@@ -96,6 +96,11 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
     request(server()).get(menuPath(id)).set(auth[who]!).set(from());
   const flags = (who: string, key: string, body: object) =>
     request(server()).patch(`${menuPath()}/items/${key}`).set(auth[who]!).set(from()).send(body);
+  /** A tick at a moment of the job's own clock (every lease is taken from it). */
+  const tickAt = (date: Date) => {
+    jobs.clock = () => date;
+    return jobs.tick(date);
+  };
   const activity = (action: string, targetId: string) =>
     prisma.activityLog.findMany({ where: { action, targetId }, orderBy: { createdAt: 'asc' } });
 
@@ -265,6 +270,8 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
       expect(sent.menu).toEqual({
         title: 'Carta',
         intro: 'Todo casero',
+        // Written only in English: the Spanish key is empty so /en/carta shows it.
+        note: '',
         kind: 'MENU',
         managed: true,
         categories: [
@@ -491,11 +498,11 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
         data: { menuDirtyAt: null },
       });
 
-    it('makes 60 saves one build a minute', async () => {
+    it('makes 60 saves one build', async () => {
       await clear();
       builds.length = 0;
       const t0 = Date.now();
-      for (let i = 0; i < 5; i += 1) {
+      for (let i = 0; i < 60; i += 1) {
         await flags('owner', 'it000003', { soldOut: i % 2 === 0 }).expect(200);
       }
       const first = await due();
@@ -503,13 +510,13 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
       expect(first!.getTime()).toBeGreaterThanOrEqual(t0 + MINUTE);
       expect(first!.getTime()).toBeLessThan(Date.now() + MINUTE + 1);
       // Not due yet: nothing is built.
-      expect(await jobs.tick(new Date())).toBe(0);
+      expect(await tickAt(new Date())).toBe(0);
       expect(builds).toHaveLength(0);
       // Due: one build carries every save, and the due time is cleared.
-      expect(await jobs.tick(new Date(Date.now() + MINUTE + 5_000))).toBe(1);
+      expect(await tickAt(new Date(Date.now() + MINUTE + 5_000))).toBe(1);
       expect(builds).toHaveLength(1);
       expect(await due()).toBeNull();
-      expect(await jobs.tick(new Date(Date.now() + 10 * MINUTE))).toBe(0);
+      expect(await tickAt(new Date(Date.now() + 10 * MINUTE))).toBe(0);
     });
 
     it('keeps a save made during the build, which schedules the next one', async () => {
@@ -521,7 +528,7 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
         await gate;
         return { ok: true, release: 'r', ms: 1 };
       };
-      const running = jobs.tick(new Date(Date.now() + MINUTE + 5_000));
+      const running = tickAt(new Date(Date.now() + MINUTE + 5_000));
       // The lease is 15 minutes ahead while it builds.
       await vi.waitFor(async () => {
         expect((await due())!.getTime()).toBeGreaterThan(Date.now() + 10 * MINUTE);
@@ -542,15 +549,15 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
       await flags('owner', 'it000003', { soldOut: true }).expect(200);
       buildImpl = () => Promise.resolve({ ok: false, error: 'builder down' });
       const now = new Date(Date.now() + MINUTE + 5_000);
-      expect(await jobs.tick(now)).toBe(1);
+      expect(await tickAt(now)).toBe(1);
       const lease = await due();
       expect(lease!.getTime()).toBe(now.getTime() + 15 * MINUTE);
       expect((await site()).lastBuildError).toContain('builder down');
       // Not due again before the lease ends.
-      expect(await jobs.tick(new Date(now.getTime() + 10 * MINUTE))).toBe(0);
+      expect(await tickAt(new Date(now.getTime() + 10 * MINUTE))).toBe(0);
       // After it ends, a build that works clears it.
       buildImpl = () => Promise.resolve({ ok: true, release: 'r', ms: 1 });
-      expect(await jobs.tick(new Date(now.getTime() + 16 * MINUTE))).toBe(1);
+      expect(await tickAt(new Date(now.getTime() + 16 * MINUTE))).toBe(1);
       expect(await due()).toBeNull();
     });
 
@@ -566,7 +573,7 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
         .send({ revision, enabled: false })
         .expect(200);
       expect((await due())!.getTime()).toBeLessThan(t0 + 5_000);
-      expect(await jobs.tick(new Date(Date.now() + 1_000))).toBe(1);
+      expect(await tickAt(new Date(Date.now() + 1_000))).toBe(1);
       expect(builds.at(-1)!.content.menu).toBeUndefined();
       expect((await site()).menuBuiltAt).toBeNull();
       expect((await site()).menuId).toBe(ids.menu);
@@ -577,7 +584,7 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
         .set(from())
         .send({ revision: revision + 1, enabled: true })
         .expect(200);
-      expect(await jobs.tick(new Date(Date.now() + 1_000))).toBe(1);
+      expect(await tickAt(new Date(Date.now() + 1_000))).toBe(1);
       expect(builds.at(-1)!.content.menu.title).toBe('Carta');
 
       await request(server())
@@ -585,13 +592,13 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
         .set(auth.admin!)
         .send({ reason: 'Spam in the menu' })
         .expect(204);
-      expect(await jobs.tick(new Date(Date.now() + 1_000))).toBe(1);
+      expect(await tickAt(new Date(Date.now() + 1_000))).toBe(1);
       expect(builds.at(-1)!.content.menu).toBeUndefined();
       await request(server())
         .delete(`/v1/admin/menus/${ids.menu}/suspension`)
         .set(auth.admin!)
         .expect(204);
-      expect(await jobs.tick(new Date(Date.now() + 1_000))).toBe(1);
+      expect(await tickAt(new Date(Date.now() + 1_000))).toBe(1);
       expect(builds.at(-1)!.content.menu.title).toBe('Carta');
     });
 
@@ -610,10 +617,10 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
       // The quick change of one item re-saves the content: all of them stay hidden.
       await flags('owner', 'it000001', { hidden: true }).expect(200);
       builds.length = 0;
-      expect(await jobs.tick(new Date(Date.now() + MINUTE + 5_000))).toBe(1);
+      expect(await tickAt(new Date(Date.now() + MINUTE + 5_000))).toBe(1);
       expect(builds.at(-1)!.content.menu).toBeUndefined();
       await flags('owner', 'it000001', { hidden: false }).expect(200);
-      expect(await jobs.tick(new Date(Date.now() + MINUTE + 5_000))).toBe(1);
+      expect(await tickAt(new Date(Date.now() + MINUTE + 5_000))).toBe(1);
       expect(builds.at(-1)!.content.menu.categories).toHaveLength(1);
       await prisma.menu.update({ where: { id: ids.menu! }, data: { content: menuContent } });
     });
@@ -636,7 +643,7 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
       });
       await flags('owner', 'it000003', { soldOut: false }).expect(200);
       builds.length = 0;
-      expect(await jobs.tick(new Date(Date.now() + MINUTE + 5_000))).toBe(1);
+      expect(await tickAt(new Date(Date.now() + MINUTE + 5_000))).toBe(1);
       const sent = builds.at(-1)!.content;
       expect(sent.hero.title).toBe('Tapas de siempre');
       expect(sent.menu.title).toBe('Carta');
@@ -645,6 +652,70 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
         where: { projectId: ids.project! },
         data: { content: siteContent, draftContent: Prisma.DbNull, draftKey: null },
       });
+    });
+  });
+
+  describe('a lease that is already over', () => {
+    const idle = () =>
+      prisma.managedSite.update({
+        where: { projectId: ids.project! },
+        data: { menuDirtyAt: null },
+      });
+
+    /** Runs `action` while a build is in progress whose lease has already run out. */
+    const duringExpiredLease = async (action: () => Promise<unknown>) => {
+      await idle();
+      await flags('owner', 'it000003', { soldOut: true }).expect(200);
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      buildImpl = async () => {
+        await gate;
+        return { ok: true, release: 'r', ms: 1 };
+      };
+      const running = tickAt(new Date(Date.now() + MINUTE + 5_000));
+      await vi.waitFor(async () => {
+        expect(((await site()).menuDirtyAt ?? new Date(0)).getTime()).toBeGreaterThan(
+          Date.now() + 10 * MINUTE,
+        );
+      });
+      // The build is slow: its lease is over (the clock moved on) while it is still running.
+      await prisma.managedSite.update({
+        where: { projectId: ids.project! },
+        data: { menuDirtyAt: new Date(Date.now() - MINUTE) },
+      });
+      await action();
+      release();
+      expect(await running).toBe(1);
+      buildImpl = () => Promise.resolve({ ok: true, release: 'r', ms: 1 });
+    };
+
+    it('does not settle away a save made during the build', async () => {
+      await duringExpiredLease(() => flags('owner', 'it000003', { soldOut: false }).expect(200));
+      // Still due: the build that just finished did not carry that save.
+      expect((await site()).menuDirtyAt).not.toBeNull();
+      builds.length = 0;
+      expect(await tickAt(new Date(Date.now() + MINUTE))).toBe(1);
+      expect((await site()).menuDirtyAt).toBeNull();
+    });
+
+    it('does not leave a suspended menu published', async () => {
+      await duringExpiredLease(() =>
+        request(server())
+          .post(`/v1/admin/menus/${ids.menu}/suspend`)
+          .set(auth.admin!)
+          .send({ reason: 'Spam during a build' })
+          .expect(204),
+      );
+      expect((await site()).menuDirtyAt).not.toBeNull();
+      builds.length = 0;
+      expect(await tickAt(new Date(Date.now() + MINUTE))).toBe(1);
+      expect(builds.at(-1)!.content.menu).toBeUndefined();
+      await request(server())
+        .delete(`/v1/admin/menus/${ids.menu}/suspension`)
+        .set(auth.admin!)
+        .expect(204);
+      expect(await tickAt(new Date(Date.now() + MINUTE))).toBe(1);
+      expect(builds.at(-1)!.content.menu.title).toBe('Carta');
     });
   });
 
@@ -715,6 +786,162 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
     });
   });
 
+  describe('who loses access, and what races cannot do', () => {
+    const newMenu = (slug: string, ownerId = ids.owner!) =>
+      prisma.menu.create({
+        data: {
+          ownerId,
+          slug: `${slug}-${tag}`,
+          kind: 'MENU',
+          businessName: slug,
+          language: 'ES',
+          title: 'Carta',
+          content: {
+            categories: [{ key: 'cat00005', name: 'A', items: [{ key: 'it000005', name: 'B' }] }],
+          },
+        },
+      });
+    const unlinkAll = () =>
+      prisma.managedSite.updateMany({
+        where: { projectId: { in: [ids.project!, ids.second!, ids.foreign!] } },
+        data: { menuId: null, menuLinkedAt: null, menuBuiltAt: null },
+      });
+    const transfer = (to: string) =>
+      request(server())
+        .patch(`/v1/admin/projects/${ids.project}`)
+        .set(auth.admin!)
+        .send({ clientId: to });
+
+    it('ends for the account people and the team when the menu is unlinked or transferred', async () => {
+      const menu = await newMenu('access');
+      await link(ids.project!, menu.id).expect(200);
+      await read('member', menu.id).expect(200);
+      await read('admin', menu.id).expect(200);
+
+      await link(ids.project!, null).expect(200);
+      await read('member', menu.id).expect(404);
+      await read('admin', menu.id).expect(404);
+      await read('owner', menu.id).expect(200);
+
+      await link(ids.project!, menu.id).expect(200);
+      await transfer(ids.other!).expect(200);
+      await read('member', menu.id).expect(404);
+      await read('admin', menu.id).expect(404);
+      await transfer(ids.owner!).expect(200);
+      await read('member', menu.id).expect(404);
+      expect((await site()).menuId).toBeNull();
+    });
+
+    it('gives the account people nothing through a link of another account project', async () => {
+      const menu = await newMenu('stale');
+      // A link that should not exist (made by hand): the website belongs to another client.
+      await prisma.managedSite.update({
+        where: { projectId: ids.foreign! },
+        data: { menuId: menu.id },
+      });
+      await read('member', menu.id).expect(404);
+      const admin = await read('admin', menu.id).expect(200);
+      expect(admin.body.site.projectId).toBe(ids.foreign);
+      await unlinkAll();
+    });
+
+    it('applies the owner slug rules when an admin or a member edits', async () => {
+      const menu = await newMenu('rules');
+      await link(ids.project!, menu.id).expect(200);
+      const revision = (await read('owner', menu.id)).body.revision as number;
+      for (const who of ['admin', 'member']) {
+        const refused = await request(server())
+          .patch(`/v1/menus/${menu.id}`)
+          .set(auth[who]!)
+          .set(from())
+          .send({ revision, slug: `codeqlick-vip-${tag}` })
+          .expect(422);
+        expect(refused.body.errors[0]).toMatchObject({ path: 'slug' });
+        const check = await request(server())
+          .get(`/v1/menus/slug-check?slug=codeqlick-vip-${tag}&menuId=${menu.id}`)
+          .set(auth[who]!)
+          .set(from())
+          .expect(200);
+        expect(check.body).toEqual({ available: false, reason: 'reserved' });
+      }
+      await unlinkAll();
+    });
+
+    it('lets only one website show a menu when two ask at the same time', async () => {
+      for (let round = 0; round < 4; round += 1) {
+        const menu = await newMenu(`same${round}`);
+        const answers = await Promise.all([
+          link(ids.project!, menu.id),
+          link(ids.second!, menu.id),
+        ]);
+        expect(answers.map((res) => res.status).toSorted()).toEqual([200, 409]);
+        expect(await prisma.managedSite.count({ where: { menuId: menu.id } })).toBe(1);
+        await unlinkAll();
+      }
+    });
+
+    it('never leaves an English menu linked when language and link race', async () => {
+      for (let round = 0; round < 6; round += 1) {
+        const menu = await newMenu(`race${round}`);
+        const [linked, changed] = await Promise.all([
+          link(ids.project!, menu.id),
+          request(server())
+            .patch(`/v1/menus/${menu.id}`)
+            .set(auth.owner!)
+            .set(from())
+            .send({ revision: menu.revision, language: 'EN' }),
+        ]);
+        // Either order is fine, but one of them lost, and the result is consistent.
+        const row = await prisma.menu.findUniqueOrThrow({ where: { id: menu.id } });
+        const shown = await prisma.managedSite.count({ where: { menuId: menu.id } });
+        expect(row.language === 'EN' && shown > 0).toBe(false);
+        expect(linked.status === 200 || changed.status === 200).toBe(true);
+        expect([200, 404, 409, 422]).toContain(linked.status);
+        expect([200, 422]).toContain(changed.status);
+        await unlinkAll();
+      }
+    });
+
+    it('never links a menu to a project that moved to another client', async () => {
+      for (let round = 0; round < 6; round += 1) {
+        const menu = await newMenu(`move${round}`);
+        const [linked, moved] = await Promise.all([
+          link(ids.project!, menu.id),
+          transfer(ids.other!),
+        ]);
+        expect(moved.status).toBe(200);
+        expect([200, 404]).toContain(linked.status);
+        const row = await site();
+        // The project is the other client's now: the owner's menu cannot be on it.
+        expect(row.menuId).toBeNull();
+        expect(
+          (await prisma.clientProject.findUniqueOrThrow({ where: { id: ids.project! } })).clientId,
+        ).toBe(ids.other);
+        await transfer(ids.owner!).expect(200);
+        await unlinkAll();
+      }
+    });
+
+    it('lets a deletion and a link race without a deadlock or a dangling link', async () => {
+      for (let round = 0; round < 4; round += 1) {
+        const menu = await newMenu(`del${round}`);
+        const [linked, deleted] = await Promise.all([
+          link(ids.project!, menu.id),
+          request(server()).delete(`/v1/menus/${menu.id}`).set(auth.owner!).set(from()),
+        ]);
+        expect(deleted.status).toBe(204);
+        expect([200, 404]).toContain(linked.status);
+        expect((await site()).menuId).toBeNull();
+        await unlinkAll();
+      }
+    });
+
+    it('puts the menu back for the next tests', async () => {
+      const back = await link(ids.project!, ids.menu!).expect(200);
+      expect(back.body.menu.link.id).toBe(ids.menu);
+    });
+  });
+
   describe('transfer, deletion and unlinking', () => {
     it('unlinks on a transfer of the project to another client', async () => {
       await prisma.managedSite.update({
@@ -739,7 +966,7 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
       expect(logged.at(-1)!.details).toMatchObject({ reason: 'transfer', menuId: ids.menu });
       // The job rebuilds the website without /carta.
       builds.length = 0;
-      expect(await jobs.tick(new Date(Date.now() + 1_000))).toBe(1);
+      expect(await tickAt(new Date(Date.now() + 1_000))).toBe(1);
       expect(builds.at(-1)!.content.menu).toBeUndefined();
       // The old owner cannot link it to the project any more (it is not theirs).
       await link(ids.project!, ids.menu!).expect(404);
@@ -760,7 +987,7 @@ describe('A website shows a menu of the Menu app (e2e)', () => {
       const logged = await activity('project.site_menu_unlinked', ids.project!);
       expect(logged.at(-1)!.details).toMatchObject({ reason: 'menu_deleted' });
       builds.length = 0;
-      expect(await jobs.tick(new Date(Date.now() + 1_000))).toBe(1);
+      expect(await tickAt(new Date(Date.now() + 1_000))).toBe(1);
       expect(builds.at(-1)!.content.menu).toBeUndefined();
       // Migrated sites never read their old `menu` again.
       expect((await site()).menuMigratedAt).not.toBeNull();

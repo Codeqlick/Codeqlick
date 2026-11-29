@@ -62,24 +62,25 @@ export class MenusRepository {
   }
 
   /** The website that shows the menu, if any (architecture 4.20, part 2b). */
-  linkedSite(menuId: string): Promise<LinkedSite | null> {
-    return this.prisma.managedSite.findUnique({
-      where: { menuId },
-      select: {
-        id: true,
-        projectId: true,
-        slug: true,
-        domain: true,
-        domainState: true,
-        status: true,
-        menuEnabled: true,
-        menuLinkedAt: true,
-        menuBuiltAt: true,
-        menuDirtyAt: true,
-        content: true,
-        project: { select: { name: true } },
-      },
-    });
+  async linkedSite(menuId: string): Promise<LinkedSite | null> {
+    // One query; `english` is read from the content's JSON in SQL, so the content is not loaded.
+    const rows = await this.prisma.$queryRaw<
+      Array<Omit<LinkedSite, 'project'> & { projectName: string; clientId: string }>
+    >`
+      SELECT s.id, s.project_id AS "projectId", s.slug, s.domain,
+        s.domain_state::text AS "domainState", s.status::text AS status,
+        s.menu_enabled AS "menuEnabled", s.menu_linked_at AS "menuLinkedAt",
+        s.menu_built_at AS "menuBuiltAt", s.menu_dirty_at AS "menuDirtyAt",
+        COALESCE(s.content ->> 'english', '') = 'true' AS english,
+        p.name AS "projectName", p.client_id AS "clientId"
+      FROM managed_sites s
+      JOIN client_projects p ON p.id = s.project_id
+      WHERE s.menu_id = ${menuId}::uuid
+    `;
+    const row = rows[0];
+    if (!row) return null;
+    const { projectName, clientId, ...site } = row;
+    return { ...site, project: { name: projectName, clientId } };
   }
 
   /** The role of a user: the owner's, when someone else edits a menu on their behalf. */
@@ -93,17 +94,18 @@ export class MenusRepository {
 
   /**
    * Makes the linked, extra-on website's next build due at `at` unless it is due sooner (the
-   * request's whole cost: one UPDATE). A lease further ahead is brought forward.
+   * request's whole cost: one UPDATE). A lease further ahead is brought forward. The mark always
+   * counts: `menu_dirty_seq` goes up whatever the clocks say, and a finished build clears the due
+   * time only if the counter is the one it started with, so a save made during a build can never
+   * be settled away.
    */
   async markSiteDirty(menuId: string, at: Date, tx?: Prisma.TransactionClient): Promise<void> {
-    await (tx ?? this.prisma).managedSite.updateMany({
-      where: {
-        menuId,
-        menuEnabled: true,
-        OR: [{ menuDirtyAt: null }, { menuDirtyAt: { gt: at } }],
-      },
-      data: { menuDirtyAt: at },
-    });
+    await (tx ?? this.prisma).$executeRaw`
+      UPDATE managed_sites
+      SET menu_dirty_at = LEAST(COALESCE(menu_dirty_at, ${at}::timestamptz), ${at}::timestamptz),
+          menu_dirty_seq = menu_dirty_seq + 1
+      WHERE menu_id = ${menuId}::uuid AND menu_enabled = true
+    `;
   }
 
   findById(id: string): Promise<Menu | null> {
@@ -200,15 +202,33 @@ export class MenusRepository {
    * once; it is returned so the caller can log the unlink.
    */
   async delete(id: string, now: Date): Promise<UnlinkedSite | null> {
-    return this.prisma.$transaction(async (tx) => {
-      const site = await tx.managedSite.findUnique({
+    // Lock order everywhere: project, then menu, then site. The project to lock is the linked
+    // site's, found first without a lock and confirmed once the menu is locked.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const probe = await this.prisma.managedSite.findUnique({
         where: { menuId: id },
-        select: { projectId: true, project: { select: { name: true } } },
+        select: { projectId: true },
       });
-      if (site) await this.markSiteDirty(id, now, tx);
-      await tx.menu.delete({ where: { id } });
-      return site ? { projectId: site.projectId, projectName: site.project.name } : null;
-    });
+      const done = await this.prisma.$transaction(async (tx) => {
+        if (probe) {
+          await tx.$queryRaw`SELECT id FROM client_projects WHERE id = ${probe.projectId}::uuid FOR UPDATE`;
+        }
+        await tx.$queryRaw`SELECT id FROM menus WHERE id = ${id}::uuid FOR UPDATE`;
+        const site = await tx.managedSite.findUnique({
+          where: { menuId: id },
+          select: { projectId: true, project: { select: { name: true } } },
+        });
+        // A link was made or moved meanwhile: start again with the right project.
+        if ((site?.projectId ?? null) !== (probe?.projectId ?? null)) return undefined;
+        if (site) await this.markSiteDirty(id, now, tx);
+        await tx.menu.delete({ where: { id } });
+        return {
+          site: site ? { projectId: site.projectId, projectName: site.project.name } : null,
+        };
+      });
+      if (done) return done.site;
+    }
+    throw new Error('The menu keeps being linked and unlinked');
   }
 
   // ---- Public ---------------------------------------------------------------------------------

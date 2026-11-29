@@ -67,7 +67,8 @@ export class MenuMigrationService implements OnApplicationBootstrap, OnApplicati
       );
       for (const site of candidates) {
         try {
-          const outcome = await this.migrateSite(site, now);
+          // Each site is read again: the list is old by the time its turn comes.
+          const outcome = await this.migrateSite(site.projectId, now);
           if (outcome.result === 'MIGRATED') migrated += 1;
           if (outcome.result === 'NEEDS_ATTENTION')
             attention.push({ site, issues: outcome.issues });
@@ -87,30 +88,40 @@ export class MenuMigrationService implements OnApplicationBootstrap, OnApplicati
 
   /** The admin's "Move the old menu" (404 without a managed site). */
   async migrate(projectId: string, now = new Date()): Promise<MenuMigrationResult> {
-    const site = await this.repository.findByProject(projectId);
-    if (!site) throw new NotFoundException('The project has no managed site');
-    return this.migrateSite(site, now);
+    if (!(await this.repository.findByProject(projectId))) {
+      throw new NotFoundException('The project has no managed site');
+    }
+    return this.migrateSite(projectId, now);
   }
 
-  async migrateSite(site: SiteRow, now: Date): Promise<MenuMigrationResult> {
-    const old = (site.content as { menu?: unknown }).menu;
-    // Migrated or linked: done. The extra off: nothing is created (the old JSON stays).
-    if (site.menuMigratedAt || site.menuId || !site.menuEnabled || old === undefined) {
-      return { result: 'SKIPPED', issues: [] };
+  /**
+   * Moves one site. The site is read here, planned from what was read and written only if it is
+   * still exactly that under the locks of the transaction (see `migrateMenu`); when it changed
+   * meanwhile it is read and planned again (a few tries), and when it was migrated or linked by
+   * someone else it is `SKIPPED`.
+   */
+  async migrateSite(projectId: string, now: Date): Promise<MenuMigrationResult> {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const site = await this.repository.findByProject(projectId);
+      const old = (site?.content as { menu?: unknown } | undefined)?.menu;
+      // Migrated or linked: done. The extra off: nothing is created (the old JSON stays).
+      if (!site || site.menuMigratedAt || site.menuId || !site.menuEnabled || old === undefined) {
+        return { result: 'SKIPPED', issues: [] };
+      }
+      const plan = planMenuMigration(site, site.project.client.id);
+      if (!plan.ok) return this.needsAttention(site, plan.issues);
+      const moved = await this.move(site, plan, now);
+      if (moved !== 'STALE') return moved;
     }
-    const plan = planMenuMigration(site, site.project.client.id);
-    if (!plan.ok) {
-      await this.repository.setMigrationNote(site.id, issueNote(plan.issues));
-      await this.activity.record(SYSTEM_ACTOR, {
-        action: 'project.site_menu_migration_issues',
-        targetId: site.projectId,
-        targetLabel: site.project.name,
-        details: { issues: plan.issues.slice(0, 10) },
-      });
-      return { result: 'NEEDS_ATTENTION', issues: plan.issues };
-    }
+    return { result: 'SKIPPED', issues: [] };
+  }
 
-    const lease = this.sites.lease(now);
+  private async move(
+    site: SiteRow,
+    plan: Extract<ReturnType<typeof planMenuMigration>, { ok: true }>,
+    now: Date,
+  ): Promise<MenuMigrationResult | 'STALE'> {
+    const lease = this.sites.lease();
     const note =
       plan.normalized.length > 0
         ? `Control characters were turned into spaces in: ${plan.normalized.join(', ')}`.slice(
@@ -119,11 +130,12 @@ export class MenuMigrationService implements OnApplicationBootstrap, OnApplicati
           )
         : null;
     for (const slug of slugCandidates(site.slug)) {
-      if (await this.repository.menuSlugTaken(slug, now)) continue;
       let moved;
       try {
         moved = await this.repository.migrateMenu(
           site.id,
+          site.projectId,
+          { content: site.content, draftContent: site.draftContent },
           {
             ownerId: site.project.client.id,
             slug,
@@ -141,9 +153,19 @@ export class MenuMigrationService implements OnApplicationBootstrap, OnApplicati
           note,
         );
       } catch (error) {
-        // Somebody took the slug since it was checked: the next one.
-        if ((error as { code?: unknown } | null)?.code === 'P2002') continue;
+        // A unique violation of the slug (somebody took it since it was checked): the next one.
+        // Anything else, including another unique violation, is a real failure.
+        if (
+          (error as { code?: unknown } | null)?.code === 'P2002' &&
+          (await this.repository.menuSlugTaken(slug, now))
+        ) {
+          continue;
+        }
         throw error;
+      }
+      if (!moved.ok) {
+        if (moved.reason === 'SLUG_TAKEN') continue;
+        return 'STALE';
       }
       await this.activity.record(SYSTEM_ACTOR, {
         action: 'project.site_menu_migrated',
@@ -152,11 +174,24 @@ export class MenuMigrationService implements OnApplicationBootstrap, OnApplicati
         details: { menuId: moved.menuId, slug, normalized: plan.normalized.length > 0 },
       });
       // The site is rebuilt from the menu at once; a failure is retried by the job.
-      await this.sites.buildHolding(site.projectId, lease);
+      await this.sites.buildHolding(site.projectId, { lease, seq: moved.site.menuDirtySeq });
       return { result: 'MIGRATED', menuId: moved.menuId, issues: [] };
     }
-    const issues = [{ path: 'slug', message: 'No free link for the menu' }];
+    return this.needsAttention(site, [{ path: 'slug', message: 'No free link for the menu' }]);
+  }
+
+  /** The site keeps its old menu: the note, the log and the answer. */
+  private async needsAttention(
+    site: SiteRow,
+    issues: MenuMigrationResult['issues'],
+  ): Promise<MenuMigrationResult> {
     await this.repository.setMigrationNote(site.id, issueNote(issues));
+    await this.activity.record(SYSTEM_ACTOR, {
+      action: 'project.site_menu_migration_issues',
+      targetId: site.projectId,
+      targetLabel: site.project.name,
+      details: { issues: issues.slice(0, 10) },
+    });
     return { result: 'NEEDS_ATTENTION', issues };
   }
 
