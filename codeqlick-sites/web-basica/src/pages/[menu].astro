@@ -34,7 +34,7 @@ const schema = {
 };
 ---
 
-<Base title={menu.title} description={menu.intro} schema={schema}>
+<Base title={menu.title} description={menu.intro || undefined} schema={schema}>
   <section class="section menu">
     <div class="container">
       <div class="section-head">

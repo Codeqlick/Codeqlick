@@ -375,7 +375,25 @@ hasNot(onlyEs, /<p class="description[^>]*>\s*<\/p>/, "no empty description");
 hasNot(onlyEs, /<span class="price[^>]*>\s*<\/span>/, "no empty price");
 assert.equal((onlyEs.match(/class="description/g) ?? []).length, 1);
 assert.equal((onlyEs.match(/<span class="price/g) ?? []).length, 1);
+hasNot(
+  onlyEs,
+  /<meta (name|property)="(og:)?description" content=""/,
+  "no empty meta description",
+);
+hasNot(onlyEs, /content=""/, "no empty content attribute");
+has(
+  onlyEs,
+  /<meta name="description" content="[^"]+"/,
+  "meta description falls back to the site",
+);
+has(
+  onlyEs,
+  /<meta property="og:description" content="[^"]+"/,
+  "og description falls back",
+);
 const onlyEn = read(onlyEnglish, "en/carta.html");
+has(onlyEn, /<meta name="description" content="Only English intro"/);
+has(onlyEn, /<meta property="og:description" content="Only English intro"/);
 has(onlyEn, /Only English intro/);
 has(onlyEn, /Only English note/);
 has(onlyEn, /Only English description/);
