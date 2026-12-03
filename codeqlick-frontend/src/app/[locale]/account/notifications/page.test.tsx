@@ -95,4 +95,32 @@ describe('the notifications page', () => {
     expect(html).toContain('Portal de cliente');
     expect(html).toContain('Siempre se envían');
   });
+
+  it('shows the nine switches in four groups, with the saved states, for someone using every app', async () => {
+    api.apps.mockResolvedValue({
+      items: ['admin', 'cloud', 'citas', 'menu', 'meetings'].map((app) => ({ app, count: 1 })),
+    });
+    const html = await render();
+    expect(html.match(/type="checkbox"/g)).toHaveLength(9);
+    expect(html.match(/<details/g)).toHaveLength(4);
+    for (const group of ['Client portal', 'Cloud', 'Citas', 'Menu']) expect(html).toContain(group);
+    for (const kind of Object.keys(emails)) expect(html).toContain(`id="field-${kind}"`);
+    expect(html).toMatch(/<input[^>]*id="field-monthlyReport"(?![^>]*checked)/);
+    expect(html).toMatch(/<input[^>]*id="field-weeklyDigest"[^>]*checked/);
+    // The always-sent emails are listed, not switchable.
+    for (const text of [
+      'Team invitations, billing and plan',
+      'Project updates, briefs, invoices',
+      'The suspension of a menu.',
+    ]) {
+      expect(html).toContain(text);
+    }
+  });
+
+  it('lists every always-sent item in Spanish too', async () => {
+    api.apps.mockResolvedValue({ items: [{ app: 'cloud', count: 1 }] });
+    const html = await render('es');
+    expect(html).toContain(es.AccountSite.notifications.always.cloud);
+    expect(html.match(/type="checkbox"/g)).toHaveLength(7);
+  });
 });
