@@ -20,8 +20,11 @@ describe('EmailOffNote', () => {
     expect(html).toContain('emailSettings.link');
   });
 
-  it('says nothing when nobody has it off, or only another kind', async () => {
-    expect(await render([{}, {}], 'cloudMonitors')).toBe('');
-    expect(await render([{ emailOff: ['cloudForms'] }], 'cloudMonitors')).toBe('');
+  it('only links the settings, without the note, when nobody has it off or only another kind', async () => {
+    for (const members of [[{}, {}], [{ emailOff: ['cloudForms'] }]]) {
+      const html = await render(members, 'cloudMonitors');
+      expect(html).not.toContain('emailSettings.note');
+      expect(html).toContain('href="https://account.example.com/es/notifications"');
+    }
   });
 });

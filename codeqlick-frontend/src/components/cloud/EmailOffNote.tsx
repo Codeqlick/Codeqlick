@@ -4,8 +4,8 @@ import { accountUrl } from '@/lib/account-links';
 import { anyEmailOff } from '@/lib/email-settings';
 
 /**
- * Under a recipient picker: when someone listed turned the kind off, says their emails won't
- * arrive and links "Your email settings" on the account site (decision 152). Nothing otherwise.
+ * Under a recipient picker: always links "Your email settings" on the account site, and when
+ * someone listed turned the kind off, says their emails won't arrive (decision 152).
  */
 export async function EmailOffNote({
   locale,
@@ -18,11 +18,10 @@ export async function EmailOffNote({
   kind: string;
   className?: string;
 }) {
-  if (!anyEmailOff(members, kind)) return null;
   const t = await getTranslations({ locale, namespace: 'Cloud' });
   return (
     <p className={className}>
-      {t('emailSettings.note')}{' '}
+      {anyEmailOff(members, kind) ? `${t('emailSettings.note')} ` : null}
       <a href={accountUrl(locale, '/notifications')}>{t('emailSettings.link')}</a>
     </p>
   );

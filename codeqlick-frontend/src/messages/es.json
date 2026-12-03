@@ -1420,6 +1420,7 @@
       "digestSend": "Enviar resumen ahora",
       "digestSending": "Enviando…",
       "digestSent": "Resumen enviado.",
+      "digestOptedOut": "No se ha enviado: han desactivado el resumen semanal en sus ajustes de correo.",
       "digestNoNews": "No se ha enviado: esta semana no hay novedades ni nada pendiente en sus proyectos.",
       "memberOf": "Persona de la cuenta de",
       "companyAccount": "su empresa",

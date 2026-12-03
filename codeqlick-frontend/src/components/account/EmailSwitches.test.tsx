@@ -67,4 +67,24 @@ describe('EmailSwitches', () => {
     expect(box('cloudForms').checked).toBe(true);
     expect(container.querySelector('[role="alert"]')?.textContent).toBe('Failed');
   });
+
+  it('disables each switch only while its own save is pending', async () => {
+    const pending: Array<() => void> = [];
+    const save = vi.fn(
+      () =>
+        new Promise<{ ok: true }>((resolve) => {
+          pending.push(() => resolve({ ok: true }));
+        }),
+    );
+    show(save);
+    await act(async () => box('cloudForms').click());
+    await act(async () => box('cloudBuilds').click());
+    expect(box('cloudForms').disabled).toBe(true);
+    expect(box('cloudBuilds').disabled).toBe(true);
+    await act(async () => pending[1]!());
+    expect(box('cloudBuilds').disabled).toBe(false);
+    expect(box('cloudForms').disabled).toBe(true);
+    await act(async () => pending[0]!());
+    expect(box('cloudForms').disabled).toBe(false);
+  });
 });
