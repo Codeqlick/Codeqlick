@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Publishes <app>.codeqlick.com for one of Codeqlick's own web apps (architecture 6.3), or the
-# account site account.codeqlick.com (`account`, architecture 6.5, decision 108): the DNS record,
+# account site account.codeqlick.com (`account`, architecture 6.5, decision 108) or the status site
+# status.codeqlick.com (`status`, architecture 6.5.1, decision 151): the DNS record,
 # the Nginx site and its Let's Encrypt certificate. Safe to run again: each step checks
 # first, and it never changes a DNS record or an Nginx site that already exists.
 #
@@ -86,7 +87,7 @@ if [ -e "$AVAILABLE" ]; then
 else
   upgrade="${APP//-/_}_connection_upgrade"
   extra=""
-  # The account site has no WebSocket: the website serves every address.
+  # The account and status sites have no WebSocket: the website serves every address.
   ws="
     location = /ws {
         proxy_pass http://127.0.0.1:$API_PORT/v1/$APP/ws;
@@ -102,7 +103,7 @@ else
         proxy_send_timeout 120s;
     }
 "
-  [ "$APP" = account ] && ws=""
+  case "$APP" in account | status) ws="" ;; esac
   # HTTP only on purpose: certbot adds the TLS listener and the redirect.
   cat >"$AVAILABLE" <<CONF
 # $HOST: one of Codeqlick's web apps (architecture 6.3), written by codeqlick-webapp-site.
