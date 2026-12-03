@@ -1,3 +1,5 @@
+import { EmailPreferencesService } from '../auth/email-preferences.service.js';
+import { optionalEmailLinks } from '../auth/email-links.js';
 import {
   Injectable,
   Logger,
@@ -43,6 +45,7 @@ export class CloudUsageAlertsService implements OnApplicationBootstrap, OnApplic
     private readonly billing: CloudBillingService,
     private readonly mail: MailService,
     private readonly config: AppConfigService,
+    private readonly emailPreferences: EmailPreferencesService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -101,7 +104,11 @@ export class CloudUsageAlertsService implements OnApplicationBootstrap, OnApplic
       if (!won) continue;
       claimed += 1;
       let emailed = 0;
-      for (const owner of await this.cloud.ownerEmails(team.id)) {
+      const owners = await this.emailPreferences.filter(
+        await this.cloud.ownerEmails(team.id),
+        'cloudUsage',
+      );
+      for (const owner of owners) {
         try {
           const locale = toApiLocale(owner.locale);
           const base = `${this.config.cloudUrl}/${locale}/console/${team.slug}`;
@@ -118,6 +125,7 @@ export class CloudUsageAlertsService implements OnApplicationBootstrap, OnApplic
               url: base,
               planUrl: `${base}/plan`,
               siteUrl: this.config.siteUrl,
+              unsubscribe: optionalEmailLinks(this.config, owner.id, 'cloud-usage', locale),
             }),
           );
           emailed += 1;

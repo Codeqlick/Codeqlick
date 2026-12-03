@@ -54,11 +54,11 @@ import {
   type AuthTokens,
   type ClientInfo,
   type LoginResult,
-  type Preferences,
   type TwoFactorSetup,
   type TwoFactorStatus,
 } from './auth.service.js';
 import { CaptchaService } from './captcha.service.js';
+import { EmailPreferencesService, type EmailSettings } from './email-preferences.service.js';
 
 const STRICT_LIMIT = { default: { limit: 5, ttl: 60_000 } };
 const SIGNUP_LIMIT = { default: { limit: 3, ttl: 60_000 } };
@@ -74,6 +74,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly captcha: CaptchaService,
+    private readonly emailPreferences: EmailPreferencesService,
   ) {}
 
   @Public()
@@ -292,8 +293,8 @@ export class AuthController {
 
   @ApiBearerAuth()
   @Get('preferences')
-  preferences(@CurrentUser() user: AuthUser): Promise<Preferences> {
-    return this.auth.preferences(user.id);
+  preferences(@CurrentUser() user: AuthUser): Promise<EmailSettings> {
+    return this.emailPreferences.settings(user.id);
   }
 
   @ApiBearerAuth()
@@ -301,8 +302,8 @@ export class AuthController {
   updatePreferences(
     @CurrentUser() user: AuthUser,
     @Body({ schema: preferencesSchema }) body: PreferencesInput,
-  ): Promise<Preferences> {
-    return this.auth.updatePreferences(user.id, body);
+  ): Promise<EmailSettings> {
+    return this.emailPreferences.update(user.id, body.emails);
   }
 
   @ApiBearerAuth()

@@ -1,3 +1,5 @@
+import { EmailPreferencesService } from '../auth/email-preferences.service.js';
+import { optionalEmailLinks } from '../auth/email-links.js';
 import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
@@ -122,6 +124,7 @@ export class CloudNotificationsService {
     private readonly teams: CloudTeamsService,
     private readonly mail: MailService,
     private readonly config: AppConfigService,
+    private readonly emailPreferences: EmailPreferencesService,
   ) {
     this.box = new SecretBox(config.credentialsSecret, 'cloud-notify-v1');
   }
@@ -663,8 +666,11 @@ export class CloudNotificationsService {
     const locale: ApiLocale = channel.locale === 'es' ? 'es' : 'en';
     if (channel.kind === 'EMAIL') {
       if ('submission' in event) return failed(NO_FORMS_BY_EMAIL);
-      const people = await this.repository.recipients(teamId, channel.recipientIds);
-      if (people.length === 0) return failed('None of its people is in the team any more');
+      const members = await this.repository.recipients(teamId, channel.recipientIds);
+      if (members.length === 0) return failed('None of its people is in the team any more');
+      // People who turned build emails off in their own settings are skipped (decision 152); when
+      // that leaves nobody there is nothing to send, which is not a failure of the channel.
+      const people = await this.emailPreferences.filter(members, 'cloudBuilds');
       try {
         for (const person of people) {
           const personLocale = toApiLocale(person.locale);
@@ -683,6 +689,7 @@ export class CloudNotificationsService {
                 `/${personLocale}/console/`,
               ),
               siteUrl: this.config.siteUrl,
+              unsubscribe: optionalEmailLinks(this.config, person.id, 'cloud-builds', personLocale),
             }),
           );
         }

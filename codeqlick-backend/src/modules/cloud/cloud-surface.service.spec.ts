@@ -1,3 +1,4 @@
+import { fakeEmailPreferences } from '../../../test/email-preferences-fake.js';
 import { NotFoundException } from '@nestjs/common';
 import type { ModuleRef } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
@@ -84,6 +85,7 @@ const same = {
 
 function setup(
   options: {
+    off?: { cloudSurface?: string[] };
     due?: unknown[];
     claimed?: boolean;
     previous?: SurfaceScan | null;
@@ -120,8 +122,8 @@ function setup(
   const surfaceChanged = vi.fn(() => Promise.resolve());
   const admins = vi.fn(() =>
     Promise.resolve([
-      { email: 'ada@test.dev', locale: 'EN' },
-      { email: 'eva@test.dev', locale: 'ES' },
+      { id: 'u-ada', email: 'ada@test.dev', locale: 'EN' },
+      { id: 'u-eva', email: 'eva@test.dev', locale: 'ES' },
     ]),
   );
   const send = vi.fn((_message: unknown) => Promise.resolve());
@@ -161,7 +163,11 @@ function setup(
       isTest: true,
       cloudUrl: 'https://cloud.test',
       siteUrl: 'https://codeqlick.test',
+      jwtAccessSecret: 'test-secret-test-secret-test-secret-test-secret',
+      publicApiUrl: 'https://api.test/v1',
+      accountUrl: 'https://account.codeqlick.test',
     } as unknown as AppConfigService,
+    fakeEmailPreferences(options.off),
   );
   return {
     service,
@@ -313,6 +319,21 @@ describe('CloudSurfaceService: alerts', () => {
         changes: [{ kind: 'check', id: 'hsts', from: 'pass', to: 'fail' }],
       }),
     );
+  });
+
+  it('skips an admin who turned Surface emails off and links the others to unsubscribe', async () => {
+    const { service, send, surfaceChanged } = setup({ off: { cloudSurface: ['u-ada'] } });
+    await service.runScheduled(NOW);
+    expect(send).toHaveBeenCalledOnce();
+    const message = send.mock.calls[0]![0] as {
+      to: string;
+      text: string;
+      listUnsubscribe?: string;
+    };
+    expect(message.to).toBe('eva@test.dev');
+    expect(message.listUnsubscribe).toContain('/email/unsubscribe?token=');
+    expect(message.text).toContain('https://codeqlick.test/es/email/unsubscribe?token=');
+    expect(surfaceChanged).toHaveBeenCalledOnce();
   });
 
   it('tells nobody when nothing changed, when it is the baseline, or when it got better', async () => {

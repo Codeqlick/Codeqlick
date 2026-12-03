@@ -14,7 +14,7 @@ import { AuthService } from './auth.service.js';
 import { CaptchaService } from './captcha.service.js';
 import { PasswordBreachService } from './password-breach.service.js';
 import { EmailPreferencesController } from './email-preferences.controller.js';
-import { EmailPreferencesService } from './email-preferences.service.js';
+import { EmailPreferencesModule } from './email-preferences.module.js';
 import { PasskeysController } from './passkeys.controller.js';
 import { PasskeyRepository } from './passkeys.repository.js';
 import { PasskeyService } from './passkeys.service.js';
@@ -28,6 +28,7 @@ import { UsernameService } from './username.service.js';
 @Module({
   imports: [
     CloudModule,
+    EmailPreferencesModule,
     JwtModule.registerAsync({
       inject: [AppConfigService],
       useFactory: (config: AppConfigService): JwtModuleOptions => ({
@@ -61,7 +62,6 @@ import { UsernameService } from './username.service.js';
     AvatarStorage,
     AvatarCleanupService,
     UsernameService,
-    EmailPreferencesService,
   ],
   // JwtModule is re-exported for the global JwtAuthGuard registered in AppModule; AuthService
   // for the welcome emails sent from the users module.

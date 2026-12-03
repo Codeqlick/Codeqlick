@@ -1,3 +1,5 @@
+import { EmailPreferencesService } from '../auth/email-preferences.service.js';
+import { optionalEmailLinks } from '../auth/email-links.js';
 import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
@@ -102,6 +104,7 @@ export class CloudFormsService implements OnApplicationBootstrap, OnApplicationS
     private readonly notifications: CloudNotificationsService,
     private readonly mail: MailService,
     private readonly config: AppConfigService,
+    private readonly emailPreferences: EmailPreferencesService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -442,7 +445,11 @@ export class CloudFormsService implements OnApplicationBootstrap, OnApplicationS
   ): Promise<void> {
     try {
       const url = `${this.config.cloudUrl}/es/console/${form.project.team.slug}/${form.project.slug}?tab=forms&form=${form.id}`;
-      for (const person of await this.forms.recipients(form.project.teamId, form.recipientIds)) {
+      const recipients = await this.emailPreferences.filter(
+        await this.forms.recipients(form.project.teamId, form.recipientIds),
+        'cloudForms',
+      );
+      for (const person of recipients) {
         const locale = toApiLocale(person.locale);
         await this.mail.send(
           cloudFormEmail({
@@ -456,6 +463,7 @@ export class CloudFormsService implements OnApplicationBootstrap, OnApplicationS
             page,
             url: url.replace('/es/', `/${locale}/`),
             siteUrl: this.config.siteUrl,
+            unsubscribe: optionalEmailLinks(this.config, person.id, 'cloud-forms', locale),
           }),
         );
       }
@@ -467,7 +475,11 @@ export class CloudFormsService implements OnApplicationBootstrap, OnApplicationS
   private async warnLimit(form: FormWithProject, limit: number, month: string): Promise<void> {
     try {
       if (!(await this.forms.claimOverLimit(form.id, month))) return;
-      for (const owner of await this.cloud.ownerEmails(form.project.teamId)) {
+      const owners = await this.emailPreferences.filter(
+        await this.cloud.ownerEmails(form.project.teamId),
+        'cloudUsage',
+      );
+      for (const owner of owners) {
         const locale = toApiLocale(owner.locale);
         await this.mail.send(
           cloudFormsLimitEmail({
@@ -477,6 +489,7 @@ export class CloudFormsService implements OnApplicationBootstrap, OnApplicationS
             limit,
             url: `${this.config.cloudUrl}/${locale}/console/${form.project.team.slug}`,
             siteUrl: this.config.siteUrl,
+            unsubscribe: optionalEmailLinks(this.config, owner.id, 'cloud-usage', locale),
           }),
         );
       }
