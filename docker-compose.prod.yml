@@ -130,7 +130,7 @@ services:
       GITHUB_APP_WEBHOOK_SECRET: ${GITHUB_APP_WEBHOOK_SECRET:-}
       CLOUD_BUILDER_TOKEN: ${CLOUD_BUILDER_TOKEN:-}
       # Managed databases (architecture 4.13 "Databases"): off while CLOUD_PG_HOST is empty.
-      CLOUD_PG_ADMIN_URL: postgresql://cqadmin:${CLOUD_PG_PASSWORD:-}@cloud-pg:5432/postgres
+      CLOUD_PG_ADMIN_URL: postgresql://cqadmin:${CLOUD_PG_PASSWORD:-}@cloud-pg-admin:5432/postgres
       CLOUD_PG_HOST: ${CLOUD_PG_HOST:-}
       # Object storage (architecture 4.13 "Object storage"): off while CLOUD_STORAGE_ENDPOINT is empty.
       CLOUD_STORAGE_ADMIN_URL: http://cloud-storage:3903
@@ -142,6 +142,9 @@ services:
       - /srv/codeqlick/cloud:/cloud
     ports:
       - "127.0.0.1:${API_PORT:-4010}:4000"
+    networks:
+      - default
+      - cloud-pg-admin
 
   web:
     build:
@@ -283,8 +286,13 @@ services:
       POSTGRES_PASSWORD: ${CLOUD_PG_PASSWORD:-}
       POSTGRES_DB: postgres
       CLOUD_HOSTING_DOMAIN: ${CLOUD_HOSTING_DOMAIN:-codeqlick.app}
+    # Public on purpose: the teams' databases. The administrator is refused here (decision 150).
     ports:
       - "5432:5432"
+    networks:
+      default:
+      cloud-pg-admin:
+        aliases: [cloud-pg-admin]
     volumes:
       - cloud-pg-data:/var/lib/postgresql
       - ./deploy/cloud-pg/entrypoint.sh:/usr/local/bin/cloud-pg-entrypoint.sh:ro
@@ -307,8 +315,10 @@ services:
       cloud-pg:
         condition: service_healthy
     user: ${BACKUP_USER:-1000:1000}
+    networks:
+      - cloud-pg-admin
     environment:
-      PGHOST: cloud-pg
+      PGHOST: cloud-pg-admin
       PGUSER: cqadmin
       PGPASSWORD: ${CLOUD_PG_PASSWORD:-}
       CLOUD_PG_KEEP_DAYS: ${CLOUD_PG_KEEP_DAYS:-7}
@@ -341,6 +351,15 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+
+# The only network the cloud-pg administrator is accepted from (deploy/cloud-pg/pg_hba.conf,
+# decision 150): internal, so nothing is published on it and its members get no internet from it.
+networks:
+  cloud-pg-admin:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.250.47.0/28
 
 volumes:
   db-data:
