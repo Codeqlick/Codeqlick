@@ -90,6 +90,40 @@ describe('Platform status page (decision 151)', () => {
     expect(await service.platformBadge()).toContain('<svg');
   });
 
+  it('drops the alias cache when the team forgets its status by slug', async () => {
+    await service.platformStatus(now);
+    await service.platformStatus(now);
+    expect(repository.monitorsByIds).toHaveBeenCalledTimes(1); // built once, then cached
+    service.forgetStatus('codeqlick');
+    await service.platformStatus(now);
+    expect(repository.monitorsByIds).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not let a team whose slug is `platform` take the alias, nor the alias its page', async () => {
+    repository.publicPage!.mockImplementation((slug: string) =>
+      Promise.resolve(slug === 'platform' ? page(OTHER, 'platform') : null),
+    );
+    const stranger = await service.publicStatus('platform', now);
+    expect(stranger.platform).toBe(false);
+    const alias = await service.platformStatus(now);
+    expect(alias.platform).toBe(true);
+    expect(alias.teamName).toBe('codeqlick');
+    expect(repository.publicPageByTeamId).toHaveBeenCalledWith(PLATFORM);
+    expect(repository.publicPageByTeamId).not.toHaveBeenCalledWith(OTHER);
+  });
+
+  it('does not answer the alias with a cached entry of another team under the same slug', async () => {
+    service['cache'].set('codeqlick', {
+      at: now.getTime(),
+      teamId: OTHER,
+      value: { teamName: 'stale', platform: false } as never,
+    });
+    const alias = await service.platformStatus(now);
+    expect(alias.teamName).toBe('codeqlick');
+    expect(alias.platform).toBe(true);
+    expect(repository.monitorsByIds).toHaveBeenCalledTimes(1);
+  });
+
   it('flags only the platform team in the route by slug', async () => {
     expect((await service.publicStatus('codeqlick', now)).platform).toBe(true);
     expect((await service.publicStatus('other', now)).platform).toBe(false);
