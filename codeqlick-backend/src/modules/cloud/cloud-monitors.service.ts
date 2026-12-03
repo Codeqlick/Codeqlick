@@ -199,7 +199,7 @@ export class CloudMonitorsService implements OnApplicationBootstrap, OnApplicati
   private daily?: NodeJS.Timeout;
   private running = false;
   /** Public status JSON for 60 s per team. */
-  private readonly cache = new Map<string, { at: number; value: PublicStatus }>();
+  private readonly cache = new Map<string, { at: number; teamId: string; value: PublicStatus }>();
 
   constructor(
     private readonly repository: CloudMonitorsRepository,
@@ -776,7 +776,9 @@ export class CloudMonitorsService implements OnApplicationBootstrap, OnApplicati
     const page = id ? await this.repository.publicPageByTeamId(id) : null;
     if (!page) throw new NotFoundException('Status page not found');
     const cached = this.cache.get(page.team.slug);
-    if (cached && now.getTime() - cached.at < 60_000) return cached.value;
+    // The cache is keyed by slug: only an entry of this very team may answer the alias.
+    if (cached && cached.teamId === page.team.id && now.getTime() - cached.at < 60_000)
+      return cached.value;
     return this.buildStatus(page, now);
   }
 
@@ -843,7 +845,7 @@ export class CloudMonitorsService implements OnApplicationBootstrap, OnApplicati
       monitors: rows,
       notices: this.publicNotices(notices, items, now),
     };
-    this.cache.set(page.team.slug, { at: now.getTime(), value });
+    this.cache.set(page.team.slug, { at: now.getTime(), teamId: page.team.id, value });
     return value;
   }
 
