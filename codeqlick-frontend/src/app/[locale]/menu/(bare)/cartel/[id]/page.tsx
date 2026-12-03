@@ -62,6 +62,7 @@ export default async function MenuPosterPage({ params, searchParams }: PageProps
           </p>
           <p className={styles.business}>{menu.businessName}</p>
           {/* The QR is drawn by the API (our own SVG): a title for assistive technology inside. */}
+          {/* nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml -- the API's menuQrSvg: qrcode's SVG plus a <title> escaped by escapeXml (menu-qr.spec.ts) */}
           <div className={styles.qr} dangerouslySetInnerHTML={{ __html: qr }} />
           <p className={styles.shortLink}>{link}</p>
           {showBadge ? <p className={styles.made}>{t('madeWith')}</p> : null}
