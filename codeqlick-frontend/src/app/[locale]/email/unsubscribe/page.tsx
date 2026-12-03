@@ -6,6 +6,7 @@ import { Logo } from '@/components/brand/Logo';
 import { Alert } from '@/components/ui/Alert';
 import { Card } from '@/components/ui/Card';
 import { resolveLocale } from '@/i18n/locale';
+import { accountUrl } from '@/lib/account-links';
 import { getEmailPreferences } from '@/lib/api/email-preferences';
 import { isApiError } from '@/lib/api/errors';
 import {
@@ -40,6 +41,8 @@ export default async function UnsubscribePage({ params, searchParams }: PageProp
   const tc = await getTranslations({ locale, namespace: 'Common' });
   const token = firstParam((await searchParams).token)?.trim() ?? '';
   const accountPath = `/${locale}/portal/account`;
+  // The account site's email settings, where every kind stays editable.
+  const settingsHref = accountUrl(locale, '/notifications');
 
   let preferences: EmailPreferences | null = null;
   let problem: PreferencesProblem | null = token ? null : 'invalidLink';
@@ -53,7 +56,7 @@ export default async function UnsubscribePage({ params, searchParams }: PageProp
 
   let content: ReactNode;
   if (preferences) {
-    const values = { kind: preferences.kind, email: preferences.email };
+    const values = { kind: t(`kinds.${preferences.kind}`), email: preferences.email };
     const copy: UnsubscribeCopy = {
       subscribed: t('subscribed', values),
       unsubscribed: t('unsubscribed', values),
@@ -75,6 +78,7 @@ export default async function UnsubscribePage({ params, searchParams }: PageProp
         initial={{ subscribed: preferences.subscribed, changed: false }}
         copy={copy}
         accountPath={accountPath}
+        settingsHref={settingsHref}
       />
     );
   } else if (problem === 'invalidLink') {

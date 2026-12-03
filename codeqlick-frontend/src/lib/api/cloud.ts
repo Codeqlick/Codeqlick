@@ -263,6 +263,16 @@ export type CloudSurface = {
   scans: SurfaceScanSummary[];
 };
 
+/** The optional Cloud emails of "Email settings" a member can turn off. */
+export type CloudEmailKind =
+  | 'cloudUsage'
+  | 'cloudProductionChecks'
+  | 'cloudSurface'
+  | 'cloudMentions'
+  | 'cloudMonitors'
+  | 'cloudBuilds'
+  | 'cloudForms';
+
 export type CloudMembers = {
   items: Array<{
     userId: string;
@@ -271,6 +281,8 @@ export type CloudMembers = {
     role: CloudRole;
     joinedAt: string;
     twoFactor: boolean;
+    /** The Cloud email kinds the member turned off (ADMIN and OWNER callers only; decision 152). */
+    emailOff?: CloudEmailKind[];
   }>;
   invites: Array<{ id: string; email: string; role: CloudRole; expiresAt: string }>;
 };
