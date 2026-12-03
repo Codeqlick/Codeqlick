@@ -5,6 +5,7 @@ import { localeOrDefault } from '@/i18n/locale';
 import {
   confirmCloudStatusSubscription,
   subscribeToCloudStatus,
+  subscribeToPlatformStatus,
   unsubscribeFromCloudStatus,
 } from '@/lib/api/cloud';
 import { isApiError, isDisposableEmailError } from '@/lib/api/errors';
@@ -14,10 +15,11 @@ import { NEWSLETTER_FIELDS, newsletterSchema } from '@/lib/schemas/newsletter';
 
 /**
  * A status page's "Get updates by email" → POST /v1/cloud/status/:team/subscribers (architecture
- * 4.13, decision 105). The API answers 202 for any address, so success reveals nothing.
+ * 4.13, decision 105). The API answers 202 for any address, so success reveals nothing. A `null`
+ * team is the platform's page on the status host: it posts to the alias (decision 151).
  */
 export async function subscribeToStatusAction(
-  team: string,
+  team: string | null,
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
@@ -49,10 +51,12 @@ export async function subscribeToStatusAction(
   }
 
   try {
-    await subscribeToCloudStatus(team, {
+    const input = {
       email: parsed.data.email,
-      locale: locale === 'es' ? 'es' : 'en',
-    });
+      locale: locale === 'es' ? ('es' as const) : ('en' as const),
+    };
+    if (team === null) await subscribeToPlatformStatus(input);
+    else await subscribeToCloudStatus(team, input);
   } catch (error) {
     if (isDisposableEmailError(error)) {
       return { status: 'error', fieldErrors: { email: t('disposable') }, values };

@@ -1071,6 +1071,8 @@ export type CloudPublicStatus = {
   teamName: string;
   /** The email sign-up is offered (subscriptions on, room under the plan's cap). */
   subscribe: boolean;
+  /** The page is the platform's own (decision 151): its canonical is the status host. */
+  platform: boolean;
   overall: CloudPublicOverall;
   updatedAt: string;
   monitors: Array<{
@@ -1200,6 +1202,13 @@ export const addCloudStatusNoticeUpdate = (
 export const getCloudPublicStatus = (team: string) =>
   apiFetch<CloudPublicStatus>(`/cloud/status/${encodeURIComponent(team)}`, { revalidate: 60 });
 
+/**
+ * The platform team's public status (decision 151): the same JSON, found by the API through
+ * `CLOUD_PLATFORM_TEAM_ID`, never by slug. 404 without the variable or an enabled page.
+ */
+export const getPlatformPublicStatus = () =>
+  apiFetch<CloudPublicStatus>('/cloud/platform/status', { revalidate: 60 });
+
 // ── Email subscriptions to a status page (architecture 4.13, decision 105) ──────────────────
 
 export type CloudStatusSubscriberStatus = 'PENDING' | 'ACTIVE' | 'UNSUBSCRIBED';
@@ -1252,6 +1261,14 @@ export const subscribeToCloudStatus = (
   input: { email: string; locale: 'en' | 'es' },
 ) =>
   apiFetch<void>(`/cloud/status/${encodeURIComponent(team)}/subscribers`, {
+    method: 'POST',
+    body: { ...input, acceptPrivacy: true },
+    forwardClientIp: true,
+  });
+
+/** Sign-up to the platform team's page (the alias; same body and answers). */
+export const subscribeToPlatformStatus = (input: { email: string; locale: 'en' | 'es' }) =>
+  apiFetch<void>('/cloud/platform/status/subscribers', {
     method: 'POST',
     body: { ...input, acceptPrivacy: true },
     forwardClientIp: true,

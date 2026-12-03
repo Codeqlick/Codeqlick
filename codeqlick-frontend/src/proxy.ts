@@ -29,6 +29,7 @@ import {
   mainHostOf,
   routeAccount,
 } from './lib/account-host';
+import { isStatusHost, routeStatus } from './lib/status-host';
 import { cspHeaders, makeNonce, type CspContext } from './lib/security-headers';
 import {
   NATIVE_REDIRECT_SOURCE,
@@ -37,7 +38,8 @@ import {
   ssoClientForHost,
   startSso,
 } from './lib/sso';
-import { WEBAPPS, routeWebapp, webappForHost, webappHost } from './lib/webapps';
+import { localeOf } from './lib/locales';
+import { WEBAPPS, routeWebapp, webappForHost, webappHost, type WebappRoute } from './lib/webapps';
 
 const i18nRouting = createMiddleware(routing);
 
@@ -67,8 +69,9 @@ export default async function proxy(request: NextRequest) {
 /** Where this request's page may send forms and open sockets, by its host. */
 function cspContext(request: NextRequest): CspContext {
   const { host, protocol } = visitorAddress(request);
-  // The account host (decision 108) is its own kind: named `account` like an app's first label.
-  const app = isAccountHost(host) ? 'account' : webappForHost(host);
+  // The account host (decision 108) and the status host (decision 151) are kinds of their own,
+  // named like an app's first label.
+  const app = isAccountHost(host) ? 'account' : isStatusHost(host) ? 'status' : webappForHost(host);
   const mainHost = mainHostOf(host);
   const sockets = [process.env.MEETINGS_WS_URL].flatMap((url) => {
     try {
@@ -139,6 +142,9 @@ function isPrefetch(headers: Headers): boolean {
   );
 }
 
+/** A route no page answers: the rewrite of a status-host 404 (the locale's not-found page). */
+const NOT_FOUND_ROUTE = 'status-not-found';
+
 const OVERRIDE_HEADERS = 'x-middleware-override-headers';
 const REQUEST_HEADER_PREFIX = 'x-middleware-request-';
 
@@ -180,10 +186,22 @@ async function route(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  const webapp =
-    sso && isAccountHost(host)
-      ? routeAccount(pathname, host, protocol, navigation)
-      : routeWebapp(pathname, host, protocol, navigation);
+  // The status host (decision 151) is served wherever it is asked, with or without single sign-on.
+  const routed =
+    isStatusHost(host) && !isIpHost(host)
+      ? routeStatus(pathname, host, protocol, navigation)
+      : sso && isAccountHost(host)
+        ? routeAccount(pathname, host, protocol, navigation)
+        : routeWebapp(pathname, host, protocol, navigation);
+  // A path no page answers is rewritten to a route that doesn't exist: the 404 page, with its
+  // status code, in the visitor's language.
+  const webapp: WebappRoute =
+    routed.action === 'notfound'
+      ? {
+          action: 'rewrite',
+          to: `/${localeOf(pathname)?.locale ?? routing.defaultLocale}/${NOT_FOUND_ROUTE}`,
+        }
+      : routed;
   if (webapp.action === 'redirect') {
     const target = new URL(webapp.to, `${protocol}//${host}`);
     target.search = search;

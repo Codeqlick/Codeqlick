@@ -5625,6 +5625,12 @@
       "more": "+{count} more"
     }
   },
+  "StatusSite": {
+    "brand": "Status",
+    "homeLabel": "Codeqlick status",
+    "metaTitle": "Codeqlick status",
+    "metaDescription": "Current status and uptime of Codeqlick's website, API and apps."
+  },
   "AdminCloud": {
     "title": "Cloud",
     "lead": "Codeqlick Cloud's teams and projects, and the reports of hosted pages.",
