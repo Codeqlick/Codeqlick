@@ -198,7 +198,7 @@ export class CloudStorage {
             }
             if (entry.type !== 'Directory') {
               files += 1;
-              declared += entry.size ?? 0;
+              declared += entry.size;
             }
             if (files > limits.files) {
               throw new BundleError(
@@ -235,7 +235,7 @@ export class CloudStorage {
         preservePaths: false,
         preserveOwner: false,
         noMtime: true,
-        filter: (_path, entry) => 'type' in entry && ALLOWED_TYPES.has(entry.type),
+        filter: (_path, entry) => ALLOWED_TYPES.has(entry.type),
       });
       const config = await this.readConfig(work, limits.config, sent);
       const result = await this.normalise(work);
@@ -350,11 +350,16 @@ export class CloudStorage {
       read() {
         reader.read().then(
           (chunk) => {
+            // Cancelling (the reader went away) settles a pending read as done: that is not the
+            // end of a complete archive, so a destroyed stream never ends.
+            if (this.destroyed) return;
             if (chunk.done) this.push(null);
             else this.push(chunk.value);
           },
           // A later failure fails the reader's stream, it doesn't end it as a short archive.
-          (error: unknown) => this.destroy(error as Error),
+          (error: unknown) => {
+            if (!this.destroyed) this.destroy(error as Error);
+          },
         );
       },
       destroy(error, callback) {
