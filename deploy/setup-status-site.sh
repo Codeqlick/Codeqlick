@@ -11,6 +11,10 @@
 #   2. Runs the helper for `status`: the DNS record (through OVH's API, unless it already points
 #      here), the Nginx site (checked with `nginx -t`, removed again if Nginx refuses it; an existing
 #      site is never changed) and the Let's Encrypt certificate.
+#   3. Safety net: a status site written by a helper older than this release carries a
+#      `location = /ws { ... /v1/status/ws ... }` block the status site must not have; it is
+#      removed (the unused map is harmless and stays), checked with `nginx -t` (the backup is
+#      put back if Nginx refuses it) and Nginx is reloaded.
 # Safe to run again: every step checks first. Releases also publish it by themselves
 # (deploy/deploy.sh) while the site has no certificate.
 set -Eeuo pipefail
@@ -44,6 +48,26 @@ echo "Installed."
 
 log "status.codeqlick.com"
 "$HELPER" status
+# Leftover /ws of an older helper (certbot keeps location blocks as written, so the block is
+# found by its own lines, whatever the indentation and whatever it added around it).
+if [ -e "$SITE" ] && grep -q '/v1/status/ws' "$SITE"; then
+  log "Removing the leftover /ws block"
+  tmp="$(mktemp)"
+  awk '
+    skip { if ($0 ~ /^[[:space:]]*}[[:space:]]*$/) skip = 0; next }
+    $0 ~ /^[[:space:]]*location = \/ws[[:space:]]*\{/ { skip = 1; next }
+    { print }
+  ' "$SITE" >"$tmp"
+  cat "$tmp" >"$SITE"
+  rm -f "$tmp"
+  if nginx -t; then
+    systemctl reload nginx
+  else
+    [ -n "${backup:-}" ] && cp -p "$backup" "$SITE"
+    echo "Error: Nginx refused the cleaned site; the copy was put back" >&2
+    exit 1
+  fi
+fi
 nginx -t
 echo
 echo "Done: https://status.codeqlick.com serves the status site."
