@@ -104,11 +104,18 @@ $COMPOSE ps --format 'table {{.Service}}\t{{.Status}}'
 docker image prune -f > /dev/null
 
 # Web apps whose subdomain isn't published yet (their Nginx site has no certificate), and the
-# account site (account.codeqlick.com, decision 108): the helper that deploy/setup-webapps.sh
+# account site (account.codeqlick.com, decision 108) and status site (status.codeqlick.com,
+# decision 151): the helper that deploy/setup-webapps.sh
 # installs adds the DNS record, the site and the certificate. It never fails the release; the next
 # one tries again.
-for app in $(./deploy/webapps.sh) account; do
+for app in $(./deploy/webapps.sh) account status; do
   grep -qs ssl_certificate "/etc/nginx/sites-enabled/$app.codeqlick.com.conf" && continue
+  # An installed helper that predates the status site would write it with an /ws of its own, and
+  # never rewrites a site: leave it to deploy/setup-status-site.sh, which installs the new helper.
+  if [ "$app" = status ] && ! grep -qs '^ *# serves: status' /usr/local/sbin/codeqlick-webapp-site; then
+    echo "status.codeqlick.com waits for: sudo ./deploy/setup-status-site.sh"
+    continue
+  fi
   log "Publishing $app.codeqlick.com"
   sudo -n /usr/local/sbin/codeqlick-webapp-site "$app" ||
     echo "Warning: $app.codeqlick.com isn't published yet (if the error is about sudo, run sudo ./deploy/setup-webapps.sh once)."

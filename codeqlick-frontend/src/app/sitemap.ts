@@ -12,6 +12,8 @@ import { getBookingSlots } from '@/lib/api/bookings';
 import { legalOwner } from '@/lib/env';
 import { menuLanguageAddresses, menuLocale } from '@/lib/menu';
 import { absoluteUrl } from '@/lib/seo';
+import { isStatusHost } from '@/lib/status-host';
+import { statusUrl } from '@/lib/status-seo';
 import { webappForHost } from '@/lib/webapps';
 import { WEBAPP_PUBLIC_PATHS, webappUrl } from '@/lib/webapp-seo';
 
@@ -59,7 +61,20 @@ async function contentPaths(): Promise<{ path: string; lastModified?: string }[]
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Generated per request: a build-time sitemap has no API to read the content slugs from.
   await connection();
-  const app = webappForHost((await headers()).get('host'));
+  const host = (await headers()).get('host');
+  // The status host lists its one page in both languages (decision 151); the website's sitemap
+  // doesn't list it.
+  if (isStatusHost(host)) {
+    return SITE_LOCALES.map((locale) => ({
+      url: statusUrl(locale),
+      changeFrequency: 'hourly' as const,
+      priority: 1,
+      alternates: {
+        languages: Object.fromEntries(SITE_LOCALES.map((l) => [l, statusUrl(l)])),
+      },
+    }));
+  }
+  const app = webappForHost(host);
   // Menu's host lists its home and every indexable menu, once, in the menu's own language
   // (architecture 4.20); a menu's page has no other language.
   if (app === 'menu') {

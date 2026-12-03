@@ -335,6 +335,14 @@ export class CloudMonitorsRepository {
     });
   }
 
+  /** The enabled status page of the team with this id (the platform's, decision 151). */
+  publicPageByTeamId(teamId: string) {
+    return this.prisma.cloudStatusPage.findFirst({
+      where: { enabled: true, teamId },
+      include: { team: { select: { id: true, name: true, slug: true, plan: true } } },
+    });
+  }
+
   /** The team's pending and active status page subscribers (the plan's cap counts them). */
   countSubscribers(teamId: string): Promise<number> {
     return this.prisma.cloudStatusSubscriber.count({

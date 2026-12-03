@@ -41,6 +41,7 @@ import {
 import {
   CloudStatusSubscribersRepository,
   type DispatchRow,
+  type SignupPage,
   type SubscriberCounts,
 } from './cloud-status-subscribers.repository.js';
 import type { StatusSubscribeInput, StatusSubscribersQuery } from './cloud.schemas.js';
@@ -136,12 +137,30 @@ export class CloudStatusSubscribersService
    * reveals who is subscribed; 404 without an enabled page with subscriptions on, 409 at the
    * plan's cap for a new address, 429 past the team's hourly limit.
    */
-  async subscribe(teamSlug: string, input: StatusSubscribeInput, now = new Date()): Promise<void> {
+  subscribe(teamSlug: string, input: StatusSubscribeInput, now = new Date()): Promise<void> {
+    return this.signUp(() => this.repository.signupPage(teamSlug), input, now);
+  }
+
+  /** The same sign-up for the platform team, found by `CLOUD_PLATFORM_TEAM_ID` (decision 151). */
+  subscribePlatform(input: StatusSubscribeInput, now = new Date()): Promise<void> {
+    const id = this.config.cloudPlatformTeamId;
+    return this.signUp(
+      () => (id ? this.repository.signupPageByTeamId(id) : Promise.resolve(null)),
+      input,
+      now,
+    );
+  }
+
+  private async signUp(
+    findPage: () => Promise<SignupPage | null>,
+    input: StatusSubscribeInput,
+    now: Date,
+  ): Promise<void> {
     if (input.website && input.website.trim() !== '') {
       this.logger.warn('Status page sign-up honeypot triggered; request discarded');
       return;
     }
-    const page = await this.repository.signupPage(teamSlug);
+    const page = await findPage();
     if (!page?.enabled || !page.subscriptions) {
       throw new NotFoundException('This status page takes no email subscriptions');
     }
@@ -400,7 +419,10 @@ export class CloudStatusSubscribersService
           .map((item) => item.label),
       },
       body: dispatch.update?.body ?? notice.updates[0]?.body ?? null,
-      pageUrl: `${cloud}/${locale}/status/${dispatch.team.slug}`,
+      pageUrl:
+        dispatch.team.id === this.config.cloudPlatformTeamId
+          ? `${this.config.siteUrl.replace('://', '://status.')}/${locale}`
+          : `${cloud}/${locale}/status/${dispatch.team.slug}`,
       unsubscribe: {
         pageUrl: this.unsubscribeUrl(locale, subscriber.unsubscribeToken),
         oneClickUrl: `${this.config.publicApiUrl}/cloud/status-subscribers/unsubscribe/${subscriber.unsubscribeToken}`,

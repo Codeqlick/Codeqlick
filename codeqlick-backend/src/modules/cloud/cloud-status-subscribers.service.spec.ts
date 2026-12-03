@@ -110,11 +110,14 @@ describe('CloudStatusSubscribersService', () => {
   let repository: Record<string, ReturnType<typeof vi.fn>>;
   let sent: MailMessage[];
   let service: CloudStatusSubscribersService;
+  let platformId: string | undefined;
 
   beforeEach(() => {
     sent = [];
+    platformId = undefined;
     repository = {
       signupPage: vi.fn().mockResolvedValue(page()),
+      signupPageByTeamId: vi.fn().mockResolvedValue(page()),
       countCapped: vi.fn().mockResolvedValue(0),
       find: vi.fn().mockResolvedValue(null),
       confirmationsSince: vi.fn().mockResolvedValue(0),
@@ -141,6 +144,9 @@ describe('CloudStatusSubscribersService', () => {
     } as unknown as MailService;
     const config = {
       isTest: true,
+      get cloudPlatformTeamId() {
+        return platformId;
+      },
       cloudUrl: 'https://cloud.codeqlick.com',
       siteUrl: 'https://codeqlick.com',
       publicApiUrl: 'https://api.codeqlick.com/v1',
@@ -275,6 +281,32 @@ describe('CloudStatusSubscribersService', () => {
     });
   });
 
+  describe('subscribePlatform', () => {
+    it('refuses without the variable, a team or an enabled page with subscriptions', async () => {
+      await expect(service.subscribePlatform(input, now)).rejects.toBeInstanceOf(NotFoundException);
+      expect(repository.signupPageByTeamId).not.toHaveBeenCalled();
+      platformId = TEAM;
+      repository.signupPageByTeamId!.mockResolvedValueOnce(null);
+      await expect(service.subscribePlatform(input, now)).rejects.toBeInstanceOf(NotFoundException);
+      repository.signupPageByTeamId!.mockResolvedValueOnce(page({ enabled: false }));
+      await expect(service.subscribePlatform(input, now)).rejects.toBeInstanceOf(NotFoundException);
+      expect(repository.signupPage).not.toHaveBeenCalled();
+    });
+
+    it('signs up through the team found by id, never by slug', async () => {
+      platformId = TEAM;
+      await service.subscribePlatform(input, now);
+      await flush();
+      expect(repository.signupPageByTeamId).toHaveBeenCalledWith(TEAM);
+      expect(repository.signupPage).not.toHaveBeenCalled();
+      expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ teamId: TEAM }));
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.text).toContain(
+        'https://cloud.codeqlick.com/es/status-updates/confirm?token=',
+      );
+    });
+  });
+
   describe('the sending job', () => {
     it('claims each batch before sending, with one-click unsubscribe headers', async () => {
       repository.openDispatches!.mockResolvedValue([dispatch()]);
@@ -298,6 +330,38 @@ describe('CloudStatusSubscribersService', () => {
       expect(sent[0]!.text).toContain('Looking into it');
       expect(sent[0]!.text).toContain('Public API');
       expect(repository.complete).toHaveBeenCalledWith('d1', now);
+    });
+
+    it("links the platform team's notices to the status host, other teams to the console", async () => {
+      repository.openDispatches!.mockResolvedValue([dispatch()]);
+      repository.nextBatch!.mockResolvedValueOnce([
+        subscriber('a'),
+        subscriber('b', { locale: 'ES' }),
+      ]);
+      repository.nextBatch!.mockResolvedValue([]);
+      await service.tick(now);
+      expect(sent[0]!.text).toContain('https://cloud.codeqlick.com/en/status/acme');
+      expect(sent[1]!.text).toContain('https://cloud.codeqlick.com/es/status/acme');
+
+      sent.length = 0;
+      platformId = TEAM;
+      repository.nextBatch!.mockResolvedValueOnce([
+        subscriber('a'),
+        subscriber('b', { locale: 'ES' }),
+      ]);
+      await service.tick(now);
+      expect(sent[0]!.text).toContain('https://status.codeqlick.com/en');
+      expect(sent[1]!.text).toContain('https://status.codeqlick.com/es');
+      expect(sent[0]!.text).not.toContain('/status/acme');
+      expect(sent[0]!.text).toContain(
+        'https://cloud.codeqlick.com/en/status-updates/unsubscribe?token=unsub-a',
+      );
+
+      sent.length = 0;
+      platformId = 'another-team';
+      repository.nextBatch!.mockResolvedValueOnce([subscriber('a')]);
+      await service.tick(now);
+      expect(sent[0]!.text).toContain('https://cloud.codeqlick.com/en/status/acme');
     });
 
     it('sends nothing when another process claimed the batch', async () => {

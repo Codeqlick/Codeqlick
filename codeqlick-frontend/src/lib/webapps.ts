@@ -48,6 +48,7 @@ export const SITE_SECTIONS = [
   'security',
   'security-check',
   'services',
+  'status-site',
   'terms',
   'website-check',
   'work',

@@ -176,6 +176,45 @@ people to a host that isn't there, so run it right after the deploy. No variable
 API's `ACCOUNT_URL` defaults to `SITE_URL` with `account.`, and the website derives the account host
 from the request's host. Staging has no account host and sets `ACCOUNT_SSO=false` for its website.
 
+### Status site (status.codeqlick.com, decision 151)
+
+`status.codeqlick.com` is the public status page of the Codeqlick team (architecture 4.13
+"Platform status page" and 6.5.1). It is published like the account site: `codeqlick-webapp-site
+status` (DNS record through OVH, an Nginx site that sends every address to the website, the
+certificate), which `deploy/deploy.sh` also runs after each release while the site has no
+certificate, but only once the installed helper knows `status`; until then it logs
+`status.codeqlick.com waits for: sudo ./deploy/setup-status-site.sh` and goes on. **One manual step
+when that release is merged**:
+
+```bash
+cd /srv/codeqlick
+git pull
+sudo ./deploy/setup-status-site.sh
+```
+
+It is idempotent, like the account one. It reinstalls the helper, publishes the site and, if an older
+helper published it before this step, removes the leftover `location = /ws` block (proxying
+`/v1/status/ws`) that helper wrote, checking `nginx -t` first and putting the backup back if Nginx
+refuses the result. The account site may carry the same
+leftover from decision 108's rollout: check with
+`grep -n '/ws' /etc/nginx/sites-available/account.codeqlick.com.conf`; if it shows a `location = /ws`
+block (proxying `/v1/account/ws`), delete those lines, then `sudo nginx -t && sudo systemctl reload nginx`
+(`sudo ./deploy/setup-account-site.sh` does not clean it). No variable is needed: the page is the team whose id is
+`CLOUD_PLATFORM_TEAM_ID` (already in `.env`, see "Custom domains"). Only production publishes it;
+staging does not.
+
+Until the page has content it answers `404`. In the Codeqlick team's console on
+https://cloud.codeqlick.com (no code, once):
+
+1. Create the monitors: `https://codeqlick.com` (Website), `https://api.codeqlick.com/v1/health`
+   (API), `https://cloud.codeqlick.com` (Cloud console), `https://account.codeqlick.com`
+   (Account), `https://meetings.codeqlick.com` (Meetings), `https://menu.codeqlick.com` (Menu),
+   `https://docs.codeqlick.com` (Documentation) and one address of a project served by Cloud's
+   hosting (Cloud hosting).
+2. In the team's status page: add them in that order with those public names, set the title and
+   intro, enable the page and, if wanted, email subscriptions.
+3. Check https://status.codeqlick.com/en and /es.
+
 ### Retiring the 18+ app hosts (architecture 4.7, decisions 138-140)
 
 The 18+ apps left Codeqlick for their own project, which has its own repository, API, database,
@@ -366,7 +405,7 @@ The website and the API send every protective header themselves (architecture 6.
 Check them on every host:
 
 ```bash
-for h in codeqlick.com meetings.codeqlick.com citas.codeqlick.com menu.codeqlick.com account.codeqlick.com \
+for h in codeqlick.com meetings.codeqlick.com citas.codeqlick.com menu.codeqlick.com account.codeqlick.com status.codeqlick.com \
   cloud.codeqlick.com api.codeqlick.com; do
   echo "== $h"; curl -sI "https://$h/en" | grep -iE '^(content-security|strict-transport|permissions|x-frame|cross-origin-opener|referrer)'
 done

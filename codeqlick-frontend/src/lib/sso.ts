@@ -16,6 +16,7 @@
  * where step 2 sends the code instead of to a host's callback.
  */
 import { ACCOUNT, accountHostFor, isAccountHost, mainHostOf } from './account-host';
+import { isStatusHost } from './status-host';
 import { localeOf } from './locales';
 import { WEBAPPS, publicPath, webappForHost, type Webapp } from './webapps';
 
@@ -71,7 +72,8 @@ export const NATIVE_REDIRECT_SOURCE = 'http://127.0.0.1:*';
 
 /** The client a host is: `site` for the main host, the app for an app's host, null for the account host. */
 export function ssoClientForHost(host: string): SsoClient | null {
-  if (isAccountHost(host)) return null;
+  // The status host (decision 151) has no session: it sends sign-in pages elsewhere, never starts one.
+  if (isAccountHost(host) || isStatusHost(host)) return null;
   return webappForHost(host) ?? 'site';
 }
 
