@@ -943,8 +943,19 @@ already points here. To switch it on, as `cqadmin` in `/srv/codeqlick`:
 
 2. `docker compose -f docker-compose.prod.yml up -d` (or deploy): it starts `cloud-pg` and
    `cloud-pg-backup` and gives the API the settings.
-3. Check from outside: `psql "postgresql://x@pg.codeqlick.app:5432/x?sslmode=require"` must
-   answer about the password (not time out); a connection without TLS must be refused.
+3. Check from outside, over IPv4 and IPv6 (`-4`/`-6` on the host name's addresses):
+   `psql "postgresql://x@pg.codeqlick.app:5432/x?sslmode=require"` must answer about the
+   password (not time out); with `sslmode=disable` it must be refused; and
+   `psql "postgresql://cqadmin@pg.codeqlick.app:5432/postgres?sslmode=require"` must answer
+   `pg_hba.conf rejects connection` without asking for a password.
+
+Port 5432 is public on purpose: it is the teams' service. Only their `cq_…` roles can sign in
+from outside, over TLS, each to its own database. The administrator `cqadmin`, the only
+superuser, is accepted only from `cloud-pg-admin`, an internal Docker network (`10.250.47.0/28`)
+that only the API and `cloud-pg-backup` join (decision 150): Docker forwards the IPv6 port
+through a proxy that connects from the bridge's gateway, so a rule for "any Docker address"
+would let the internet in. If that subnet clashes with a network on the server, change it in
+`docker-compose.prod.yml` and `deploy/cloud-pg/pg_hba.conf` together.
 
 Each project database is a database and a role `cq_<16 hex>`. Teams get them with the password
 shown once. They are dumped daily to `backups/cloud-pg/` (7 days). To restore one:
