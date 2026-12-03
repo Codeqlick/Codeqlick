@@ -103,10 +103,11 @@ describe('proxy: the status host (decision 151)', () => {
     expect(reset.headers.get('location')).toBe(
       'http://account.codeqlick.com/es/reset-password?token=abc',
     );
-    const login = await visit('status.codeqlick.com', '/es/login');
+    const login = await visit('status.codeqlick.com', '/es/login?next=%2Fes%2Fportal');
     expect(login.headers.get('set-cookie') ?? '').not.toMatch(/cq_sso_/);
-    expect(login.headers.get('location')).toBeNull();
-    expect(login.headers.get('x-middleware-rewrite')).toMatch(/\/status-not-found$/);
+    expect(login.headers.get('location')).toBe('http://codeqlick.com/es/login?next=%2Fes%2Fportal');
+    const register = await visit('status.codeqlick.com', '/en/register');
+    expect(register.headers.get('location')).toBe('http://codeqlick.com/en/register');
   });
 
   it('is served when single sign-on is off too', async () => {

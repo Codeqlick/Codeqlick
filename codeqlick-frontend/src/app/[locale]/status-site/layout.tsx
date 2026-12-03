@@ -6,6 +6,7 @@ import { AppFrame } from '@/components/layout/AppFrame';
 import footer from '@/components/layout/AppFrame.module.css';
 import { APP_NAMESPACES, ClientMessages } from '@/i18n/ClientMessages';
 import { resolveLocale } from '@/i18n/locale';
+import { DEFAULT_OG_IMAGE } from '@/lib/seo';
 import { statusAlternates, statusOrigin, statusUrl } from '@/lib/status-seo';
 import styles from './status-site.module.css';
 
@@ -27,6 +28,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
       description: t('metaDescription'),
       url: statusUrl(locale),
       locale: locale === 'es' ? 'es_ES' : 'en_US',
+      images: [DEFAULT_OG_IMAGE],
     },
   };
 }

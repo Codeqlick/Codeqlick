@@ -187,12 +187,11 @@ async function route(request: NextRequest): Promise<NextResponse> {
   }
 
   // The status host (decision 151) is served wherever it is asked, with or without single sign-on.
-  const routed =
-    isStatusHost(host) && !isIpHost(host)
-      ? routeStatus(pathname, host, protocol, navigation)
-      : sso && isAccountHost(host)
-        ? routeAccount(pathname, host, protocol, navigation)
-        : routeWebapp(pathname, host, protocol, navigation);
+  const routed = isStatusHost(host)
+    ? routeStatus(pathname, host, protocol, navigation)
+    : sso && isAccountHost(host)
+      ? routeAccount(pathname, host, protocol, navigation)
+      : routeWebapp(pathname, host, protocol, navigation);
   // A path no page answers is rewritten to a route that doesn't exist: the 404 page, with its
   // status code, in the visitor's language.
   const webapp: WebappRoute =
