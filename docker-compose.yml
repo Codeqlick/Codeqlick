@@ -14,7 +14,7 @@ x-install-deps: &install-deps |
 services:
   db:
     image: postgres:18-alpine
-    container_name: Codeqlick-Postgres
+    container_name: codeqlick-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: codeqlick
@@ -32,14 +32,14 @@ services:
 
   mailpit:
     image: axllent/mailpit:latest
-    container_name: Codeqlick-Mailpit
+    container_name: codeqlick-mailpit
     restart: unless-stopped
     ports:
       - "${SMTP_PORT:-1025}:1025" # SMTP
       - "${MAILPIT_PORT:-8025}:8025" # Web inbox
 
   api:
-    container_name: Codeqlick-Backend
+    container_name: codeqlick-backend
     build:
       context: ./codeqlick-backend
       target: dev
@@ -124,7 +124,7 @@ services:
 
   # Builds managed client sites into ./.sites (see codeqlick-sites/builder/server.mjs).
   site-builder:
-    container_name: Codeqlick-SiteBuilder
+    container_name: codeqlick-site-builder
     build: ./codeqlick-sites
     restart: unless-stopped
     environment:
@@ -136,7 +136,7 @@ services:
       - ./codeqlick-backend/uploads:/uploads:ro
 
   web:
-    container_name: Codeqlick-Frontend
+    container_name: codeqlick-frontend
     build:
       context: ./codeqlick-frontend
       target: dev
