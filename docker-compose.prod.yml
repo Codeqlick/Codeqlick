@@ -360,6 +360,7 @@ networks:
     ipam:
       config:
         - subnet: 10.250.47.0/28
+          gateway: 10.250.47.1
 
 volumes:
   db-data:
