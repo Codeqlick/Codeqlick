@@ -26,13 +26,13 @@ export function EmailSwitches({
   const [values, setValues] = useState(() =>
     Object.fromEntries(switches.map((item) => [item.kind, item.checked])),
   );
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
   const [message, setMessage] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
   function change(kind: string, enabled: boolean) {
     setMessage(null);
-    setBusy(kind);
+    setBusy((current) => new Set(current).add(kind));
     setValues((current) => ({ ...current, [kind]: enabled }));
     startTransition(async () => {
       let result: EmailSwitchResult;
@@ -45,7 +45,11 @@ export function EmailSwitches({
         setValues((current) => ({ ...current, [kind]: !enabled }));
         setMessage(result.message);
       }
-      setBusy(null);
+      setBusy((current) => {
+        const next = new Set(current);
+        next.delete(kind);
+        return next;
+      });
     });
   }
 
@@ -58,7 +62,7 @@ export function EmailSwitches({
           label={item.label}
           hint={item.hint}
           checked={values[item.kind] ?? item.checked}
-          disabled={busy === item.kind}
+          disabled={busy.has(item.kind)}
           onChange={(event) => change(item.kind, event.currentTarget.checked)}
         />
       ))}

@@ -1420,6 +1420,7 @@
       "digestSend": "Send summary now",
       "digestSending": "Sending…",
       "digestSent": "Summary sent.",
+      "digestOptedOut": "Not sent: they turned the weekly summary off in their email settings.",
       "digestNoNews": "Not sent: there's no news and nothing pending on their projects this week.",
       "memberOf": "Person of the account of",
       "companyAccount": "their company",
