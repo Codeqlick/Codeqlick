@@ -943,7 +943,8 @@ already points here. To switch it on, as `cqadmin` in `/srv/codeqlick`:
 
 2. `docker compose -f docker-compose.prod.yml up -d` (or deploy): it starts `cloud-pg` and
    `cloud-pg-backup` and gives the API the settings.
-3. Check from outside, over IPv4 and IPv6 (`-4`/`-6` on the host name's addresses):
+3. Check from outside, over IPv4 and over IPv6 (add `&hostaddr=<the server's IPv4>`, then
+   `&hostaddr=<its IPv6>`, to each connection string):
    `psql "postgresql://x@pg.codeqlick.app:5432/x?sslmode=require"` must answer about the
    password (not time out); with `sslmode=disable` it must be refused; and
    `psql "postgresql://cqadmin@pg.codeqlick.app:5432/postgres?sslmode=require"` must answer
@@ -954,8 +955,14 @@ from outside, over TLS, each to its own database. The administrator `cqadmin`, t
 superuser, is accepted only from `cloud-pg-admin`, an internal Docker network (`10.250.47.0/28`)
 that only the API and `cloud-pg-backup` join (decision 150): Docker forwards the IPv6 port
 through a proxy that connects from the bridge's gateway, so a rule for "any Docker address"
-would let the internet in. If that subnet clashes with a network on the server, change it in
-`docker-compose.prod.yml` and `deploy/cloud-pg/pg_hba.conf` together.
+would let the internet in. If that subnet clashes with a network on the server, change it and
+its gateway in `docker-compose.prod.yml` and `deploy/cloud-pg/pg_hba.conf` together.
+
+To rotate the administrator's password (`POSTGRES_PASSWORD` only applies when the volume is
+first created): set the new `CLOUD_PG_PASSWORD` in `.env`, run
+`docker compose -f docker-compose.prod.yml exec -T cloud-pg psql -U cqadmin -d postgres -c
+"ALTER ROLE cqadmin PASSWORD '<the new one>'"`, then `docker compose -f docker-compose.prod.yml
+up -d api cloud-pg-backup` so they read it.
 
 Each project database is a database and a role `cq_<16 hex>`. Teams get them with the password
 shown once. They are dumped daily to `backups/cloud-pg/` (7 days). To restore one:
