@@ -178,13 +178,13 @@ from the request's host. Staging has no account host and sets `ACCOUNT_SSO=false
 
 ### Status site (status.codeqlick.com, decision 151)
 
-Planned, not built yet: these steps apply once the release that brings it is merged.
-
 `status.codeqlick.com` is the public status page of the Codeqlick team (architecture 4.13
 "Platform status page" and 6.5.1). It is published like the account site: `codeqlick-webapp-site
 status` (DNS record through OVH, an Nginx site that sends every address to the website, the
 certificate), which `deploy/deploy.sh` also runs after each release while the site has no
-certificate. **One manual step when that release is merged**:
+certificate, but only once the installed helper knows `status`; until then it logs
+`status.codeqlick.com waits for: sudo ./deploy/setup-status-site.sh` and goes on. **One manual step
+when that release is merged**:
 
 ```bash
 cd /srv/codeqlick
@@ -192,8 +192,10 @@ git pull
 sudo ./deploy/setup-status-site.sh
 ```
 
-It is idempotent, like the account one. If an older helper published the site before this step, the
-script also removes the `location = /ws` block that helper wrote. The account site may carry the same
+It is idempotent, like the account one. It reinstalls the helper, publishes the site and, if an older
+helper published it before this step, removes the leftover `location = /ws` block (proxying
+`/v1/status/ws`) that helper wrote, checking `nginx -t` first and putting the backup back if Nginx
+refuses the result. The account site may carry the same
 leftover from decision 108's rollout: check with
 `grep -n '/ws' /etc/nginx/sites-available/account.codeqlick.com.conf`; if it shows a `location = /ws`
 block (proxying `/v1/account/ws`), delete those lines, then `sudo nginx -t && sudo systemctl reload nginx`
