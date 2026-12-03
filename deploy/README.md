@@ -259,6 +259,11 @@ docker compose -f docker-compose.prod.yml restart web                  # restart
 docker compose -f docker-compose.prod.yml down                         # stop (data is kept)
 ```
 
+Each container is named after its service, without Compose's replica number:
+`codeqlick-prod-<service>` (`codeqlick-prod-api`, `codeqlick-prod-cloud-pg`, …), and
+`codeqlick-staging-<service>` on staging. A fixed name means one container per service: none is
+scaled. Volumes and networks keep Compose's names (`codeqlick-prod_db-data`).
+
 ### Backups
 
 The database lives in the `codeqlick-prod_db-data` Docker volume. The `backup` service dumps it to
