@@ -68,11 +68,20 @@ log "Releasing $(git log --oneline -1)"
 log "Building images (the running containers keep serving)"
 $COMPOSE build
 
-# coturn's Compose profile was called `videochat` while the video chat existed; the relay now
-# serves Meetings only and its profile is `turn`. Renamed in .env so it keeps running.
-if grep -Eq '^COMPOSE_PROFILES=.*(=|,)videochat(,|$)' .env 2>/dev/null; then
-  log "Renaming the coturn profile in .env (videochat -> turn)"
-  sed -i -E '/^COMPOSE_PROFILES=/ s/(=|,)videochat(,|$)/\1turn\2/' .env
+# COMPOSE_PROFILES is kept as one line with each profile once. Compose reads only the last line,
+# so a second line added for a new profile silently turned the others off (coturn stopped being
+# released this way): the lines are joined, in order. coturn's profile was called `videochat`
+# while the video chat existed and is `turn` now (it serves Meetings only): renamed so it keeps
+# running. Rewritten only when something changes.
+if grep -q '^COMPOSE_PROFILES=' .env 2>/dev/null; then
+  current="$(sed -n 's/^COMPOSE_PROFILES=//p' .env)"
+  profiles="$(printf '%s\n' "$current" | tr ',' '\n' | sed 's/^videochat$/turn/' |
+    awk 'NF && !seen[$0]++' | paste -sd, -)"
+  if [ "$current" != "$profiles" ]; then
+    log "COMPOSE_PROFILES in .env becomes one line: $profiles"
+    sed -i '/^COMPOSE_PROFILES=/d' .env
+    printf 'COMPOSE_PROFILES=%s\n' "$profiles" >>.env
+  fi
 fi
 
 log "Starting the new containers"
