@@ -31,6 +31,8 @@ export interface EmailContent {
    * the footer. Transactional emails never have one.
    */
   unsubscribeUrl?: string;
+  /** The account site's notifications page, linked next to the unsubscribe link (decision 152). */
+  emailSettingsUrl?: string;
 }
 
 export interface EmailQuote {
@@ -70,6 +72,7 @@ const COPY: Record<
     replyable: string;
     unsubscribePrompt: string;
     unsubscribe: string;
+    emailSettings: string;
   }
 > = {
   en: {
@@ -78,6 +81,7 @@ const COPY: Record<
     replyable: 'Questions? Just reply to this email.',
     unsubscribePrompt: "Don't want these emails?",
     unsubscribe: 'Unsubscribe',
+    emailSettings: 'Email settings',
   },
   es: {
     signoff: ['Un saludo,', 'El equipo de Codeqlick'],
@@ -85,6 +89,7 @@ const COPY: Record<
     replyable: '¿Dudas? Responde a este correo y te contestamos.',
     unsubscribePrompt: '¿No quieres recibir estos correos?',
     unsubscribe: 'Darse de baja',
+    emailSettings: 'Ajustes de correo',
   },
 };
 
@@ -145,6 +150,7 @@ function renderText(content: EmailContent): string {
   if (content.unsubscribeUrl) {
     const copy = COPY[content.locale];
     block(`${copy.unsubscribePrompt} ${copy.unsubscribe}: ${content.unsubscribeUrl}`);
+    if (content.emailSettingsUrl) block(`${copy.emailSettings}: ${content.emailSettingsUrl}`);
   }
   return lines.join('\n');
 }
@@ -237,7 +243,11 @@ function renderHtml(content: EmailContent, siteUrl: string): string {
   const host = escapeHtml(siteUrl.replace(/^https?:\/\//, ''));
   const year = new Date().getFullYear();
   const unsubscribe = content.unsubscribeUrl
-    ? `\n<p style="margin:6px 0 0;">${escapeHtml(copy.unsubscribePrompt)} <a href="${escapeHtml(content.unsubscribeUrl)}" target="_blank" style="color:${BRAND.fuchsia};text-decoration:underline;">${escapeHtml(copy.unsubscribe)}</a></p>`
+    ? `\n<p style="margin:6px 0 0;">${escapeHtml(copy.unsubscribePrompt)} <a href="${escapeHtml(content.unsubscribeUrl)}" target="_blank" style="color:${BRAND.fuchsia};text-decoration:underline;">${escapeHtml(copy.unsubscribe)}</a>${
+        content.emailSettingsUrl
+          ? ` · <a href="${escapeHtml(content.emailSettingsUrl)}" target="_blank" style="color:${BRAND.fuchsia};text-decoration:underline;">${escapeHtml(copy.emailSettings)}</a>`
+          : ''
+      }</p>`
     : '';
   return `<!doctype html>
 <html lang="${content.locale}">

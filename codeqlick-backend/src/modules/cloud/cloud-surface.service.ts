@@ -1,3 +1,5 @@
+import { EmailPreferencesService } from '../auth/email-preferences.service.js';
+import { optionalEmailLinks } from '../auth/email-links.js';
 import { ModuleRef } from '@nestjs/core';
 import {
   Injectable,
@@ -99,6 +101,7 @@ export class CloudSurfaceService implements OnApplicationBootstrap, OnApplicatio
     private readonly notifications: CloudNotificationsService,
     private readonly mail: MailService,
     private readonly config: AppConfigService,
+    private readonly emailPreferences: EmailPreferencesService,
   ) {}
 
   /**
@@ -228,7 +231,11 @@ export class CloudSurfaceService implements OnApplicationBootstrap, OnApplicatio
     const changes = computeChanges(previous, row);
     if (changes.length === 0) return;
     const { project } = domain;
-    for (const admin of await this.notifications.admins(project.teamId)) {
+    const admins = await this.emailPreferences.filter(
+      await this.notifications.admins(project.teamId),
+      'cloudSurface',
+    );
+    for (const admin of admins) {
       const locale = toApiLocale(admin.locale);
       await this.mail
         .send(
@@ -242,6 +249,7 @@ export class CloudSurfaceService implements OnApplicationBootstrap, OnApplicatio
             previousGrade: previous.grade,
             scanUrl: `${this.config.cloudUrl}/${locale}/console/${project.team.slug}/${project.slug}/domains/${domain.id}/security?scan=${row.id}`,
             siteUrl: this.config.siteUrl,
+            unsubscribe: optionalEmailLinks(this.config, admin.id, 'cloud-surface', locale),
           }),
         )
         .catch((error: unknown) => this.logger.warn(`Domain ${domain.id}: ${String(error)}`));

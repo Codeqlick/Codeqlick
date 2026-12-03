@@ -80,6 +80,11 @@ export interface MembersView {
     role: CloudRoleName;
     twoFactor: boolean;
     joinedAt: string;
+    /**
+     * The Cloud email kinds the member turned off in their own settings (decision 152). Only
+     * ADMIN and OWNER callers get it.
+     */
+    emailOff?: string[];
   }>;
   invites: Array<{ id: string; email: string; role: CloudRoleName; expiresAt: string }>;
 }
@@ -359,6 +364,10 @@ export class CloudTeamsService {
       this.repository.members(membership.teamId),
       this.repository.pendingInvites(membership.teamId, new Date()),
     ]);
+    const seesEmailOff = membership.role === 'ADMIN' || membership.role === 'OWNER';
+    const optOuts = seesEmailOff
+      ? await this.repository.emailOptOuts(members.map((m) => m.user.id))
+      : null;
     return {
       items: members.map((m) => ({
         userId: m.user.id,
@@ -367,6 +376,7 @@ export class CloudTeamsService {
         role: m.role,
         twoFactor: m.user.totpEnabledAt !== null,
         joinedAt: m.createdAt.toISOString(),
+        ...(optOuts ? { emailOff: optOuts.get(m.user.id) ?? [] } : {}),
       })),
       invites: invites.map((i) => ({
         id: i.id,

@@ -1,3 +1,5 @@
+import { EmailPreferencesService } from '../auth/email-preferences.service.js';
+import { optionalEmailLinks } from '../auth/email-links.js';
 import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
@@ -206,6 +208,7 @@ export class CloudMonitorsService implements OnApplicationBootstrap, OnApplicati
     private readonly mail: MailService,
     private readonly config: AppConfigService,
     private readonly notifications: CloudNotificationsService,
+    private readonly emailPreferences: EmailPreferencesService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -496,7 +499,11 @@ export class CloudMonitorsService implements OnApplicationBootstrap, OnApplicati
     // for monitor alerts (decision 64), in the background like these emails.
     if (monitor.projectId) void this.notifications.monitorAlert(monitor, kind, error, extra);
     try {
-      for (const person of await this.repository.alertees(monitor.teamId, monitor.alertIds)) {
+      const alertees = await this.emailPreferences.filter(
+        await this.repository.alertees(monitor.teamId, monitor.alertIds),
+        'cloudMonitors',
+      );
+      for (const person of alertees) {
         const locale = toApiLocale(person.locale);
         await this.mail.send(
           cloudMonitorEmail({
@@ -518,6 +525,7 @@ export class CloudMonitorsService implements OnApplicationBootstrap, OnApplicati
               : undefined,
             url: `${this.config.cloudUrl}/${locale}/console/${monitor.team.slug}/monitors/${monitor.id}`,
             siteUrl: this.config.siteUrl,
+            unsubscribe: optionalEmailLinks(this.config, person.id, 'cloud-monitors', locale),
           }),
         );
       }

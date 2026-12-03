@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { toApiLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
-import { unsubscribeLinks } from '../auth/unsubscribe-token.js';
+import { optionalEmailLinks } from '../auth/email-links.js';
 import { MailService } from '../mail/mail.service.js';
 import { uptimeRatio } from '../monitoring/uptime.js';
 import { UmamiClient } from '../stats/umami.client.js';
@@ -134,13 +134,9 @@ export class SiteReportsService implements OnApplicationBootstrap, OnApplication
         await this.mail.send(
           siteReportEmail({ name: person.name, email: person.email, locale }, report, {
             project: `${base}/projects/${site.projectId}`,
-            account: `${base}/account`,
+            account: `${this.config.accountUrl}/${locale}/notifications`,
             site: this.config.siteUrl,
-            unsubscribe: unsubscribeLinks({ userId: person.id, kind: 'report' }, locale, {
-              secret: this.config.jwtAccessSecret,
-              publicApiUrl: this.config.publicApiUrl,
-              siteUrl: this.config.siteUrl,
-            }),
+            unsubscribe: optionalEmailLinks(this.config, person.id, 'report', locale),
           }),
         );
         sent += 1;
