@@ -35,6 +35,7 @@ export type StatusRoute = WebappRoute | { action: 'notfound' };
  * Where a request goes on the status host:
  * - `/{locale}` is the route `/{locale}/status-site` (rewritten);
  * - the website's sections and the apps go to the main host;
+ * - the sign-in and sign-up pages go to the main host too;
  * - the route's own address (`/{locale}/status-site`) is a 404, except for requests that aren't
  *   navigations (`redirectOld` false: Next.js fetching the route from itself);
  * - anything else is a 404.
@@ -55,6 +56,11 @@ export function routeStatus(
   }
   if (section === STATUS_ROUTE) {
     return redirectOld || rest !== `/${STATUS_ROUTE}` ? { action: 'notfound' } : { action: 'pass' };
+  }
+  // Sign-in and sign-up leave this host (it has no single sign-on client): the main host starts
+  // the normal flow. The proxy keeps the query.
+  if (section === 'login' || section === 'register') {
+    return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${pathname}` };
   }
   if (SITE_SECTIONS.includes(section) || WEBAPPS.some((app) => app === section)) {
     return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${pathname}` };
