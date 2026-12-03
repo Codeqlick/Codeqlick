@@ -34,6 +34,7 @@ function handshake(
       () => finish(Object.assign(new Error('Timed out'), { code: 'ETIMEDOUT' })),
       HANDSHAKE_TIMEOUT_MS,
     );
+    // nosemgrep: problem-based-packs.insecure-transport.js-node.bypass-tls-verification.bypass-tls-verification -- a probe that reports the certificate's validity (authorized, authError) and sends nothing
     const socket: TLSSocket = connect({
       host: address,
       port: 443,
