@@ -89,6 +89,28 @@ runs. `SITES_SERVER_IP` must be set: coturn announces it. It asks for sudo.
 The profile was called `videochat` while the video chat existed: `deploy/deploy.sh` renames it in
 `.env` on its own, so an existing coturn keeps running.
 
+### Ports shared with the other projects on the VPS
+
+The VPS also runs Neoqlick and CircleSfera (their own folders in `/srv`; never touch them). Ports
+published on the host belong to one project each, and services with `network_mode: host` (coturn)
+take theirs on every interface: a port already taken makes the second service start without it,
+still shown as `Up`. Check this table before giving a service a port, and update it when one
+changes (the other projects' ports are as their repositories set them on 2026-12-03).
+
+| Project | Port | What |
+|---|---|---|
+| All | `80`, `443` | the host's Nginx, shared: each project adds its own sites |
+| Codeqlick | `5432/tcp` | `cloud-pg`, Cloud's databases (public on purpose, decision 47) |
+| Codeqlick | `3478/tcp+udp`, `49160-49400/udp` | `coturn` for Meetings: listening port, relay range |
+| Codeqlick | `127.0.0.1`: `3010`, `4010`, `3020`, `3900`, `3902` | web, API, Umami, Garage S3 and website (behind Nginx) |
+| Codeqlick staging | `127.0.0.1`: `3011`, `4011`, `8026` | web, API, Mailpit |
+| Neoqlick | `3479/tcp+udp`, `49500-50499/udp` | its coturn: listening port, relay range |
+| Neoqlick | `5349/tcp` | TURN over TLS (in progress there): Codeqlick needs another port if it ever turns TLS on |
+| CircleSfera | `7881/tcp`, `7882/udp` | LiveKit media |
+
+To see what really holds a port: `sudo ss -lntupH | grep -E ':<port>\b'` (the process and its pid;
+`docker inspect -f '{{.State.Pid}}' <container>` tells whose it is).
+
 ### Meetings (meetings.codeqlick.com)
 
 Video meetings by link (architecture 4.8 and 6.3), served by the same web and API containers.
