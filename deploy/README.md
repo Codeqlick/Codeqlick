@@ -938,10 +938,11 @@ with TLS only. It uses the hosting domain's wildcard certificate (`*.codeqlick.a
 `setup-cloud.sh`), so developers connect to `pg.codeqlick.app`, which the wildcard DNS record
 already points here. To switch it on, as `cqadmin` in `/srv/codeqlick`:
 
-1. Add to `.env` (the password: `openssl rand -hex 32`):
+1. Add `cloud-data` to the existing `COMPOSE_PROFILES` line of `.env` (one line only: Compose
+   reads the last one, so a second line turns the other profiles off), e.g.
+   `COMPOSE_PROFILES=turn,cloud-data`, and add (the password: `openssl rand -hex 32`):
 
    ```bash
-   COMPOSE_PROFILES=cloud-data
    CLOUD_PG_PASSWORD=…
    CLOUD_PG_HOST=pg.codeqlick.app
    ```
@@ -981,11 +982,11 @@ for now on this server, by [Garage](https://garagehq.deuxfleurs.fr/) in the `clo
 service (one node; data in the `cloud-storage-data` volume). Its S3 API is published at
 `https://s3.codeqlick.app` by Nginx with the hosting wildcard certificate. To switch it on:
 
-1. Add to `/srv/codeqlick/.env` (each secret: `openssl rand -hex 32`; `cloud-data` is the same
-   profile as the databases):
+1. Make sure the one `COMPOSE_PROFILES` line of `/srv/codeqlick/.env` includes `cloud-data` (the
+   same profile as the databases, e.g. `COMPOSE_PROFILES=turn,cloud-data`), and add (each secret:
+   `openssl rand -hex 32`):
 
    ```bash
-   COMPOSE_PROFILES=cloud-data
    CLOUD_STORAGE_RPC_SECRET=…
    CLOUD_STORAGE_ADMIN_TOKEN=…
    CLOUD_STORAGE_ENDPOINT=https://s3.codeqlick.app
