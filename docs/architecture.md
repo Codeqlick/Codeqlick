@@ -2752,7 +2752,7 @@ Changes that touch neither app (only `deploy/` or docs) run no app CI (only Attr
 
 **Dependencies (weekly).** Versions stay exact, so nothing updates on its own:
 
-- **Dependabot** (`.github/dependabot.yml`) opens, every Monday, one grouped pull request per app (backend, frontend, `codeqlick-sites/web-basica`, and `codeqlick-docs` once it exists) with the patch and minor releases, one for GitHub Actions, and a pull request as soon as a dependency has a security fix (with "Dependabot security updates" on in the repository settings). Majors are left to people, and so are TypeScript minors and `@types/node` majors (the pins in section 2). Each pull request runs the normal CI; merging it deploys.
+- **Dependabot** (`.github/dependabot.yml`) opens, every Monday, one grouped pull request per app (backend, frontend, `codeqlick-sites/web-basica`, and `codeqlick-docs` once it exists) with the patch and minor releases, one for GitHub Actions (every workflow pins its actions to a release's commit SHA with the version in a comment, `@<sha> # v7.0.1`, so a moved tag can't change what CI runs; Dependabot updates the SHA and the comment together), and a pull request as soon as a dependency has a security fix (with "Dependabot security updates" on in the repository settings). Majors are left to people, and so are TypeScript minors and `@types/node` majors (the pins in section 2). Each pull request runs the normal CI; merging it deploys.
 - **Audit** (`.github/workflows/audit.yml`) runs `npm audit --omit=dev --audit-level=high` in each app every Monday and by hand; a failed run emails the repository's owner.
 
 ## 10. Decisions log
