@@ -192,7 +192,12 @@ git pull
 sudo ./deploy/setup-status-site.sh
 ```
 
-It is idempotent, like the account one. No variable is needed: the page is the team whose id is
+It is idempotent, like the account one. If an older helper published the site before this step, the
+script also removes the `location = /ws` block that helper wrote. The account site may carry the same
+leftover from decision 108's rollout: check with
+`grep -n '/ws' /etc/nginx/sites-available/account.codeqlick.com.conf`; if it shows a `location = /ws`
+block (proxying `/v1/account/ws`), delete those lines, then `sudo nginx -t && sudo systemctl reload nginx`
+(`sudo ./deploy/setup-account-site.sh` does not clean it). No variable is needed: the page is the team whose id is
 `CLOUD_PLATFORM_TEAM_ID` (already in `.env`, see "Custom domains"). Only production publishes it;
 staging does not.
 
