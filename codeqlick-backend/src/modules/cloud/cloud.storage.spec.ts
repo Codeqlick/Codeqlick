@@ -228,7 +228,7 @@ describe('CloudStorage.unpack', () => {
   }
 
   it('unpacks a plain bundle', async () => {
-    const result = await unpack(tgz(header('assets/', '5'), file('index.html', '<h1>hi</h1>')));
+    const result = await unpack(tgz([header('assets/', '5')], file('index.html', '<h1>hi</h1>')));
     expect('error' in result ? result.error : undefined).toBeUndefined();
     expect(result.kept).toBe(true);
   });
