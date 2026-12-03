@@ -398,7 +398,7 @@ The website and the API send every protective header themselves (architecture 6.
 Check them on every host:
 
 ```bash
-for h in codeqlick.com meetings.codeqlick.com citas.codeqlick.com menu.codeqlick.com account.codeqlick.com \
+for h in codeqlick.com meetings.codeqlick.com citas.codeqlick.com menu.codeqlick.com account.codeqlick.com status.codeqlick.com \
   cloud.codeqlick.com api.codeqlick.com; do
   echo "== $h"; curl -sI "https://$h/en" | grep -iE '^(content-security|strict-transport|permissions|x-frame|cross-origin-opener|referrer)'
 done
