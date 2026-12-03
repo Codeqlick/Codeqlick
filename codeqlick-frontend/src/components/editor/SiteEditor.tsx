@@ -164,6 +164,7 @@ export function SiteEditor({
 
   /** The live texts and theme to the preview. */
   const push = useCallback((next: Content) => {
+    // nosemgrep: javascript.browser.security.wildcard-postmessage-configuration.wildcard-postmessage-configuration -- the preview is a sandboxed iframe without allow-same-origin, an opaque origin no target but * can reach; both sides check event.source
     iframe.current?.contentWindow?.postMessage(
       { type: 'cq-edit', texts: liveTexts(next), vars: themeVars(next.theme) },
       '*',
@@ -295,6 +296,7 @@ export function SiteEditor({
     }
     const anchor = ANCHORS[part];
     if (anchor)
+      // nosemgrep: javascript.browser.security.wildcard-postmessage-configuration.wildcard-postmessage-configuration -- the preview is a sandboxed iframe without allow-same-origin, an opaque origin no target but * can reach; both sides check event.source
       iframe.current?.contentWindow?.postMessage({ type: 'cq-edit', scrollTo: anchor }, '*');
   };
 

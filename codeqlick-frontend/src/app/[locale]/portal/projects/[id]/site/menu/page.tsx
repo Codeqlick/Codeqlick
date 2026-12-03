@@ -97,6 +97,7 @@ export default async function MenuKitPage({
       </header>
       <div className={kit.body}>
         <p className={kit.business}>{site.businessName}</p>
+        {/* nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml -- qrcode's SVG of the site's own URL, drawn here: modules only, no text */}
         <div className={kit.qr} dangerouslySetInnerHTML={{ __html: code }} />
         <p className={kit.thanks}>{words.hint}</p>
         <p className={kit.address}>
