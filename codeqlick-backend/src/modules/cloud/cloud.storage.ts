@@ -13,7 +13,8 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
-import { PassThrough, type Readable } from 'node:stream';
+import { Readable } from 'node:stream';
+import type { ReadableStreamReadResult } from 'node:stream/web';
 import { HttpException, HttpStatus, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { create, list, x } from 'tar';
 import { AppConfigService } from '../../config/app-config.service.js';
@@ -181,7 +182,7 @@ export class CloudStorage {
       await list({
         file: bundle,
         strict: true,
-        onReadEntry: (entry) => {
+        onEntry: (entry) => {
           if (problem) return;
           try {
             if (!ALLOWED_TYPES.has(entry.type)) {
@@ -197,7 +198,7 @@ export class CloudStorage {
             }
             if (entry.type !== 'Directory') {
               files += 1;
-              declared += entry.size ?? 0;
+              declared += entry.size;
             }
             if (files > limits.files) {
               throw new BundleError(
@@ -234,7 +235,7 @@ export class CloudStorage {
         preservePaths: false,
         preserveOwner: false,
         noMtime: true,
-        filter: (_path, entry) => 'type' in entry && ALLOWED_TYPES.has(entry.type as string),
+        filter: (_path, entry) => ALLOWED_TYPES.has(entry.type),
       });
       const config = await this.readConfig(work, limits.config, sent);
       const result = await this.normalise(work);
@@ -331,37 +332,46 @@ export class CloudStorage {
     }
     if (names.length === 0) return null;
     const entries = names.map((name) => (name.startsWith('@') ? `./${name}` : name));
-    const pack = create(
-      { gzip: true, portable: true, strict: true, follow: false, cwd: folder },
+    const stream = create(
+      { gzip: true, portable: true, strict: true, follow: false, cwd: resolve(folder) },
       entries,
     );
-    const out = new PassThrough();
-    out.once('close', () => {
-      // The reader went away (or packing failed): let the packer run dry so it closes its files.
-      if (!out.writableFinished) {
-        pack.unpipe(out);
-        pack.resume();
-      }
-    });
-    pack.pipe(out);
-    let started = false;
-    const ready = new Promise<void>((resolve, reject) => {
-      pack.on('error', (error) => {
-        // Before the first bytes the caller gets the error; after, the reader's stream fails.
-        out.destroy(started ? (error as Error) : undefined);
-        reject(error as Error);
-      });
-      pack.once('data', () => {
-        started = true;
-        resolve();
-      });
-    });
+    const reader = stream.getReader();
+    let first: ReadableStreamReadResult<Uint8Array>;
     try {
-      await ready;
+      first = await reader.read();
     } catch (error) {
+      await reader.cancel().catch(() => undefined);
       if (isMissing(error)) return null;
       throw error;
     }
+    if (first.done) return null;
+    const out = new Readable({
+      read() {
+        reader.read().then(
+          (chunk) => {
+            // Cancelling (the reader went away) settles a pending read as done: that is not the
+            // end of a complete archive, so a destroyed stream never ends.
+            if (this.destroyed) return;
+            if (chunk.done) this.push(null);
+            else this.push(chunk.value);
+          },
+          // A later failure fails the reader's stream, it doesn't end it as a short archive.
+          (error: unknown) => {
+            if (!this.destroyed) this.destroy(error as Error);
+          },
+        );
+      },
+      destroy(error, callback) {
+        // The reader went away (or packing failed): cancelling stops the packer, which closes
+        // the files it has open.
+        reader.cancel().then(
+          () => callback(error),
+          () => callback(error),
+        );
+      },
+    });
+    out.push(first.value);
     // A failure before Nest pipes the stream (while the event is recorded) must not crash the
     // process; Nest's own handler takes over once it pipes, and the connection is cut.
     out.on('error', () => undefined);
