@@ -52,6 +52,8 @@ log "status.codeqlick.com"
 # found by its own lines, whatever the indentation and whatever it added around it).
 if [ -e "$SITE" ] && grep -q '/v1/status/ws' "$SITE"; then
   log "Removing the leftover /ws block"
+  before="$SITE.bak-ws-$(date +%Y%m%d%H%M%S)"
+  cp -p "$SITE" "$before"
   tmp="$(mktemp)"
   awk '
     skip { if ($0 ~ /^[[:space:]]*}[[:space:]]*$/) skip = 0; next }
@@ -63,8 +65,8 @@ if [ -e "$SITE" ] && grep -q '/v1/status/ws' "$SITE"; then
   if nginx -t; then
     systemctl reload nginx
   else
-    [ -n "${backup:-}" ] && cp -p "$backup" "$SITE"
-    echo "Error: Nginx refused the cleaned site; the copy was put back" >&2
+    cp -p "$before" "$SITE"
+    echo "Error: Nginx refused the cleaned site; it was put back as it was ($before)" >&2
     exit 1
   fi
 fi

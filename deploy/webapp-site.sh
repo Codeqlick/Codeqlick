@@ -103,6 +103,7 @@ else
         proxy_send_timeout 120s;
     }
 "
+  # serves: status (deploy/deploy.sh looks for this line before publishing the status site)
   case "$APP" in account | status) ws="" ;; esac
   # HTTP only on purpose: certbot adds the TLS listener and the redirect.
   cat >"$AVAILABLE" <<CONF
