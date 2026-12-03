@@ -52,7 +52,7 @@
     "rxjs": "7.8.2",
     "sharp": "0.35.5",
     "stripe": "23.2.0",
-    "tar": "7.5.23",
+    "tar": "8.1.1",
     "tsx": "4.23.15",
     "ws": "8.23.0",
     "zod": "4.6.7"
@@ -79,6 +79,7 @@
     "@nestjs/swagger": {
       "typescript": "$typescript"
     },
+    "cross-spawn": "7.1.2",
     "effect": "3.22.1"
   },
   "allowScripts": {

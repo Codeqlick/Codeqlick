@@ -144,7 +144,7 @@ describe('Codeqlick Cloud downloads (e2e)', () => {
       const file = join(work, 'archive.tar.gz');
       await writeFile(file, body);
       const paths: string[] = [];
-      await list({ file, onReadEntry: (entry) => paths.push(entry.path) });
+      await list({ file, onEntry: (entry) => paths.push(entry.path) });
       // Names starting with `@` keep a `./` (tar would read them as archives to append).
       expect(paths.filter((p) => !p.endsWith('/')).sort()).toEqual([
         './@vite.js',

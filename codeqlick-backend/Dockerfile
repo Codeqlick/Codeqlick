@@ -54,7 +54,9 @@ COPY --from=build --chown=node:node /app/src/generated ./src/generated
 
 # Nothing runs npm at runtime (start and migrations call node directly), so the base image's npm
 # is removed: it ships its own dependencies, which scanners flag and nothing here uses.
-RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+# The base tag lags behind Alpine's security fixes, so the image's packages are upgraded on build.
+RUN apk upgrade --no-cache \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 # Uploaded images. Created here so the volume mounted on it starts out owned by `node`.
 RUN mkdir uploads && chown node:node uploads
