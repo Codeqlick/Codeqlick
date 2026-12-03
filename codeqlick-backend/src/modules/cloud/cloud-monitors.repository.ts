@@ -99,7 +99,7 @@ export class CloudMonitorsRepository {
   alertees(teamId: string, userIds: string[]) {
     return this.prisma.user.findMany({
       where: { id: { in: userIds }, isActive: true, cloudMemberships: { some: { teamId } } },
-      select: { email: true, name: true, locale: true },
+      select: { id: true, email: true, name: true, locale: true },
     });
   }
 

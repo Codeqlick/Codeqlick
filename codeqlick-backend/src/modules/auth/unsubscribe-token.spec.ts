@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+  UNSUBSCRIBE_KINDS,
   makeUnsubscribeToken,
   maskEmail,
   unsubscribeLinks,
@@ -20,8 +21,8 @@ describe('unsubscribe tokens', () => {
     expect(token).toMatch(/^[\w-]+\.[\w-]+$/);
   });
 
-  it('reads back a genuine token of either kind', () => {
-    for (const kind of ['digest', 'report'] as const) {
+  it('reads back a genuine token of every kind, including the Cloud ones', () => {
+    for (const kind of UNSUBSCRIBE_KINDS) {
       const token = makeUnsubscribeToken({ userId, kind }, secret);
       expect(verifyUnsubscribeToken(token, secret)).toEqual({ userId, kind });
     }
@@ -67,6 +68,16 @@ describe('unsubscribe tokens', () => {
       oneClick: `https://api.codeqlick.com/v1/email/unsubscribe?token=${token}`,
       page: `https://codeqlick.com/es/email/unsubscribe?token=${token}`,
     });
+  });
+
+  it('adds the notifications page of the account site when it knows the host', () => {
+    const links = unsubscribeLinks({ userId, kind: 'cloud-forms' }, 'en', {
+      secret,
+      publicApiUrl: 'https://api.codeqlick.com/v1',
+      siteUrl: 'https://codeqlick.com',
+      accountUrl: 'https://account.codeqlick.com/',
+    });
+    expect(links.settings).toBe('https://account.codeqlick.com/en/notifications');
   });
 
   it('masks the email', () => {

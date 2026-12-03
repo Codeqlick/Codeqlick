@@ -9,6 +9,7 @@ import { resolveLocale } from '@/i18n/locale';
 import { nextMilestone } from '@/components/app/ProjectTimeline';
 import { PortalTodo } from '@/components/portal/PortalTodo';
 import { getMyTodo, listMyProjects } from '@/lib/api/projects';
+import { accountUrl } from '@/lib/account-links';
 import { formatDate } from '@/lib/format';
 
 export default async function PortalPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -67,6 +68,9 @@ export default async function PortalPage({ params }: { params: Promise<{ locale:
           })}
         </ul>
       )}
+      <p className={styles.muted}>
+        <a href={accountUrl(locale, '/notifications')}>{t('emailSettings')}</a>
+      </p>
     </div>
   );
 }

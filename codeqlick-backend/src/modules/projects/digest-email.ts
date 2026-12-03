@@ -110,6 +110,7 @@ export function weeklyDigestEmail(
           ? `Te lo enviamos cada lunes cuando hay novedades. Puedes desactivarlo en tu cuenta: ${accountUrl}`
           : `We send it every Monday when there's news. You can turn it off in your account: ${accountUrl}`,
         unsubscribeUrl: unsubscribe?.page,
+        emailSettingsUrl: unsubscribe?.settings,
       },
       siteUrl,
     ),

@@ -1,7 +1,25 @@
 import type { ApiLocale } from '../../common/schemas/common.schemas.js';
 import { renderEmail, type EmailQuote } from '../mail/email-layout.js';
 import type { MailMessage } from '../mail/mail.service.js';
+import type { UnsubscribeLinks } from '../auth/unsubscribe-token.js';
 import type { MeterKey } from './cloud-usage.js';
+
+/** The footer links of an optional email (decision 152): unsubscribe and "Email settings". */
+function optionalEmailContent(links?: UnsubscribeLinks): {
+  unsubscribeUrl?: string;
+  emailSettingsUrl?: string;
+} {
+  if (!links) return {};
+  return {
+    unsubscribeUrl: links.page,
+    ...(links.settings ? { emailSettingsUrl: links.settings } : {}),
+  };
+}
+
+/** The `List-Unsubscribe` header of an optional email (RFC 8058). */
+function listUnsubscribeOf(links?: UnsubscribeLinks): { listUnsubscribe?: string } {
+  return links ? { listUnsubscribe: links.oneClick } : {};
+}
 
 /** To the invited person: join a team on Codeqlick Cloud. */
 export function cloudInviteEmail(input: {
@@ -141,6 +159,8 @@ export function cloudFormEmail(input: {
   page: string | null;
   url: string;
   siteUrl: string;
+  /** The recipient's one-click unsubscribe links for this optional email (decision 152). */
+  unsubscribe?: UnsubscribeLinks;
 }): MailMessage {
   const es = input.locale === 'es';
   const rows = Object.entries(input.fields).map(
@@ -154,9 +174,11 @@ export function cloudFormEmail(input: {
       (es
         ? `${input.form}: nuevo envío en ${input.project}`
         : `${input.form}: new submission on ${input.project}`),
+    ...listUnsubscribeOf(input.unsubscribe),
     ...renderEmail(
       {
         locale: input.locale,
+        ...optionalEmailContent(input.unsubscribe),
         preheader: Object.values(input.fields).join(' · ').slice(0, 120),
         title: es ? 'Nuevo envío de un formulario' : 'New form submission',
         intro: [
@@ -184,6 +206,8 @@ export function cloudFormsLimitEmail(input: {
   limit: number;
   url: string;
   siteUrl: string;
+  /** The recipient's one-click unsubscribe links for this optional email (decision 152). */
+  unsubscribe?: UnsubscribeLinks;
 }): MailMessage {
   const es = input.locale === 'es';
   return {
@@ -191,9 +215,11 @@ export function cloudFormsLimitEmail(input: {
     subject: es
       ? `Los formularios de ${input.team} han llegado al límite del mes`
       : `${input.team}'s forms reached this month's limit`,
+    ...listUnsubscribeOf(input.unsubscribe),
     ...renderEmail(
       {
         locale: input.locale,
+        ...optionalEmailContent(input.unsubscribe),
         preheader: es ? `${input.limit} envíos este mes` : `${input.limit} submissions this month`,
         title: es ? 'Límite de envíos alcanzado' : 'Submission limit reached',
         intro: [
@@ -216,6 +242,8 @@ export function cloudAnalyticsLimitEmail(input: {
   limit: number;
   url: string;
   siteUrl: string;
+  /** The recipient's one-click unsubscribe links for this optional email (decision 152). */
+  unsubscribe?: UnsubscribeLinks;
 }): MailMessage {
   const es = input.locale === 'es';
   const limit = input.limit.toLocaleString(es ? 'es-ES' : 'en-GB');
@@ -224,9 +252,11 @@ export function cloudAnalyticsLimitEmail(input: {
     subject: es
       ? `La analítica de ${input.team} ha llegado al límite del mes`
       : `${input.team}'s analytics reached this month's limit`,
+    ...listUnsubscribeOf(input.unsubscribe),
     ...renderEmail(
       {
         locale: input.locale,
+        ...optionalEmailContent(input.unsubscribe),
         preheader: es ? `${limit} eventos este mes` : `${limit} events this month`,
         title: es ? 'Límite de analítica alcanzado' : 'Analytics limit reached',
         intro: [
@@ -257,6 +287,8 @@ export function cloudMonitorEmail(input: {
   slowMs?: number;
   url: string;
   siteUrl: string;
+  /** The recipient's one-click unsubscribe links for this optional email (decision 152). */
+  unsubscribe?: UnsubscribeLinks;
 }): MailMessage {
   const es = input.locale === 'es';
   const ms = (value: number | undefined) =>
@@ -303,9 +335,11 @@ export function cloudMonitorEmail(input: {
   return {
     to: input.to,
     subject: texts.subject,
+    ...listUnsubscribeOf(input.unsubscribe),
     ...renderEmail(
       {
         locale: input.locale,
+        ...optionalEmailContent(input.unsubscribe),
         preheader: input.error ?? texts.intro.slice(0, 120),
         title: texts.title,
         intro: [texts.intro],
@@ -334,6 +368,8 @@ export function cloudBuildEmail(input: {
   keptAsPreview?: boolean;
   buildUrl: string;
   siteUrl: string;
+  /** The recipient's one-click unsubscribe links for this optional email (decision 152). */
+  unsubscribe?: UnsubscribeLinks;
 }): MailMessage {
   const es = input.locale === 'es';
   const title = input.test
@@ -354,9 +390,11 @@ export function cloudBuildEmail(input: {
   return {
     to: input.to,
     subject: `${input.test ? '🔔' : input.failed ? '❌' : '✅'} ${input.summary}`.slice(0, 180),
+    ...listUnsubscribeOf(input.unsubscribe),
     ...renderEmail(
       {
         locale: input.locale,
+        ...optionalEmailContent(input.unsubscribe),
         preheader: input.summary.slice(0, 120),
         title,
         intro: [input.summary],
@@ -715,6 +753,8 @@ export function cloudUsageAlertEmail(input: {
   url: string;
   planUrl: string;
   siteUrl: string;
+  /** The recipient's one-click unsubscribe links for this optional email (decision 152). */
+  unsubscribe?: UnsubscribeLinks;
 }): MailMessage {
   const es = input.locale === 'es';
   const lang = es ? 'es' : 'en';
@@ -741,9 +781,11 @@ export function cloudUsageAlertEmail(input: {
     subject: es
       ? `Tu equipo ${input.team} ha usado el ${input.percent} % de ${what}`
       : `Your team ${input.team} used ${input.percent} % of ${what}`,
+    ...listUnsubscribeOf(input.unsubscribe),
     ...renderEmail(
       {
         locale: input.locale,
+        ...optionalEmailContent(input.unsubscribe),
         preheader: es ? `${used} de ${limit}` : `${used} of ${limit}`,
         title: es ? 'Te acercas a un límite del plan' : 'You are close to a plan limit',
         intro,
@@ -819,6 +861,8 @@ export function cloudProductionCheckEmail(input: {
   previousReportUrl: string;
   reportUrl: string;
   siteUrl: string;
+  /** The recipient's one-click unsubscribe links for this optional email (decision 152). */
+  unsubscribe?: UnsubscribeLinks;
 }): MailMessage {
   const es = input.locale === 'es';
   const day = (date: Date) =>
@@ -836,9 +880,11 @@ export function cloudProductionCheckEmail(input: {
     subject: es
       ? `La nota de la web ha bajado: ${input.project} (${input.from} → ${input.scoreNow})`
       : `Website score dropped: ${input.project} (${input.from} → ${input.scoreNow})`,
+    ...listUnsubscribeOf(input.unsubscribe),
     ...renderEmail(
       {
         locale: input.locale,
+        ...optionalEmailContent(input.unsubscribe),
         preheader: intro.slice(0, 120),
         title: es ? 'La nota de tu web ha bajado' : 'Your website score dropped',
         intro: [intro],
@@ -875,6 +921,8 @@ export function cloudSurfaceChangesEmail(input: {
   previousGrade: string | null;
   scanUrl: string;
   siteUrl: string;
+  /** The recipient's one-click unsubscribe links for this optional email (decision 152). */
+  unsubscribe?: UnsubscribeLinks;
 }): MailMessage {
   const es = input.locale === 'es';
   const intro = es
@@ -883,9 +931,11 @@ export function cloudSurfaceChangesEmail(input: {
   return {
     to: input.to,
     subject: es ? `Cambios de seguridad en ${input.domain}` : `Security changes on ${input.domain}`,
+    ...listUnsubscribeOf(input.unsubscribe),
     ...renderEmail(
       {
         locale: input.locale,
+        ...optionalEmailContent(input.unsubscribe),
         preheader: intro.slice(0, 120),
         title: es ? 'Cambios de seguridad en tu dominio' : 'Security changes on your domain',
         intro: [intro],
@@ -1102,6 +1152,8 @@ export function cloudCommentMentionEmail(input: {
   body: string;
   url: string;
   siteUrl: string;
+  /** The recipient's one-click unsubscribe links for this optional email (decision 152). */
+  unsubscribe?: UnsubscribeLinks;
 }): MailMessage {
   const es = input.locale === 'es';
   return {
@@ -1109,9 +1161,11 @@ export function cloudCommentMentionEmail(input: {
     subject: es
       ? `${input.author} te ha mencionado en ${input.project}`
       : `${input.author} mentioned you on ${input.project}`,
+    ...listUnsubscribeOf(input.unsubscribe),
     ...renderEmail(
       {
         locale: input.locale,
+        ...optionalEmailContent(input.unsubscribe),
         preheader: input.body.slice(0, 120),
         title: es ? 'Te han mencionado en un comentario' : 'You were mentioned in a comment',
         intro: [

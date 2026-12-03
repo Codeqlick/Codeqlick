@@ -570,20 +570,31 @@
   "Unsubscribe": {
     "metaTitle": "Email preferences",
     "title": "Email preferences",
-    "subscribed": "{email} gets {kind, select, digest {the weekly summary of your projects} other {the monthly report of your website}}. Unsubscribe and we'll stop sending it; project updates and other emails about your account keep arriving.",
-    "unsubscribed": "Done: {email} won't get {kind, select, digest {the weekly summary of your projects} other {the monthly report of your website}} any more.",
-    "alreadyUnsubscribed": "{email} is already unsubscribed from {kind, select, digest {the weekly summary of your projects} other {the monthly report of your website}}.",
-    "resubscribed": "You're subscribed again: {email} will keep getting {kind, select, digest {the weekly summary of your projects} other {the monthly report of your website}}.",
+    "subscribed": "{email} gets {kind}. Unsubscribe and we'll stop sending these emails; project updates and other emails about your account keep arriving.",
+    "unsubscribed": "Done: {email} won't get {kind} any more.",
+    "alreadyUnsubscribed": "{email} is already unsubscribed from {kind}.",
+    "resubscribed": "You're subscribed again: {email} will keep getting {kind}.",
     "unsubscribe": "Unsubscribe",
     "unsubscribing": "Unsubscribing…",
     "undo": "Undo (subscribe again)",
     "subscribeAgain": "Subscribe again",
     "subscribing": "Subscribing…",
-    "account": "Manage all your emails in My account",
+    "account": "Manage all your emails in your email settings",
     "invalidLink": "This link doesn't work any more. Sign in and choose which emails you get in My account.",
     "signIn": "Sign in",
     "retry": "We couldn't save the change right now. Please try again in a minute.",
-    "loadFailed": "We couldn't open this link right now. Please reload the page in a minute."
+    "loadFailed": "We couldn't open this link right now. Please reload the page in a minute.",
+    "kinds": {
+      "digest": "the weekly summary of your projects",
+      "report": "the monthly report of your website",
+      "cloud-usage": "Cloud usage alerts",
+      "cloud-production-checks": "Cloud production check alerts",
+      "cloud-surface": "Cloud Surface monitor changes",
+      "cloud-mentions": "Cloud comment mentions",
+      "cloud-monitors": "Cloud monitor alerts",
+      "cloud-builds": "Cloud build emails",
+      "cloud-forms": "Cloud form submissions"
+    }
   },
   "Account": {
     "nav": "Account",
@@ -717,7 +728,63 @@
     },
     "notifications": {
       "lead": "Every optional email and alert, app by app. Turning on notifications on a device happens in each app.",
-      "none": "None of the apps you use sends optional emails."
+      "none": "None of the apps you use sends optional emails.",
+      "groups": {
+        "portal": "Client portal",
+        "cloud": "Cloud",
+        "citas": "Citas",
+        "menu": "Menu"
+      },
+      "kinds": {
+        "weeklyDigest": {
+          "label": "Weekly summary of my projects",
+          "hint": "Every Monday, if there's news or something waiting for your approval, we email you a summary."
+        },
+        "monthlyReport": {
+          "label": "Monthly report of my website",
+          "hint": "On the 1st of each month we email you your website's visits, form messages and time online."
+        },
+        "cloudUsage": {
+          "label": "Usage alerts",
+          "hint": "When a team you own reaches 80 % of a limit of its plan, and when forms or analytics hit their limit."
+        },
+        "cloudProductionChecks": {
+          "label": "Production check drops",
+          "hint": "When a project's weekly production check score falls."
+        },
+        "cloudSurface": {
+          "label": "Surface monitor changes",
+          "hint": "When the Surface monitor sees something change on a project's public surface."
+        },
+        "cloudMentions": {
+          "label": "Mentions in comments",
+          "hint": "When someone mentions you with @ in a preview comment."
+        },
+        "cloudMonitors": {
+          "label": "Monitor alerts",
+          "hint": "When a monitor you were chosen for goes down, comes back, nears certificate expiry or gets slow."
+        },
+        "cloudBuilds": {
+          "label": "Build emails",
+          "hint": "The build emails of the notification channels that list you as a recipient."
+        },
+        "cloudForms": {
+          "label": "Form submissions",
+          "hint": "The messages sent through the forms that list you as a recipient."
+        }
+      },
+      "alwaysTitle": "Always sent",
+      "alwaysLead": "These emails can't be turned off: you need them to act, or the law or a contract requires them.",
+      "always": {
+        "security": "Security and sign-in: verification codes, password reset, new sign-in and two-step changes.",
+        "account": "Account changes: email change and account deletion.",
+        "welcome": "Welcome and confirmation emails.",
+        "portal": "Project updates, briefs, invoices, proposals, support answers, domains and the maintenance plan.",
+        "cloud": "Team invitations, billing and plan, suspensions, API token expiry, a read-only database, a notification channel or scheduled rebuild switched off, and a project transferred to your team.",
+        "citas": "Booking confirmations, changes and reminders.",
+        "menu": "The suspension of a menu."
+      },
+      "noneOptional": "The apps you use send no optional emails. These are the ones you always get."
     },
     "apps": {
       "lead": "Everything you use with this account. One sign-in opens all of them.",
@@ -900,7 +967,8 @@
     "openRelease": "Open this version",
     "cardNext": "Next milestone: {title}",
     "cardNextDated": "Next milestone: {title}, due {date}",
-    "cardWaiting": "{count, plural, one {# thing waiting on you} other {# things waiting on you}}"
+    "cardWaiting": "{count, plural, one {# thing waiting on you} other {# things waiting on you}}",
+    "emailSettings": "Your email settings"
   },
   "PortalTodo": {
     "title": "{count, plural, one {Waiting on you: # thing} other {Waiting on you: # things}}",
@@ -1352,6 +1420,7 @@
       "digestSend": "Send summary now",
       "digestSending": "Sending…",
       "digestSent": "Summary sent.",
+      "digestOptedOut": "Not sent: they turned the weekly summary off in their email settings.",
       "digestNoNews": "Not sent: there's no news and nothing pending on their projects this week.",
       "memberOf": "Person of the account of",
       "companyAccount": "their company",
@@ -5623,6 +5692,11 @@
       "changesBadge": "{count, plural, one {# change} other {# changes}}",
       "steady": "No changes",
       "more": "+{count} more"
+    },
+    "emailSettings": {
+      "off": "emails off",
+      "link": "Your email settings",
+      "note": "People marked \"emails off\" turned these emails off in their own settings, so they will not arrive."
     }
   },
   "AdminCloud": {

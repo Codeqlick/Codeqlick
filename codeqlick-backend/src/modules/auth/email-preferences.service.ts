@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { toApiLocale, type ApiLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
-import { AuthRepository } from './auth.repository.js';
+import { EMAIL_KINDS, KIND_OF_TOKEN, isColumnKind, type EmailKind } from './email-kinds.js';
+import { EmailPreferencesRepository, type PreferenceUser } from './email-preferences.repository.js';
 import {
   maskEmail,
   verifyUnsubscribeToken,
@@ -17,31 +18,93 @@ export interface EmailPreference {
   email: string;
 }
 
-const FIELD = { digest: 'weeklyDigest', report: 'monthlyReport' } as const;
+/** `GET` / `PATCH /auth/preferences` (decision 152): every optional email, true when on. */
+export interface EmailSettings {
+  /** The language of their emails (read only here: `PATCH /auth/me` changes it). */
+  locale: ApiLocale;
+  emails: Record<EmailKind, boolean>;
+}
 
 /** One answer for a forged token and a deleted account, so links reveal nothing. */
 const NOT_FOUND = 'Unsubscribe link not found';
 
 /**
- * Unsubscribe links of the optional emails (the weekly summary and the monthly website report):
- * they turn one of them off without signing in. Deactivated accounts are treated like any other:
- * the preference is just stored.
+ * The switches of the optional emails (architecture 4.3 "Email settings", decision 152): the
+ * unsubscribe links, the account site's notifications page and, for every sender, the one filter
+ * `allows`. Deactivated accounts are treated like any other: the preference is just stored.
  */
 @Injectable()
 export class EmailPreferencesService {
   constructor(
-    private readonly repository: AuthRepository,
+    private readonly repository: EmailPreferencesRepository,
     private readonly config: AppConfigService,
   ) {}
+
+  /**
+   * Of the candidate recipients a sender computed, those whose switch for this kind is on. Runs
+   * after the sender's own rules (team or project settings, roles, `isActive`) and never widens
+   * them. The order is kept.
+   */
+  async allows(userIds: string[], kind: EmailKind): Promise<string[]> {
+    if (userIds.length === 0) return [];
+    const off = new Set(
+      isColumnKind(kind)
+        ? await this.repository.columnOff(userIds, kind)
+        : await this.repository.optedOut(userIds, kind),
+    );
+    return userIds.filter((id) => !off.has(id));
+  }
+
+  /** The Cloud email kinds each of these people turned off, by user id (sorted; absent when none). */
+  async offKinds(userIds: string[]): Promise<Map<string, string[]>> {
+    const byUser = new Map<string, string[]>();
+    if (userIds.length === 0) return byUser;
+    for (const row of await this.repository.optOutsOf(userIds)) {
+      byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), row.kind]);
+    }
+    for (const kinds of byUser.values()) kinds.sort();
+    return byUser;
+  }
+
+  /** `allows` for a list of people. */
+  async filter<T extends { id: string }>(people: T[], kind: EmailKind): Promise<T[]> {
+    const allowed = new Set(
+      await this.allows(
+        people.map((person) => person.id),
+        kind,
+      ),
+    );
+    return people.filter((person) => allowed.has(person.id));
+  }
+
+  /** A person's own settings. */
+  async settings(userId: string): Promise<EmailSettings> {
+    const user = await this.repository.findUser(userId);
+    if (!user) throw new NotFoundException('User not found');
+    return { locale: toApiLocale(user.locale), emails: await this.read(user) };
+  }
+
+  /** Turns the given kinds on or off (idempotent) and returns every setting. */
+  async update(
+    userId: string,
+    changes: Partial<Record<EmailKind, boolean>>,
+  ): Promise<EmailSettings> {
+    for (const kind of EMAIL_KINDS) {
+      const on = changes[kind];
+      if (on !== undefined) await this.store(userId, kind, on);
+    }
+    return this.settings(userId);
+  }
 
   /** What a token is about, without changing anything (link scanners open it). */
   async get(token: string): Promise<EmailPreference> {
     const claim = this.claim(token);
-    const user = await this.repository.findUserById(claim.userId);
+    const user = await this.repository.findUser(claim.userId);
     if (!user) throw new NotFoundException(NOT_FOUND);
+    const emails = await this.read(user);
     return {
       kind: claim.kind,
-      subscribed: user[FIELD[claim.kind]],
+      subscribed: emails[KIND_OF_TOKEN[claim.kind]],
       email: maskEmail(user.email),
     };
   }
@@ -49,15 +112,11 @@ export class EmailPreferencesService {
   /** Turns the token's email on or off; the same answer when it already was. */
   async set(token: string, subscribed: boolean): Promise<EmailPreference> {
     const claim = this.claim(token);
-    const user = await this.repository.findUserById(claim.userId);
+    const user = await this.repository.findUser(claim.userId);
     if (!user) throw new NotFoundException(NOT_FOUND);
-    if (user[FIELD[claim.kind]] !== subscribed) {
-      // Deleted since it was read: the same answer as a deleted account.
-      const saved = await this.repository.setPreferencesIfExists(
-        user.id,
-        claim.kind === 'digest' ? { weeklyDigest: subscribed } : { monthlyReport: subscribed },
-      );
-      if (!saved) throw new NotFoundException(NOT_FOUND);
+    // Deleted since it was read: the same answer as a deleted account.
+    if (!(await this.store(user.id, KIND_OF_TOKEN[claim.kind], subscribed))) {
+      throw new NotFoundException(NOT_FOUND);
     }
     return { kind: claim.kind, subscribed, email: maskEmail(user.email) };
   }
@@ -68,7 +127,7 @@ export class EmailPreferencesService {
    */
   async pageUrl(token: string): Promise<string> {
     const claim = verifyUnsubscribeToken(token, this.config.jwtAccessSecret);
-    const user = claim ? await this.repository.findUserById(claim.userId) : null;
+    const user = claim ? await this.repository.findUser(claim.userId) : null;
     const locale: ApiLocale = user ? toApiLocale(user.locale) : 'en';
     const site = this.config.siteUrl.replace(/\/+$/, '');
     return `${site}/${locale}/email/unsubscribe?token=${encodeURIComponent(token)}`;
@@ -77,6 +136,25 @@ export class EmailPreferencesService {
   /** The provider's one-click `POST`: turns the token's email off. */
   async unsubscribe(token: string): Promise<void> {
     await this.set(token, false);
+  }
+
+  /** False when the user no longer exists. */
+  private async store(userId: string, kind: EmailKind, on: boolean): Promise<boolean> {
+    if (isColumnKind(kind)) return this.repository.setColumns(userId, { [kind]: on });
+    if (on) {
+      await this.repository.removeOptOut(userId, kind);
+      return true;
+    }
+    return this.repository.addOptOut(userId, kind);
+  }
+
+  private async read(user: PreferenceUser): Promise<Record<EmailKind, boolean>> {
+    const off = new Set<string>(await this.repository.optOuts(user.id));
+    const emails = {} as Record<EmailKind, boolean>;
+    for (const kind of EMAIL_KINDS) {
+      emails[kind] = isColumnKind(kind) ? user[kind] : !off.has(kind);
+    }
+    return emails;
   }
 
   private claim(token: string): UnsubscribeClaim {

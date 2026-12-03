@@ -3,8 +3,22 @@
  * "Unsubscribe page"). Pure helpers shared by its Server Component, Server Action and form.
  */
 
-/** `digest`: the weekly summary (`weeklyDigest`); `report`: the monthly website report. */
-export type EmailKind = 'digest' | 'report';
+/**
+ * The optional email a link is about: `digest` (the weekly summary), `report` (the monthly website
+ * report) and, from decision 152, the optional Cloud emails.
+ */
+export const EMAIL_KINDS = [
+  'digest',
+  'report',
+  'cloud-usage',
+  'cloud-production-checks',
+  'cloud-surface',
+  'cloud-mentions',
+  'cloud-monitors',
+  'cloud-builds',
+  'cloud-forms',
+] as const;
+export type EmailKind = (typeof EMAIL_KINDS)[number];
 
 /** `GET` / `PUT /email/preferences`: what the token's link is about. `email` comes masked. */
 export type EmailPreferences = { kind: EmailKind; subscribed: boolean; email: string };

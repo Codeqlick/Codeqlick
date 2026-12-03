@@ -1,3 +1,4 @@
+import { fakeEmailPreferences } from '../../../test/email-preferences-fake.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { CloudMonitor } from '../../generated/prisma/client.js';
@@ -133,6 +134,7 @@ describe('Cloud monitors: text on the page', () => {
       { send: vi.fn().mockResolvedValue(undefined) } as unknown as MailService,
       config,
       { monitorAlert: vi.fn() } as unknown as CloudNotificationsService,
+      fakeEmailPreferences(),
     );
   });
 

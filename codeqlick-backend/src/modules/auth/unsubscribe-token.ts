@@ -8,7 +8,17 @@ import type { ApiLocale } from '../../common/schemas/common.schemas.js';
  * label `email-unsubscribe` under JWT_ACCESS_SECRET. No table and no expiry: rotating that secret
  * is the only thing that invalidates a link.
  */
-export const UNSUBSCRIBE_KINDS = ['digest', 'report'] as const;
+export const UNSUBSCRIBE_KINDS = [
+  'digest',
+  'report',
+  'cloud-usage',
+  'cloud-production-checks',
+  'cloud-surface',
+  'cloud-mentions',
+  'cloud-monitors',
+  'cloud-builds',
+  'cloud-forms',
+] as const;
 export type UnsubscribeKind = (typeof UNSUBSCRIBE_KINDS)[number];
 
 export interface UnsubscribeClaim {
@@ -63,6 +73,8 @@ export interface UnsubscribeLinks {
   oneClick: string;
   /** `SITE_URL/{locale}/email/unsubscribe?token=…`, the visible link in the footer. */
   page: string;
+  /** The account site's notifications page ("Email settings"), when the sender knows the host. */
+  settings?: string;
 }
 
 export interface UnsubscribeLinkConfig {
@@ -72,6 +84,8 @@ export interface UnsubscribeLinkConfig {
   publicApiUrl: string;
   /** SITE_URL. */
   siteUrl: string;
+  /** ACCOUNT_URL: adds the link to the account site's notifications page. */
+  accountUrl?: string;
 }
 
 /** The links of one person's optional email of one kind, the page in their language. */
@@ -86,6 +100,9 @@ export function unsubscribeLinks(
   return {
     oneClick: `${api}/email/unsubscribe?token=${token}`,
     page: `${site}/${locale}/email/unsubscribe?token=${token}`,
+    ...(config.accountUrl
+      ? { settings: `${config.accountUrl.replace(/\/+$/, '')}/${locale}/notifications` }
+      : {}),
   };
 }
 

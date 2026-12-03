@@ -58,15 +58,6 @@ export interface TwoFactorChallenge {
 
 export type LoginResult = AuthTokens | TwoFactorChallenge;
 
-export interface Preferences {
-  /** The Monday summary of the user's projects (clients). */
-  weeklyDigest: boolean;
-  /** The monthly report of their managed website (clients). */
-  monthlyReport: boolean;
-  /** The language of their emails (read only here: `PATCH /auth/me` changes it). */
-  locale?: ApiLocale;
-}
-
 export interface TwoFactorStatus {
   enabled: boolean;
   recoveryCodesLeft: number;
@@ -301,22 +292,6 @@ export class AuthService {
       targetLabel: user.email,
       details: { scope: 'all' },
     });
-  }
-
-  /** The caller's own email preferences. */
-  async preferences(userId: string): Promise<Preferences> {
-    const user = await this.activeUser(userId);
-    return {
-      weeklyDigest: user.weeklyDigest,
-      monthlyReport: user.monthlyReport,
-      locale: toApiLocale(user.locale),
-    };
-  }
-
-  async updatePreferences(userId: string, input: Partial<Preferences>): Promise<Preferences> {
-    await this.activeUser(userId);
-    const user = await this.repository.setPreferences(userId, input);
-    return { weeklyDigest: user.weeklyDigest, monthlyReport: user.monthlyReport };
   }
 
   async me(userId: string): Promise<AuthUser> {
@@ -679,6 +654,11 @@ export class AuthService {
       targetId: user.id,
       targetLabel: user.email,
     });
+  }
+
+  /** 401 for a deactivated or deleted account holding a still valid access token. */
+  async assertActive(userId: string): Promise<void> {
+    await this.activeUser(userId);
   }
 
   private async activeUser(userId: string): Promise<User> {

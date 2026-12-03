@@ -3,7 +3,6 @@
 import { useActionState } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { SubmitButton } from '@/components/ui/SubmitButton';
-import { Link } from '@/i18n/navigation';
 import {
   unsubscribeView,
   type UnsubscribeState,
@@ -35,12 +34,15 @@ export function UnsubscribeForm({
   initial,
   copy,
   accountPath,
+  settingsHref,
 }: {
   token: string;
   initial: UnsubscribeState;
   copy: UnsubscribeCopy;
   /** My account, with the locale (also where signing in leads from an invalid link). */
   accountPath: string;
+  /** The account site's email settings (all nine kinds). */
+  settingsHref: string;
 }) {
   const [state, formAction] = useActionState(setEmailSubscriptionAction, initial);
   if (state.problem === 'invalidLink') {
@@ -74,9 +76,9 @@ export function UnsubscribeForm({
         </SubmitButton>
       </form>
       <p>
-        <Link href="/portal/account" className={styles.link}>
+        <a href={settingsHref} className={styles.link}>
           {copy.account}
-        </Link>
+        </a>
       </p>
     </div>
   );

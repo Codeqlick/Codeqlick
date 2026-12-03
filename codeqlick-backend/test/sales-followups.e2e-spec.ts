@@ -250,6 +250,9 @@ describe('Sales follow-ups: preview follow-up, proposal from a request, monthly 
     expect(emails[0]!.text).toMatch(/Mensajes del formulario\W+3/);
     expect(emails[0]!.text).toMatch(/Tiempo en línea\W+75/);
     expect(emails[0]!.text).toContain(`/es/portal/projects/${project.id}`);
+    // The account link is the account site's notifications page, not the old portal route.
+    expect(emails[0]!.text).toContain('/es/notifications');
+    expect(emails[0]!.text).not.toContain('/portal/account');
     // An optional email: one-click unsubscribe header and a footer link (architecture 4.3).
     const token = new URL(emails[0]!.listUnsubscribe!).searchParams.get('token')!;
     expect(emails[0]!.listUnsubscribe).toContain('/v1/email/unsubscribe?token=');

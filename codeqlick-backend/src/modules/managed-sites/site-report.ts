@@ -167,6 +167,7 @@ export function siteReportEmail(
           ? `¿Prefieres no recibir este informe? Desactívalo en tu cuenta: ${urls.account}`
           : `Rather not get this report? Turn it off in your account: ${urls.account}`,
         unsubscribeUrl: urls.unsubscribe?.page,
+        emailSettingsUrl: urls.unsubscribe?.settings,
       },
       urls.site,
     ),

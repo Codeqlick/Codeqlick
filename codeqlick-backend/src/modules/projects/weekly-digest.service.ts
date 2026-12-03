@@ -9,7 +9,7 @@ import { toApiLocale } from '../../common/schemas/common.schemas.js';
 import type { Locale } from '../../generated/prisma/client.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { MailService } from '../mail/mail.service.js';
-import { unsubscribeLinks } from '../auth/unsubscribe-token.js';
+import { optionalEmailLinks } from '../auth/email-links.js';
 import { digestHasNews, weeklyDigestEmail, type DigestProject } from './digest-email.js';
 import { digestWeekStart } from './digest-schedule.js';
 import { ProjectsRepository } from './projects.repository.js';
@@ -76,6 +76,8 @@ export class WeeklyDigestService implements OnApplicationBootstrap, OnApplicatio
     if (!client || client.role !== 'CLIENT' || !client.isActive) {
       throw new NotFoundException('Client not found');
     }
+    // The person's own switch wins here too, like the monthly report's (decision 152).
+    if (!client.weeklyDigest) return { sent: false, reason: 'opted-out' };
     return this.sendTo(client, new Date(), false);
   }
 
@@ -127,11 +129,7 @@ export class WeeklyDigestService implements OnApplicationBootstrap, OnApplicatio
         `${this.config.accountUrl}/${locale}/notifications`,
         locale,
         site,
-        unsubscribeLinks({ userId: client.id, kind: 'digest' }, locale, {
-          secret: this.config.jwtAccessSecret,
-          publicApiUrl: this.config.publicApiUrl,
-          siteUrl: site,
-        }),
+        optionalEmailLinks(this.config, client.id, 'digest', locale),
       ),
     );
     await this.repository.markDigestSent(client.id, now);

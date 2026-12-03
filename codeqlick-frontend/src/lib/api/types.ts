@@ -497,12 +497,23 @@ export type AdminSearch = {
   }[];
 };
 
-/** `GET /auth/preferences`: the caller's email preferences. */
+/** The optional emails a person can switch (architecture 4.3, "Email settings", decision 152). */
+export type EmailSettingKind =
+  | 'weeklyDigest'
+  | 'monthlyReport'
+  | 'cloudUsage'
+  | 'cloudProductionChecks'
+  | 'cloudSurface'
+  | 'cloudMentions'
+  | 'cloudMonitors'
+  | 'cloudBuilds'
+  | 'cloudForms';
+
+/** `GET /auth/preferences`: the caller's email language and every optional email, true when on. */
 export type Preferences = {
-  weeklyDigest: boolean;
-  monthlyReport: boolean;
   /** The language of the emails (read only: `PATCH /auth/me` changes it). */
   locale?: 'en' | 'es';
+  emails: Record<EmailSettingKind, boolean>;
 };
 
 /** Without `password`, the user is emailed a link to choose one. `locale`: language of their emails. */
