@@ -65,7 +65,7 @@ describe('CloudStorage.archive', () => {
       const file = join(root, 'out.tar.gz');
       await pipeline(stream!, createWriteStream(file));
       const paths: string[] = [];
-      await list({ file, onReadEntry: (entry) => paths.push(entry.path) });
+      await list({ file, onEntry: (entry) => paths.push(entry.path) });
 
       expect(paths.sort()).toEqual([
         './@scope/',
