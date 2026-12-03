@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { ActionForm, FormCheckboxGroup, FormInput, FormSelect } from '@/components/app/ActionForm';
+import { EmailOffNote } from '@/components/cloud/EmailOffNote';
 import { MonitorStatus, SlowBadge } from '@/components/cloud/MonitorStatus';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
@@ -10,6 +11,7 @@ import { resolveLocale } from '@/i18n/locale';
 import { getCloudTeam, listCloudMembers, listCloudMonitors } from '@/lib/api/cloud';
 import { isApiError } from '@/lib/api/errors';
 import { formatWhen } from '@/lib/cloud';
+import { memberOptionLabel } from '@/lib/email-settings';
 import { createMonitorAction } from '../../../actions';
 import appUi from '@/components/layout/AppPage.module.css';
 import styles from '../../../cloud.module.css';
@@ -174,9 +176,15 @@ export default async function CloudMonitorsPage({ params }: PageProps) {
               legend={t('monitors.alerts')}
               options={members.items.map((m) => ({
                 value: m.userId,
-                label: `${m.name} · ${m.email}`,
+                label: memberOptionLabel(m, 'cloudMonitors', t('emailSettings.off')),
               }))}
               defaultValues={members.items.slice(0, 1).map((m) => m.userId)}
+            />
+            <EmailOffNote
+              locale={locale}
+              members={members.items}
+              kind="cloudMonitors"
+              className={styles.muted}
             />
             <div className={appUi.actions}>
               <SubmitButton pendingLabel={t('monitors.creating')}>

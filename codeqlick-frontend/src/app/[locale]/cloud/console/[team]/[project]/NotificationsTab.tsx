@@ -6,6 +6,7 @@ import {
   FormInput,
   FormSelect,
 } from '@/components/app/ActionForm';
+import { EmailOffNote } from '@/components/cloud/EmailOffNote';
 import { TokenReveal } from '@/components/cloud/TokenReveal';
 import { Badge } from '@/components/ui/Badge';
 import { SubmitButton } from '@/components/ui/SubmitButton';
@@ -16,6 +17,7 @@ import {
   listCloudNotifications,
   type CloudNotifyChannel,
 } from '@/lib/api/cloud';
+import { memberOptionLabel } from '@/lib/email-settings';
 import { formatWhen, notifiedFormNames } from '@/lib/cloud';
 import {
   createNotifyAction,
@@ -58,7 +60,7 @@ export async function NotificationsTab(props: Props) {
     : [];
   const people = members.map((member) => ({
     value: member.userId,
-    label: `${member.name} · ${member.email}`,
+    label: memberOptionLabel(member, 'cloudBuilds', t('emailSettings.off')),
   }));
   const names = new Map(members.map((member) => [member.userId, member.name]));
   const hidden = (channel: CloudNotifyChannel) => (
@@ -219,13 +221,21 @@ export async function NotificationsTab(props: Props) {
                     maxLength={60}
                   />
                   {channel.kind === 'EMAIL' ? (
-                    <FormCheckboxGroup
-                      idPrefix={`${channel.id}-recipients`}
-                      name="recipients"
-                      legend={t('notify.recipients')}
-                      options={people}
-                      defaultValues={channel.recipientIds}
-                    />
+                    <>
+                      <FormCheckboxGroup
+                        idPrefix={`${channel.id}-recipients`}
+                        name="recipients"
+                        legend={t('notify.recipients')}
+                        options={people}
+                        defaultValues={channel.recipientIds}
+                      />
+                      <EmailOffNote
+                        locale={props.locale}
+                        members={members}
+                        kind="cloudBuilds"
+                        className={styles.small}
+                      />
+                    </>
                   ) : (
                     <FormInput
                       id={`${channel.id}-url`}
@@ -307,6 +317,12 @@ export async function NotificationsTab(props: Props) {
               legend={t('notify.recipientsHint')}
               options={people}
               defaultValues={people.slice(0, 1).map((person) => person.value)}
+            />
+            <EmailOffNote
+              locale={props.locale}
+              members={members}
+              kind="cloudBuilds"
+              className={styles.small}
             />
             <FormInput
               name="url"

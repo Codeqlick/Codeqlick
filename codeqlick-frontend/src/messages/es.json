@@ -570,20 +570,31 @@
   "Unsubscribe": {
     "metaTitle": "Preferencias de correo",
     "title": "Preferencias de correo",
-    "subscribed": "{email} recibe {kind, select, digest {el resumen semanal de tus proyectos} other {el informe mensual de tu web}}. Si te das de baja, dejaremos de enviarlo; las novedades de tus proyectos y los demás correos sobre tu cuenta te seguirán llegando.",
-    "unsubscribed": "Hecho: {email} ya no recibirá {kind, select, digest {el resumen semanal de tus proyectos} other {el informe mensual de tu web}}.",
-    "alreadyUnsubscribed": "{email} ya estaba dado de baja de {kind, select, digest {el resumen semanal de tus proyectos} other {el informe mensual de tu web}}.",
-    "resubscribed": "Te has vuelto a suscribir: {email} seguirá recibiendo {kind, select, digest {el resumen semanal de tus proyectos} other {el informe mensual de tu web}}.",
+    "subscribed": "{email} recibe {kind}. Si te das de baja, dejaremos de enviar estos correos; las novedades de tus proyectos y los demás correos sobre tu cuenta te seguirán llegando.",
+    "unsubscribed": "Hecho: {email} ya no recibirá {kind}.",
+    "alreadyUnsubscribed": "{email} ya estaba dado de baja de {kind}.",
+    "resubscribed": "Te has vuelto a suscribir: {email} seguirá recibiendo {kind}.",
     "unsubscribe": "Darme de baja",
     "unsubscribing": "Dando de baja…",
     "undo": "Deshacer (volver a suscribirme)",
     "subscribeAgain": "Volver a suscribirme",
     "subscribing": "Suscribiendo…",
-    "account": "Gestiona todos tus correos en Mi cuenta",
+    "account": "Gestiona todos tus correos en tus ajustes de correo",
     "invalidLink": "Este enlace ya no funciona. Entra en tu cuenta y elige qué correos recibes en Mi cuenta.",
     "signIn": "Entrar",
     "retry": "No hemos podido guardar el cambio ahora mismo. Vuelve a intentarlo en un minuto.",
-    "loadFailed": "No hemos podido abrir este enlace ahora mismo. Recarga la página en un minuto."
+    "loadFailed": "No hemos podido abrir este enlace ahora mismo. Recarga la página en un minuto.",
+    "kinds": {
+      "digest": "el resumen semanal de tus proyectos",
+      "report": "el informe mensual de tu web",
+      "cloud-usage": "los avisos de uso de Cloud",
+      "cloud-production-checks": "los avisos de revisión de producción de Cloud",
+      "cloud-surface": "los cambios del monitor Surface de Cloud",
+      "cloud-mentions": "las menciones en comentarios de Cloud",
+      "cloud-monitors": "las alertas de monitores de Cloud",
+      "cloud-builds": "los correos de compilaciones de Cloud",
+      "cloud-forms": "los mensajes de formularios de Cloud"
+    }
   },
   "Account": {
     "nav": "Cuenta",
@@ -717,7 +728,63 @@
     },
     "notifications": {
       "lead": "Todos los correos y avisos opcionales, app por app. Las notificaciones de cada dispositivo se activan dentro de cada app.",
-      "none": "Ninguna de las apps que usas envía correos opcionales."
+      "none": "Ninguna de las apps que usas envía correos opcionales.",
+      "groups": {
+        "portal": "Portal de cliente",
+        "cloud": "Cloud",
+        "citas": "Citas",
+        "menu": "Menú"
+      },
+      "kinds": {
+        "weeklyDigest": {
+          "label": "Resumen semanal de mis proyectos",
+          "hint": "Cada lunes, si hay novedades o algo pendiente de tu aprobación, te enviamos un resumen por correo."
+        },
+        "monthlyReport": {
+          "label": "Informe mensual de mi web",
+          "hint": "El día 1 de cada mes te enviamos las visitas, los mensajes de formulario y el tiempo en línea de tu web."
+        },
+        "cloudUsage": {
+          "label": "Avisos de uso",
+          "hint": "Cuando un equipo del que eres propietario llega al 80 % de un límite de su plan, y cuando los formularios o la analítica llegan a su límite."
+        },
+        "cloudProductionChecks": {
+          "label": "Caídas en la revisión de producción",
+          "hint": "Cuando baja la puntuación de la revisión semanal de producción de un proyecto."
+        },
+        "cloudSurface": {
+          "label": "Cambios del monitor Surface",
+          "hint": "Cuando el monitor Surface ve un cambio en la superficie pública de un proyecto."
+        },
+        "cloudMentions": {
+          "label": "Menciones en comentarios",
+          "hint": "Cuando alguien te menciona con @ en un comentario de una vista previa."
+        },
+        "cloudMonitors": {
+          "label": "Alertas de monitores",
+          "hint": "Cuando se cae un monitor para el que te han elegido, vuelve, se acerca la caducidad del certificado o va lento."
+        },
+        "cloudBuilds": {
+          "label": "Correos de compilaciones",
+          "hint": "Los correos de compilación de los canales de notificación que te incluyen como destinatario."
+        },
+        "cloudForms": {
+          "label": "Mensajes de formularios",
+          "hint": "Los mensajes enviados con los formularios que te incluyen como destinatario."
+        }
+      },
+      "alwaysTitle": "Siempre se envían",
+      "alwaysLead": "Estos correos no se pueden desactivar: los necesitas para actuar, o la ley o un contrato los exigen.",
+      "always": {
+        "security": "Seguridad y acceso: códigos de verificación, restablecer la contraseña, nuevos inicios de sesión y cambios de la verificación en dos pasos.",
+        "account": "Cambios de la cuenta: cambio de correo y eliminación de la cuenta.",
+        "welcome": "Correos de bienvenida y de confirmación.",
+        "portal": "Novedades de proyectos, briefs, facturas, propuestas, respuestas de soporte, dominios y el plan de mantenimiento.",
+        "cloud": "Invitaciones a equipos, facturación y plan, suspensiones, caducidad de tokens de API, base de datos en solo lectura, un canal de notificación o una recompilación programada desactivados, y un proyecto transferido a tu equipo.",
+        "citas": "Confirmaciones, cambios y recordatorios de reservas.",
+        "menu": "La suspensión de una carta."
+      },
+      "noneOptional": "Las apps que usas no envían correos opcionales. Estos son los que siempre recibes."
     },
     "apps": {
       "lead": "Todo lo que usas con esta cuenta. Entrar una vez las abre todas.",
@@ -900,7 +967,8 @@
     "openRelease": "Abrir esta versión",
     "cardNext": "Siguiente hito: {title}",
     "cardNextDated": "Siguiente hito: {title}, para el {date}",
-    "cardWaiting": "{count, plural, one {# cosa pendiente de ti} other {# cosas pendientes de ti}}"
+    "cardWaiting": "{count, plural, one {# cosa pendiente de ti} other {# cosas pendientes de ti}}",
+    "emailSettings": "Tus ajustes de correo"
   },
   "PortalTodo": {
     "title": "{count, plural, one {Pendiente de ti: # cosa} other {Pendiente de ti: # cosas}}",
@@ -5623,6 +5691,11 @@
       "changesBadge": "{count, plural, one {# cambio} other {# cambios}}",
       "steady": "Sin cambios",
       "more": "+{count} más"
+    },
+    "emailSettings": {
+      "off": "correos desactivados",
+      "link": "Tus ajustes de correo",
+      "note": "Las personas marcadas como \"correos desactivados\" han desactivado estos correos en sus ajustes, así que no les llegarán."
     }
   },
   "AdminCloud": {
