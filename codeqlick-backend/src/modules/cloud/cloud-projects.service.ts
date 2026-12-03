@@ -653,12 +653,18 @@ export class CloudProjectsService implements OnApplicationBootstrap, OnApplicati
     }
     const stream = await this.storage.archive(row.id);
     if (!stream) throw new NotFoundException('Deployment not found');
-    await this.teams.record(
-      ctx,
-      project.teamId,
-      'deployment.downloaded',
-      `${project.slug}--${row.shortId}`,
-    );
+    try {
+      await this.teams.record(
+        ctx,
+        project.teamId,
+        'deployment.downloaded',
+        `${project.slug}--${row.shortId}`,
+      );
+    } catch (error) {
+      // Nobody will read it: destroying it closes the files the packer has open.
+      stream.destroy();
+      throw error;
+    }
     return { stream, filename: `${project.slug}-${row.shortId}.tar.gz` };
   }
 
