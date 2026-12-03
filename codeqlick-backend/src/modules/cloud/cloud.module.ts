@@ -1,7 +1,7 @@
-import { EmailPreferencesModule } from '../auth/email-preferences.module.js';
 import { Module } from '@nestjs/common';
-import { StripeModule } from '../managed-sites/stripe.module.js';
 import { API_TOKEN_RESOLVER } from '../../common/api-tokens.js';
+import { EmailPreferencesModule } from '../auth/email-preferences.module.js';
+import { StripeModule } from '../managed-sites/stripe.module.js';
 import {
   CloudAnalyticsController,
   CloudAnalyticsExportController,

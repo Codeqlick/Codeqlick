@@ -32,6 +32,14 @@ export class EmailPreferencesRepository {
     return rows.map((row) => row.kind);
   }
 
+  /** Every Cloud kind each of these people turned off. */
+  optOutsOf(userIds: string[]): Promise<{ userId: string; kind: EmailOptOutKind }[]> {
+    return this.prisma.userEmailOptOut.findMany({
+      where: { userId: { in: userIds } },
+      select: { userId: true, kind: true },
+    });
+  }
+
   /** Which of these people turned the Cloud kind off. */
   async optedOut(userIds: string[], kind: EmailOptOutKind): Promise<string[]> {
     const rows = await this.prisma.userEmailOptOut.findMany({

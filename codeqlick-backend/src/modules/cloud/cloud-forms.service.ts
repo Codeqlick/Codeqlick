@@ -1,5 +1,3 @@
-import { EmailPreferencesService } from '../auth/email-preferences.service.js';
-import { optionalEmailLinks } from '../auth/email-links.js';
 import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
@@ -13,6 +11,8 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
+import { EmailPreferencesService } from '../auth/email-preferences.service.js';
+import { optionalEmailLinks } from '../auth/email-links.js';
 import { toApiLocale } from '../../common/schemas/common.schemas.js';
 import { pageToSkipTake, paginate, type Paginated } from '../../common/types/paginated.js';
 import type { CloudForm, CloudFormSubmission } from '../../generated/prisma/client.js';

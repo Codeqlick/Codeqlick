@@ -1,5 +1,3 @@
-import { EmailPreferencesService } from '../auth/email-preferences.service.js';
-import { optionalEmailLinks } from '../auth/email-links.js';
 import { ModuleRef } from '@nestjs/core';
 import {
   Injectable,
@@ -8,6 +6,8 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
+import { EmailPreferencesService } from '../auth/email-preferences.service.js';
+import { optionalEmailLinks } from '../auth/email-links.js';
 import { toApiLocale, type ApiLocale } from '../../common/schemas/common.schemas.js';
 import type { CloudDomain, SurfaceScan } from '../../generated/prisma/client.js';
 import { AppConfigService } from '../../config/app-config.service.js';

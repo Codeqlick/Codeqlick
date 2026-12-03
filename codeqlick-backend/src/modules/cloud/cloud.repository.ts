@@ -164,18 +164,6 @@ export class CloudRepository {
     });
   }
 
-  /** The Cloud email kinds each of these people turned off (decision 152), by user id. */
-  async emailOptOuts(userIds: string[]): Promise<Map<string, string[]>> {
-    const rows = await this.prisma.userEmailOptOut.findMany({
-      where: { userId: { in: userIds } },
-      select: { userId: true, kind: true },
-    });
-    const byUser = new Map<string, string[]>();
-    for (const row of rows) byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), row.kind]);
-    for (const kinds of byUser.values()) kinds.sort();
-    return byUser;
-  }
-
   countMembers(teamId: string): Promise<number> {
     return this.prisma.cloudMember.count({ where: { teamId } });
   }

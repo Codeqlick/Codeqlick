@@ -126,9 +126,7 @@ export type DisableTwoFactorInput = z.infer<typeof disableTwoFactorSchema>;
 
 export const preferencesSchema = z
   .object({
-    emails: z
-      .object(Object.fromEntries(EMAIL_KINDS.map((kind) => [kind, z.boolean().optional()])))
-      .strict(),
+    emails: z.partialRecord(z.enum(EMAIL_KINDS), z.boolean()),
   })
   .strict();
 export type PreferencesInput = z.infer<typeof preferencesSchema>;

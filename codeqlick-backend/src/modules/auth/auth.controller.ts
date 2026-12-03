@@ -293,16 +293,18 @@ export class AuthController {
 
   @ApiBearerAuth()
   @Get('preferences')
-  preferences(@CurrentUser() user: AuthUser): Promise<EmailSettings> {
+  async preferences(@CurrentUser() user: AuthUser): Promise<EmailSettings> {
+    await this.auth.assertActive(user.id);
     return this.emailPreferences.settings(user.id);
   }
 
   @ApiBearerAuth()
   @Patch('preferences')
-  updatePreferences(
+  async updatePreferences(
     @CurrentUser() user: AuthUser,
     @Body({ schema: preferencesSchema }) body: PreferencesInput,
   ): Promise<EmailSettings> {
+    await this.auth.assertActive(user.id);
     return this.emailPreferences.update(user.id, body.emails);
   }
 

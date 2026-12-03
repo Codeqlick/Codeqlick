@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { toApiLocale, type ApiLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { EMAIL_KINDS, KIND_OF_TOKEN, isColumnKind, type EmailKind } from './email-kinds.js';
@@ -55,6 +55,17 @@ export class EmailPreferencesService {
     return userIds.filter((id) => !off.has(id));
   }
 
+  /** The Cloud email kinds each of these people turned off, by user id (sorted; absent when none). */
+  async offKinds(userIds: string[]): Promise<Map<string, string[]>> {
+    const byUser = new Map<string, string[]>();
+    if (userIds.length === 0) return byUser;
+    for (const row of await this.repository.optOutsOf(userIds)) {
+      byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), row.kind]);
+    }
+    for (const kinds of byUser.values()) kinds.sort();
+    return byUser;
+  }
+
   /** `allows` for a list of people. */
   async filter<T extends { id: string }>(people: T[], kind: EmailKind): Promise<T[]> {
     const allowed = new Set(
@@ -74,16 +85,14 @@ export class EmailPreferencesService {
   }
 
   /** Turns the given kinds on or off (idempotent) and returns every setting. */
-  async update(userId: string, changes: Partial<Record<string, boolean>>): Promise<EmailSettings> {
-    const entries = Object.entries(changes).filter(
-      (entry): entry is [string, boolean] => entry[1] !== undefined,
-    );
-    for (const [kind] of entries) {
-      if (!(EMAIL_KINDS as readonly string[]).includes(kind)) {
-        throw new BadRequestException(`Unknown email kind: ${kind}`);
-      }
+  async update(
+    userId: string,
+    changes: Partial<Record<EmailKind, boolean>>,
+  ): Promise<EmailSettings> {
+    for (const kind of EMAIL_KINDS) {
+      const on = changes[kind];
+      if (on !== undefined) await this.store(userId, kind, on);
     }
-    for (const [kind, on] of entries) await this.store(userId, kind as EmailKind, on);
     return this.settings(userId);
   }
 

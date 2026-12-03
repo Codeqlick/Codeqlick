@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import { CLOUD_EMAIL_KINDS, EMAIL_KINDS, KIND_OF_TOKEN } from './email-kinds.js';
@@ -28,6 +28,7 @@ describe('EmailPreferencesService', () => {
   let repository: {
     findUser: ReturnType<typeof vi.fn>;
     optOuts: ReturnType<typeof vi.fn>;
+    optOutsOf: ReturnType<typeof vi.fn>;
     optedOut: ReturnType<typeof vi.fn>;
     columnOff: ReturnType<typeof vi.fn>;
     setColumns: ReturnType<typeof vi.fn>;
@@ -42,6 +43,7 @@ describe('EmailPreferencesService', () => {
     repository = {
       findUser: vi.fn(async () => makeUser()),
       optOuts: vi.fn(async () => []),
+      optOutsOf: vi.fn(async () => []),
       optedOut: vi.fn(async () => []),
       columnOff: vi.fn(async () => []),
       setColumns: vi.fn(async () => true),
@@ -131,13 +133,22 @@ describe('EmailPreferencesService', () => {
       expect(repository.removeOptOut).not.toHaveBeenCalled();
       expect(repository.setColumns).not.toHaveBeenCalled();
     });
+  });
 
-    it('is a 400 for an unknown kind, before changing anything', async () => {
-      const error = await service
-        .update(userId, { cloudUsage: false, cloudNews: false })
-        .catch((caught: unknown) => caught);
-      expect(error).toBeInstanceOf(BadRequestException);
-      expect(repository.addOptOut).not.toHaveBeenCalled();
+  describe('offKinds', () => {
+    it('groups the Cloud kinds each person turned off, sorted, and skips an empty list', async () => {
+      repository.optOutsOf.mockResolvedValue([
+        { userId: 'a', kind: 'cloudUsage' },
+        { userId: 'b', kind: 'cloudForms' },
+        { userId: 'a', kind: 'cloudBuilds' },
+      ]);
+      const off = await service.offKinds(['a', 'b', 'c']);
+      expect(off.get('a')).toEqual(['cloudBuilds', 'cloudUsage']);
+      expect(off.get('b')).toEqual(['cloudForms']);
+      expect(off.has('c')).toBe(false);
+      repository.optOutsOf.mockClear();
+      expect((await service.offKinds([])).size).toBe(0);
+      expect(repository.optOutsOf).not.toHaveBeenCalled();
     });
   });
 

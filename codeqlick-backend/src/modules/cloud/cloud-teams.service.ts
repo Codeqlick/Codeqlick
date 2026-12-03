@@ -11,6 +11,7 @@ import {
 import type { Prisma } from '../../generated/prisma/client.js';
 import { pageToSkipTake, paginate, type Paginated } from '../../common/types/paginated.js';
 import { AppConfigService } from '../../config/app-config.service.js';
+import { EmailPreferencesService } from '../auth/email-preferences.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { cloudInviteEmail } from './cloud-emails.js';
 import {
@@ -135,6 +136,7 @@ export class CloudTeamsService {
     private readonly usageMeters: CloudUsageService,
     private readonly mail: MailService,
     private readonly config: AppConfigService,
+    private readonly emailPreferences: EmailPreferencesService,
   ) {}
 
   /**
@@ -366,7 +368,7 @@ export class CloudTeamsService {
     ]);
     const seesEmailOff = membership.role === 'ADMIN' || membership.role === 'OWNER';
     const optOuts = seesEmailOff
-      ? await this.repository.emailOptOuts(members.map((m) => m.user.id))
+      ? await this.emailPreferences.offKinds(members.map((m) => m.user.id))
       : null;
     return {
       items: members.map((m) => ({
