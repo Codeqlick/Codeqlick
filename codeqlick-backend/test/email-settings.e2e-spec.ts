@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { EMAIL_KINDS } from '../src/modules/auth/email-kinds.js';
+import { EmailPreferencesService } from '../src/modules/auth/email-preferences.service.js';
 import { makeUnsubscribeToken } from '../src/modules/auth/unsubscribe-token.js';
 import { CLOUD_TERMS_VERSION } from '../src/modules/cloud/cloud-plans.js';
 import { CloudRepository } from '../src/modules/cloud/cloud.repository.js';
@@ -242,5 +243,38 @@ describe('Email settings (e2e)', () => {
     expect((await repository.ownerEmails(team.id)).map((o) => o.email)).toEqual([
       people.owner.email,
     ]);
+  });
+
+  it('stops the next email of a Cloud kind after the provider one-click POST, for that person only', async () => {
+    const server = app.getHttpServer();
+    const preferences = app.get(EmailPreferencesService);
+    const everyone = [ids.owner, ids.ops, ids.mate];
+    expect(await preferences.allows(everyone, 'cloudForms')).toEqual(everyone);
+    const token = makeUnsubscribeToken({ userId: ids.ops, kind: 'cloud-forms' }, secret);
+    await request(server).post('/v1/email/unsubscribe').query({ token }).expect(204);
+    expect(await preferences.allows(everyone, 'cloudForms')).toEqual([ids.owner, ids.mate]);
+    // Other kinds of the same person are untouched.
+    expect(await preferences.allows(everyone, 'cloudMonitors')).toEqual(everyone);
+    await prisma.userEmailOptOut.deleteMany({ where: { userId: ids.ops } });
+  });
+
+  it('deletes the opt-outs together with the user', async () => {
+    const gone = await prisma.user.create({
+      data: {
+        email: `e2e-es-gone-${tag}@codeqlick.test`,
+        name: 'gone',
+        role: Role.CLIENT,
+        passwordHash: 'x',
+      },
+    });
+    await prisma.userEmailOptOut.createMany({
+      data: EMAIL_KINDS.filter((kind) => kind.startsWith('cloud')).map((kind) => ({
+        userId: gone.id,
+        kind: kind as 'cloudUsage',
+      })),
+    });
+    expect(await prisma.userEmailOptOut.count({ where: { userId: gone.id } })).toBe(7);
+    await prisma.user.delete({ where: { id: gone.id } });
+    expect(await prisma.userEmailOptOut.count({ where: { userId: gone.id } })).toBe(0);
   });
 });
