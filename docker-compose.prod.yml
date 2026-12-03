@@ -6,6 +6,7 @@ name: codeqlick-prod
 
 services:
   db:
+    container_name: codeqlick-prod-db
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
@@ -23,6 +24,7 @@ services:
   # Dumps the database and copies the uploaded images to ./backups once a day (see
   # deploy/README.md, "Backups").
   backup:
+    container_name: codeqlick-prod-backup
     image: postgres:18-alpine
     restart: unless-stopped
     depends_on:
@@ -51,6 +53,7 @@ services:
       start_interval: 10s
 
   api:
+    container_name: codeqlick-prod-api
     build: ./codeqlick-backend
     restart: unless-stopped
     depends_on:
@@ -147,6 +150,7 @@ services:
       - cloud-pg-admin
 
   web:
+    container_name: codeqlick-prod-web
     build:
       context: ./codeqlick-frontend
       # Statically rendered pages are built with the tracker tag, so it needs these at build time.
@@ -193,6 +197,7 @@ services:
   # (no TURN_SECRET yet) doesn't fail. (The profile was called `videochat` until the 18+ apps left;
   # deploy.sh renames it in .env.)
   coturn:
+    container_name: codeqlick-prod-coturn
     image: coturn/coturn:4.18.0-alpine
     profiles: [turn]
     restart: unless-stopped
@@ -227,6 +232,7 @@ services:
   # host's Nginx serves them. Internal only: the API calls it inside the Docker network. It runs as
   # the deploy user so the releases it writes belong to them (deploy/sites/sync-sites.sh).
   site-builder:
+    container_name: codeqlick-prod-site-builder
     build: ./codeqlick-sites
     restart: unless-stopped
     user: "${SITES_USER:?set SITES_USER in .env (the deploy user's uid:gid)}"
@@ -241,6 +247,7 @@ services:
   # Cookieless analytics (Umami), with its own database. The site reaches it inside the Docker
   # network; its dashboard listens on 127.0.0.1 only (Nginx site or an SSH tunnel).
   umami-db:
+    container_name: codeqlick-prod-umami-db
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
@@ -256,6 +263,7 @@ services:
       retries: 10
 
   umami:
+    container_name: codeqlick-prod-umami
     image: ghcr.io/umami-software/umami:3.4.0
     restart: unless-stopped
     init: true
@@ -278,6 +286,7 @@ services:
   # PostgreSQL apart from the platform's, open on 5432 with TLS only (deploy/cloud-pg). Started
   # with the `cloud-data` profile (COMPOSE_PROFILES=cloud-data in .env); steps in deploy/README.md.
   cloud-pg:
+    container_name: codeqlick-prod-cloud-pg
     image: postgres:18-alpine
     profiles: [cloud-data]
     restart: unless-stopped
@@ -308,6 +317,7 @@ services:
 
   # Dumps every Cloud database daily to ./backups/cloud-pg, 7 days kept.
   cloud-pg-backup:
+    container_name: codeqlick-prod-cloud-pg-backup
     image: postgres:18-alpine
     profiles: [cloud-data]
     restart: unless-stopped
@@ -332,6 +342,7 @@ services:
   # Nginx at s3.<hosting domain> (deploy/setup-storage.sh);
   # its admin API only inside Docker. Started with the `cloud-data` profile.
   cloud-storage:
+    container_name: codeqlick-prod-cloud-storage
     image: dxflrs/garage:v2.5.0
     profiles: [cloud-data]
     restart: unless-stopped
