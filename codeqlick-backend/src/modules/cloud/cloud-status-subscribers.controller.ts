@@ -53,6 +53,15 @@ export class CloudStatusSubscribersPublicController {
     return this.subscribers.subscribe(params.team, body);
   }
 
+  @Post('platform/status/subscribers')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  subscribePlatform(
+    @Body({ schema: statusSubscribeSchema }) body: StatusSubscribeInput,
+  ): Promise<void> {
+    return this.subscribers.subscribePlatform(body);
+  }
+
   @Post('status-subscribers/confirm')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
