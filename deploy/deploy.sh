@@ -112,7 +112,7 @@ for app in $(./deploy/webapps.sh) account status; do
   grep -qs ssl_certificate "/etc/nginx/sites-enabled/$app.codeqlick.com.conf" && continue
   # An installed helper that predates the status site would write it with an /ws of its own, and
   # never rewrites a site: leave it to deploy/setup-status-site.sh, which installs the new helper.
-  if [ "$app" = status ] && ! grep -qs 'account | status)' /usr/local/sbin/codeqlick-webapp-site; then
+  if [ "$app" = status ] && ! grep -qs '^ *# serves: status' /usr/local/sbin/codeqlick-webapp-site; then
     echo "status.codeqlick.com waits for: sudo ./deploy/setup-status-site.sh"
     continue
   fi
