@@ -9,7 +9,9 @@ COPY builder ./builder
 RUN mkdir -p web-basica/dist web-basica/.astro web-basica/.work web-basica/.drafts \
   && chmod -R a+rwX web-basica
 # The builder runs Astro's binary directly, never npm: drop the base image's npm, which scanners flag.
-RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+# The base tag lags behind Alpine's security fixes, so the image's packages are upgraded on build.
+RUN apk upgrade --no-cache \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 # Compose overrides the user (`user:`) with the deploy user so the sites it writes belong to them;
 # the default is still unprivileged.
 USER node
