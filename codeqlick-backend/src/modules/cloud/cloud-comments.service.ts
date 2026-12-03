@@ -1,5 +1,3 @@
-import { EmailPreferencesService } from '../auth/email-preferences.service.js';
-import { optionalEmailLinks } from '../auth/email-links.js';
 import {
   ConflictException,
   ForbiddenException,
@@ -12,6 +10,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { EmailPreferencesService } from '../auth/email-preferences.service.js';
+import { optionalEmailLinks } from '../auth/email-links.js';
 import { toApiLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { CloudComment, Locale } from '../../generated/prisma/client.js';

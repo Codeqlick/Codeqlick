@@ -268,7 +268,37 @@ describe('build emails of EMAIL channels (cloudBuilds)', () => {
 
   it('is not a failure of the channel when everyone turned it off', async () => {
     const { deliver, mail } = setup([ada.id, eva.id]);
-    await expect(deliver).resolves.toEqual({ error: null, rateLimited: false });
+    await expect(deliver).resolves.toEqual({ error: null, rateLimited: false, allOptedOut: true });
     expect(mail.send).not.toHaveBeenCalled();
+  });
+
+  it('"Send a test" tells the sender nobody got it, without marking the channel failed', async () => {
+    const repository = {
+      recipients: vi.fn(() => Promise.resolve([ada, eva])),
+      find: vi.fn(() => Promise.resolve(channel)),
+      failed: vi.fn(),
+      succeeded: vi.fn(),
+    };
+    const service = new CloudNotificationsService(
+      repository as never,
+      {
+        project: vi.fn(() =>
+          Promise.resolve({
+            project: { id: 'p1', slug: 'acme', name: 'Acme', teamId: 't1' },
+            membership: { team: { slug: 't' } },
+          }),
+        ),
+      } as never,
+      {} as never,
+      mailer().service,
+      config,
+      fakeEmailPreferences({ cloudBuilds: [ada.id, eva.id] }),
+    );
+    await expect(service.test({} as never, 'p1', 'c1')).resolves.toEqual({
+      ok: false,
+      error: 'Everyone on this channel turned build emails off in their own settings',
+    });
+    expect(repository.failed).not.toHaveBeenCalled();
+    expect(repository.succeeded).not.toHaveBeenCalled();
   });
 });

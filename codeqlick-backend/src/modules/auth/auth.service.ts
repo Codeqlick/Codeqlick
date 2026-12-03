@@ -656,6 +656,11 @@ export class AuthService {
     });
   }
 
+  /** 401 for a deactivated or deleted account holding a still valid access token. */
+  async assertActive(userId: string): Promise<void> {
+    await this.activeUser(userId);
+  }
+
   private async activeUser(userId: string): Promise<User> {
     const user = await this.repository.findUserById(userId);
     if (!user || !user.isActive) throw new UnauthorizedException('Account not available');
