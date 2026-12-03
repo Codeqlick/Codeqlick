@@ -8,6 +8,7 @@
  * pages are served as they are.
  */
 import { localeOf } from './locales';
+import { STATUS, isStatusHost } from './status-host';
 import { SITE_SECTIONS, WEBAPPS, webappForHost, type WebappRoute } from './webapps';
 
 /** The account host's first label, and its pages' route folder (`app/[locale]/account`). */
@@ -48,10 +49,11 @@ export function isAccountHost(host: string | null | undefined): boolean {
 
 /**
  * The main site's host next to any of its hosts: `account.codeqlick.com` and
- * `meetings.codeqlick.com` → `codeqlick.com`; `www.codeqlick.com` → `codeqlick.com`.
+ * `status.codeqlick.com` and `meetings.codeqlick.com` → `codeqlick.com`; `www.codeqlick.com` → `codeqlick.com`.
  */
 export function mainHostOf(host: string): string {
   if (isAccountHost(host)) return host.slice(ACCOUNT.length + 1);
+  if (isStatusHost(host)) return host.slice(STATUS.length + 1);
   const app = webappForHost(host);
   if (app) return host.slice(app.length + 1);
   return host.replace(/^www\./, '');

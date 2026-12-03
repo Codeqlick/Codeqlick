@@ -1,6 +1,8 @@
 import type { MetadataRoute } from 'next';
 import { headers } from 'next/headers';
 import { absoluteUrl } from '@/lib/seo';
+import { isStatusHost } from '@/lib/status-host';
+import { statusOrigin } from '@/lib/status-seo';
 import { webappForHost } from '@/lib/webapps';
 import { webappOrigin } from '@/lib/webapp-seo';
 
@@ -32,8 +34,15 @@ const MENU_APP_PAGES = [
   ...ACCOUNT_PAGES,
 ];
 
-/** robots.txt: the website's, on every host; the menu host's allows only its public pages. */
+/** robots.txt: the website's, on every host; the status host's allows everything; the menu host's allows only its public pages. */
 export default async function robots(): Promise<MetadataRoute.Robots> {
+  // The status host (decision 151) is public and has no account pages.
+  if (isStatusHost((await headers()).get('host'))) {
+    return {
+      rules: [{ userAgent: '*', allow: '/' }],
+      sitemap: `${statusOrigin()}/sitemap.xml`,
+    };
+  }
   if (webappForHost((await headers()).get('host')) === 'menu') {
     return {
       rules: [{ userAgent: '*', allow: '/', disallow: MENU_APP_PAGES }],
