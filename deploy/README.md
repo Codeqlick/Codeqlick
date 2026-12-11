@@ -973,10 +973,11 @@ already points here. To switch it on, as `cqadmin` in `/srv/codeqlick`:
    `cloud-pg-backup` and gives the API the settings.
 3. Check from outside, over IPv4 and over IPv6 (add `&hostaddr=<the server's IPv4>`, then
    `&hostaddr=<its IPv6>`, to each connection string):
-   `psql "postgresql://x@pg.codeqlick.app:5432/x?sslmode=require"` must answer about the
-   password (not time out); with `sslmode=disable` it must be refused; and
-   `psql "postgresql://cqadmin@pg.codeqlick.app:5432/postgres?sslmode=require"` must answer
-   `pg_hba.conf rejects connection` without asking for a password.
+   `psql "postgresql://cq_0000000000000000@pg.codeqlick.app:5432/cq_0000000000000000?sslmode=require"`
+   must answer about the password (not time out); with `sslmode=disable` it must be refused; and
+   `psql "postgresql://cqadmin@pg.codeqlick.app:5432/postgres?sslmode=require"`, like any role
+   whose name isn't `cq_` + 16 hex, must answer `pg_hba.conf rejects connection` without asking
+   for a password.
 
 Port 5432 is public on purpose: it is the teams' service. Only their `cq_…` roles can sign in
 from outside, over TLS, each to its own database. The administrator `cqadmin`, the only
@@ -985,6 +986,17 @@ that only the API and `cloud-pg-backup` join (decision 150): Docker forwards the
 through a proxy that connects from the bridge's gateway, so a rule for "any Docker address"
 would let the internet in. If that subnet clashes with a network on the server, change it and
 its gateway in `docker-compose.prod.yml` and `deploy/cloud-pg/pg_hba.conf` together.
+
+Ports Docker publishes skip UFW, so `ss -ltnp` shows `docker-proxy` on `0.0.0.0:5432` and
+`[::]:5432` and an outside port scan finds 5432 open: that is expected while `cloud-data` is on
+(decision 153). What keeps it safe is `pg_hba.conf`, not the firewall: remote sign-ins only for
+`cq_…` roles, only over TLS 1.2+, only with SCRAM, each to its own database; every other role,
+`cqadmin` included, and every connection without TLS is refused before any password is asked,
+and a connection that hasn't signed in is dropped after 10 s. A firewall allow-list can't be used
+here, because teams connect from addresses nobody knows in advance; if the port ever has to be
+narrowed, it is done at OVH's network firewall or with rules in Docker's `DOCKER-USER` chain,
+never in UFW. The only way to take the databases off the internet is a tunnel or a private
+network for teams, which would change the product (decision 47).
 
 To rotate the administrator's password (`POSTGRES_PASSWORD` only applies when the volume is
 first created): set the new `CLOUD_PG_PASSWORD` in `.env`, run
