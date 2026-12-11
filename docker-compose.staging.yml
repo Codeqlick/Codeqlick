@@ -37,6 +37,7 @@ services:
   api:
     container_name: codeqlick-staging-api
     build: ./codeqlick-backend
+    init: true
     restart: unless-stopped
     depends_on:
       db:
