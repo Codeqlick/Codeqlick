@@ -998,6 +998,13 @@ narrowed, it is done at OVH's network firewall or with rules in Docker's `DOCKER
 never in UFW. The only way to take the databases off the internet is a tunnel or a private
 network for teams, which would change the product (decision 47).
 
+`cloud-pg` reads `deploy/cloud-pg/entrypoint.sh` and `pg_hba.conf` only when its container starts.
+`deploy.sh` recreates it when they changed since its last release (their hash is kept in
+`.deploy-state/cloud-pg.sha256`; deleting that file forces a recreate on the next release), then
+prints `cloud-pg: authentication_timeout=…, pg_hba.conf errors=0` and fails the release if
+cloud-pg isn't healthy (decision 154). Otherwise it is left running, so teams' connections drop
+only when its configuration changes.
+
 To rotate the administrator's password (`POSTGRES_PASSWORD` only applies when the volume is
 first created): set the new `CLOUD_PG_PASSWORD` in `.env`, run
 `docker compose -f docker-compose.prod.yml exec -T cloud-pg psql -U cqadmin -d postgres -c

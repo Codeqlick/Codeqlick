@@ -27,6 +27,9 @@ codeqlick-backend/uploads/
 # Codeqlick Cloud's deployments on the server (architecture 8.3)
 /cloud/
 
+# What deploy/deploy.sh remembers between releases on the server (cloud-pg's configuration hash)
+/.deploy-state/
+
 # Logs & OS
 *.log
 npm-debug.log*
