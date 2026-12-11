@@ -51,7 +51,7 @@ Development runs with an agent team defined in `.claude/`. Start a run with **`/
 | `qa` | Tests and quality gates |
 | `reviewer` | Read-only review: security, correctness, repo rules |
 
-A run ends at an open pull request. Agents never merge, push to `main` or deploy: the owner reviews and merges, and merging deploys.
+Agents merge their own pull requests (owner, 11 Dec 2026): once every required check is green and every review thread is resolved, the agent merges it. Never push to `main`, never admin-merge or bypass a check. Merging deploys; the agent watches the deploy and verifies production afterwards, and runs the Deploy workflow by hand when the change triggers no CI.
 
 ## Brand
 
