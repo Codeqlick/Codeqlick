@@ -8,8 +8,12 @@
 #
 #   deploy                          release main to production
 #   staging <branch> [--with-data]  put a branch on staging (/srv/codeqlick-staging)
+#   rotate-cloud-pg-password check|rotate
+#                                   cloud-pg's administrator password
+#                                   (ops-rotate-cloud-pg-password.yml, decision 155)
 #
-# A lock per environment keeps releases one at a time (two CI workflows can finish at once).
+# A lock per environment keeps releases one at a time (two CI workflows can finish at once); the
+# rotation takes production's lock itself.
 #
 # A production release may get settings on its standard input, `NAME=value` lines from GitHub's
 # Actions secrets (deploy.yml). Only the names in SETTINGS are taken, with plain values, and they
@@ -38,6 +42,17 @@ case "$1" in
     cd "$staging"
     # $data is empty or --with-data (checked above).
     exec flock --wait 1200 /tmp/codeqlick-staging.lock ./deploy/staging.sh "$branch" $data
+    ;;
+  rotate-cloud-pg-password)
+    mode="${2:-check}"
+    case "$mode" in
+      check | rotate) ;;
+      *)
+        echo "Unknown mode: $mode (check or rotate)" >&2
+        exit 2
+        ;;
+    esac
+    exec ./deploy/rotate-cloud-pg-password.sh "$mode"
     ;;
   *)
     input="$(timeout 10 cat 2>/dev/null || true)"
