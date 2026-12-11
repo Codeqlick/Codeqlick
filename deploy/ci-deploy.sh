@@ -8,8 +8,12 @@
 #
 #   deploy                          release main to production
 #   staging <branch> [--with-data]  put a branch on staging (/srv/codeqlick-staging)
+#   rotate-cloud-pg-password check|rotate
+#                                   cloud-pg's administrator password
+#                                   (ops-rotate-cloud-pg-password.yml, decision 155)
 #
-# A lock per environment keeps releases one at a time (two CI workflows can finish at once).
+# A lock per environment keeps releases one at a time (two CI workflows can finish at once). A
+# production release takes it before writing .env; the rotation takes the same lock itself.
 #
 # A production release may get settings on its standard input, `NAME=value` lines from GitHub's
 # Actions secrets (deploy.yml). Only the names in SETTINGS are taken, with plain values, and they
@@ -19,6 +23,27 @@ set -eu
 SETTINGS="TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY"
 
 cd "$(dirname "$0")/.."
+
+# The second half of a production release, run by the default case below under the release lock,
+# so writing .env never races a rotation of cloud-pg's password or another release: takes the
+# settings from standard input, writes them to .env, then releases.
+if [ "${CI_DEPLOY_LOCKED:-}" = 1 ]; then
+  while IFS= read -r line; do
+    name="${line%%=*}"
+    value="${line#*=}"
+    case " $SETTINGS " in *" $name "*) ;; *) continue ;; esac
+    [ -n "$value" ] || continue
+    if ! printf '%s' "$value" | grep -Eq '^[A-Za-z0-9._-]{1,200}$'; then
+      echo "Ignoring $name: unexpected characters" >&2
+      continue
+    fi
+    [ "$(sed -n "s/^$name=//p" .env | tail -n 1)" = "$value" ] && continue
+    sed -i "/^$name=/d" .env
+    printf '%s=%s\n' "$name" "$value" >>.env
+    echo "$name updated from GitHub."
+  done
+  exec ./deploy/deploy.sh
+fi
 
 # Split the client's words, without expanding wildcards; staging.sh validates the branch name.
 set -f
@@ -39,22 +64,22 @@ case "$1" in
     # $data is empty or --with-data (checked above).
     exec flock --wait 1200 /tmp/codeqlick-staging.lock ./deploy/staging.sh "$branch" $data
     ;;
+  rotate-cloud-pg-password)
+    mode="${2:-check}"
+    case "$mode" in
+      check | rotate) ;;
+      *)
+        echo "Unknown mode: $mode (check or rotate)" >&2
+        exit 2
+        ;;
+    esac
+    exec ./deploy/rotate-cloud-pg-password.sh "$mode"
+    ;;
   *)
+    # The settings are read now (the client sends them right away) and handed, on standard input,
+    # to the second half above, which runs only once the release lock is held.
     input="$(timeout 10 cat 2>/dev/null || true)"
-    printf '%s\n' "$input" | while IFS= read -r line; do
-      name="${line%%=*}"
-      value="${line#*=}"
-      case " $SETTINGS " in *" $name "*) ;; *) continue ;; esac
-      [ -n "$value" ] || continue
-      if ! printf '%s' "$value" | grep -Eq '^[A-Za-z0-9._-]{1,200}$'; then
-        echo "Ignoring $name: unexpected characters" >&2
-        continue
-      fi
-      [ "$(sed -n "s/^$name=//p" .env | tail -n 1)" = "$value" ] && continue
-      sed -i "/^$name=/d" .env
-      printf '%s=%s\n' "$name" "$value" >>.env
-      echo "$name updated from GitHub."
-    done
-    exec flock --wait 1200 /tmp/codeqlick-deploy.lock ./deploy/deploy.sh
+    printf '%s\n' "$input" |
+      CI_DEPLOY_LOCKED=1 flock --wait 1200 /tmp/codeqlick-deploy.lock ./deploy/ci-deploy.sh
     ;;
 esac

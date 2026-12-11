@@ -249,15 +249,17 @@ How it is wired:
 - A dedicated SSH key (comment `github-actions-deploy@codeqlick`). Its public half is in
   `~cqadmin/.ssh/authorized_keys`, pinned to the release:
   `command="/srv/codeqlick/deploy/ci-deploy.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty`.
-  Whatever command the client sends, that key can only run a release.
+  Whatever command the client sends, that key can only run what `ci-deploy.sh` offers: a release,
+  staging, or the rotation of cloud-pg's administrator password (decision 155, below).
 - GitHub secrets: `DEPLOY_SSH_KEY` (the private key), `DEPLOY_KNOWN_HOSTS` (the server's host keys,
   from `ssh-keyscan`) and `DEPLOY_TARGET` (`cqadmin@<server>`).
 - To revoke it, delete that line from `authorized_keys`. To rotate it, generate a new key and
   replace both the line and the `DEPLOY_SSH_KEY` secret.
 - Settings from GitHub: the workflow also sends the Actions secrets `TURNSTILE_SITE_KEY` and
   `TURNSTILE_SECRET_KEY` on the release's standard input, and `deploy/ci-deploy.sh` writes them to
-  `.env` (only those names, only plain values, empty ones ignored) before releasing. Changing them
-  in GitHub and running the workflow is enough; nothing is typed on the server.
+  `.env` (only those names, only plain values, empty ones ignored) before releasing, once it holds
+  the release lock, so the write never races a rotation of cloud-pg's password. Changing them in
+  GitHub and running the workflow is enough; nothing is typed on the server.
 
 ### Turnstile (anti-bot on sign-up and sign-in)
 
@@ -1005,11 +1007,69 @@ prints `cloud-pg: authentication_timeout=…, pg_hba.conf errors=0` and fails th
 cloud-pg isn't healthy (decision 154). Otherwise it is left running, so teams' connections drop
 only when its configuration changes.
 
-To rotate the administrator's password (`POSTGRES_PASSWORD` only applies when the volume is
-first created): set the new `CLOUD_PG_PASSWORD` in `.env`, run
-`docker compose -f docker-compose.prod.yml exec -T cloud-pg psql -U cqadmin -d postgres -c
-"ALTER ROLE cqadmin PASSWORD '<the new one>'"`, then `docker compose -f docker-compose.prod.yml
-up -d api cloud-pg-backup` so they read it.
+#### Rotating the administrator's password
+
+`cqadmin`'s password (`CLOUD_PG_PASSWORD`) is rotated by a workflow, so the new value is made on
+the server and never leaves it (decision 155): **Actions → "Ops: rotate cloud-pg password" → Run
+workflow**, first with mode `check`, then with `rotate`. It connects with the deploy key (above)
+and runs `deploy/rotate-cloud-pg-password.sh` as `cqadmin` in `/srv/codeqlick`; the same script
+can be run there by hand (`check` or `rotate`). It has its own concurrency group (sharing
+Deploy's would let it cancel a pending release); a release and a rotation still never overlap,
+because both take the release lock on the server. The workflow is green only when the script's
+last line is `==> cloud-pg password: check ok, ready to rotate` or `==> cloud-pg password: rotated
+and verified`. Run it only once its change is on the server: an older `ci-deploy.sh` takes an
+unknown command as a release (the workflow then fails, saying so).
+
+- `check` changes nothing and prints facts: whether cloud-pg, the API and `cloud-pg-backup` are
+  running and healthy, whether a backup is running, which services of `docker-compose.prod.yml`
+  use the variable, whether `.env` has it (never its value), `.env`'s mode and owner, how many
+  other `.env.*` files there are, cloud-pg's logging settings, and whether the value in `.env`
+  signs in and is the one each container holds. It fails when something would block a rotation.
+- `rotate` runs detached from the session that started it (its own session, output appended to
+  `.deploy-state/rotate-cloud-pg-password.log`, mode 600, no values; the caller follows that log
+  and gets its exit status), so a dropped SSH connection or a cancelled workflow never stops it
+  halfway; the log says how it ended. It takes the release lock, waits up to 10 minutes for a
+  running backup (pg_dump in `cloud-pg-backup`) and refuses, changing nothing, if one still runs,
+  makes 64 hexadecimal characters with `openssl rand`, prepares the new `.env` beside the old one
+  (same mode, unless that was more open than 640: then 600, and it says so; a last line without
+  a newline stays so), sets the password over cloud-pg's local socket with psql reading the SQL
+  from its standard input in a session that first turns `log_statement`,
+  `log_min_duration_statement` and `log_min_error_statement` off, renames the new `.env` over the
+  old one (no copy left), recreates only the API and `cloud-pg-backup` (a few seconds;
+  `docker compose up -d --no-deps --no-build --force-recreate`), waits for them, and checks that
+  `cloud-pg-backup` signs in with its own environment, that both containers hold the new value
+  and that the previous one is refused. The value only ever sits in a shell variable: never on a
+  command line, in a file other than `.env`, in the PostgreSQL log or in the output; psql's
+  messages are never shown, since they can quote the statement.
+- cloud-pg itself keeps running, so teams' connections aren't dropped: `POSTGRES_PASSWORD` only
+  counts when its volume is first made. Its container still carries the previous value, which
+  Compose sees as a changed definition, so **the next deploy recreates cloud-pg** (teams'
+  connections drop for a few seconds then).
+- If a step after the password changed fails, the script says what state cloud-pg, `.env` and
+  the services are in. Before `.env` is replaced it puts `.env`'s value back on the role (any
+  value: quotes are escaped), also if the run ends there for any other reason; interrupts are
+  ignored in that stretch. After it, running `rotate` again finishes it from any state, since the
+  local socket needs no password. For tests only,
+  `ROTATE_TEST_FAIL_AT=after-alter|verifier-after-alter|after-env-prepared|after-env` makes it
+  fail at that step and `ROTATE_DUMP_WAIT_SECONDS` shortens the wait for a backup.
+
+By hand, if the script can't run (as `cqadmin` in `/srv/codeqlick`; the value stays in a shell
+variable and is never typed or shown):
+
+```bash
+new=$(openssl rand -hex 32)
+printf "SET log_statement = 'none'; SET log_min_error_statement = panic; ALTER ROLE cqadmin PASSWORD '%s';\n" "$new" |
+  docker compose -f docker-compose.prod.yml exec -T cloud-pg psql -X -q -v ON_ERROR_STOP=1 -U cqadmin -d postgres
+tmp=$(mktemp .env.rotate.XXXXXX)
+while IFS= read -r line || [ -n "$line" ]; do
+  case "$line" in
+    CLOUD_PG_PASSWORD=*) printf 'CLOUD_PG_PASSWORD=%s\n' "$new" ;;
+    *) printf '%s\n' "$line" ;;
+  esac
+done < .env > "$tmp" && chmod 600 "$tmp" && mv "$tmp" .env
+unset new tmp line
+docker compose -f docker-compose.prod.yml up -d --no-deps --no-build --force-recreate api cloud-pg-backup
+```
 
 Each project database is a database and a role `cq_<16 hex>`. Teams get them with the password
 shown once. They are dumped daily to `backups/cloud-pg/` (7 days). To restore one:
