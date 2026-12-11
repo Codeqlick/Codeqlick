@@ -10,19 +10,26 @@
 # The new value is made here and never leaves the server. It lives in a shell variable; it reaches
 # psql on its standard input (never a command line, so `ps` never shows it), in a session that
 # first turns statement logging off so the PostgreSQL log never gets it; it reaches .env through a
-# file made next to it with mode 600 and renamed over it, so no copy is left behind; and it is
-# never printed. Only shell built-ins (printf, read, [) ever hold it.
+# file made next to it and renamed over it, so no copy is left behind; and it is never printed.
+# Only shell built-ins (printf, read, [) ever hold it.
+#
+# `rotate` runs detached from the terminal or SSH session that started it, in its own session,
+# writing to .deploy-state/rotate-cloud-pg-password.log (mode 600, no values); the caller follows
+# that log and gets its exit status. A dropped connection therefore never stops a rotation halfway.
 #
 # cloud-pg itself is not recreated: POSTGRES_PASSWORD only counts when its volume is first made,
 # and recreating it drops every team's connections. The API and cloud-pg-backup, which sign in
 # with the value, are recreated (a few seconds). Running `rotate` again is always safe: it signs in
 # over cloud-pg's local socket, which needs no password, so it also finishes a run that failed.
 #
-# Exits non-zero when anything fails, saying what state things are in and how to finish.
+# Exits non-zero when anything fails, saying what state things are in and how to finish. The last
+# line of a successful run is `==> cloud-pg password: check ok, ready to rotate` or
+# `==> cloud-pg password: rotated and verified`; the workflow requires it.
 set -eu
 umask 077
 
 cd "$(dirname "$0")/.."
+SELF="$(pwd)/deploy/rotate-cloud-pg-password.sh"
 unset CLOUD_PG_PASSWORD
 COMPOSE="docker compose -f docker-compose.prod.yml"
 ENV_FILE=.env
@@ -33,6 +40,9 @@ EXPECTED_USERS="api cloud-pg cloud-pg-backup"
 RECREATE="api cloud-pg-backup"
 # The release lock of deploy/ci-deploy.sh: a rotation never runs during a release.
 LOCK=/tmp/codeqlick-deploy.lock
+RUN_LOG=.deploy-state/rotate-cloud-pg-password.log
+# How long a rotation waits for a running backup (pg_dump in cloud-pg-backup) before refusing.
+DUMP_WAIT_SECONDS="${ROTATE_DUMP_WAIT_SECONDS:-600}"
 
 mode="${1:-check}"
 case "$mode" in
@@ -42,6 +52,22 @@ case "$mode" in
     exit 2
     ;;
 esac
+
+# --- rotate: detach from the caller ----------------------------------------------------------
+
+if [ "$mode" = rotate ] && [ "${ROTATE_DETACHED:-}" != 1 ]; then
+  mkdir -p "$(dirname "$RUN_LOG")"
+  touch "$RUN_LOG"
+  chmod 600 "$RUN_LOG"
+  start=$(($(wc -c <"$RUN_LOG") + 1))
+  ROTATE_DETACHED=1 setsid -w "$SELF" rotate </dev/null >>"$RUN_LOG" 2>&1 &
+  pid=$!
+  # Shows this run's lines as they come; ends when the rotation does.
+  tail -c +"$start" --pid="$pid" -f "$RUN_LOG" || true
+  status=0
+  wait "$pid" || status=$?
+  exit "$status"
+fi
 
 say() { printf '%s\n' "$*"; }
 log() { printf '\n==> %s\n' "$*"; }
@@ -72,6 +98,9 @@ service_state() {
 cloud_pg_healthy() { [ "$(service_state cloud-pg)" = "running healthy" ]; }
 
 running() { case "$(service_state "$1")" in running*) return 0 ;; *) return 1 ;; esac; }
+
+# Whether a backup (pg_dump) is running in cloud-pg-backup, seen from the host.
+dump_running() { $COMPOSE top cloud-pg-backup 2>/dev/null | grep -q '[p]g_dump'; }
 
 # The services of docker-compose.prod.yml whose definition mentions the variable.
 compose_users() {
@@ -127,7 +156,7 @@ problem() {
 
 report() {
   # The workflow's log is public (the repository is): facts only, never a value or a host name.
-  log "cloud-pg password: $mode in $(pwd)"
+  log "cloud-pg password: $mode in $(pwd), $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   if [ ! -f "$ENV_FILE" ]; then
     problem "$ENV_FILE is missing"
     return 0
@@ -141,6 +170,7 @@ report() {
   cloud_pg_healthy || problem "cloud-pg is not running and healthy"
   running cloud-pg-backup ||
     problem "cloud-pg-backup isn't running (sign-ins are checked through it): $COMPOSE up -d cloud-pg-backup"
+  say "a backup (pg_dump) running in cloud-pg-backup: $(yesno dump_running)"
 
   users="$(compose_users)"
   say "services whose definition uses $NAME: ${users:-none}"
@@ -196,11 +226,29 @@ if [ "$mode" = check ]; then
     log "cloud-pg password: not ready to rotate (see BLOCKS ROTATION above)"
     exit 1
   fi
-  log "cloud-pg password: ready to rotate"
+  log "cloud-pg password: check ok, ready to rotate"
   exit 0
 fi
 
-# --- rotate ----------------------------------------------------------------------------------
+# --- rotate (detached) -----------------------------------------------------------------------
+
+# Nobody is attached any more, but a hang-up or a closed pipe must never stop it halfway.
+trap '' HUP PIPE
+
+tmp=
+in_window=
+# Always removes the prepared file; if the run ends between ALTER ROLE and saving .env for any
+# reason, puts .env's value back on the role first (roll_back), so they never disagree.
+cleanup() {
+  [ -z "$tmp" ] || rm -f "$tmp"
+  tmp=
+  if [ -n "$in_window" ]; then
+    roll_back
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 exec 9>>"$LOCK"
 if ! flock --wait 1200 9; then
@@ -214,11 +262,17 @@ if [ -n "$problems" ]; then
   exit 1
 fi
 
-tmp=
-cleanup() { [ -z "$tmp" ] || rm -f "$tmp"; }
-trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM HUP
+# cloud-pg-backup is recreated below: never in the middle of a dump.
+waited=0
+while dump_running; do
+  if [ "$waited" -ge "$DUMP_WAIT_SECONDS" ]; then
+    log "ROTATION REFUSED: a backup (pg_dump) is still running in cloud-pg-backup after ${waited}s; nothing changed, try again later"
+    exit 1
+  fi
+  [ "$waited" -gt 0 ] || say "a backup is running in cloud-pg-backup: waiting for it (up to ${DUMP_WAIT_SECONDS}s)"
+  sleep 5
+  waited=$((waited + 5))
+done
 
 finish_by_hand() {
   cat >&2 <<EOF
@@ -239,26 +293,85 @@ EOF
 
 # A fingerprint of cqadmin's stored SCRAM verifier: it changes when the password does, so whether
 # ALTER ROLE took effect is known without signing in. Not secret, and never printed anyway.
-verifier() { cloud_pg_sql "SELECT md5(rolpassword) FROM pg_authid WHERE rolname = 'cqadmin'"; }
+altered=
+verifier() {
+  if [ -n "$altered" ] && ! fail_point verifier-after-alter; then
+    return 1
+  fi
+  cloud_pg_sql "SELECT md5(rolpassword) FROM pg_authid WHERE rolname = 'cqadmin'"
+}
+
+# A value as an SQL string literal's content: every ' doubled (standard_conforming_strings is set
+# on in the session, so backslashes are literal). Built-ins only.
+sql_quote() {
+  rest="$1"
+  quoted=
+  while :; do
+    case "$rest" in
+      *\'*)
+        quoted="$quoted${rest%%\'*}''"
+        rest="${rest#*\'}"
+        ;;
+      *)
+        quoted="$quoted$rest"
+        break
+        ;;
+    esac
+  done
+  printf '%s' "$quoted"
+}
+
+# Sets cqadmin's password over the local socket. Statement logging is off for this session only,
+# so neither the statement nor an error quoting it reaches the PostgreSQL log. psql's messages are
+# never shown: they can quote the statement.
+apply_password() {
+  if printf "SET standard_conforming_strings = on;\nSET log_statement = 'none';\nSET log_min_duration_statement = -1;\nSET log_min_error_statement = panic;\nALTER ROLE cqadmin PASSWORD '%s';\n" "$(sql_quote "$1")" |
+    $COMPOSE exec -T cloud-pg psql -X -q -v ON_ERROR_STOP=1 -U cqadmin -d postgres >/dev/null 2>&1; then
+    return 0
+  fi
+  echo "psql failed to set the password (its messages aren't shown: they can quote the statement)" >&2
+  return 1
+}
+
+# Puts .env's value back on cqadmin when the new one can't be saved, so the role and .env agree
+# again and the platform keeps working.
+roll_back() {
+  in_window=
+  after="$(verifier || true)"
+  if [ -n "$old" ] && apply_password "$old" && [ "$(verifier || true)" != "$after" ]; then
+    if [ -n "$old_signs_in" ]; then
+      log "ROTATION FAILED and was rolled back: cqadmin's password is $ENV_FILE's again, which still holds the previous value; nothing to do"
+    else
+      log "ROTATION FAILED and was rolled back: cqadmin's password is $ENV_FILE's again (which didn't sign in before the rotation either)"
+      finish_by_hand
+    fi
+  else
+    log "ROTATION FAILED: cqadmin may have a NEW password that is saved NOWHERE; $ENV_FILE still holds the previous one"
+    say "  The API's open connections keep working; new ones from the API and cloud-pg-backup fail until it is finished."
+    finish_by_hand
+  fi
+  exit 1
+}
 
 old="$(env_value)"
 old_signs_in=
 signs_in "$old" && old_signs_in=1
-before="$(verifier)"
+before="$(verifier || true)"
 if [ -z "$before" ]; then
   echo "Couldn't read cqadmin's stored verifier: nothing changed." >&2
   exit 1
 fi
 
 log "Making the new value on this server"
+new=
 if command -v openssl >/dev/null 2>&1; then
-  new="$(openssl rand -hex 32)"
+  new="$(openssl rand -hex 32 || true)"
 else
-  new="$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')"
+  new="$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n' || true)"
 fi
 case "$new" in
   *[!0-9a-f]* | "")
-    echo "The new value isn't hexadecimal: nothing changed." >&2
+    echo "The new value couldn't be made, or isn't hexadecimal: nothing changed." >&2
     exit 1
     ;;
 esac
@@ -269,64 +382,60 @@ fi
 say "made (64 hexadecimal characters, not shown)"
 
 log "Preparing the new $ENV_FILE next to the current one"
+# Its mode stays .env's, unless that was more open than 640: then 600.
+env_mode="$(stat -c %a "$ENV_FILE")"
+new_mode="$env_mode"
+if [ $((0$env_mode & ~0640)) -ne 0 ]; then
+  new_mode=600
+  say "$ENV_FILE was mode $env_mode, more open than 640: it is saved as 600"
+fi
 tmp="$(mktemp "./$ENV_FILE.rotate.XXXXXX")"
-chmod 600 "$tmp"
-chgrp "$(stat -c %g "$ENV_FILE")" "$tmp" 2>/dev/null || true
-while IFS= read -r line || [ -n "$line" ]; do
+# Same lines, only the variable's value changed; a last line without a newline stays without one.
+while :; do
+  if IFS= read -r line; then
+    newline=1
+  elif [ -n "$line" ]; then
+    newline=
+  else
+    break
+  fi
   case "$line" in
-    "$NAME="*) printf '%s=%s\n' "$NAME" "$new" ;;
-    *) printf '%s\n' "$line" ;;
+    "$NAME="*) printf '%s=%s' "$NAME" "$new" ;;
+    *) printf '%s' "$line" ;;
   esac
+  [ -n "$newline" ] || break
+  printf '\n'
 done <"$ENV_FILE" >"$tmp"
+chmod "$new_mode" "$tmp"
+chgrp "$(stat -c %g "$ENV_FILE")" "$tmp" 2>/dev/null || true
 if [ "$(grep -c "^$NAME=" "$tmp")" != 1 ] ||
   [ "$(grep -vc "^$NAME=" "$tmp")" != "$(grep -vc "^$NAME=" "$ENV_FILE")" ]; then
   echo "The new $ENV_FILE didn't come out as expected: nothing changed." >&2
   exit 1
 fi
-say "ready (mode 600, same lines, only $NAME's value differs)"
-
-# Sets cqadmin's password over the local socket. Statement logging is off for this session only,
-# so neither the statement nor an error quoting it reaches the PostgreSQL log; psql's own messages
-# are hidden unless they don't contain the value.
-apply_password() {
-  err="$({
-    printf "SET log_statement = 'none';\nSET log_min_duration_statement = -1;\nSET log_min_error_statement = panic;\nALTER ROLE cqadmin PASSWORD '%s';\n" "$1" |
-      $COMPOSE exec -T cloud-pg psql -X -q -v ON_ERROR_STOP=1 -U cqadmin -d postgres >/dev/null
-  } 2>&1)" && return 0
-  case "$err" in
-    *"$1"*) echo "psql failed (its message quoted the statement, so it isn't shown)" >&2 ;;
-    *) printf 'psql failed: %s\n' "$err" >&2 ;;
-  esac
-  return 1
-}
-
-# Puts .env's value back on cqadmin when the new one can't be saved, so the role and .env agree
-# again and the platform keeps working.
-roll_back() {
-  if [ -n "$old" ] && apply_password "$old" && [ "$(verifier)" != "$applied" ]; then
-    if [ -n "$old_signs_in" ]; then
-      log "ROTATION FAILED and was rolled back: cqadmin's password is $ENV_FILE's again, which still holds the previous value; nothing to do"
-    else
-      log "ROTATION FAILED and was rolled back: cqadmin's password is $ENV_FILE's again (which didn't sign in before the rotation either)"
-      finish_by_hand
-    fi
-  else
-    log "ROTATION FAILED: cqadmin has a NEW password that is saved NOWHERE; $ENV_FILE still holds the previous one"
-    say "  The API's open connections keep working; new ones from the API and cloud-pg-backup fail until it is finished."
-    finish_by_hand
-  fi
-  exit 1
-}
+say "ready (mode $new_mode, same lines, only $NAME's value differs)"
 
 log "Applying it to cqadmin in cloud-pg (local socket, statement logging off for this session)"
+# From here until .env is saved, an interruption must not leave the role and .env disagreeing:
+# INT and TERM are ignored, and any other exit rolls back (cleanup).
+trap '' INT TERM
+in_window=1
 apply_password "$new" || true
-applied="$(verifier)"
+altered=1
+applied="$(verifier || true)"
 if [ -z "$applied" ]; then
-  log "ROTATION FAILED: cloud-pg can't be read after ALTER ROLE, so whether cqadmin's password changed is unknown; $ENV_FILE still holds the previous value"
+  in_window=
+  log "ROTATION FAILED: cloud-pg's stored verifier can't be read after ALTER ROLE, so whether cqadmin's password changed is unknown"
+  if [ -n "$old" ] && apply_password "$old"; then
+    say "  $ENV_FILE's value (unchanged) was set on cqadmin again, and psql accepted it."
+  else
+    say "  Setting $ENV_FILE's value on cqadmin again failed too: cqadmin may have a NEW password that is saved NOWHERE."
+  fi
   finish_by_hand
   exit 1
 fi
 if [ "$applied" = "$before" ]; then
+  in_window=
   log "ROTATION FAILED before anything changed: cqadmin's password and $ENV_FILE are as before"
   exit 1
 fi
@@ -339,6 +448,9 @@ if ! fail_point after-env-prepared || ! mv -f "$tmp" "$ENV_FILE"; then
   roll_back
 fi
 tmp=
+in_window=
+trap 'exit 130' INT
+trap 'exit 143' TERM
 say "saved: $ENV_FILE is mode $(stat -c %a "$ENV_FILE"), owner $(stat -c %U:%G "$ENV_FILE")"
 
 failed() {
@@ -394,7 +506,7 @@ else
 fi
 [ -z "$bad" ] || failed "a verification above said no"
 
-log "cloud-pg password: ROTATED"
 say "cloud-pg kept running (teams' connections untouched). Its container still carries the previous value"
 say "in POSTGRES_PASSWORD, which PostgreSQL ignores once its volume exists; the next deploy's"
 say "\`up -d\` recreates it with the new one (teams' connections drop for a few seconds then)."
+log "cloud-pg password: rotated and verified"
