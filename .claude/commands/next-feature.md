@@ -36,7 +36,7 @@ If an argument is given above, work only on that roadmap item (name or ID). Othe
 
 ## Hard limits
 
-- **Never merge, never push to `main`, never trigger a deploy.** Merging to `main` deploys to production automatically: that decision is always the owner's.
+- **Merge only through a green pull request, never push to `main`.** Once every required check is green and every review thread is resolved, merge the PR yourself (owner, 11 Dec 2026); merging deploys to production, so watch the deploy and verify production afterwards. Never admin-merge or bypass a check.
 - Never touch `/srv/domfeliu` or `/srv/circlesfera*`, or anything outside this repository on the server.
 - Never commit secrets or `.env` files. Never skip, delete or weaken a test or CI check to get green.
 - One roadmap item per PR. Size L items are split into smaller PRs; note the split in Notion.
