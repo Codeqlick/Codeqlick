@@ -296,6 +296,7 @@ services:
       POSTGRES_DB: postgres
       CLOUD_HOSTING_DOMAIN: ${CLOUD_HOSTING_DOMAIN:-codeqlick.app}
     # Public on purpose: the teams' databases. The administrator is refused here (decision 150).
+    # Docker's published ports skip UFW: pg_hba.conf is what guards it, not the firewall (decision 153).
     ports:
       - "5432:5432"
     networks:
