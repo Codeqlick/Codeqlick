@@ -37,6 +37,7 @@ The parts:
 - **Document before implementing:** a feature's spec goes into `docs/architecture.md` and its row into the Notion roadmap before its code.
 - Commits: Conventional Commits. Work on branches, open PRs to `main`.
 - **No AI attribution** (decision 82): no `Co-Authored-By: Claude…` or `Claude-Session:` trailers, no "Generated with/by Claude Code" footers or session links in commits, pull requests or comments, and no `claude/…` branch names. Commit as the owner: `git config user.name EasyFeliu` and `git config user.email 216972881+EasyFeliu@users.noreply.github.com`. `.claude/settings.json` turns the footers off and the **Attribution** CI check blocks the merge otherwise.
+- **No internal IDs in git or GitHub text** (owner, 16 Dec 2026): commit messages, branch names, pull request titles and descriptions carry no roadmap IDs (`CQP-…`), no decision numbers ("decision 157"), no references to other PRs by number and no Notion links; name things instead. The repo's squash merge uses the commits' messages as the body, so merge with a clean `--subject` and `--body`.
 
 ## Agent team
 

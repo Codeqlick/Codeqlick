@@ -11,7 +11,7 @@ You review the diff of the current branch against `main` (`git diff main...HEAD`
 
 1. **Security**: authorization on every new endpoint and page (a CLIENT must never see another client's data), injection, XSS, SSRF, secrets in code or logs, unsafe file or shell handling, cookies and CORS, rate limits on public forms.
 2. **Correctness**: does it do what the Notion item and `docs/architecture.md` say? Error handling, edge cases, migrations safe on existing production data, no breaking change to API contract v1 without it being documented.
-3. **Repository rules** (CLAUDE.md): exact dependency versions with no `^`/`~`, ESM imports with `.js`, layers controller → service → repository, Zod not class-validator, BFF (browser never calls the API), CSS Modules with brand tokens, EN and ES strings, Conventional Commits.
+3. **Repository rules** (CLAUDE.md): exact dependency versions with no `^`/`~`, ESM imports with `.js`, layers controller → service → repository, Zod not class-validator, BFF (browser never calls the API), CSS Modules with brand tokens, EN and ES strings, Conventional Commits, and no internal IDs in commit messages or branch names (no `CQP-…`, no "decision N", no PR numbers, no Notion links).
 4. **Tests**: are the important cases covered?
 5. **Simplicity**: dead code, duplication, needless complexity.
 
