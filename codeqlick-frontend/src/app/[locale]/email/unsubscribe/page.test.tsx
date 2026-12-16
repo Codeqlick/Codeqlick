@@ -103,6 +103,19 @@ describe('the unsubscribe page, for every kind', () => {
       expect(html).not.toContain('/notifications');
     });
 
+    it(`says the lead is already unsubscribed, with the order-emails note, in ${locale}`, async () => {
+      api.answer = () =>
+        Promise.resolve({ kind: 'lead-follow-up', subscribed: false, email: 'a***@x.com' });
+      const html = await render(locale);
+      expect(html).toContain(
+        locale === 'en' ? 'already unsubscribed from' : 'ya está dado de baja de',
+      );
+      expect(html).toContain(
+        locale === 'en' ? 'Emails about your order' : 'Los correos sobre tu pedido',
+      );
+      expect(html).not.toContain('/notifications');
+    });
+
     it(`offers Undo after a lead opted out, in ${locale}`, async () => {
       api.answer = () =>
         Promise.resolve({ kind: 'lead-follow-up', subscribed: false, email: 'a***@x.com' });

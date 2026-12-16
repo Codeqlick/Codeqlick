@@ -307,6 +307,29 @@ describe('EmailPreferencesService', () => {
       await expect(service.set(token, false)).rejects.toBeInstanceOf(NotFoundException);
     });
 
+    it('never lets a lead token touch a user, nor a user token a lead', async () => {
+      // A lead token whose id happens to be a user's id still only reads and writes leads.
+      const sameId = makeUnsubscribeToken({ leadId: userId, kind: 'lead-follow-up' }, secret);
+      await service.set(sameId, false);
+      await service.set(sameId, true);
+      await service.unsubscribe(sameId);
+      await service.get(sameId);
+      expect(repository.findUser).not.toHaveBeenCalled();
+      expect(repository.setColumns).not.toHaveBeenCalled();
+      expect(repository.addOptOut).not.toHaveBeenCalled();
+      expect(repository.removeOptOut).not.toHaveBeenCalled();
+      // And a user token (even for a lead's id) never opts a lead out.
+      repository.findLead.mockClear();
+      repository.optLeadOut.mockClear();
+      repository.optLeadIn.mockClear();
+      const asUser = makeUnsubscribeToken({ userId: leadId, kind: 'digest' }, secret);
+      await service.set(asUser, false).catch(() => undefined);
+      await service.get(asUser).catch(() => undefined);
+      expect(repository.optLeadOut).not.toHaveBeenCalled();
+      expect(repository.optLeadIn).not.toHaveBeenCalled();
+      expect(repository.findLead).not.toHaveBeenCalled();
+    });
+
     it("sends the browser to the page in the lead's language, English when unknown", async () => {
       await expect(service.pageUrl(token)).resolves.toBe(
         `https://codeqlick.com/es/email/unsubscribe?token=${encodeURIComponent(token)}`,
