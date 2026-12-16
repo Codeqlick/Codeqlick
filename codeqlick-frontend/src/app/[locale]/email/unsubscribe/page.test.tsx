@@ -87,6 +87,17 @@ describe('the unsubscribe page, for every kind', () => {
   });
 
   for (const locale of ['en', 'es'] as const) {
+    it(`shows the contact address, with no sign-in, for a dead lead link in ${locale}`, async () => {
+      api.answer = () => Promise.reject(new ApiError(404));
+      const leadToken = `${Buffer.from('lead-id:lead-follow-up').toString('base64url')}.sig`;
+      const html = await render(locale, leadToken);
+      expect(html).toContain('href="mailto:hello@codeqlick.com"');
+      expect(html).toContain('hello@codeqlick.com</a>');
+      const m = (locale === 'en' ? en : es).Unsubscribe;
+      expect(html).not.toContain(m.signIn);
+      expect(html).not.toContain(m.invalidLink);
+    });
+
     it(`speaks of follow-up emails, with no account links, for a lead in ${locale}`, async () => {
       api.answer = () =>
         Promise.resolve({ kind: 'lead-follow-up', subscribed: true, email: 'a***@x.com' });

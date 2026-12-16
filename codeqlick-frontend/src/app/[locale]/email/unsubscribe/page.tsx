@@ -12,12 +12,14 @@ import { isApiError } from '@/lib/api/errors';
 import {
   isLeadFollowUp,
   preferencesProblem,
+  tokenKind,
   type EmailPreferences,
   type PreferencesProblem,
 } from '@/lib/email-preferences';
 import { firstParam } from '@/lib/format';
 import { pageMetadata } from '@/lib/seo';
 import { InvalidLink } from './InvalidLink';
+import unsubscribeStyles from './Unsubscribe.module.css';
 import { UnsubscribeForm, type UnsubscribeCopy } from './UnsubscribeForm';
 
 type PageProps = {
@@ -55,6 +57,15 @@ export default async function UnsubscribePage({ params, searchParams }: PageProp
     }
   }
 
+  // A lead has no account, so its dead link says to write to us instead of to sign in.
+  const contact = t.rich('lead.invalidLink', {
+    link: (chunks) => (
+      <a href="mailto:hello@codeqlick.com" className={unsubscribeStyles.link}>
+        {chunks}
+      </a>
+    ),
+  });
+
   let content: ReactNode;
   if (preferences) {
     const values = { kind: t(`kinds.${preferences.kind}`), email: preferences.email };
@@ -74,7 +85,7 @@ export default async function UnsubscribePage({ params, searchParams }: PageProp
       invalidLink: t('invalidLink'),
       signIn: t('signIn'),
       retry: t('retry'),
-      contact: t('lead.invalidLink'),
+      contact,
     };
     content = (
       <UnsubscribeForm
@@ -85,6 +96,14 @@ export default async function UnsubscribePage({ params, searchParams }: PageProp
         settingsHref={settingsHref}
         lead={lead}
       />
+    );
+  } else if (problem === 'invalidLink' && tokenKind(token) === 'lead-follow-up') {
+    content = (
+      <div className={unsubscribeStyles.body}>
+        <p>
+          <output>{contact}</output>
+        </p>
+      </div>
     );
   } else if (problem === 'invalidLink') {
     content = <InvalidLink message={t('invalidLink')} signIn={t('signIn')} next={accountPath} />;

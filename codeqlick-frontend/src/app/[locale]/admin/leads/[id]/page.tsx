@@ -21,7 +21,6 @@ import {
   type SitePurchase,
 } from '@/lib/api/types';
 import { Link } from '@/i18n/navigation';
-import { FollowUpOptOutNote } from './FollowUpOptOutNote';
 import { formatDateTime } from '@/lib/format';
 import { LEAD_PROJECT_TYPES, type LeadProjectType } from '@/lib/contact-options';
 import { BUDGET_VALUES, type BudgetValue } from '@/lib/schemas/contact';
@@ -36,6 +35,7 @@ import {
   updateLeadAction,
   updateLeadContactAction,
 } from '../actions';
+import { FollowUpOptOutNote } from './FollowUpOptOutNote';
 
 const PURCHASE_TONES = { PENDING: 'warning', PAID: 'success', EXPIRED: 'neutral' } as const;
 

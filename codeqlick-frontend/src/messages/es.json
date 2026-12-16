@@ -601,7 +601,7 @@
       "unsubscribed": "Hecho: no recibirás más {kind}. Los correos sobre tu pedido y las respuestas a tus mensajes no se ven afectados.",
       "alreadyUnsubscribed": "{email} ya está dado de baja de {kind}. Los correos sobre tu pedido y las respuestas a tus mensajes no se ven afectados.",
       "resubscribed": "Vuelves a estar suscrito: {email} seguirá recibiendo {kind}.",
-      "invalidLink": "Este enlace ya no funciona. Si necesitas algo, escribe a hello@codeqlick.com."
+      "invalidLink": "Este enlace ya no funciona. Si necesitas algo, escribe a <link>hello@codeqlick.com</link>."
     }
   },
   "Account": {

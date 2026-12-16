@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, type ReactNode } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import {
@@ -24,7 +24,7 @@ export type UnsubscribeCopy = Record<UnsubscribeView, string> & {
   signIn: string;
   retry: string;
   /** Shown instead of the sign-in message when a link of a lead's follow-up emails is dead. */
-  contact: string;
+  contact: ReactNode;
 };
 
 /**

@@ -43,6 +43,26 @@ export function preferencesProblem(status: number): PreferencesProblem {
   return status === 404 || status === 400 ? 'invalidLink' : 'retry';
 }
 
+/**
+ * The kind a token's (unverified) payload names, `<base64url(subjectId:kind)>.<signature>`, or null
+ * for anything malformed. It never throws. It only picks which message to show for a dead link:
+ * the API is the one that verifies the signature.
+ */
+export function tokenKind(token: string): string | null {
+  try {
+    const payload = token.split('.')[0] ?? '';
+    if (!/^[A-Za-z0-9_-]+$/.test(payload)) return null;
+    const decoded = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+    const bytes = Uint8Array.from(decoded, (char) => char.charCodeAt(0));
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    const separator = text.lastIndexOf(':');
+    if (separator <= 0 || separator === text.length - 1) return null;
+    return text.slice(separator + 1);
+  } catch {
+    return null;
+  }
+}
+
 /** The form's state: the preference as the API last answered it, and the last call's problem. */
 export type UnsubscribeState = {
   subscribed: boolean;
