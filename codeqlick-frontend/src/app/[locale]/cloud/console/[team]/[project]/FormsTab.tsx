@@ -6,6 +6,7 @@ import {
   FormInput,
 } from '@/components/app/ActionForm';
 import { CopyLink } from '@/components/app/CopyLink';
+import { EmailOffNote } from '@/components/cloud/EmailOffNote';
 import { Badge } from '@/components/ui/Badge';
 import { Pagination } from '@/components/ui/Pagination';
 import { Tabs } from '@/components/ui/Tabs';
@@ -19,6 +20,7 @@ import {
   type CloudForm,
 } from '@/lib/api/cloud';
 import { formatWhen, spamReasonKey } from '@/lib/cloud';
+import { memberOptionLabel } from '@/lib/email-settings';
 import { appPath } from '@/lib/webapp-request';
 import {
   createFormAction,
@@ -171,9 +173,15 @@ export async function FormsTab(props: Props) {
               legend={t('forms.recipients')}
               options={members.map((member) => ({
                 value: member.userId,
-                label: `${member.name} · ${member.email}`,
+                label: memberOptionLabel(member, 'cloudForms', t('emailSettings.off')),
               }))}
               defaultValues={members.slice(0, 1).map((member) => member.userId)}
+            />
+            <EmailOffNote
+              locale={props.locale}
+              members={members}
+              kind="cloudForms"
+              className={styles.small}
             />
             <FormCheckbox name="notify" label={t('forms.notify')} defaultChecked />
             <FormCheckbox

@@ -4,6 +4,8 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
+import { EmailPreferencesService } from '../auth/email-preferences.service.js';
+import { optionalEmailLinks } from '../auth/email-links.js';
 import { toApiLocale } from '../../common/schemas/common.schemas.js';
 import type { CloudAudit, CloudProject, CloudTeam } from '../../generated/prisma/client.js';
 import { AppConfigService } from '../../config/app-config.service.js';
@@ -55,6 +57,7 @@ export class CloudProductionChecksService implements OnApplicationBootstrap, OnA
     private readonly notifications: CloudNotificationsService,
     private readonly mail: MailService,
     private readonly config: AppConfigService,
+    private readonly emailPreferences: EmailPreferencesService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -149,7 +152,11 @@ export class CloudProductionChecksService implements OnApplicationBootstrap, OnA
     previous: CloudAudit,
     drop: Drop,
   ): Promise<void> {
-    for (const admin of await this.notifications.admins(project.teamId)) {
+    const admins = await this.emailPreferences.filter(
+      await this.notifications.admins(project.teamId),
+      'cloudProductionChecks',
+    );
+    for (const admin of admins) {
       const locale = toApiLocale(admin.locale);
       const report = (id: string) =>
         `${this.config.cloudUrl}/${locale}/console/${project.team.slug}/audits/${id}`;
@@ -168,6 +175,12 @@ export class CloudProductionChecksService implements OnApplicationBootstrap, OnA
             previousReportUrl: report(previous.id),
             reportUrl: report(row.id),
             siteUrl: this.config.siteUrl,
+            unsubscribe: optionalEmailLinks(
+              this.config,
+              admin.id,
+              'cloud-production-checks',
+              locale,
+            ),
           }),
         )
         .catch((error: unknown) => this.logger.warn(`Project ${project.id}: ${String(error)}`));

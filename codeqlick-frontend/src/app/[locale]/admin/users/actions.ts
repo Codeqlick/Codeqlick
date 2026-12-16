@@ -121,16 +121,18 @@ export async function sendWeeklyDigestAction(
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  let result: { sent: boolean };
+  let result: Awaited<ReturnType<typeof adminSendWeeklyDigest>>;
   try {
     result = await adminSendWeeklyDigest(id);
   } catch (error) {
     return failedState(error, locale, formData);
   }
   const t = await getTranslations({ locale, namespace: 'Admin.users' });
-  return result.sent
-    ? { status: 'success', message: t('digestSent') }
-    : { status: 'error', message: t('digestNoNews') };
+  if (result.sent) return { status: 'success', message: t('digestSent') };
+  return {
+    status: 'error',
+    message: t(result.reason === 'opted-out' ? 'digestOptedOut' : 'digestNoNews'),
+  };
 }
 
 /** Adds a person to a client company's account; they get the welcome email to choose a password. */

@@ -106,6 +106,7 @@ model User {
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sessions                 Session[]
+  emailOptOuts             UserEmailOptOut[]
   passkeys                 Passkey[]
   webauthnChallenges       WebAuthnChallenge[]
   ssoCodes                 SsoCode[]
@@ -158,6 +159,32 @@ model User {
   cloudStatusNoticeUpdates CloudStatusNoticeUpdate[]
 
   @@map("users")
+}
+
+/// An optional Cloud email a person turned off (architecture 4.3 "Email settings", decision 152).
+/// A row means off; no row means on, so a new kind needs no backfill.
+enum EmailOptOutKind {
+  cloudUsage
+  cloudProductionChecks
+  cloudSurface
+  cloudMentions
+  cloudMonitors
+  cloudBuilds
+  cloudForms
+
+  @@map("email_opt_out_kind")
+}
+
+model UserEmailOptOut {
+  id        String          @id @default(uuid()) @db.Uuid
+  userId    String          @map("user_id") @db.Uuid
+  kind      EmailOptOutKind
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind])
+  @@map("user_email_opt_outs")
 }
 
 model Session {

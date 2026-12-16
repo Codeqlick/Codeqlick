@@ -6,6 +6,8 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
+import { EmailPreferencesService } from '../auth/email-preferences.service.js';
+import { optionalEmailLinks } from '../auth/email-links.js';
 import { toApiLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { SecretBox } from '../auth/secret-box.js';
@@ -106,6 +108,7 @@ export class CloudAnalyticsService implements OnApplicationBootstrap, OnApplicat
     private readonly cloud: CloudRepository,
     private readonly mail: MailService,
     private readonly config: AppConfigService,
+    private readonly emailPreferences: EmailPreferencesService,
   ) {
     this.box = new SecretBox(config.credentialsSecret, 'cloud-analytics-share-v1');
   }
@@ -237,7 +240,11 @@ export class CloudAnalyticsService implements OnApplicationBootstrap, OnApplicat
       if (!(await this.analytics.claimOverLimit(teamId, month))) return;
       const team = await this.analytics.team(teamId);
       if (!team) return;
-      for (const owner of await this.cloud.ownerEmails(teamId)) {
+      const owners = await this.emailPreferences.filter(
+        await this.cloud.ownerEmails(teamId),
+        'cloudUsage',
+      );
+      for (const owner of owners) {
         const locale = toApiLocale(owner.locale);
         await this.mail.send(
           cloudAnalyticsLimitEmail({
@@ -247,6 +254,7 @@ export class CloudAnalyticsService implements OnApplicationBootstrap, OnApplicat
             limit,
             url: `${this.config.cloudUrl}/${locale}/console/${team.slug}`,
             siteUrl: this.config.siteUrl,
+            unsubscribe: optionalEmailLinks(this.config, owner.id, 'cloud-usage', locale),
           }),
         );
       }

@@ -144,7 +144,8 @@ export function getPreferences() {
   return apiFetch<Preferences>('/auth/preferences', { auth: 'required' });
 }
 
-export function updatePreferences(input: Preferences) {
+/** Switches some optional emails; the answer is every kind, as `GET` gives it. */
+export function updatePreferences(input: { emails: Partial<Preferences['emails']> }) {
   return apiFetch<Preferences>('/auth/preferences', {
     method: 'PATCH',
     body: input,

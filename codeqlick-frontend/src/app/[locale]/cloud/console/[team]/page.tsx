@@ -16,6 +16,7 @@ import {
 } from '@/lib/api/cloud';
 import { isApiError } from '@/lib/api/errors';
 import { formatBytes, formatWhen, isProtected } from '@/lib/cloud';
+import { accountUrl } from '@/lib/account-links';
 import { env } from '@/lib/env';
 import { createProjectAction, deleteTeamAction, renameTeamAction } from '../../actions';
 import appUi from '@/components/layout/AppPage.module.css';
@@ -210,6 +211,9 @@ export default async function CloudTeamPage({ params }: PageProps) {
               </SubmitButton>
             </div>
           </ActionForm>
+          <p className={styles.muted}>
+            <a href={accountUrl(locale, '/notifications')}>{t('emailSettings.link')}</a>
+          </p>
         </section>
       ) : null}
 
