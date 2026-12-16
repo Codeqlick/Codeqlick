@@ -280,7 +280,8 @@ restart. `./deploy/deploy.sh --no-pull` rebuilds and restarts the current checko
 Merging to `main` releases on its own: when every CI run of that commit (Backend, Frontend, E2E,
 Sites, Security; only those its changes trigger) passes, `.github/workflows/deploy.yml` connects as
 the deploy user and runs `deploy/ci-deploy.sh`, which takes a lock (one release at a time) and runs `deploy/deploy.sh`; then it checks the public
-site and API. A failed CI run means no release. Changes that trigger no CI (only `deploy/` or docs)
+site and API. A failed CI run means no release. Changes that trigger none of the release's CI (only `deploy/` or docs;
+a push touching `deploy/` runs only Scripts and Attribution)
 aren't released: run the workflow by hand (Actions → Deploy → Run workflow) or deploy as above.
 
 Every pull request also runs the **Scripts** workflow (`.github/workflows/scripts.yml`, job `Shell scripts`): `sh -n` or `bash -n` on every shell script by its shebang, then ShellCheck at a pinned version (severity `info`). It is a required check but not part of the release's gate. A new script is covered with no change; an exception is only an inline `# shellcheck disable=SCxxxx` with its reason in the line above.
