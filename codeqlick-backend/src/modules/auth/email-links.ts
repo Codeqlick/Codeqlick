@@ -1,6 +1,7 @@
 import type { ApiLocale } from '../../common/schemas/common.schemas.js';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import {
+  leadFollowUpLinks,
   unsubscribeLinks,
   type UnsubscribeKind,
   type UnsubscribeLinks,
@@ -21,5 +22,18 @@ export function optionalEmailLinks(
     publicApiUrl: config.publicApiUrl,
     siteUrl: config.siteUrl,
     accountUrl: config.accountUrl,
+  });
+}
+
+/** The links of a lead's follow-up email (decision 156): the same, with no "Email settings" link. */
+export function leadFollowUpEmailLinks(
+  config: AppConfigService,
+  leadId: string,
+  locale: ApiLocale,
+): UnsubscribeLinks {
+  return leadFollowUpLinks(leadId, locale, {
+    secret: config.jwtAccessSecret,
+    publicApiUrl: config.publicApiUrl,
+    siteUrl: config.siteUrl,
   });
 }

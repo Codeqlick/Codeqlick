@@ -13,7 +13,9 @@ import {
 } from '@nestjs/common';
 import { toApiLocale, type ApiLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
+import { leadFollowUpEmailLinks } from '../auth/email-links.js';
 import { toLabel } from '../domains/availability.js';
+import type { UnsubscribeLinks } from '../auth/unsubscribe-token.js';
 import { renderEmail } from '../mail/email-layout.js';
 import { MailService } from '../mail/mail.service.js';
 import { madridToday } from '../proposals/proposals.service.js';
@@ -316,7 +318,10 @@ export class SitePreviewsService implements OnApplicationBootstrap, OnApplicatio
       const due = await this.repository.followUpsDue(
         new Date(now.getTime() - FOLLOW_UP_DAYS * DAY_MS),
       );
+      // Also an address that opted out through another lead (decision 156): not emailed, not stamped.
+      const optedOut = await this.repository.optedOutEmails(due.map((lead) => lead.email!));
       for (const lead of due) {
+        if (optedOut.has(lead.email!.toLowerCase())) continue;
         try {
           const locale = toApiLocale(lead.locale);
           await this.mail.send(
@@ -327,6 +332,7 @@ export class SitePreviewsService implements OnApplicationBootstrap, OnApplicatio
               `${this.config.siteUrl}/${locale}/book`,
               this.config.siteUrl,
               this.buyLinkOf(lead.previewSlug!, locale),
+              leadFollowUpEmailLinks(this.config, lead.id, locale),
             ),
           );
           await this.repository.update(lead.id, {
@@ -486,11 +492,13 @@ function previewFollowUpEmail(
   url: string,
   bookUrl: string,
   siteUrl: string,
-  buy?: BuyLink,
+  buy: BuyLink | undefined,
+  unsubscribe: UnsubscribeLinks,
 ) {
   const es = person.locale === 'es';
   return {
     to: person.email,
+    listUnsubscribe: unsubscribe.oneClick,
     subject: es
       ? `¿Qué te parece la web de ${business}?`
       : `What do you think of ${business}'s website?`,
@@ -500,6 +508,7 @@ function previewFollowUpEmail(
         preheader: es
           ? 'Cuéntanos qué cambiarías y la dejamos a tu gusto.'
           : "Tell us what you'd change and we'll make it yours.",
+        unsubscribeUrl: unsubscribe.page,
         title: es ? '¿Qué te ha parecido?' : 'What did you think?',
         greeting: es ? `Hola ${person.name}:` : `Hi ${person.name},`,
         intro: es

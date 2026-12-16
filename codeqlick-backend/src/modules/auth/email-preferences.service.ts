@@ -6,13 +6,15 @@ import { EmailPreferencesRepository, type PreferenceUser } from './email-prefere
 import {
   maskEmail,
   verifyUnsubscribeToken,
+  LEAD_FOLLOW_UP_KIND,
+  type LeadFollowUpClaim,
   type UnsubscribeClaim,
   type UnsubscribeKind,
 } from './unsubscribe-token.js';
 
 /** What the website's unsubscribe page shows and changes (architecture 4.3, decision 70). */
 export interface EmailPreference {
-  kind: UnsubscribeKind;
+  kind: UnsubscribeKind | typeof LEAD_FOLLOW_UP_KIND;
   subscribed: boolean;
   /** Masked (`l***@example.com`): the link must not reveal whose it is. */
   email: string;
@@ -99,6 +101,14 @@ export class EmailPreferencesService {
   /** What a token is about, without changing anything (link scanners open it). */
   async get(token: string): Promise<EmailPreference> {
     const claim = this.claim(token);
+    if ('leadId' in claim) {
+      const lead = await this.leadOf(claim);
+      return {
+        kind: claim.kind,
+        subscribed: lead.followUpsOptedOutAt === null,
+        email: maskEmail(lead.email),
+      };
+    }
     const user = await this.repository.findUser(claim.userId);
     if (!user) throw new NotFoundException(NOT_FOUND);
     const emails = await this.read(user);
@@ -112,6 +122,14 @@ export class EmailPreferencesService {
   /** Turns the token's email on or off; the same answer when it already was. */
   async set(token: string, subscribed: boolean): Promise<EmailPreference> {
     const claim = this.claim(token);
+    if ('leadId' in claim) {
+      const lead = await this.leadOf(claim);
+      const stored = subscribed
+        ? await this.repository.optLeadIn(lead.id)
+        : await this.repository.optLeadOut(lead.id, new Date());
+      if (!stored) throw new NotFoundException(NOT_FOUND);
+      return { kind: claim.kind, subscribed, email: maskEmail(lead.email) };
+    }
     const user = await this.repository.findUser(claim.userId);
     if (!user) throw new NotFoundException(NOT_FOUND);
     // Deleted since it was read: the same answer as a deleted account.
@@ -127,8 +145,12 @@ export class EmailPreferencesService {
    */
   async pageUrl(token: string): Promise<string> {
     const claim = verifyUnsubscribeToken(token, this.config.jwtAccessSecret);
-    const user = claim ? await this.repository.findUser(claim.userId) : null;
-    const locale: ApiLocale = user ? toApiLocale(user.locale) : 'en';
+    const person = !claim
+      ? null
+      : 'leadId' in claim
+        ? await this.repository.findLead(claim.leadId)
+        : await this.repository.findUser(claim.userId);
+    const locale: ApiLocale = person ? toApiLocale(person.locale) : 'en';
     const site = this.config.siteUrl.replace(/\/+$/, '');
     return `${site}/${locale}/email/unsubscribe?token=${encodeURIComponent(token)}`;
   }
@@ -157,7 +179,16 @@ export class EmailPreferencesService {
     return emails;
   }
 
-  private claim(token: string): UnsubscribeClaim {
+  /** A lead with an address; a deleted lead and a prospect without one answer like a bad link. */
+  private async leadOf(
+    claim: LeadFollowUpClaim,
+  ): Promise<{ id: string; email: string; followUpsOptedOutAt: Date | null }> {
+    const lead = await this.repository.findLead(claim.leadId);
+    if (!lead?.email) throw new NotFoundException(NOT_FOUND);
+    return { id: lead.id, email: lead.email, followUpsOptedOutAt: lead.followUpsOptedOutAt };
+  }
+
+  private claim(token: string): UnsubscribeClaim | LeadFollowUpClaim {
     const claim = verifyUnsubscribeToken(token, this.config.jwtAccessSecret);
     if (!claim) throw new NotFoundException(NOT_FOUND);
     return claim;

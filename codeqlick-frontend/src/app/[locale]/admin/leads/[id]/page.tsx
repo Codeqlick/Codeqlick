@@ -35,6 +35,7 @@ import {
   updateLeadAction,
   updateLeadContactAction,
 } from '../actions';
+import { FollowUpOptOutNote } from './FollowUpOptOutNote';
 
 const PURCHASE_TONES = { PENDING: 'warning', PAID: 'success', EXPIRED: 'neutral' } as const;
 
@@ -183,7 +184,7 @@ export default async function AdminLeadPage({
         </details>
       </section>
 
-      {lead.preview || lead.siteRequest ? (
+      {lead.preview || lead.siteRequest || lead.followUpsOptedOutAt ? (
         <section className={styles.panel}>
           <h2 className={styles.panelTitle}>{t('previewTitle')}</h2>
           {lead.preview ? (
@@ -205,6 +206,7 @@ export default async function AdminLeadPage({
               {t('previewFollowUp', { date: formatDateTime(lead.preview.followUpAt, locale) })}
             </p>
           ) : null}
+          <FollowUpOptOutNote at={lead.followUpsOptedOutAt} locale={locale} />
           {lead.prospect ? <p className={styles.muted}>{t('previewProspect')}</p> : null}
           <div className={styles.actions}>
             {lead.siteRequest ? (

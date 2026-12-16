@@ -593,7 +593,15 @@
       "cloud-mentions": "Cloud comment mentions",
       "cloud-monitors": "Cloud monitor alerts",
       "cloud-builds": "Cloud build emails",
-      "cloud-forms": "Cloud form submissions"
+      "cloud-forms": "Cloud form submissions",
+      "lead-follow-up": "follow-up emails about your website preview"
+    },
+    "lead": {
+      "subscribed": "{email} gets {kind}. Unsubscribe and we'll stop sending them. Emails about your order or replies to your messages are not affected.",
+      "unsubscribed": "Done: you won't get any more {kind}. Emails about your order or replies to your messages are not affected.",
+      "alreadyUnsubscribed": "{email} is already unsubscribed from {kind}. Emails about your order or replies to your messages are not affected.",
+      "resubscribed": "You're subscribed again: {email} will keep getting {kind}.",
+      "invalidLink": "This link doesn't work any more. If you need anything, write to <link>hello@codeqlick.com</link>."
     }
   },
   "Account": {
@@ -1110,6 +1118,7 @@
       "previewRemove": "Remove preview",
       "previewRemoving": "Removing…",
       "previewFollowUp": "We asked what they thought of it on {date}.",
+      "followUpsOptedOut": "Opted out of follow-up emails on {date}",
       "proposalTitle": "Proposal",
       "proposalBody": "Drafts it with the price, what's included and what they asked for (style, domain, wishes). Nothing is sent yet: you review it and, when you send it, an email without an account invites them to create it to read the proposal.",
       "proposalCreate": "Draft the proposal",

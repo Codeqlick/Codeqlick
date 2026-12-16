@@ -85,4 +85,53 @@ describe('the unsubscribe page, for every kind', () => {
     api.answer = () => Promise.reject(new ApiError(404));
     expect(await render('es')).toContain('Entra en tu cuenta');
   });
+
+  for (const locale of ['en', 'es'] as const) {
+    it(`shows the contact address, with no sign-in, for a dead lead link in ${locale}`, async () => {
+      api.answer = () => Promise.reject(new ApiError(404));
+      const leadToken = `${Buffer.from('lead-id:lead-follow-up').toString('base64url')}.sig`;
+      const html = await render(locale, leadToken);
+      expect(html).toContain('href="mailto:hello@codeqlick.com"');
+      expect(html).toContain('hello@codeqlick.com</a>');
+      const m = (locale === 'en' ? en : es).Unsubscribe;
+      expect(html).not.toContain(m.signIn);
+      expect(html).not.toContain(m.invalidLink);
+    });
+
+    it(`speaks of follow-up emails, with no account links, for a lead in ${locale}`, async () => {
+      api.answer = () =>
+        Promise.resolve({ kind: 'lead-follow-up', subscribed: true, email: 'a***@x.com' });
+      const html = await render(locale);
+      const m = (locale === 'en' ? en : es).Unsubscribe;
+      expect(html).toContain(m.kinds['lead-follow-up']);
+      expect(html).toContain('a***@x.com');
+      expect(html).toContain('name="subscribed" value="false"');
+      expect(html).toContain(m.unsubscribe);
+      expect(html).toContain(
+        locale === 'en' ? 'Emails about your order' : 'Los correos sobre tu pedido',
+      );
+      expect(html).not.toContain(m.account);
+      expect(html).not.toContain('/notifications');
+    });
+
+    it(`says the lead is already unsubscribed, with the order-emails note, in ${locale}`, async () => {
+      api.answer = () =>
+        Promise.resolve({ kind: 'lead-follow-up', subscribed: false, email: 'a***@x.com' });
+      const html = await render(locale);
+      expect(html).toContain(
+        locale === 'en' ? 'already unsubscribed from' : 'ya está dado de baja de',
+      );
+      expect(html).toContain(
+        locale === 'en' ? 'Emails about your order' : 'Los correos sobre tu pedido',
+      );
+      expect(html).not.toContain('/notifications');
+    });
+
+    it(`offers Undo after a lead opted out, in ${locale}`, async () => {
+      api.answer = () =>
+        Promise.resolve({ kind: 'lead-follow-up', subscribed: false, email: 'a***@x.com' });
+      const html = await render(locale);
+      expect(html).toContain('name="subscribed" value="true"');
+    });
+  }
 });
