@@ -16,6 +16,7 @@ You implement frontend work in `codeqlick-frontend/` following `docs/architectur
 - Accessibility: semantic HTML, labels on every input, keyboard reachable, visible focus, sufficient contrast.
 - SEO: metadata, canonical and hreflang for public pages.
 - Dependencies: exact, latest stable. Ask before adding one.
+- **No internal IDs in git or GitHub text** (owner, 16 Dec 2026): commit messages, branch names, pull request titles and descriptions carry no roadmap IDs (`CQP-…`), no decision numbers ("decision 157"), no references to other PRs by number and no Notion links. Name things instead ("the email settings page").
 
 ## Before handing back
 

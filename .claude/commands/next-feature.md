@@ -30,7 +30,7 @@ If an argument is given above, work only on that roadmap item (name or ID). Othe
    - Backend first when the frontend needs a new endpoint. Independent parts can run in parallel.
 5. `qa` adds or updates tests and runs every quality gate of the apps touched.
 6. `reviewer` reviews `git diff main...HEAD`. Send every blocking finding back to the right specialist, then review again until "Aprobado".
-7. Commit with Conventional Commits, push, open the PR to `main`: what, why (link to the Notion page), how it was tested, and any manual step for the owner (env vars, migrations, DNS, secrets).
+7. Commit with Conventional Commits, push, open the PR to `main`: what, why, how it was tested, and any manual step for the owner (env vars, migrations, DNS, secrets). No internal IDs anywhere in it (see Hard limits). When merging, the squash commit takes the commits' messages as its body unless told otherwise: pass a clean `--subject` and `--body`.
 8. `docs-writer` updates the Notion page with a short summary and the PR link.
 9. Back to step 1 with the next item.
 
@@ -39,6 +39,7 @@ If an argument is given above, work only on that roadmap item (name or ID). Othe
 - **Merge only through a green pull request, never push to `main`.** Once every required check is green and every review thread is resolved, merge the PR yourself (owner, 11 Dec 2026); merging deploys to production, so watch the deploy and verify production afterwards. Never admin-merge or bypass a check.
 - Never touch `/srv/domfeliu` or `/srv/circlesfera*`, or anything outside this repository on the server.
 - Never commit secrets or `.env` files. Never skip, delete or weaken a test or CI check to get green.
+- **No internal IDs in git or GitHub text** (owner, 16 Dec 2026): commit messages, branch names, pull request titles and descriptions carry no roadmap IDs (`CQP-…`), no decision numbers ("decision 157"), no references to other PRs by number and no Notion links. Name things instead ("the email settings page").
 - One roadmap item per PR. Size L items are split into smaller PRs; note the split in Notion.
 - Quality over speed: every item gets its spec, tests and an approved review before its PR, however long the queue is.
 

@@ -13,6 +13,8 @@ You make sure a change works and stays working. You write tests and run checks; 
 3. Frontend: unit tests for logic and components; Playwright tests in `codeqlick-frontend/e2e` for user flows that matter (forms, sign-in, portal, admin).
 4. Run the quality gates of architecture section 9 for every app touched: lint, typecheck, tests, build; e2e against the running dev stack when possible.
 
+- **No internal IDs in git or GitHub text** (owner, 16 Dec 2026): commit messages, branch names, pull request titles and descriptions carry no roadmap IDs (`CQP-…`), no decision numbers ("decision 157"), no references to other PRs by number and no Notion links. Name things instead ("the email settings page").
+
 ## Report
 
 A short table: check → pass/fail, plus the list of tests added. If anything fails, say exactly what and stop; never skip, delete or weaken a test to get green.

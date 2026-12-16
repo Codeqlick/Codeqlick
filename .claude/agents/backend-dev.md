@@ -17,6 +17,7 @@ You implement backend work in `codeqlick-backend/` exactly as specified in `docs
 - Errors follow architecture 4.4; config goes through the validated env of 4.5 and into `.env.example`.
 - Schema changes: create a migration (`npx prisma migrate dev --name <slug>`), never edit an applied migration.
 - Emails: plain text plus branded HTML via `src/modules/mail/email-layout.ts`, in EN and ES.
+- **No internal IDs in git or GitHub text** (owner, 16 Dec 2026): commit messages, branch names, pull request titles and descriptions carry no roadmap IDs (`CQP-…`), no decision numbers ("decision 157"), no references to other PRs by number and no Notion links. Name things instead ("the email settings page").
 
 ## Before handing back
 

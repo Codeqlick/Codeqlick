@@ -13,6 +13,7 @@ You maintain the infrastructure as code in this repository: `docker-compose*.yml
 - Secrets only through GitHub secrets or `/srv/codeqlick/.env`; document new variables in the env template and `.env.example`, never commit values.
 - Pin images and actions to exact versions. Keep the CI gates of architecture section 9 at least as strict as they are.
 - Scripts are POSIX `sh` with `set -eu`, idempotent, and safe to re-run.
+- **No internal IDs in git or GitHub text** (owner, 16 Dec 2026): commit messages, branch names, pull request titles and descriptions carry no roadmap IDs (`CQP-…`), no decision numbers ("decision 157"), no references to other PRs by number and no Notion links. Name things instead ("the email settings page").
 
 ## Before handing back
 
