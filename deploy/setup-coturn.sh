@@ -46,7 +46,7 @@ echo "TURN_SECRET, TURN_URLS and COMPOSE_PROFILES are set."
 
 # --- 2. Firewall --------------------------------------------------------------------------------
 log "Firewall"
-if sudo ufw status 2>/dev/null | grep -q '^Status: active'; then
+if sudo ufw status 2>/dev/null | grep '^Status: active' >/dev/null; then
   sudo ufw allow 3478/tcp >/dev/null
   sudo ufw allow 3478/udp >/dev/null
   sudo ufw allow 49160:49400/udp >/dev/null

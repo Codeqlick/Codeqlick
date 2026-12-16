@@ -45,8 +45,8 @@ if [ "${CI_DEPLOY_LOCKED:-}" = 1 ]; then
   exec ./deploy/deploy.sh
 fi
 
-# Split the client's words, without expanding wildcards; staging.sh validates the branch name.
 set -f
+# Split the client's words, without expanding wildcards (set -f above); staging.sh validates the branch name.
 # shellcheck disable=SC2086
 set -- ${SSH_ORIGINAL_COMMAND:-deploy}
 
@@ -62,7 +62,7 @@ case "$1" in
     fi
     cd "$staging"
     # $data is empty or --with-data (checked above).
-    exec flock --wait 1200 /tmp/codeqlick-staging.lock ./deploy/staging.sh "$branch" $data
+    exec flock --wait 1200 /tmp/codeqlick-staging.lock ./deploy/staging.sh "$branch" ${data:+"$data"}
     ;;
   rotate-cloud-pg-password)
     mode="${2:-check}"

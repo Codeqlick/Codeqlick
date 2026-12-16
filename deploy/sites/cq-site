@@ -177,7 +177,7 @@ cmd_add() {
   # certificate is reused). It needs the domain to point at this server already.
   local ips
   ips=$(hostname -I)
-  if ! getent ahostsv4 "$domain" | awk '{print $1}' | grep -qxF -f <(tr ' ' '\n' <<<"$ips" | grep .); then
+  if ! getent ahostsv4 "$domain" | awk '{print $1}' | grep -xF -f <(tr ' ' '\n' <<<"$ips" | grep .) >/dev/null; then
     echo "cq-site: $domain doesn't point at this server yet: published over HTTP only." >&2
     echo "cq-site: add the DNS record and run the same command again for HTTPS." >&2
     exit 3
