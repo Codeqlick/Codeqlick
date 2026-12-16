@@ -466,7 +466,8 @@ failed() {
 
 log "Recreating $RECREATE so they read it"
 fail_point after-env || failed "the services weren't recreated"
-# shellcheck disable=SC2086 # $RECREATE is a fixed list of service names.
+# $RECREATE is a fixed list of service names, and it must split into words.
+# shellcheck disable=SC2086
 $COMPOSE up -d --no-deps --no-build --force-recreate $RECREATE ||
   failed "docker compose couldn't recreate $RECREATE"
 

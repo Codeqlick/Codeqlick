@@ -117,6 +117,7 @@ chmod 0755 /etc/cron.daily/codeqlick-builder-images
 log "Sandbox check"
 gateway=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
 public=$(ip -4 route get 1.1.1.1 | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}')
+# The probe is JavaScript for node, passed as it is: the shell must not expand anything in it.
 # shellcheck disable=SC2016
 probe='
 const net = require("node:net");

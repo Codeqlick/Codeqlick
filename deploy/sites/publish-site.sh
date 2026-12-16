@@ -34,7 +34,8 @@ echo "==> Building $repo ($content) for https://$domain"
 
 release=$(date -u +%Y%m%d%H%M%S)
 echo "==> Uploading release $release"
-# the variables are meant to expand here, on the client
+# The variables are meant to expand here, on the client. It is safe: $name and $domain are validated
+# above (lowercase letters, digits, dots and dashes only), and $root and $release are fixed values.
 # shellcheck disable=SC2029
 ssh "$server" "mkdir -p $root/$name/releases/$release && chmod 755 $root $root/$name $root/$name/releases"
 rsync -a --delete "$repo/dist/" "$server:$root/$name/releases/$release/"
@@ -51,7 +52,8 @@ REMOTE
 
 if ! ssh "$server" "sudo -n /usr/local/sbin/cq-site list" | grep -x "$domain" >/dev/null; then
   echo "==> Publishing $domain on Nginx"
-  # the variables are meant to expand here, on the client
+  # The variables are meant to expand here, on the client. It is safe: $domain and $name are validated
+  # above (lowercase letters, digits, dots and dashes only), and $root is a fixed value.
   # shellcheck disable=SC2029
   ssh "$server" "sudo -n /usr/local/sbin/cq-site add $domain static $root/$name/current"
 fi
