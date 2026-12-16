@@ -16,7 +16,7 @@
 #   ./deploy/monitor/monitor.sh --test   send a test email and exit
 set -u
 
-cd "${CODEQLICK_DIR:-$(dirname "$0")/../..}"
+cd "${CODEQLICK_DIR:-$(dirname "$0")/../..}" || exit 1
 STATE_DIR="${MONITOR_STATE_DIR:-$HOME/.codeqlick-monitor}"
 LOG="$STATE_DIR/monitor.log"
 mkdir -p "$STATE_DIR"
@@ -58,6 +58,8 @@ send_mail() {
   if [ "$secure" = "true" ]; then url="smtps://$host:${port:-465}"; else url="smtp://$host:${port:-587}"; fi
 
   message="$(mktemp)"
+  # $COMPOSE is a command line ("docker compose -f ...") that must split into words
+  # shellcheck disable=SC2086
   printf '%s\n' "$input" |
     timeout 120 $COMPOSE run --rm --no-deps -T api node dist/scripts/monitor-email.js \
       "$kind" "$from_header" "$ALERT_TO" "$(hostname)" > "$message" 2>/dev/null

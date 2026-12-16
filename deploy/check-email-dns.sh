@@ -61,7 +61,7 @@ else
     warn "OVH's servers are not authorised: add include:mx.ovh.com before the 'all' mechanism"
     fix "e.g. \"$RECOMMENDED_SPF\""
   fi
-  case "$(grep -oiE '[~?+-]?all$' <<<"$spf" | tr 'A-Z' 'a-z')" in
+  case "$(grep -oiE '[~?+-]?all$' <<<"$spf" | tr '[:upper:]' '[:lower:]')" in
     -all | ~all) ok "ends with $(grep -oiE '[~-]all$' <<<"$spf")" ;;
     *) warn "doesn't end with ~all or -all: anyone may send as $DOMAIN" ;;
   esac
@@ -77,7 +77,7 @@ else
       return
     }
     for term in $record; do
-      case "$(tr 'A-Z' 'a-z' <<<"$term")" in
+      case "$(tr '[:upper:]' '[:lower:]' <<<"$term")" in
         include:* | redirect=*)
           target="${term#*[:=]}"
           total=$((total + 1 + $(lookups "$(txt "$target" | grep -i '^v=spf1' | head -n 1)" $((depth + 1)))))
@@ -132,7 +132,7 @@ elif [ "$(printf '%s\n' "$dmarc" | grep -c .)" -gt 1 ]; then
   warn "more than one DMARC record: receivers ignore them all; keep one"
 else
   echo "  found: $dmarc"
-  policy="$(grep -oiE '(^|;)[[:space:]]*p=[a-z]+' <<<"$dmarc" | sed 's/.*=//' | tr 'A-Z' 'a-z')"
+  policy="$(grep -oiE '(^|;)[[:space:]]*p=[a-z]+' <<<"$dmarc" | sed 's/.*=//' | tr '[:upper:]' '[:lower:]')"
   case "$policy" in
     reject) ok "p=reject" ;;
     quarantine) ok "p=quarantine" ;;

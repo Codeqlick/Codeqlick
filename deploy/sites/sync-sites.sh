@@ -29,6 +29,8 @@ for marker in "$ROOT"/*/remove; do
       [[ -n $domain ]] || continue
       if grep -qxF "$domain" <<<"$listed"; then
         echo "$(date -Is) remove $domain" >>"$LOG"
+        # the log belongs to the user running this script, so the redirect must not run as root
+        # shellcheck disable=SC2024
         sudo -n /usr/local/sbin/cq-site remove "$domain" >>"$LOG" 2>&1 || true
       fi
     done <"$dir/domains"
@@ -42,12 +44,14 @@ for file in "$ROOT"/*/domains; do
   [[ -f $dir/current/index.html ]] || continue
   while read -r domain; do
     [[ -n $domain ]] || continue
-    getent ahostsv4 "$domain" | awk '{print $1}' | grep -qxF -f <(echo "$ips") || continue
+    getent ahostsv4 "$domain" | awk '{print $1}' | grep -xF -f <(echo "$ips") >/dev/null || continue
     if grep -qxF "$domain" <<<"$listed" &&
       curl -fsS -o /dev/null --max-time 10 "https://$domain/"; then
       continue
     fi
     echo "$(date -Is) $domain" >>"$LOG"
+    # the log belongs to the user running this script, so the redirect must not run as root
+    # shellcheck disable=SC2024
     sudo -n /usr/local/sbin/cq-site add "$domain" static "$dir/current" >>"$LOG" 2>&1 || true
   done <"$file"
 done
@@ -62,13 +66,15 @@ if [[ -d $CLOUD_DOMAINS ]]; then
   for domain in $served; do
     [[ -f $CLOUD_DOMAINS/$domain ]] && continue
     echo "$(date -Is) cloud remove $domain" >>"$LOG"
+    # the log belongs to the user running this script, so the redirect must not run as root
+    # shellcheck disable=SC2024
     sudo -n /usr/local/sbin/cq-site remove "$domain" >>"$LOG" 2>&1 || true
   done
   for file in "$CLOUD_DOMAINS"/*; do
     domain=$(basename "$file")
     slug=$(head -n 1 "$file")
     [[ $slug =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || continue
-    getent ahostsv4 "$domain" | awk '{print $1}' | grep -qxF -f <(echo "$ips") || continue
+    getent ahostsv4 "$domain" | awk '{print $1}' | grep -xF -f <(echo "$ips") >/dev/null || continue
     conf=/etc/nginx/sites-available/cq-site-$domain.conf
     # A 404 over HTTPS still means it is served: only (re)publish when HTTPS doesn't answer at all.
     if grep -qxF "$domain" <<<"$listed" && grep -q "root /srv/codeqlick/cloud/hosts/$slug;" "$conf" 2>/dev/null &&
@@ -76,6 +82,8 @@ if [[ -d $CLOUD_DOMAINS ]]; then
       continue
     fi
     echo "$(date -Is) cloud $domain ($slug)" >>"$LOG"
+    # the log belongs to the user running this script, so the redirect must not run as root
+    # shellcheck disable=SC2024
     sudo -n /usr/local/sbin/cq-site add "$domain" cloud "$slug" >>"$LOG" 2>&1 || true
   done
 fi

@@ -62,7 +62,7 @@ case "$1" in
     fi
     cd "$staging"
     # $data is empty or --with-data (checked above).
-    exec flock --wait 1200 /tmp/codeqlick-staging.lock ./deploy/staging.sh "$branch" $data
+    exec flock --wait 1200 /tmp/codeqlick-staging.lock ./deploy/staging.sh "$branch" ${data:+"$data"}
     ;;
   rotate-cloud-pg-password)
     mode="${2:-check}"

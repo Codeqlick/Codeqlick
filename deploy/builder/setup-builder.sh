@@ -31,7 +31,7 @@ apt-get install -y -qq ca-certificates curl git gnupg tar >/dev/null
 if ! command -v docker >/dev/null; then
   curl -fsSL https://get.docker.com | sh >/dev/null
 fi
-if ! node --version 2>/dev/null | grep -q '^v24\.'; then
+if ! node --version 2>/dev/null | grep '^v24\.' >/dev/null; then
   curl -fsSL https://deb.nodesource.com/setup_24.x | bash - >/dev/null
   apt-get install -y -qq nodejs >/dev/null
 fi
@@ -44,14 +44,14 @@ if ! command -v runsc >/dev/null; then
 fi
 
 log "Docker runtime: runsc (a reload, never a restart)"
-if ! docker info --format '{{json .Runtimes}}' | grep -q '"runsc"'; then
+if ! docker info --format '{{json .Runtimes}}' | grep '"runsc"' >/dev/null; then
   runsc install
   systemctl reload docker
   for _ in 1 2 3 4 5 6 7 8 9 10; do
-    docker info --format '{{json .Runtimes}}' | grep -q '"runsc"' && break
+    docker info --format '{{json .Runtimes}}' | grep '"runsc"' >/dev/null && break
     sleep 1
   done
-  docker info --format '{{json .Runtimes}}' | grep -q '"runsc"' || {
+  docker info --format '{{json .Runtimes}}' | grep '"runsc"' >/dev/null || {
     echo "Docker didn't pick up the runsc runtime" >&2
     exit 1
   }
@@ -68,7 +68,7 @@ install -d -o builder -g builder -m 0700 /var/lib/codeqlick-builder/cache
 log "Agent: $DIR (from $REPO)"
 if [ -d "$REPO/.git" ]; then
   # A local repository owned by another user (the production checkout).
-  git config --global --get-all safe.directory | grep -qx "$REPO" ||
+  git config --global --get-all safe.directory | grep -x "$REPO" >/dev/null ||
     git config --global --add safe.directory "$REPO"
 fi
 if [ -d "$DIR/.git" ]; then

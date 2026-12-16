@@ -129,7 +129,7 @@ fi
 # --- 2. TURN_URLS -------------------------------------------------------------------------------
 log "coturn's name in .env"
 turn="$(sed -n 's/^TURN_URLS=//p' .env | tail -n 1)"
-if printf '%s' "$turn" | grep -Eq '(cruising|swipe|videochat)\.codeqlick\.com'; then
+if printf '%s' "$turn" | grep -E '(cruising|swipe|videochat)\.codeqlick\.com' >/dev/null; then
   if $APPLY; then
     moved="$(printf '%s' "$turn" | sed -E 's/(cruising|swipe|videochat)\.codeqlick\.com/meetings.codeqlick.com/g')"
     sed -i "s|^TURN_URLS=.*|TURN_URLS=$moved|" .env
@@ -148,6 +148,8 @@ log "DNS: the A records of the retired hosts"
 # and OVH_CONSUMER_KEY) and Node, so nothing else has to be installed. Signed requests as in
 # codeqlick-backend/src/modules/domains/ovh.client.ts: "$1$" + SHA-1 of
 # "secret+consumer+METHOD+URL+body+timestamp".
+# this is JavaScript for node, passed as it is; the shell must not expand anything
+# shellcheck disable=SC2016
 dns_script='
 import { createHash } from "node:crypto";
 const API = "https://eu.api.ovh.com/1.0";

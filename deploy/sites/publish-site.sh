@@ -34,6 +34,8 @@ echo "==> Building $repo ($content) for https://$domain"
 
 release=$(date -u +%Y%m%d%H%M%S)
 echo "==> Uploading release $release"
+# the variables are meant to expand here, on the client
+# shellcheck disable=SC2029
 ssh "$server" "mkdir -p $root/$name/releases/$release && chmod 755 $root $root/$name $root/$name/releases"
 rsync -a --delete "$repo/dist/" "$server:$root/$name/releases/$release/"
 
@@ -47,8 +49,10 @@ ln -sfn "releases/$2" current.new && mv -T current.new current
 ls -1d releases/* | sort | head -n -5 | xargs -r rm -rf
 REMOTE
 
-if ! ssh "$server" "sudo -n /usr/local/sbin/cq-site list" | grep -qx "$domain"; then
+if ! ssh "$server" "sudo -n /usr/local/sbin/cq-site list" | grep -x "$domain" >/dev/null; then
   echo "==> Publishing $domain on Nginx"
+  # the variables are meant to expand here, on the client
+  # shellcheck disable=SC2029
   ssh "$server" "sudo -n /usr/local/sbin/cq-site add $domain static $root/$name/current"
 fi
 

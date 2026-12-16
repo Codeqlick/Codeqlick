@@ -283,6 +283,8 @@ the deploy user and runs `deploy/ci-deploy.sh`, which takes a lock (one release 
 site and API. A failed CI run means no release. Changes that trigger no CI (only `deploy/` or docs)
 aren't released: run the workflow by hand (Actions → Deploy → Run workflow) or deploy as above.
 
+Every pull request also runs the **Scripts** workflow (`.github/workflows/scripts.yml`, job `Shell scripts`): `sh -n` or `bash -n` on every shell script by its shebang, then ShellCheck at a pinned version (severity `info`). It is a required check but not part of the release's gate. A new script is covered with no change; an exception is only an inline `# shellcheck disable=SCxxxx` with its reason in the line above.
+
 Two merges in a row: CI on `main` cancels the older commit's runs when the newer push starts the
 same workflows. The older commit's Deploy then ends green with the notice "Superseded by `<sha>`"
 and releases nothing; the newer commit, which includes its changes, deploys once all its own runs
