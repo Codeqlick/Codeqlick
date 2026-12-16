@@ -85,4 +85,29 @@ describe('the unsubscribe page, for every kind', () => {
     api.answer = () => Promise.reject(new ApiError(404));
     expect(await render('es')).toContain('Entra en tu cuenta');
   });
+
+  for (const locale of ['en', 'es'] as const) {
+    it(`speaks of follow-up emails, with no account links, for a lead in ${locale}`, async () => {
+      api.answer = () =>
+        Promise.resolve({ kind: 'lead-follow-up', subscribed: true, email: 'a***@x.com' });
+      const html = await render(locale);
+      const m = (locale === 'en' ? en : es).Unsubscribe;
+      expect(html).toContain(m.kinds['lead-follow-up']);
+      expect(html).toContain('a***@x.com');
+      expect(html).toContain('name="subscribed" value="false"');
+      expect(html).toContain(m.unsubscribe);
+      expect(html).toContain(
+        locale === 'en' ? 'Emails about your order' : 'Los correos sobre tu pedido',
+      );
+      expect(html).not.toContain(m.account);
+      expect(html).not.toContain('/notifications');
+    });
+
+    it(`offers Undo after a lead opted out, in ${locale}`, async () => {
+      api.answer = () =>
+        Promise.resolve({ kind: 'lead-follow-up', subscribed: false, email: 'a***@x.com' });
+      const html = await render(locale);
+      expect(html).toContain('name="subscribed" value="true"');
+    });
+  }
 });

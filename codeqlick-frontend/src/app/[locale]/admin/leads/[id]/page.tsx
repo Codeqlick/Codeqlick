@@ -21,6 +21,7 @@ import {
   type SitePurchase,
 } from '@/lib/api/types';
 import { Link } from '@/i18n/navigation';
+import { FollowUpOptOutNote } from './FollowUpOptOutNote';
 import { formatDateTime } from '@/lib/format';
 import { LEAD_PROJECT_TYPES, type LeadProjectType } from '@/lib/contact-options';
 import { BUDGET_VALUES, type BudgetValue } from '@/lib/schemas/contact';
@@ -183,7 +184,7 @@ export default async function AdminLeadPage({
         </details>
       </section>
 
-      {lead.preview || lead.siteRequest ? (
+      {lead.preview || lead.siteRequest || lead.followUpsOptedOutAt ? (
         <section className={styles.panel}>
           <h2 className={styles.panelTitle}>{t('previewTitle')}</h2>
           {lead.preview ? (
@@ -205,6 +206,7 @@ export default async function AdminLeadPage({
               {t('previewFollowUp', { date: formatDateTime(lead.preview.followUpAt, locale) })}
             </p>
           ) : null}
+          <FollowUpOptOutNote at={lead.followUpsOptedOutAt} locale={locale} />
           {lead.prospect ? <p className={styles.muted}>{t('previewProspect')}</p> : null}
           <div className={styles.actions}>
             {lead.siteRequest ? (

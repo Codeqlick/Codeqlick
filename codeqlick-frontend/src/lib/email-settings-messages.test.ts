@@ -72,8 +72,11 @@ describe('the notifications page text', () => {
     }
   });
 
-  it('has one unsubscribe token kind for each of the nine settings', () => {
-    expect(EMAIL_KINDS).toHaveLength(EMAIL_SETTING_KINDS.length);
+  it('has one unsubscribe token kind for each of the nine settings, plus the lead follow-up', () => {
+    // `lead-follow-up` (decision 156) belongs to a lead, who has no account and so no setting.
+    expect(EMAIL_KINDS.filter((kind) => kind !== 'lead-follow-up')).toHaveLength(
+      EMAIL_SETTING_KINDS.length,
+    );
   });
 });
 

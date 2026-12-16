@@ -353,6 +353,8 @@ export type Lead = {
   lostReason: LostReason | null;
   /** `yyyy-mm-dd`: when to get back to them. */
   followUpOn: string | null;
+  /** When the person turned the follow-up emails off from their link (decision 156); read only. */
+  followUpsOptedOutAt: string | null;
   /** The client account it became ("Convert to client"). */
   clientId: string | null;
   /** From the basic-website request form (or a prospect): the style and business details. */

@@ -23,6 +23,8 @@ export type UnsubscribeCopy = Record<UnsubscribeView, string> & {
   invalidLink: string;
   signIn: string;
   retry: string;
+  /** Shown instead of the sign-in message when a link of a lead's follow-up emails is dead. */
+  contact: string;
 };
 
 /**
@@ -35,6 +37,7 @@ export function UnsubscribeForm({
   copy,
   accountPath,
   settingsHref,
+  lead = false,
 }: {
   token: string;
   initial: UnsubscribeState;
@@ -43,10 +46,20 @@ export function UnsubscribeForm({
   accountPath: string;
   /** The account site's email settings (all nine kinds). */
   settingsHref: string;
+  /** A lead's follow-up emails: no account, so no sign-in or email settings link. */
+  lead?: boolean;
 }) {
   const [state, formAction] = useActionState(setEmailSubscriptionAction, initial);
   if (state.problem === 'invalidLink') {
-    return <InvalidLink message={copy.invalidLink} signIn={copy.signIn} next={accountPath} />;
+    return lead ? (
+      <div className={styles.body}>
+        <p>
+          <output>{copy.contact}</output>
+        </p>
+      </div>
+    ) : (
+      <InvalidLink message={copy.invalidLink} signIn={copy.signIn} next={accountPath} />
+    );
   }
 
   const view = unsubscribeView(state);
@@ -75,11 +88,13 @@ export function UnsubscribeForm({
           {label}
         </SubmitButton>
       </form>
-      <p>
-        <a href={settingsHref} className={styles.link}>
-          {copy.account}
-        </a>
-      </p>
+      {lead ? null : (
+        <p>
+          <a href={settingsHref} className={styles.link}>
+            {copy.account}
+          </a>
+        </p>
+      )}
     </div>
   );
 }

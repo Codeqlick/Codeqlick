@@ -10,6 +10,7 @@ import { accountUrl } from '@/lib/account-links';
 import { getEmailPreferences } from '@/lib/api/email-preferences';
 import { isApiError } from '@/lib/api/errors';
 import {
+  isLeadFollowUp,
   preferencesProblem,
   type EmailPreferences,
   type PreferencesProblem,
@@ -57,11 +58,13 @@ export default async function UnsubscribePage({ params, searchParams }: PageProp
   let content: ReactNode;
   if (preferences) {
     const values = { kind: t(`kinds.${preferences.kind}`), email: preferences.email };
+    const lead = isLeadFollowUp(preferences.kind);
     const copy: UnsubscribeCopy = {
-      subscribed: t('subscribed', values),
-      unsubscribed: t('unsubscribed', values),
-      alreadyUnsubscribed: t('alreadyUnsubscribed', values),
-      resubscribed: t('resubscribed', values),
+      // A lead has no account: its sentences say what stops and what stays (decision 156).
+      subscribed: t(lead ? 'lead.subscribed' : 'subscribed', values),
+      unsubscribed: t(lead ? 'lead.unsubscribed' : 'unsubscribed', values),
+      alreadyUnsubscribed: t(lead ? 'lead.alreadyUnsubscribed' : 'alreadyUnsubscribed', values),
+      resubscribed: t(lead ? 'lead.resubscribed' : 'resubscribed', values),
       unsubscribe: t('unsubscribe'),
       unsubscribing: t('unsubscribing'),
       undo: t('undo'),
@@ -71,6 +74,7 @@ export default async function UnsubscribePage({ params, searchParams }: PageProp
       invalidLink: t('invalidLink'),
       signIn: t('signIn'),
       retry: t('retry'),
+      contact: t('lead.invalidLink'),
     };
     content = (
       <UnsubscribeForm
@@ -79,6 +83,7 @@ export default async function UnsubscribePage({ params, searchParams }: PageProp
         copy={copy}
         accountPath={accountPath}
         settingsHref={settingsHref}
+        lead={lead}
       />
     );
   } else if (problem === 'invalidLink') {

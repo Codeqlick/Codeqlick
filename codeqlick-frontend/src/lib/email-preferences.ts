@@ -17,8 +17,17 @@ export const EMAIL_KINDS = [
   'cloud-monitors',
   'cloud-builds',
   'cloud-forms',
+  'lead-follow-up',
 ] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
+
+/**
+ * `lead-follow-up` (decision 156) is the follow-up email about a website preview, which a lead
+ * gets: the person has no account, so the page shows no sign-in or email settings link for it.
+ */
+export function isLeadFollowUp(kind: EmailKind): boolean {
+  return kind === 'lead-follow-up';
+}
 
 /** `GET` / `PUT /email/preferences`: what the token's link is about. `email` comes masked. */
 export type EmailPreferences = { kind: EmailKind; subscribed: boolean; email: string };
