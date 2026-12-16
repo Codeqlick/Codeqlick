@@ -81,6 +81,12 @@
   color: var(--color-slate);
 }
 
+/* Links in muted text use the dark fuchsia (AA on the page backgrounds), underlined. */
+.muted a {
+  color: var(--color-fuchsia-dark);
+  text-decoration: underline;
+}
+
 /* Tables */
 .tableWrap {
   background: var(--color-white);

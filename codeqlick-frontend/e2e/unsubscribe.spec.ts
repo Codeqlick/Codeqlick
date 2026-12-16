@@ -54,7 +54,7 @@ test('a client unsubscribes from the weekly summary from its email, and undoes i
 
     await page.getByRole('button', { name: 'Darme de baja' }).click();
     await expect(status).toContainText('ya no recibirá el resumen semanal');
-    await expect(page.getByRole('link', { name: /Mi cuenta/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /ajustes de correo/ })).toBeVisible();
 
     // It stuck: the same link now finds it off.
     await page.reload();
