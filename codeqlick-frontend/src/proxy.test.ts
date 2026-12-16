@@ -71,6 +71,72 @@ describe('proxy: single sign-on through the account host (decision 108)', () => 
   });
 });
 
+describe('proxy: the status host (decision 151)', () => {
+  it('sends / to the visitor’s language', async () => {
+    const response = await visit('status.codeqlick.com', '/', 'es-ES,es;q=0.9');
+    expect(response.headers.get('location')).toMatch(/\/es$/);
+  });
+
+  it('serves /{locale} as the status site’s page, keeping the address', async () => {
+    const response = await visit('status.codeqlick.com', '/es');
+    expect(response.headers.get('location')).toBeNull();
+    expect(response.headers.get('x-middleware-rewrite')).toContain('/es/status-site');
+  });
+
+  it('sends the website’s sections and the apps to the main host, query kept', async () => {
+    const blog = await visit('status.codeqlick.com', '/en/blog?page=2');
+    expect(blog.headers.get('location')).toBe('http://codeqlick.com/en/blog?page=2');
+    const app = await visit('status.codeqlick.com', '/es/meetings/rooms');
+    expect(app.headers.get('location')).toBe('http://codeqlick.com/es/meetings/rooms');
+  });
+
+  it('answers any other path with the 404 page', async () => {
+    for (const path of ['/en/nope', '/es/status-site']) {
+      const response = await visit('status.codeqlick.com', path);
+      expect(response.headers.get('location')).toBeNull();
+      expect(response.headers.get('x-middleware-rewrite')).toMatch(/\/status-not-found$/);
+    }
+  });
+
+  it('sends the sign-in pages to the account host and never starts single sign-on', async () => {
+    const reset = await visit('status.codeqlick.com', '/es/reset-password?token=abc');
+    expect(reset.headers.get('location')).toBe(
+      'http://account.codeqlick.com/es/reset-password?token=abc',
+    );
+    const login = await visit('status.codeqlick.com', '/es/login?next=%2Fes%2Fportal');
+    expect(login.headers.get('set-cookie') ?? '').not.toMatch(/cq_sso_/);
+    expect(login.headers.get('location')).toBe('http://codeqlick.com/es/login?next=%2Fes%2Fportal');
+    const register = await visit('status.codeqlick.com', '/en/register');
+    expect(register.headers.get('location')).toBe('http://codeqlick.com/en/register');
+  });
+
+  it('is served when single sign-on is off too', async () => {
+    vi.stubEnv('ACCOUNT_SSO', 'false');
+    const response = await visit('status.codeqlick.com', '/en');
+    vi.unstubAllEnvs();
+    expect(response.headers.get('x-middleware-rewrite')).toContain('/en/status-site');
+  });
+
+  it('names its Content Security Policy context `status`: forms go nowhere else', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('CSP_ENFORCE', 'true');
+    const response = await proxy(
+      new NextRequest('http://status.codeqlick.com/en', {
+        headers: {
+          host: 'status.codeqlick.com',
+          'x-forwarded-proto': 'https',
+          'sec-fetch-dest': 'document',
+        },
+      }),
+    );
+    vi.unstubAllEnvs();
+    const policy = response.headers.get('content-security-policy')!;
+    expect(policy).toContain("form-action 'self'");
+    // Images are the page's own, as on every host that is not the website.
+    expect(policy).not.toMatch(/img-src[^;]*https:(?!\/\/)/);
+  });
+});
+
 describe('proxy: Content Security Policy (architecture 6.4)', () => {
   afterEach(() => vi.unstubAllEnvs());
 

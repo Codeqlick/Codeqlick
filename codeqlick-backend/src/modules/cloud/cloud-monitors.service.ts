@@ -134,6 +134,8 @@ export interface PublicStatus {
   intro: string | null;
   /** The team: the controller of its subscribers' addresses (decision 105). */
   teamName: string;
+  /** True for the platform team's page (`CLOUD_PLATFORM_TEAM_ID`, decision 151); carries no id. */
+  platform: boolean;
   /** Whether the page offers the email sign-up: subscriptions on and room under the cap. */
   subscribe: boolean;
   overall: 'operational' | 'partial' | 'major' | 'maintenance' | 'unknown';
@@ -197,7 +199,7 @@ export class CloudMonitorsService implements OnApplicationBootstrap, OnApplicati
   private daily?: NodeJS.Timeout;
   private running = false;
   /** Public status JSON for 60 s per team. */
-  private readonly cache = new Map<string, { at: number; value: PublicStatus }>();
+  private readonly cache = new Map<string, { at: number; teamId: string; value: PublicStatus }>();
 
   constructor(
     private readonly repository: CloudMonitorsRepository,
@@ -762,6 +764,32 @@ export class CloudMonitorsService implements OnApplicationBootstrap, OnApplicati
     if (cached && now.getTime() - cached.at < 60_000) return cached.value;
     const page = await this.repository.publicPage(teamSlug);
     if (!page) throw new NotFoundException('Status page not found');
+    return this.buildStatus(page, now);
+  }
+
+  /**
+   * The platform team's public status (decision 151): the team is found by `CLOUD_PLATFORM_TEAM_ID`
+   * (its id, never a slug); 404 when the variable is empty, the team is missing or its page is off.
+   */
+  async platformStatus(now = new Date()): Promise<PublicStatus> {
+    const id = this.config.cloudPlatformTeamId;
+    const page = id ? await this.repository.publicPageByTeamId(id) : null;
+    if (!page) throw new NotFoundException('Status page not found');
+    const cached = this.cache.get(page.team.slug);
+    // The cache is keyed by slug: only an entry of this very team may answer the alias.
+    if (cached && cached.teamId === page.team.id && now.getTime() - cached.at < 60_000)
+      return cached.value;
+    return this.buildStatus(page, now);
+  }
+
+  async platformBadge(): Promise<string> {
+    return this.badgeFor(await this.platformStatus());
+  }
+
+  private async buildStatus(
+    page: NonNullable<Awaited<ReturnType<CloudMonitorsRepository['publicPage']>>>,
+    now: Date,
+  ): Promise<PublicStatus> {
     const items = page.items as StatusPageSettings['items'];
     const monitors = await this.repository.monitorsByIds(
       page.team.id,
@@ -806,6 +834,7 @@ export class CloudMonitorsService implements OnApplicationBootstrap, OnApplicati
       title: page.title,
       intro: page.intro,
       teamName: page.team.name,
+      platform: this.config.cloudPlatformTeamId === page.team.id,
       subscribe: canSubscribe(
         page.subscriptions,
         subscribers,
@@ -816,7 +845,7 @@ export class CloudMonitorsService implements OnApplicationBootstrap, OnApplicati
       monitors: rows,
       notices: this.publicNotices(notices, items, now),
     };
-    this.cache.set(teamSlug, { at: now.getTime(), value });
+    this.cache.set(page.team.slug, { at: now.getTime(), teamId: page.team.id, value });
     return value;
   }
 
@@ -848,7 +877,10 @@ export class CloudMonitorsService implements OnApplicationBootstrap, OnApplicati
 
   /** A small SVG badge with the overall state. */
   async badge(teamSlug: string): Promise<string> {
-    const status = await this.publicStatus(teamSlug);
+    return this.badgeFor(await this.publicStatus(teamSlug));
+  }
+
+  private badgeFor(status: PublicStatus): string {
     const [text, color] = {
       operational: ['operational', '#1e7a4a'],
       partial: ['partial outage', '#b26b00'],

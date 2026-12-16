@@ -55,6 +55,16 @@ describe('slug rules (architecture 4.20)', () => {
       expect(slugProblem(slug, user)).toBe('reserved');
     }
     expect(COMMON_RESERVED_SLUGS).toContain('account');
+    // The website's SITE_SECTIONS added after the first list.
+    for (const slug of [
+      'newsletter',
+      'security',
+      'security-check',
+      'status-site',
+      'website-check',
+    ]) {
+      expect(COMMON_RESERVED_SLUGS).toContain(slug);
+    }
   });
 
   it('keeps `codeqlick` for admins only', () => {

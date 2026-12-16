@@ -83,12 +83,28 @@ export class CloudMonitorsPublicController {
     return value;
   }
 
+  /** The platform team's page, by `CLOUD_PLATFORM_TEAM_ID` (decision 151). */
+  @Get('platform/status')
+  async platformStatus(@Res({ passthrough: true }) res: Response): Promise<PublicStatus> {
+    const value = await this.monitors.platformStatus();
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    return value;
+  }
+
+  @Get('platform/status/badge.svg')
+  async platformBadge(@Res() res: Response): Promise<void> {
+    this.sendBadge(res, await this.monitors.platformBadge());
+  }
+
   @Get('status/:team/badge.svg')
   async badge(
     @Param({ schema: statusTeamParamSchema }) params: TeamParam,
     @Res() res: Response,
   ): Promise<void> {
-    const svg = await this.monitors.badge(params.team);
+    this.sendBadge(res, await this.monitors.badge(params.team));
+  }
+
+  private sendBadge(res: Response, svg: string): void {
     res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=60');
     // Shown as an <img> on other sites (READMEs): helmet's same-origin default would block it.

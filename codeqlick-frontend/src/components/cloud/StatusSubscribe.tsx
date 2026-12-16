@@ -17,7 +17,7 @@ import styles from './StatusSubscribe.module.css';
  * 3-second rule (the time is stamped in the browser). Under the form, who is responsible for the
  * address (the team), Codeqlick's privacy policy and that unsubscribing is always one click.
  */
-export function StatusSubscribe({ team, teamName }: { team: string; teamName: string }) {
+export function StatusSubscribe({ team, teamName }: { team: string | null; teamName: string }) {
   const t = useTranslations('Cloud.subscribe');
   const locale = useLocale();
   const id = useId();
