@@ -26,6 +26,17 @@ export interface UnsubscribeClaim {
   kind: UnsubscribeKind;
 }
 
+/**
+ * The kind of a lead's follow-up email link (decision 156): the subject is the lead's id. It is not
+ * an `EmailKind` (the lead has no account and no switch on the account site).
+ */
+export const LEAD_FOLLOW_UP_KIND = 'lead-follow-up';
+
+export interface LeadFollowUpClaim {
+  leadId: string;
+  kind: typeof LEAD_FOLLOW_UP_KIND;
+}
+
 const KEY_LABEL = 'email-unsubscribe';
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
 
@@ -41,9 +52,13 @@ function isKind(value: string): value is UnsubscribeKind {
   return (UNSUBSCRIBE_KINDS as readonly string[]).includes(value);
 }
 
-/** The token of one person's link for one kind of optional email. */
-export function makeUnsubscribeToken(claim: UnsubscribeClaim, masterSecret: string): string {
-  const payload = Buffer.from(`${claim.userId}:${claim.kind}`, 'utf8').toString('base64url');
+/** The token of one person's link for one kind of optional email (or a lead's follow-up emails). */
+export function makeUnsubscribeToken(
+  claim: UnsubscribeClaim | LeadFollowUpClaim,
+  masterSecret: string,
+): string {
+  const subject = 'leadId' in claim ? claim.leadId : claim.userId;
+  const payload = Buffer.from(`${subject}:${claim.kind}`, 'utf8').toString('base64url');
   return `${payload}.${sign(payload, masterSecret).toString('base64url')}`;
 }
 
@@ -51,7 +66,7 @@ export function makeUnsubscribeToken(claim: UnsubscribeClaim, masterSecret: stri
 export function verifyUnsubscribeToken(
   token: string,
   masterSecret: string,
-): UnsubscribeClaim | null {
+): UnsubscribeClaim | LeadFollowUpClaim | null {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payload, signature] = parts as [string, string];
@@ -62,9 +77,10 @@ export function verifyUnsubscribeToken(
   const decoded = Buffer.from(payload, 'base64url').toString('utf8');
   const separator = decoded.lastIndexOf(':');
   if (separator <= 0) return null;
-  const userId = decoded.slice(0, separator);
+  const subject = decoded.slice(0, separator);
   const kind = decoded.slice(separator + 1);
-  return isKind(kind) ? { userId, kind } : null;
+  if (kind === LEAD_FOLLOW_UP_KIND) return { leadId: subject, kind };
+  return isKind(kind) ? { userId: subject, kind } : null;
 }
 
 /** The two URLs an optional email carries. */
@@ -103,6 +119,23 @@ export function unsubscribeLinks(
     ...(config.accountUrl
       ? { settings: `${config.accountUrl.replace(/\/+$/, '')}/${locale}/notifications` }
       : {}),
+  };
+}
+
+/** The links of a lead's follow-up email: no `settings` link, the lead has no account. */
+export function leadFollowUpLinks(
+  leadId: string,
+  locale: ApiLocale,
+  config: Omit<UnsubscribeLinkConfig, 'accountUrl'>,
+): UnsubscribeLinks {
+  const token = encodeURIComponent(
+    makeUnsubscribeToken({ leadId, kind: LEAD_FOLLOW_UP_KIND }, config.secret),
+  );
+  const api = config.publicApiUrl.replace(/\/+$/, '');
+  const site = config.siteUrl.replace(/\/+$/, '');
+  return {
+    oneClick: `${api}/email/unsubscribe?token=${token}`,
+    page: `${site}/${locale}/email/unsubscribe?token=${token}`,
   };
 }
 

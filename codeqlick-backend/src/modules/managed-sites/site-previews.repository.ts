@@ -98,6 +98,8 @@ export class SitePreviewsRepository {
         // A prospect the team added is never emailed automatically.
         createdById: null,
         email: { not: null },
+        // They turned the follow-ups off from the link (decision 156).
+        followUpsOptedOutAt: null,
       },
       select: {
         id: true,
@@ -109,6 +111,22 @@ export class SitePreviewsRepository {
         followUpOn: true,
       },
     });
+  }
+
+  /**
+   * Of these addresses, those any lead opted out of follow-up emails with, lower-cased (decision
+   * 156): a person who sends a new request must stay opted out.
+   */
+  async optedOutEmails(emails: string[]): Promise<Set<string>> {
+    if (emails.length === 0) return new Set();
+    const rows = await this.prisma.lead.findMany({
+      where: {
+        followUpsOptedOutAt: { not: null },
+        OR: emails.map((email) => ({ email: { equals: email, mode: 'insensitive' as const } })),
+      },
+      select: { email: true },
+    });
+    return new Set(rows.flatMap((row) => (row.email ? [row.email.toLowerCase()] : [])));
   }
 
   /** Previews to take down: older than `before`, or of a lead converted or marked as spam. */

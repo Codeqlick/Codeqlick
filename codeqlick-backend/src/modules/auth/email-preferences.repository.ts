@@ -11,6 +11,13 @@ export interface PreferenceUser {
   monthlyReport: boolean;
 }
 
+export interface PreferenceLead {
+  id: string;
+  email: string | null;
+  locale: Locale;
+  followUpsOptedOutAt: Date | null;
+}
+
 /** Persistence of the optional-email switches (architecture 4.3 "Email settings", decision 152). */
 @Injectable()
 export class EmailPreferencesRepository {
@@ -81,5 +88,32 @@ export class EmailPreferencesRepository {
   /** Turns a Cloud kind back on; the same when it already was. */
   async removeOptOut(userId: string, kind: EmailOptOutKind): Promise<void> {
     await this.prisma.userEmailOptOut.deleteMany({ where: { userId, kind } });
+  }
+
+  /** The lead behind a follow-up email link (decision 156). */
+  findLead(id: string): Promise<PreferenceLead | null> {
+    return this.prisma.lead.findUnique({
+      where: { id },
+      select: { id: true, email: true, locale: true, followUpsOptedOutAt: true },
+    });
+  }
+
+  /** Sets the opt-out date once (a second call keeps the first); false when the lead is gone. */
+  async optLeadOut(id: string, now: Date): Promise<boolean> {
+    const result = await this.prisma.lead.updateMany({
+      where: { id, followUpsOptedOutAt: null },
+      data: { followUpsOptedOutAt: now },
+    });
+    if (result.count > 0) return true;
+    return (await this.prisma.lead.count({ where: { id } })) === 1;
+  }
+
+  /** Clears the opt-out; false when the lead is gone. */
+  async optLeadIn(id: string): Promise<boolean> {
+    const result = await this.prisma.lead.updateMany({
+      where: { id },
+      data: { followUpsOptedOutAt: null },
+    });
+    return result.count === 1;
   }
 }

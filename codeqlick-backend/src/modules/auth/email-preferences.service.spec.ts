@@ -2,7 +2,11 @@ import { NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import { CLOUD_EMAIL_KINDS, EMAIL_KINDS, KIND_OF_TOKEN } from './email-kinds.js';
-import type { EmailPreferencesRepository, PreferenceUser } from './email-preferences.repository.js';
+import type {
+  EmailPreferencesRepository,
+  PreferenceLead,
+  PreferenceUser,
+} from './email-preferences.repository.js';
 import { EmailPreferencesService } from './email-preferences.service.js';
 import { UNSUBSCRIBE_KINDS, makeUnsubscribeToken } from './unsubscribe-token.js';
 
@@ -24,6 +28,17 @@ function makeUser(overrides: Partial<PreferenceUser> = {}): PreferenceUser {
   };
 }
 
+const leadId = '2e8f5b1a-0c4d-4b7e-a1f3-6d9c0e2b4a77';
+function makeLead(overrides: Partial<PreferenceLead> = {}): PreferenceLead {
+  return {
+    id: leadId,
+    email: 'marta@example.com',
+    locale: 'ES',
+    followUpsOptedOutAt: null,
+    ...overrides,
+  };
+}
+
 describe('EmailPreferencesService', () => {
   let repository: {
     findUser: ReturnType<typeof vi.fn>;
@@ -34,6 +49,9 @@ describe('EmailPreferencesService', () => {
     setColumns: ReturnType<typeof vi.fn>;
     addOptOut: ReturnType<typeof vi.fn>;
     removeOptOut: ReturnType<typeof vi.fn>;
+    findLead: ReturnType<typeof vi.fn>;
+    optLeadOut: ReturnType<typeof vi.fn>;
+    optLeadIn: ReturnType<typeof vi.fn>;
   };
   let service: EmailPreferencesService;
   const digest = makeUnsubscribeToken({ userId, kind: 'digest' }, secret);
@@ -49,6 +67,9 @@ describe('EmailPreferencesService', () => {
       setColumns: vi.fn(async () => true),
       addOptOut: vi.fn(async () => true),
       removeOptOut: vi.fn(async () => undefined),
+      findLead: vi.fn(async () => makeLead()),
+      optLeadOut: vi.fn(async () => true),
+      optLeadIn: vi.fn(async () => true),
     };
     service = new EmailPreferencesService(
       repository as unknown as EmailPreferencesRepository,
@@ -243,6 +264,55 @@ describe('EmailPreferencesService', () => {
         'https://codeqlick.com/en/email/unsubscribe?token=a%20b%26c',
       );
       expect(repository.setColumns).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('lead follow-up emails (decision 156)', () => {
+    const token = makeUnsubscribeToken({ leadId, kind: 'lead-follow-up' }, secret);
+
+    it('reads the state and masks the address', async () => {
+      await expect(service.get(token)).resolves.toEqual({
+        kind: 'lead-follow-up',
+        subscribed: true,
+        email: 'm***@example.com',
+      });
+      repository.findLead.mockResolvedValue(makeLead({ followUpsOptedOutAt: new Date() }));
+      await expect(service.get(token)).resolves.toMatchObject({ subscribed: false });
+      expect(repository.optLeadOut).not.toHaveBeenCalled();
+      expect(repository.findUser).not.toHaveBeenCalled();
+    });
+
+    it('opts out (the repository keeps the first date), repeats, and undoes', async () => {
+      await expect(service.set(token, false)).resolves.toEqual({
+        kind: 'lead-follow-up',
+        subscribed: false,
+        email: 'm***@example.com',
+      });
+      await service.unsubscribe(token);
+      expect(repository.optLeadOut).toHaveBeenCalledTimes(2);
+      expect(repository.optLeadOut).toHaveBeenCalledWith(leadId, expect.any(Date));
+      await expect(service.set(token, true)).resolves.toMatchObject({ subscribed: true });
+      expect(repository.optLeadIn).toHaveBeenCalledWith(leadId);
+    });
+
+    it('answers 404 for a deleted lead, one without an address, or deleted meanwhile', async () => {
+      repository.findLead.mockResolvedValue(null);
+      await expect(service.get(token)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.unsubscribe(token)).rejects.toBeInstanceOf(NotFoundException);
+      repository.findLead.mockResolvedValue(makeLead({ email: null }));
+      await expect(service.get(token)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.set(token, false)).rejects.toBeInstanceOf(NotFoundException);
+      repository.findLead.mockResolvedValue(makeLead());
+      repository.optLeadOut.mockResolvedValue(false);
+      await expect(service.set(token, false)).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it("sends the browser to the page in the lead's language, English when unknown", async () => {
+      await expect(service.pageUrl(token)).resolves.toBe(
+        `https://codeqlick.com/es/email/unsubscribe?token=${encodeURIComponent(token)}`,
+      );
+      repository.findLead.mockResolvedValue(null);
+      await expect(service.pageUrl(token)).resolves.toContain('/en/email/unsubscribe');
     });
   });
 });
