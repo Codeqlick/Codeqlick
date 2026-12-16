@@ -59,6 +59,13 @@ export class CloudStatusSubscribersRepository {
     });
   }
 
+  async signupPageByTeamId(teamId: string): Promise<SignupPage | null> {
+    return this.prisma.cloudStatusPage.findFirst({
+      where: { teamId },
+      select: { enabled: true, subscriptions: true, title: true, team: teamSelect },
+    });
+  }
+
   /** Pending and active: what the plan's cap counts. */
   countCapped(teamId: string): Promise<number> {
     return this.prisma.cloudStatusSubscriber.count({
