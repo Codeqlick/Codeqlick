@@ -1,0 +1,114 @@
+name: Scripts
+
+# Shell scripts of the repository (architecture 9, decision 157): `sh -n` / `bash -n` by shebang,
+# then ShellCheck at an exact version from a checksum-verified release. Required check on pull
+# requests; not in the Deploy workflow's list.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.sh'
+      - 'deploy/**'
+      - 'tools/**'
+      - '.github/workflows/scripts.yml'
+
+concurrency:
+  group: scripts-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Bump both together, by hand (Dependabot doesn't read them). The sum is the SHA-256 of the
+  # release's linux.x86_64.tar.xz, published in the release's asset digest on GitHub.
+  SHELLCHECK_VERSION: 0.12.0
+  SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+
+jobs:
+  shell-scripts:
+    name: Shell scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: List the scripts
+        run: |
+          set -eu
+          : > sh.list
+          : > bash.list
+          bad=0
+          git ls-files -z | while IFS= read -r -d '' f; do
+            [ -f "$f" ] || continue
+            [ -L "$f" ] && continue
+            first=$(head -c 200 -- "$f" | head -n 1 | tr -d '\000\r' || true)
+            case "$f" in *.sh) named=1 ;; *) named=0 ;; esac
+            case "$first" in
+              '#!/bin/sh'|'#!/bin/sh '*|'#!/usr/bin/env sh'|'#!/usr/bin/env sh '*) printf '%s\0' "$f" >> sh.list ;;
+              '#!/bin/bash'|'#!/bin/bash '*|'#!/usr/bin/env bash'|'#!/usr/bin/env bash '*) printf '%s\0' "$f" >> bash.list ;;
+              '#!'*sh|'#!'*sh' '*|'#!'*bash|'#!'*bash' '*)
+                echo "::error file=$f::unknown shell shebang: $first"
+                printf '%s\n' "$f" >> bad.list ;;
+              *)
+                if [ "$named" = 1 ]; then
+                  echo "::error file=$f::a .sh file without a shell shebang"
+                  printf '%s\n' "$f" >> bad.list
+                fi ;;
+            esac
+          done
+          echo "POSIX sh scripts: $(tr -cd '\0' < sh.list | wc -c)"
+          echo "bash scripts: $(tr -cd '\0' < bash.list | wc -c)"
+          if [ -s bad.list ]; then exit 1; fi
+
+      - name: Syntax (sh -n, bash -n)
+        run: |
+          set -eu
+          failed=0
+          for pair in sh:sh.list bash:bash.list; do
+            shell=${pair%%:*}
+            list=${pair#*:}
+            while IFS= read -r -d '' f; do
+              if ! "$shell" -n "$f"; then
+                echo "::error file=$f::$shell -n failed"
+                failed=1
+              fi
+            done < "$list"
+          done
+          exit "$failed"
+
+      - name: Install ShellCheck
+        run: |
+          set -eu
+          archive="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/${archive}"
+          echo "${SHELLCHECK_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/shellcheck"
+          tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/shellcheck" --strip-components=1
+          "$RUNNER_TEMP/shellcheck/shellcheck" --version
+
+      - name: ShellCheck
+        run: |
+          set -eu
+          sc="$RUNNER_TEMP/shellcheck/shellcheck"
+          : > findings.txt
+          failed=0
+          for shell in sh bash; do
+            [ -s "$shell.list" ] || continue
+            xargs -0 "$sc" --severity=info --shell="$shell" --external-sources \
+              --source-path=SCRIPTDIR --format=gcc < "$shell.list" >> findings.txt || failed=1
+          done
+          cat findings.txt
+          {
+            echo "### ShellCheck ${SHELLCHECK_VERSION}"
+            if [ -s findings.txt ]; then
+              echo
+              echo '```'
+              cat findings.txt
+              echo '```'
+            else
+              echo "No findings."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$failed"
