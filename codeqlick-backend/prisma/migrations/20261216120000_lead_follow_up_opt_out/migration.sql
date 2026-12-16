@@ -2,4 +2,4 @@
 -- Null means they receive them.
 
 -- AlterTable
-ALTER TABLE "leads" ADD COLUMN     "follow_up_opted_out_at" TIMESTAMPTZ(3);
+ALTER TABLE "leads" ADD COLUMN     "follow_ups_opted_out_at" TIMESTAMPTZ(3);

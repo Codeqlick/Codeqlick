@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../generated/prisma/client.js';
+import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 /** Request previews live on their leads (`previewSlug`, `previewStatus`, `previewBuiltAt`). */
@@ -119,14 +119,13 @@ export class SitePreviewsRepository {
    */
   async optedOutEmails(emails: string[]): Promise<Set<string>> {
     if (emails.length === 0) return new Set();
-    const rows = await this.prisma.lead.findMany({
-      where: {
-        followUpsOptedOutAt: { not: null },
-        OR: emails.map((email) => ({ email: { equals: email, mode: 'insensitive' as const } })),
-      },
-      select: { email: true },
-    });
-    return new Set(rows.flatMap((row) => (row.email ? [row.email.toLowerCase()] : [])));
+    const lowered = [...new Set(emails.map((email) => email.toLowerCase()))];
+    // Exact match on lower(email): Prisma's `mode: 'insensitive'` compiles to ILIKE, where `_` and
+    // `%` in an address would act as wildcards. The values are bound parameters.
+    const rows = await this.prisma.$queryRaw<{ email: string }[]>(
+      Prisma.sql`SELECT DISTINCT lower(email) AS email FROM leads WHERE follow_ups_opted_out_at IS NOT NULL AND lower(email) = ANY(${lowered}::text[])`,
+    );
+    return new Set(rows.map((row) => row.email));
   }
 
   /** Previews to take down: older than `before`, or of a lead converted or marked as spam. */

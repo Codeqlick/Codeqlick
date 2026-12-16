@@ -370,7 +370,7 @@ model Lead {
   /// When the "what do you think of it?" email about the preview went out (once).
   previewFollowUpAt   DateTime?          @map("preview_follow_up_at") @db.Timestamptz(3)
   /// When the person turned the follow-up emails off from their link (architecture 4.3, decision 156).
-  followUpsOptedOutAt DateTime?          @map("follow_up_opted_out_at") @db.Timestamptz(3)
+  followUpsOptedOutAt DateTime?          @map("follow_ups_opted_out_at") @db.Timestamptz(3)
   /// The proposal drafted from the request ("Preparar propuesta").
   proposalId          String?            @unique @map("proposal_id") @db.Uuid
   /// Who on the team added it (a prospect, architecture 8.2); null when it came from a form.
