@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { accountLocaleSchema, localeSchema } from '../../common/schemas/common.schemas.js';
 import { WEBAPPS } from '../../common/webapps.js';
+import { EMAIL_KINDS } from './email-kinds.js';
 
 export const loginSchema = z
   .object({
@@ -124,7 +125,9 @@ export const disableTwoFactorSchema = z
 export type DisableTwoFactorInput = z.infer<typeof disableTwoFactorSchema>;
 
 export const preferencesSchema = z
-  .object({ weeklyDigest: z.boolean().optional(), monthlyReport: z.boolean().optional() })
+  .object({
+    emails: z.partialRecord(z.enum(EMAIL_KINDS), z.boolean()),
+  })
   .strict();
 export type PreferencesInput = z.infer<typeof preferencesSchema>;
 

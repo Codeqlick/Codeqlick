@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
+import type { EmailPreferencesService } from '../auth/email-preferences.service.js';
 import type { MailService } from '../mail/mail.service.js';
 import type { CloudCtx, CloudRoleName } from './cloud-caller.js';
 import { CloudTeamsService } from './cloud-teams.service.js';
@@ -69,6 +70,7 @@ function service(row: ReturnType<typeof membership> | null) {
     {} as CloudUsageService,
     {} as MailService,
     {} as AppConfigService,
+    {} as EmailPreferencesService,
   );
   return { svc, repository };
 }

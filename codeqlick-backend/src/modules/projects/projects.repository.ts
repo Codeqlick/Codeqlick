@@ -407,10 +407,10 @@ export class ProjectsRepository {
     });
   }
 
-  findClient(id: string): Promise<(ClientRef & { role: string }) | null> {
+  findClient(id: string): Promise<(ClientRef & { role: string; weeklyDigest: boolean }) | null> {
     return this.prisma.user.findUnique({
       where: { id },
-      select: { ...clientSelect.select, role: true },
+      select: { ...clientSelect.select, role: true, weeklyDigest: true },
     });
   }
 

@@ -11,6 +11,7 @@ import {
 import type { Prisma } from '../../generated/prisma/client.js';
 import { pageToSkipTake, paginate, type Paginated } from '../../common/types/paginated.js';
 import { AppConfigService } from '../../config/app-config.service.js';
+import { EmailPreferencesService } from '../auth/email-preferences.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { cloudInviteEmail } from './cloud-emails.js';
 import {
@@ -80,6 +81,11 @@ export interface MembersView {
     role: CloudRoleName;
     twoFactor: boolean;
     joinedAt: string;
+    /**
+     * The Cloud email kinds the member turned off in their own settings (decision 152). Only
+     * ADMIN and OWNER callers get it.
+     */
+    emailOff?: string[];
   }>;
   invites: Array<{ id: string; email: string; role: CloudRoleName; expiresAt: string }>;
 }
@@ -130,6 +136,7 @@ export class CloudTeamsService {
     private readonly usageMeters: CloudUsageService,
     private readonly mail: MailService,
     private readonly config: AppConfigService,
+    private readonly emailPreferences: EmailPreferencesService,
   ) {}
 
   /**
@@ -359,6 +366,10 @@ export class CloudTeamsService {
       this.repository.members(membership.teamId),
       this.repository.pendingInvites(membership.teamId, new Date()),
     ]);
+    const seesEmailOff = membership.role === 'ADMIN' || membership.role === 'OWNER';
+    const optOuts = seesEmailOff
+      ? await this.emailPreferences.offKinds(members.map((m) => m.user.id))
+      : null;
     return {
       items: members.map((m) => ({
         userId: m.user.id,
@@ -367,6 +378,7 @@ export class CloudTeamsService {
         role: m.role,
         twoFactor: m.user.totpEnabledAt !== null,
         joinedAt: m.createdAt.toISOString(),
+        ...(optOuts ? { emailOff: optOuts.get(m.user.id) ?? [] } : {}),
       })),
       invites: invites.map((i) => ({
         id: i.id,

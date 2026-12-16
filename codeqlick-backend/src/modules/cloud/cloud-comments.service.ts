@@ -10,6 +10,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { EmailPreferencesService } from '../auth/email-preferences.service.js';
+import { optionalEmailLinks } from '../auth/email-links.js';
 import { toApiLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { CloudComment, Locale } from '../../generated/prisma/client.js';
@@ -99,6 +101,7 @@ export class CloudCommentsService {
     private readonly protection: CloudProtectionService,
     private readonly mail: MailService,
     private readonly config: AppConfigService,
+    private readonly emailPreferences: EmailPreferencesService,
   ) {
     this.key = protectionKey(config.credentialsSecret, 'cloud-comments-v1');
   }
@@ -507,9 +510,9 @@ export class CloudCommentsService {
     shortId: string,
     path: string,
     body: string,
-    mentions: Array<{ email: string; locale: Locale }>,
+    mentions: Array<{ id: string; email: string; locale: Locale }>,
   ): Promise<void> {
-    for (const person of mentions) {
+    for (const person of await this.emailPreferences.filter(mentions, 'cloudMentions')) {
       const locale = toApiLocale(person.locale);
       try {
         await this.mail.send(
@@ -523,6 +526,7 @@ export class CloudCommentsService {
             body,
             url: this.inboxUrl(project, locale),
             siteUrl: this.config.siteUrl,
+            unsubscribe: optionalEmailLinks(this.config, person.id, 'cloud-mentions', locale),
           }),
         );
       } catch (error) {

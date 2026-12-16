@@ -1,10 +1,10 @@
 import { NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
-import type { User } from '../../generated/prisma/client.js';
-import type { AuthRepository } from './auth.repository.js';
+import { CLOUD_EMAIL_KINDS, EMAIL_KINDS, KIND_OF_TOKEN } from './email-kinds.js';
+import type { EmailPreferencesRepository, PreferenceUser } from './email-preferences.repository.js';
 import { EmailPreferencesService } from './email-preferences.service.js';
-import { makeUnsubscribeToken } from './unsubscribe-token.js';
+import { UNSUBSCRIBE_KINDS, makeUnsubscribeToken } from './unsubscribe-token.js';
 
 const secret = 'test-secret-test-secret-test-secret-test-secret';
 const config = {
@@ -13,22 +13,27 @@ const config = {
 } as AppConfigService;
 const userId = '7d3c3c1e-3c9b-4a43-9a43-2f0f2f8f1a01';
 
-function makeUser(overrides: Partial<User> = {}): User {
+function makeUser(overrides: Partial<PreferenceUser> = {}): PreferenceUser {
   return {
     id: userId,
     email: 'lin@example.com',
     locale: 'ES',
-    isActive: true,
     weeklyDigest: true,
     monthlyReport: true,
     ...overrides,
-  } as User;
+  };
 }
 
 describe('EmailPreferencesService', () => {
   let repository: {
-    findUserById: ReturnType<typeof vi.fn>;
-    setPreferencesIfExists: ReturnType<typeof vi.fn>;
+    findUser: ReturnType<typeof vi.fn>;
+    optOuts: ReturnType<typeof vi.fn>;
+    optOutsOf: ReturnType<typeof vi.fn>;
+    optedOut: ReturnType<typeof vi.fn>;
+    columnOff: ReturnType<typeof vi.fn>;
+    setColumns: ReturnType<typeof vi.fn>;
+    addOptOut: ReturnType<typeof vi.fn>;
+    removeOptOut: ReturnType<typeof vi.fn>;
   };
   let service: EmailPreferencesService;
   const digest = makeUnsubscribeToken({ userId, kind: 'digest' }, secret);
@@ -36,85 +41,208 @@ describe('EmailPreferencesService', () => {
 
   beforeEach(() => {
     repository = {
-      findUserById: vi.fn(async () => makeUser()),
-      setPreferencesIfExists: vi.fn(async () => true),
+      findUser: vi.fn(async () => makeUser()),
+      optOuts: vi.fn(async () => []),
+      optOutsOf: vi.fn(async () => []),
+      optedOut: vi.fn(async () => []),
+      columnOff: vi.fn(async () => []),
+      setColumns: vi.fn(async () => true),
+      addOptOut: vi.fn(async () => true),
+      removeOptOut: vi.fn(async () => undefined),
     };
-    service = new EmailPreferencesService(repository as unknown as AuthRepository, config);
-  });
-
-  it('tells what a token is about, masked, without changing anything', async () => {
-    await expect(service.get(report)).resolves.toEqual({
-      kind: 'report',
-      subscribed: true,
-      email: 'l***@example.com',
-    });
-    expect(repository.findUserById).toHaveBeenCalledWith(userId);
-    expect(repository.setPreferencesIfExists).not.toHaveBeenCalled();
-  });
-
-  it("turns off only the token's email", async () => {
-    await service.unsubscribe(digest);
-    expect(repository.setPreferencesIfExists).toHaveBeenCalledWith(userId, { weeklyDigest: false });
-    repository.setPreferencesIfExists.mockClear();
-    await service.unsubscribe(report);
-    expect(repository.setPreferencesIfExists).toHaveBeenCalledWith(userId, {
-      monthlyReport: false,
-    });
-  });
-
-  it('answers the same, without writing, when it already was', async () => {
-    repository.findUserById.mockResolvedValue(makeUser({ weeklyDigest: false }));
-    await expect(service.set(digest, false)).resolves.toEqual({
-      kind: 'digest',
-      subscribed: false,
-      email: 'l***@example.com',
-    });
-    expect(repository.setPreferencesIfExists).not.toHaveBeenCalled();
-  });
-
-  it('subscribes again (undo), also for a deactivated account', async () => {
-    repository.findUserById.mockResolvedValue(makeUser({ isActive: false, monthlyReport: false }));
-    await expect(service.set(report, true)).resolves.toMatchObject({
-      kind: 'report',
-      subscribed: true,
-    });
-    expect(repository.setPreferencesIfExists).toHaveBeenCalledWith(userId, { monthlyReport: true });
-  });
-
-  it('answers the same 404 for a forged token and a deleted account', async () => {
-    const forged = makeUnsubscribeToken({ userId, kind: 'digest' }, 'another-secret');
-    const errors: unknown[] = [];
-    for (const attempt of [() => service.get(forged), () => service.get('')]) {
-      errors.push(await attempt().catch((error: unknown) => error));
-    }
-    expect(repository.findUserById).not.toHaveBeenCalled();
-    repository.findUserById.mockResolvedValue(null);
-    errors.push(await service.unsubscribe(digest).catch((error: unknown) => error));
-    expect(repository.setPreferencesIfExists).not.toHaveBeenCalled();
-    for (const error of errors) {
-      expect(error).toBeInstanceOf(NotFoundException);
-      expect((error as NotFoundException).message).toBe('Unsubscribe link not found');
-    }
-  });
-
-  it('answers the same 404 when the account is deleted between reading and saving', async () => {
-    repository.setPreferencesIfExists.mockResolvedValue(false);
-    const error = await service.unsubscribe(digest).catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(NotFoundException);
-    expect((error as NotFoundException).message).toBe('Unsubscribe link not found');
-  });
-
-  it("sends a browser to the website's page in the account's language, changing nothing", async () => {
-    await expect(service.pageUrl(digest)).resolves.toBe(
-      `https://codeqlick.com/es/email/unsubscribe?token=${digest}`,
+    service = new EmailPreferencesService(
+      repository as unknown as EmailPreferencesRepository,
+      config,
     );
-    repository.findUserById.mockResolvedValue(null);
-    await expect(service.pageUrl(digest)).resolves.toBe(
-      `https://codeqlick.com/en/email/unsubscribe?token=${digest}`,
-    );
-    await expect(service.pageUrl('a b&c')).resolves.toBe(
-      'https://codeqlick.com/en/email/unsubscribe?token=a%20b%26c',
-    );
-    expect(repository.setPreferencesIfExists).not.toHaveBeenCalled();
+  });
+
+  describe('allows', () => {
+    it('reads the column for the two old kinds and the opt-out table for the Cloud ones', async () => {
+      repository.columnOff.mockResolvedValue(['b']);
+      await expect(service.allows(['a', 'b', 'c'], 'weeklyDigest')).resolves.toEqual(['a', 'c']);
+      expect(repository.columnOff).toHaveBeenCalledWith(['a', 'b', 'c'], 'weeklyDigest');
+      expect(repository.optedOut).not.toHaveBeenCalled();
+
+      repository.optedOut.mockResolvedValue(['a']);
+      await expect(service.allows(['a', 'b', 'c'], 'cloudMonitors')).resolves.toEqual(['b', 'c']);
+      expect(repository.optedOut).toHaveBeenCalledWith(['a', 'b', 'c'], 'cloudMonitors');
+    });
+
+    it('keeps everyone when nobody opted out, and asks nothing for nobody', async () => {
+      await expect(service.allows(['a', 'b'], 'cloudUsage')).resolves.toEqual(['a', 'b']);
+      repository.optedOut.mockClear();
+      await expect(service.allows([], 'cloudUsage')).resolves.toEqual([]);
+      expect(repository.optedOut).not.toHaveBeenCalled();
+    });
+
+    it('filters people, keeping their order and fields', async () => {
+      repository.optedOut.mockResolvedValue(['b']);
+      const people = [
+        { id: 'a', email: 'a@x.dev' },
+        { id: 'b', email: 'b@x.dev' },
+        { id: 'c', email: 'c@x.dev' },
+      ];
+      await expect(service.filter(people, 'cloudForms')).resolves.toEqual([people[0], people[2]]);
+    });
+  });
+
+  describe('settings', () => {
+    it('lists every kind, on unless the column or an opt-out row says off', async () => {
+      repository.findUser.mockResolvedValue(makeUser({ monthlyReport: false }));
+      repository.optOuts.mockResolvedValue(['cloudMentions', 'cloudBuilds']);
+      const { locale, emails } = await service.settings(userId);
+      expect(locale).toBe('es');
+      expect(Object.keys(emails)).toEqual([...EMAIL_KINDS]);
+      expect(emails).toMatchObject({
+        weeklyDigest: true,
+        monthlyReport: false,
+        cloudUsage: true,
+        cloudMentions: false,
+        cloudBuilds: false,
+        cloudForms: true,
+      });
+    });
+
+    it('is a 404 for an unknown user', async () => {
+      repository.findUser.mockResolvedValue(null);
+      await expect(service.settings(userId)).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('update', () => {
+    it('turns Cloud kinds off by inserting and on by deleting, columns by writing', async () => {
+      await service.update(userId, { cloudUsage: false, cloudForms: true, weeklyDigest: false });
+      expect(repository.addOptOut).toHaveBeenCalledWith(userId, 'cloudUsage');
+      expect(repository.removeOptOut).toHaveBeenCalledWith(userId, 'cloudForms');
+      expect(repository.setColumns).toHaveBeenCalledWith(userId, { weeklyDigest: false });
+    });
+
+    it('is idempotent: the same switch twice leaves the same state and no error', async () => {
+      await service.update(userId, { cloudSurface: false });
+      await service.update(userId, { cloudSurface: false });
+      await service.update(userId, { cloudSurface: true });
+      await service.update(userId, { cloudSurface: true });
+      expect(repository.addOptOut).toHaveBeenCalledTimes(2);
+      expect(repository.removeOptOut).toHaveBeenCalledTimes(2);
+    });
+
+    it('changes nothing for an empty object and ignores undefined values', async () => {
+      await service.update(userId, {});
+      await service.update(userId, { cloudUsage: undefined });
+      expect(repository.addOptOut).not.toHaveBeenCalled();
+      expect(repository.removeOptOut).not.toHaveBeenCalled();
+      expect(repository.setColumns).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('offKinds', () => {
+    it('groups the Cloud kinds each person turned off, sorted, and skips an empty list', async () => {
+      repository.optOutsOf.mockResolvedValue([
+        { userId: 'a', kind: 'cloudUsage' },
+        { userId: 'b', kind: 'cloudForms' },
+        { userId: 'a', kind: 'cloudBuilds' },
+      ]);
+      const off = await service.offKinds(['a', 'b', 'c']);
+      expect(off.get('a')).toEqual(['cloudBuilds', 'cloudUsage']);
+      expect(off.get('b')).toEqual(['cloudForms']);
+      expect(off.has('c')).toBe(false);
+      repository.optOutsOf.mockClear();
+      expect((await service.offKinds([])).size).toBe(0);
+      expect(repository.optOutsOf).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('unsubscribe tokens', () => {
+    it('maps every token kind to a kind of the settings, and every kind has a token', () => {
+      expect(Object.keys(KIND_OF_TOKEN).sort()).toEqual([...UNSUBSCRIBE_KINDS].sort());
+      expect(Object.values(KIND_OF_TOKEN).sort()).toEqual([...EMAIL_KINDS].sort());
+    });
+
+    it('tells what a token is about, masked, without changing anything', async () => {
+      await expect(service.get(report)).resolves.toEqual({
+        kind: 'report',
+        subscribed: true,
+        email: 'l***@example.com',
+      });
+      expect(repository.findUser).toHaveBeenCalledWith(userId);
+      expect(repository.setColumns).not.toHaveBeenCalled();
+      expect(repository.addOptOut).not.toHaveBeenCalled();
+    });
+
+    it("turns off only the token's email", async () => {
+      await service.unsubscribe(digest);
+      expect(repository.setColumns).toHaveBeenCalledWith(userId, { weeklyDigest: false });
+      repository.setColumns.mockClear();
+      await service.unsubscribe(report);
+      expect(repository.setColumns).toHaveBeenCalledWith(userId, { monthlyReport: false });
+    });
+
+    it('works for every Cloud token kind, off and back on', async () => {
+      for (const kind of CLOUD_EMAIL_KINDS) {
+        const token = makeUnsubscribeToken(
+          {
+            userId,
+            kind: Object.entries(KIND_OF_TOKEN).find(([, value]) => value === kind)![0] as never,
+          },
+          secret,
+        );
+        repository.optOuts.mockResolvedValue([kind]);
+        await expect(service.get(token)).resolves.toMatchObject({ subscribed: false });
+        await expect(service.set(token, false)).resolves.toMatchObject({ subscribed: false });
+        expect(repository.addOptOut).toHaveBeenLastCalledWith(userId, kind);
+        repository.optOuts.mockResolvedValue([]);
+        await expect(service.set(token, true)).resolves.toMatchObject({ subscribed: true });
+        expect(repository.removeOptOut).toHaveBeenLastCalledWith(userId, kind);
+      }
+    });
+
+    it('subscribes again (undo)', async () => {
+      await expect(service.set(report, true)).resolves.toMatchObject({
+        kind: 'report',
+        subscribed: true,
+      });
+      expect(repository.setColumns).toHaveBeenCalledWith(userId, { monthlyReport: true });
+    });
+
+    it('answers the same 404 for a forged token and a deleted account', async () => {
+      const forged = makeUnsubscribeToken({ userId, kind: 'digest' }, 'another-secret');
+      const errors: unknown[] = [];
+      for (const attempt of [() => service.get(forged), () => service.get('')]) {
+        errors.push(await attempt().catch((error: unknown) => error));
+      }
+      expect(repository.findUser).not.toHaveBeenCalled();
+      repository.findUser.mockResolvedValue(null);
+      errors.push(await service.unsubscribe(digest).catch((error: unknown) => error));
+      expect(repository.setColumns).not.toHaveBeenCalled();
+      for (const error of errors) {
+        expect(error).toBeInstanceOf(NotFoundException);
+        expect((error as NotFoundException).message).toBe('Unsubscribe link not found');
+      }
+    });
+
+    it('answers the same 404 when the account is deleted between reading and saving', async () => {
+      repository.setColumns.mockResolvedValue(false);
+      repository.addOptOut.mockResolvedValue(false);
+      const cloud = makeUnsubscribeToken({ userId, kind: 'cloud-usage' }, secret);
+      for (const token of [digest, cloud]) {
+        const error = await service.unsubscribe(token).catch((caught: unknown) => caught);
+        expect(error).toBeInstanceOf(NotFoundException);
+        expect((error as NotFoundException).message).toBe('Unsubscribe link not found');
+      }
+    });
+
+    it("sends a browser to the website's page in the account's language, changing nothing", async () => {
+      await expect(service.pageUrl(digest)).resolves.toBe(
+        `https://codeqlick.com/es/email/unsubscribe?token=${digest}`,
+      );
+      repository.findUser.mockResolvedValue(null);
+      await expect(service.pageUrl(digest)).resolves.toBe(
+        `https://codeqlick.com/en/email/unsubscribe?token=${digest}`,
+      );
+      await expect(service.pageUrl('a b&c')).resolves.toBe(
+        'https://codeqlick.com/en/email/unsubscribe?token=a%20b%26c',
+      );
+      expect(repository.setColumns).not.toHaveBeenCalled();
+    });
   });
 });

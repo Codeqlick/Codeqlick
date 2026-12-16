@@ -151,17 +151,27 @@ describe('Weekly project summary (e2e)', () => {
     await request(server)
       .get('/v1/auth/preferences')
       .set(clientAuth)
-      .expect(200, { weeklyDigest: true, monthlyReport: true, locale: 'es' });
+      .expect(200)
+      .then((res) => {
+        expect(res.body.locale).toBe('es');
+        expect(res.body.emails).toMatchObject({ weeklyDigest: true, monthlyReport: true });
+      });
     await request(server)
       .patch('/v1/auth/preferences')
       .set(clientAuth)
-      .send({ weeklyDigest: false })
-      .expect(200, { weeklyDigest: false, monthlyReport: true });
+      .send({ emails: { weeklyDigest: false } })
+      .expect(200)
+      .then((res) => {
+        expect(res.body.emails).toMatchObject({ weeklyDigest: false, monthlyReport: true });
+      });
     await request(server)
       .patch('/v1/auth/preferences')
       .set(clientAuth)
-      .send({ monthlyReport: false })
-      .expect(200, { weeklyDigest: false, monthlyReport: false });
+      .send({ emails: { monthlyReport: false } })
+      .expect(200)
+      .then((res) => {
+        expect(res.body.emails).toMatchObject({ weeklyDigest: false, monthlyReport: false });
+      });
     const auth = {
       Authorization: `Bearer ${(await request(server).post('/v1/auth/login').send(admin).expect(200)).body.accessToken as string}`,
     };
@@ -173,5 +183,24 @@ describe('Weekly project summary (e2e)', () => {
       .send({ weeklyDigest: true })
       .expect(200);
     expect(updated.body.weeklyDigest).toBe(true);
+  });
+
+  it('sends nothing from the admin\'s "send now" to a client who turned the summary off', async () => {
+    const server = app.getHttpServer();
+    const auth = {
+      Authorization: `Bearer ${(await request(server).post('/v1/auth/login').send(admin).expect(200)).body.accessToken as string}`,
+    };
+    await prisma.user.update({ where: { id: ids.busy! }, data: { weeklyDigest: false } });
+    const before = sent.length;
+    await request(server)
+      .post(`/v1/admin/projects/weekly-digest/${ids.busy}`)
+      .set(auth)
+      .expect(200, { sent: false, reason: 'opted-out' });
+    expect(sent.length).toBe(before);
+    await prisma.user.update({ where: { id: ids.busy! }, data: { weeklyDigest: true } });
+    await request(server)
+      .post(`/v1/admin/projects/weekly-digest/${ids.busy}`)
+      .set(auth)
+      .expect(200, { sent: true });
   });
 });

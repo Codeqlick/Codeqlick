@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
-import { StripeModule } from '../managed-sites/stripe.module.js';
 import { API_TOKEN_RESOLVER } from '../../common/api-tokens.js';
+import { EmailPreferencesModule } from '../auth/email-preferences.module.js';
+import { StripeModule } from '../managed-sites/stripe.module.js';
 import {
   CloudAnalyticsController,
   CloudAnalyticsExportController,
@@ -97,7 +98,7 @@ import { CloudTransferService } from './cloud-transfer.service.js';
 
 /** Codeqlick Cloud (architecture 4.13). Its API tokens are resolved for JwtAuthGuard. */
 @Module({
-  imports: [StripeModule],
+  imports: [StripeModule, EmailPreferencesModule],
   // The public controller first: its POST cli/device/token must win over cli/device/:userCode.
   controllers: [
     CloudPublicController,

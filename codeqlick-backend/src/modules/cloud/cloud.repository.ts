@@ -176,7 +176,7 @@ export class CloudRepository {
     teamId: string,
   ): Promise<Array<{ id: string; email: string; name: string; locale: Locale }>> {
     const rows = await this.prisma.cloudMember.findMany({
-      where: { teamId, role: 'OWNER' },
+      where: { teamId, role: 'OWNER', user: { isActive: true } },
       select: { user: { select: { id: true, email: true, name: true, locale: true } } },
     });
     return rows.map((row) => row.user);

@@ -85,9 +85,9 @@ export function adminUpdateUser(id: string, input: UserPatch) {
   });
 }
 
-/** Sends a client their weekly summary now; `sent: false` when they have no news this week. */
+/** Sends a client their weekly summary now; `sent: false` when there is no news or they opted out. */
 export function adminSendWeeklyDigest(id: string) {
-  return apiFetch<{ sent: boolean; reason?: string }>(
+  return apiFetch<{ sent: true } | { sent: false; reason: 'no-news' | 'opted-out' }>(
     `/admin/projects/weekly-digest/${encodeURIComponent(id)}`,
     { method: 'POST', auth: 'required' },
   );

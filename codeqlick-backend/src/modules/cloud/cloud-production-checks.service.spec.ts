@@ -1,3 +1,4 @@
+import { fakeEmailPreferences } from '../../../test/email-preferences-fake.js';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
@@ -52,6 +53,7 @@ function setup(
     claimed?: boolean;
     previous?: CloudAudit | null;
     audit?: CloudAudit | Error;
+    off?: { cloudProductionChecks?: string[] };
   } = {},
 ) {
   const dueProductionChecks = vi.fn(() => Promise.resolve(options.due ?? [project()]));
@@ -67,8 +69,8 @@ function setup(
   const send = vi.fn((_message: unknown) => Promise.resolve());
   const admins = vi.fn(() =>
     Promise.resolve([
-      { email: 'ada@test.dev', locale: 'EN' },
-      { email: 'eva@test.dev', locale: 'ES' },
+      { id: 'u-ada', email: 'ada@test.dev', locale: 'EN' },
+      { id: 'u-eva', email: 'eva@test.dev', locale: 'ES' },
     ]),
   );
   const service = new CloudProductionChecksService(
@@ -83,7 +85,11 @@ function setup(
       isTest: true,
       cloudUrl: 'https://cloud.test',
       siteUrl: 'https://codeqlick.test',
+      jwtAccessSecret: 'test-secret-test-secret-test-secret-test-secret',
+      publicApiUrl: 'https://api.test/v1',
+      accountUrl: 'https://account.codeqlick.test',
     } as unknown as AppConfigService,
+    fakeEmailPreferences(options.off),
   );
   return {
     service,
@@ -185,6 +191,26 @@ describe('CloudProductionChecksService.runScheduled', () => {
         drop: { score: { from: 90, to: 70 }, categories: [], checks: [] },
       }),
     );
+  });
+
+  it('carries the one-click unsubscribe link and header, and the email settings link', async () => {
+    const { service, send } = setup();
+    await service.runScheduled(NOW);
+    const message = send.mock.calls[0]![0] as {
+      text: string;
+      listUnsubscribe?: string;
+    };
+    expect(message.listUnsubscribe).toMatch(/^https:\/\/api\.test\/v1\/email\/unsubscribe\?token=/);
+    expect(message.text).toContain('https://codeqlick.test/en/email/unsubscribe?token=');
+    expect(message.text).toContain('https://account.codeqlick.test/en/notifications');
+  });
+
+  it('skips an admin who turned production checks off, and still tells the channels', async () => {
+    const { service, send, auditDropped } = setup({ off: { cloudProductionChecks: ['u-ada'] } });
+    await service.runScheduled(NOW);
+    expect(send).toHaveBeenCalledOnce();
+    expect((send.mock.calls[0]![0] as { to: string }).to).toBe('eva@test.dev');
+    expect(auditDropped).toHaveBeenCalledOnce();
   });
 
   it('keeps going when an email fails', async () => {

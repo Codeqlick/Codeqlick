@@ -1,3 +1,4 @@
+import { fakeEmailPreferences } from '../../../test/email-preferences-fake.js';
 import { NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
@@ -60,6 +61,7 @@ describe('Platform status page (decision 151)', () => {
       {} as MailService,
       config,
       {} as CloudNotificationsService,
+      fakeEmailPreferences(),
     );
   });
 
