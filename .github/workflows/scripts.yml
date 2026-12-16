@@ -30,15 +30,20 @@ jobs:
   shell-scripts:
     name: Shell scripts
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: List the scripts
         run: |
-          set -eu
+          set -euo pipefail
           : > sh.list
           : > bash.list
-          bad=0
           git ls-files -z | while IFS= read -r -d '' f; do
             [ -f "$f" ] || continue
             [ -L "$f" ] && continue
@@ -59,11 +64,15 @@ jobs:
           done
           echo "POSIX sh scripts: $(tr -cd '\0' < sh.list | wc -c)"
           echo "bash scripts: $(tr -cd '\0' < bash.list | wc -c)"
+          if [ ! -s sh.list ] && [ ! -s bash.list ]; then
+            echo "::error::no shell scripts found: git ls-files failed or the repository has none"
+            exit 1
+          fi
           if [ -s bad.list ]; then exit 1; fi
 
       - name: Syntax (sh -n, bash -n)
         run: |
-          set -eu
+          set -euo pipefail
           failed=0
           for pair in sh:sh.list bash:bash.list; do
             shell=${pair%%:*}
@@ -79,7 +88,7 @@ jobs:
 
       - name: Install ShellCheck
         run: |
-          set -eu
+          set -euo pipefail
           archive="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
             "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/${archive}"
@@ -90,13 +99,13 @@ jobs:
 
       - name: ShellCheck
         run: |
-          set -eu
+          set -euo pipefail
           sc="$RUNNER_TEMP/shellcheck/shellcheck"
           : > findings.txt
           failed=0
           for shell in sh bash; do
             [ -s "$shell.list" ] || continue
-            xargs -0 "$sc" --severity=info --shell="$shell" --external-sources \
+            xargs -0 "$sc" --norc --severity=info --shell="$shell" --external-sources \
               --source-path=SCRIPTDIR --format=gcc < "$shell.list" >> findings.txt || failed=1
           done
           cat findings.txt
