@@ -151,4 +151,52 @@ describe('One-click unsubscribe from optional emails (e2e)', () => {
     await request(server).post('/v1/email/unsubscribe').expect(404);
     expect(await preferences()).toEqual({ weeklyDigest: true, monthlyReport: false });
   });
+
+  it("opts a lead out of the preview follow-up emails and back in, by the lead's token", async () => {
+    const server = app.getHttpServer();
+    const lead = await prisma.lead.create({
+      data: { name: 'Marta', email: `lead-${tag}@codeqlick.test`, message: 'x' },
+    });
+    const noAddress = await prisma.lead.create({
+      data: { name: 'Prospect', message: 'x' },
+    });
+    try {
+      const token = makeUnsubscribeToken({ leadId: lead.id, kind: 'lead-follow-up' }, secret);
+      const masked = 'l***@codeqlick.test';
+      await request(server)
+        .get('/v1/email/preferences')
+        .query({ token })
+        .expect(200, { kind: 'lead-follow-up', subscribed: true, email: masked });
+      await request(server).post('/v1/email/unsubscribe').query({ token }).expect(204);
+      await request(server)
+        .get('/v1/email/preferences')
+        .query({ token })
+        .expect(200, { kind: 'lead-follow-up', subscribed: false, email: masked });
+      const first = (await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } }))
+        .followUpsOptedOutAt;
+      expect(first).not.toBeNull();
+      // Again: the same answer and the first date.
+      await request(server).post('/v1/email/unsubscribe').query({ token }).expect(204);
+      expect(
+        (await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).followUpsOptedOutAt,
+      ).toEqual(first);
+      await request(server)
+        .put('/v1/email/preferences')
+        .send({ token, subscribed: true })
+        .expect(200, { kind: 'lead-follow-up', subscribed: true, email: masked });
+      expect(
+        (await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).followUpsOptedOutAt,
+      ).toBeNull();
+
+      const noEmail = makeUnsubscribeToken(
+        { leadId: noAddress.id, kind: 'lead-follow-up' },
+        secret,
+      );
+      await request(server).get('/v1/email/preferences').query({ token: noEmail }).expect(404);
+      await prisma.lead.delete({ where: { id: lead.id } });
+      await request(server).post('/v1/email/unsubscribe').query({ token }).expect(404);
+    } finally {
+      await prisma.lead.deleteMany({ where: { id: { in: [lead.id, noAddress.id] } } });
+    }
+  });
 });

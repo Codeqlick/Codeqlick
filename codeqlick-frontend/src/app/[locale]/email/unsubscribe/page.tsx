@@ -10,13 +10,16 @@ import { accountUrl } from '@/lib/account-links';
 import { getEmailPreferences } from '@/lib/api/email-preferences';
 import { isApiError } from '@/lib/api/errors';
 import {
+  isLeadFollowUp,
   preferencesProblem,
+  tokenKind,
   type EmailPreferences,
   type PreferencesProblem,
 } from '@/lib/email-preferences';
 import { firstParam } from '@/lib/format';
 import { pageMetadata } from '@/lib/seo';
 import { InvalidLink } from './InvalidLink';
+import unsubscribeStyles from './Unsubscribe.module.css';
 import { UnsubscribeForm, type UnsubscribeCopy } from './UnsubscribeForm';
 
 type PageProps = {
@@ -54,14 +57,25 @@ export default async function UnsubscribePage({ params, searchParams }: PageProp
     }
   }
 
+  // A lead has no account, so its dead link says to write to us instead of to sign in.
+  const contact = t.rich('lead.invalidLink', {
+    link: (chunks) => (
+      <a href="mailto:hello@codeqlick.com" className={unsubscribeStyles.link}>
+        {chunks}
+      </a>
+    ),
+  });
+
   let content: ReactNode;
   if (preferences) {
     const values = { kind: t(`kinds.${preferences.kind}`), email: preferences.email };
+    const lead = isLeadFollowUp(preferences.kind);
     const copy: UnsubscribeCopy = {
-      subscribed: t('subscribed', values),
-      unsubscribed: t('unsubscribed', values),
-      alreadyUnsubscribed: t('alreadyUnsubscribed', values),
-      resubscribed: t('resubscribed', values),
+      // A lead has no account: its sentences say what stops and what stays (decision 156).
+      subscribed: t(lead ? 'lead.subscribed' : 'subscribed', values),
+      unsubscribed: t(lead ? 'lead.unsubscribed' : 'unsubscribed', values),
+      alreadyUnsubscribed: t(lead ? 'lead.alreadyUnsubscribed' : 'alreadyUnsubscribed', values),
+      resubscribed: t(lead ? 'lead.resubscribed' : 'resubscribed', values),
       unsubscribe: t('unsubscribe'),
       unsubscribing: t('unsubscribing'),
       undo: t('undo'),
@@ -71,6 +85,7 @@ export default async function UnsubscribePage({ params, searchParams }: PageProp
       invalidLink: t('invalidLink'),
       signIn: t('signIn'),
       retry: t('retry'),
+      contact,
     };
     content = (
       <UnsubscribeForm
@@ -79,7 +94,16 @@ export default async function UnsubscribePage({ params, searchParams }: PageProp
         copy={copy}
         accountPath={accountPath}
         settingsHref={settingsHref}
+        lead={lead}
       />
+    );
+  } else if (problem === 'invalidLink' && tokenKind(token) === 'lead-follow-up') {
+    content = (
+      <div className={unsubscribeStyles.body}>
+        <p>
+          <output>{contact}</output>
+        </p>
+      </div>
     );
   } else if (problem === 'invalidLink') {
     content = <InvalidLink message={t('invalidLink')} signIn={t('signIn')} next={accountPath} />;

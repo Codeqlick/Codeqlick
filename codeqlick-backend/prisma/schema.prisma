@@ -343,38 +343,40 @@ model SignupToken {
 }
 
 model Lead {
-  id                String             @id @default(uuid()) @db.Uuid
-  name              String
+  id                  String             @id @default(uuid()) @db.Uuid
+  name                String
   /// Always set from the forms; a prospect the team added may have none yet.
-  email             String?
-  company           String?
-  budget            String?
+  email               String?
+  company             String?
+  budget              String?
   /// What they need (web, custom, mobile, design, support, not-sure); replaced budget on the form.
-  projectType       String?            @map("project_type")
-  message           String
-  locale            Locale             @default(EN)
-  status            LeadStatus         @default(NEW)
-  notes             String?
+  projectType         String?            @map("project_type")
+  message             String
+  locale              Locale             @default(EN)
+  status              LeadStatus         @default(NEW)
+  notes               String?
   /// Why it didn't go ahead (status LOST).
-  lostReason        LeadLostReason?    @map("lost_reason")
+  lostReason          LeadLostReason?    @map("lost_reason")
   /// When to get back to them; the board flags it once it has passed.
-  followUpOn        DateTime?          @map("follow_up_on") @db.Date
+  followUpOn          DateTime?          @map("follow_up_on") @db.Date
   /// The client account it became ("Convert to client").
-  clientId          String?            @map("client_id") @db.Uuid
+  clientId            String?            @map("client_id") @db.Uuid
   /// A basic-website request from /basic-website/request (architecture 8.2): style, business details.
-  siteRequest       Json?              @map("site_request")
+  siteRequest         Json?              @map("site_request")
   /// The request's instant preview, served at <slug>.<SITES_PREVIEW_DOMAIN> (architecture 8.2).
-  previewSlug       String?            @unique @map("preview_slug")
-  previewStatus     SitePreviewStatus? @map("preview_status")
-  previewBuiltAt    DateTime?          @map("preview_built_at") @db.Timestamptz(3)
+  previewSlug         String?            @unique @map("preview_slug")
+  previewStatus       SitePreviewStatus? @map("preview_status")
+  previewBuiltAt      DateTime?          @map("preview_built_at") @db.Timestamptz(3)
   /// When the "what do you think of it?" email about the preview went out (once).
-  previewFollowUpAt DateTime?          @map("preview_follow_up_at") @db.Timestamptz(3)
+  previewFollowUpAt   DateTime?          @map("preview_follow_up_at") @db.Timestamptz(3)
+  /// When the person turned the follow-up emails off from their link (architecture 4.3, decision 156).
+  followUpsOptedOutAt DateTime?          @map("follow_ups_opted_out_at") @db.Timestamptz(3)
   /// The proposal drafted from the request ("Preparar propuesta").
-  proposalId        String?            @unique @map("proposal_id") @db.Uuid
+  proposalId          String?            @unique @map("proposal_id") @db.Uuid
   /// Who on the team added it (a prospect, architecture 8.2); null when it came from a form.
-  createdById       String?            @map("created_by_id") @db.Uuid
-  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdById         String?            @map("created_by_id") @db.Uuid
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   replies        LeadReply[]
   client         User?           @relation("LeadClient", fields: [clientId], references: [id], onDelete: SetNull)

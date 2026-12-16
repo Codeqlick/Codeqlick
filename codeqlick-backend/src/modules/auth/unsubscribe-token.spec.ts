@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   UNSUBSCRIBE_KINDS,
+  leadFollowUpLinks,
   makeUnsubscribeToken,
   maskEmail,
   unsubscribeLinks,
@@ -84,5 +85,53 @@ describe('unsubscribe tokens', () => {
     expect(maskEmail('lin@example.com')).toBe('l***@example.com');
     expect(maskEmail('a@b.co')).toBe('a***@b.co');
     expect(maskEmail('broken')).toBe('***');
+  });
+
+  describe('lead follow-up kind (decision 156)', () => {
+    const leadId = '0b2a9f4e-5c0d-4f0e-8d3a-9a6c1d2e3f40';
+
+    it('round trips with the lead id as subject and is not an account kind', () => {
+      const token = makeUnsubscribeToken({ leadId, kind: 'lead-follow-up' }, secret);
+      expect(Buffer.from(token.split('.')[0]!, 'base64url').toString()).toBe(
+        `${leadId}:lead-follow-up`,
+      );
+      expect(verifyUnsubscribeToken(token, secret)).toEqual({ leadId, kind: 'lead-follow-up' });
+      expect(UNSUBSCRIBE_KINDS as readonly string[]).not.toContain('lead-follow-up');
+    });
+
+    it('keeps user and lead tokens apart', () => {
+      const user = verifyUnsubscribeToken(
+        makeUnsubscribeToken({ userId, kind: 'digest' }, secret),
+        secret,
+      );
+      expect(user).toEqual({ userId, kind: 'digest' });
+      expect(user).not.toHaveProperty('leadId');
+      const lead = verifyUnsubscribeToken(
+        makeUnsubscribeToken({ leadId, kind: 'lead-follow-up' }, secret),
+        secret,
+      );
+      expect(lead).not.toHaveProperty('userId');
+      // Re-labelling a signed token's kind breaks the signature.
+      const [, signature] = makeUnsubscribeToken({ leadId, kind: 'lead-follow-up' }, secret).split(
+        '.',
+      );
+      const relabelled = Buffer.from(`${leadId}:digest`).toString('base64url');
+      expect(verifyUnsubscribeToken(`${relabelled}.${signature}`, secret)).toBeNull();
+    });
+
+    it('builds the links without a settings link', () => {
+      const links = leadFollowUpLinks(leadId, 'es', {
+        secret,
+        publicApiUrl: 'https://api.codeqlick.com/v1/',
+        siteUrl: 'https://codeqlick.com/',
+      });
+      const token = encodeURIComponent(
+        makeUnsubscribeToken({ leadId, kind: 'lead-follow-up' }, secret),
+      );
+      expect(links).toEqual({
+        oneClick: `https://api.codeqlick.com/v1/email/unsubscribe?token=${token}`,
+        page: `https://codeqlick.com/es/email/unsubscribe?token=${token}`,
+      });
+    });
   });
 });

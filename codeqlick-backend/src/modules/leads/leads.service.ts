@@ -63,6 +63,8 @@ export interface Lead {
     /** When the requester was asked what they think of it (once, a few days after). */
     followUpAt: string | null;
   } | null;
+  /** When they turned the follow-up emails off from their link (decision 156); read only. */
+  followUpsOptedOutAt: string | null;
   /** The proposal drafted from the request ("Preparar propuesta"). */
   proposalId: string | null;
   /** Added by the team (architecture 8.2): never emailed automatically. */
@@ -97,6 +99,7 @@ export function toLead(row: LeadRow, previewDomain: string): Lead {
             followUpAt: row.previewFollowUpAt?.toISOString() ?? null,
           }
         : null,
+    followUpsOptedOutAt: row.followUpsOptedOutAt?.toISOString() ?? null,
     proposalId: row.proposalId,
     prospect: row.createdById !== null,
     createdAt: row.createdAt.toISOString(),
