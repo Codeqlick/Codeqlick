@@ -238,11 +238,20 @@ restart. `./deploy/deploy.sh --no-pull` rebuilds and restarts the current checko
 
 ### Automatic deploys
 
-Merging to `main` releases on its own: when the Backend, Frontend and E2E runs of that commit
-pass, `.github/workflows/deploy.yml` connects as the deploy user and runs `deploy/ci-deploy.sh`,
-which takes a lock (one release at a time) and runs `deploy/deploy.sh`; then it checks the public
+Merging to `main` releases on its own: when every CI run of that commit (Backend, Frontend, E2E,
+Sites, Security; only those its changes trigger) passes, `.github/workflows/deploy.yml` connects as
+the deploy user and runs `deploy/ci-deploy.sh`, which takes a lock (one release at a time) and runs `deploy/deploy.sh`; then it checks the public
 site and API. A failed CI run means no release. Changes that trigger no CI (only `deploy/` or docs)
 aren't released: run the workflow by hand (Actions → Deploy → Run workflow) or deploy as above.
+
+Two merges in a row: CI on `main` cancels the older commit's runs when the newer push starts the
+same workflows. The older commit's Deploy then ends green with the notice "Superseded by `<sha>`"
+and releases nothing; the newer commit, which includes its changes, deploys once all its own runs
+pass. A cancelled run only counts as superseded when the same workflow has a newer run for a push
+to `main` on a commit that descends from it (checked through GitHub's API), so the cancelled code
+was tested again. A run cancelled by hand with no newer run, or one that isn't a push, turns
+Deploy red when that commit's Deploy checks it. A run that failed or timed out is red itself and
+nothing of that commit is released.
 
 How it is wired:
 
