@@ -23,6 +23,22 @@ describe('status page subscribers in the legal texts (decision 105)', () => {
     },
   );
 
+  it.each(['en', 'es'] as const)(
+    'the privacy policy makes Codeqlick the controller of its own status page (%s)',
+    (locale) => {
+      const policy = legalDocument('privacy', OWNER, locale);
+      expect(policy.markdown).toContain(
+        locale === 'es'
+          ? '**el responsable del tratamiento es Codeqlick**'
+          : '**the controller is Codeqlick**',
+      );
+      expect(policy.markdown).toContain(
+        locale === 'es' ? 'escríbenos directamente' : 'write to us directly',
+      );
+      expect(policy.updated).toContain(locale === 'es' ? '17 de diciembre' : '17 December');
+    },
+  );
+
   it.each(['en', 'es'] as const)('the Cloud terms make Codeqlick the processor (%s)', (locale) => {
     const terms = cloudTermsDocument(OWNER, locale, 'codeqlick.app');
     expect(terms.updated).toContain(locale === 'es' ? '17 de noviembre' : '17 November');

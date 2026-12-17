@@ -1,5 +1,6 @@
 import { PageHeader } from '@/components/ui/PageHeader';
 import type { ReactNode } from 'react';
+import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Alert } from '@/components/ui/Alert';
 import { SubmitButton } from '@/components/ui/SubmitButton';
@@ -19,7 +20,9 @@ type LayoutProps = { children: ReactNode; params: Promise<{ locale: string; team
  * Every page of a team. While the team requires two-step verification and the account has none
  * (architecture 4.13), the API refuses the team's routes: this shows why, the way to set it up
  * and leaving the team, instead of the page. Otherwise, a banner while a limit of the plan is at
- * 80 % or more. Anything else (unknown team, API down) is left to the page itself.
+ * 80 % or more. A slug that is none of the person's teams (mistyped, malformed or someone else's)
+ * is the console's not-found page on every tab (architecture 6.2): the API answers a malformed one
+ * 400, which the pages would show as an error. When `/cloud/me` fails the page reports it itself.
  */
 export default async function CloudTeamLayout({ children, params }: LayoutProps) {
   const { locale: raw, team: slug } = await params;
@@ -27,6 +30,7 @@ export default async function CloudTeamLayout({ children, params }: LayoutProps)
   setRequestLocale(locale);
   const me = await getCloudMe().catch(() => null);
   const team = me?.teams.find((item) => item.slug === slug);
+  if (me && !team) notFound();
   const t = await getTranslations({ locale, namespace: 'Cloud' });
 
   if (me && team?.twoFactorBlocked) {

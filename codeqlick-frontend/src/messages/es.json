@@ -5535,6 +5535,7 @@
       "successTitle": "Revisa tu bandeja de entrada para confirmar.",
       "successBody": "Si la dirección es válida, te hemos enviado un enlace para confirmar la suscripción. Caduca en 48 horas. ¿No lo ves? Mira en la carpeta de spam.",
       "notice": "{team} es responsable de tu dirección y Codeqlick la trata en su nombre, como explica nuestra <link>política de privacidad</link>. Puedes darte de baja cuando quieras desde cualquier correo.",
+      "noticePlatform": "Codeqlick es responsable de tu dirección, como explica nuestra <link>política de privacidad</link>. Puedes darte de baja cuando quieras desde cualquier correo.",
       "error": "Revisa el formulario.",
       "disposable": "No aceptamos direcciones de correo temporales. Usa tu correo habitual.",
       "full": "Esta página no admite más suscriptores por ahora.",

@@ -5535,6 +5535,7 @@
       "successTitle": "Check your inbox to confirm.",
       "successBody": "If the address is valid, we've sent you a link to confirm your subscription. It expires in 48 hours. Can't see it? Check your spam folder.",
       "notice": "{team} is responsible for your address and Codeqlick processes it on its behalf, as our <link>privacy policy</link> explains. You can unsubscribe at any time from any email.",
+      "noticePlatform": "Codeqlick is responsible for your address, as our <link>privacy policy</link> explains. You can unsubscribe at any time from any email.",
       "error": "Please check the form.",
       "disposable": "Temporary email addresses aren't accepted. Please use your usual email.",
       "full": "This page can't take more subscribers right now.",

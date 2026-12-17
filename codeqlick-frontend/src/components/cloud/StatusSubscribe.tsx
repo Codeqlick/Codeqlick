@@ -15,9 +15,18 @@ import styles from './StatusSubscribe.module.css';
  * "Get updates by email" on a team's public status page (architecture 4.13, decision 105). Double
  * opt-in, so success only asks to check the inbox. The newsletter's bot traps: a honeypot and the
  * 3-second rule (the time is stamped in the browser). Under the form, who is responsible for the
- * address (the team), Codeqlick's privacy policy and that unsubscribing is always one click.
+ * address (the team, or Codeqlick alone on the platform's own page), Codeqlick's privacy policy
+ * and that unsubscribing is always one click.
  */
-export function StatusSubscribe({ team, teamName }: { team: string | null; teamName: string }) {
+export function StatusSubscribe({
+  team,
+  teamName,
+  platform = false,
+}: {
+  team: string | null;
+  teamName: string;
+  platform?: boolean;
+}) {
   const t = useTranslations('Cloud.subscribe');
   const locale = useLocale();
   const id = useId();
@@ -82,7 +91,7 @@ export function StatusSubscribe({ team, teamName }: { team: string | null; teamN
         </form>
       )}
       <p className={styles.notice}>
-        {t.rich('notice', {
+        {t.rich(platform ? 'noticePlatform' : 'notice', {
           team: teamName,
           link: (chunks) => (
             <Link

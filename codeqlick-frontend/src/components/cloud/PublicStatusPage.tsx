@@ -35,7 +35,9 @@ export async function PublicStatusPage({
       <PageHeader title={status.title}>
         {status.intro ? <p className={styles.muted}>{status.intro}</p> : null}
       </PageHeader>
-      {status.subscribe ? <StatusSubscribe team={team} teamName={status.teamName} /> : null}
+      {status.subscribe ? (
+        <StatusSubscribe team={team} teamName={status.teamName} platform={status.platform} />
+      ) : null}
       <p className={`${styles.overall} ${styles[`overall_${status.overall}`]}`}>
         {t(`status.overall.${status.overall}`)}
       </p>
