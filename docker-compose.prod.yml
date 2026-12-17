@@ -55,6 +55,7 @@ services:
   api:
     container_name: codeqlick-prod-api
     build: ./codeqlick-backend
+    init: true
     restart: unless-stopped
     depends_on:
       db:
