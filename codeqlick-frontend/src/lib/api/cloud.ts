@@ -223,7 +223,15 @@ export type SurfaceChange =
       /** Values left out after the first 10. */
       more?: number;
     }
-  | { kind: 'libs'; added: string[]; more?: number };
+  | { kind: 'libs'; added: string[]; more?: number }
+  | { kind: 'subdomains'; added: string[]; more?: number };
+
+/** The scan view's certificate-log names (the stored snapshot also keeps every name seen; the API never sends it). */
+export type SurfaceCt = {
+  /** Names found in this scan; null when they were not read. */
+  names: string[] | null;
+  error?: 'unavailable' | 'too_many';
+};
 
 export type SurfaceScan = {
   id: string;
@@ -247,6 +255,8 @@ export type SurfaceScan = {
       dnssec: 'signed' | 'unsigned' | null;
     };
     cert: { issuer: string | null; expires: string | null; days: number | null };
+    /** Subdomains in Certificate Transparency logs; absent in scans from before they were read. */
+    ct?: SurfaceCt;
   } | null;
   changes: SurfaceChange[];
   /** Null: this scan is the baseline. */

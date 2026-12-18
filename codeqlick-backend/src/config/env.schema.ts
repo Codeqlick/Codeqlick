@@ -117,6 +117,8 @@ export const envSchema = z.object({
   /** The PEM's contents, line breaks as \\n. */
   GITHUB_APP_PRIVATE_KEY: optionalString,
   GITHUB_APP_WEBHOOK_SECRET: optionalString,
+  /** SSLMate Cert Spotter key for the Surface monitor's subdomain reads; optional (architecture 4.13). */
+  CERTSPOTTER_API_KEY: optionalString,
   /** What Cloud's build server agent sends to claim and report builds (architecture 8.4). */
   CLOUD_BUILDER_TOKEN: optionalString,
   /** Managed databases (architecture 4.13 "Databases", decision 47): the cloud-pg administrator's

@@ -2,6 +2,9 @@ import { fakeEmailPreferences } from '../../../test/email-preferences-fake.js';
 import { NotFoundException } from '@nestjs/common';
 import type { ModuleRef } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
+
+const readCt = vi.hoisted(() => vi.fn());
+vi.mock('./cloud-surface-ct.js', () => ({ readCertificateTransparency: readCt }));
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { SurfaceScan } from '../../generated/prisma/client.js';
 import type { MailService } from '../mail/mail.service.js';
@@ -102,6 +105,10 @@ function setup(
   const previousDone = vi.fn(() =>
     Promise.resolve(options.previous === undefined ? scanRow('s-old') : options.previous),
   );
+  // The baseline of a scan about to be stored (its certificate-log names).
+  const latestDone = vi.fn((_domainId: string, _teamId: string) =>
+    Promise.resolve(options.previous === undefined ? scanRow('s-old') : options.previous),
+  );
   const scans = vi.fn(() => Promise.resolve(options.scans ?? []));
   const findScan = vi.fn(() =>
     Promise.resolve(
@@ -150,6 +157,7 @@ function setup(
       claim,
       createScan,
       previousDone,
+      latestDone,
       scans,
       findScan,
       deleteOlderThan,
@@ -175,6 +183,7 @@ function setup(
     claim,
     createScan,
     previousDone,
+    latestDone,
     scans,
     scan,
     surfaceChanged,
@@ -185,6 +194,8 @@ function setup(
 }
 
 const ctx = { user: { id: 'u1' } } as unknown as CloudCtx;
+
+readCt.mockResolvedValue({ names: [], known: [] });
 
 describe('CloudSurfaceService.runScheduled', () => {
   it('takes up to five due domains and claims one on its current next run, moving it on', async () => {
@@ -231,7 +242,7 @@ describe('CloudSurfaceService.runScheduled', () => {
       score: 60,
       grade: 'C',
       result: [{ id: 'hsts', status: 'fail', values: {} }],
-      snapshot: snapshot(),
+      snapshot: { ...snapshot(), ct: { names: [], known: [] } },
     });
   });
 
@@ -515,5 +526,119 @@ describe('CloudSurfaceService.cleanup', () => {
     const { service, deleteOlderThan } = setup();
     deleteOlderThan.mockRejectedValue(new Error('db down'));
     await expect(service.cleanup(NOW)).resolves.toBeUndefined();
+  });
+});
+
+describe('CloudSurfaceService: certificate logs', () => {
+  const baseline = scanRow('s-old', {
+    snapshot: { ...snapshot(), ct: { names: ['a.a.com'], known: ['a.a.com', 'gone.a.com'] } },
+  } as Partial<SurfaceScan>);
+
+  it('reads the logs after the scan, with the baseline known, and stores ct in the snapshot', async () => {
+    readCt.mockClear();
+    readCt.mockResolvedValueOnce({ names: ['a.a.com', 'new.a.com'], known: ['x'] });
+    const { service, createScan, latestDone } = setup({ previous: baseline });
+    await service.runScheduled(NOW);
+    // The baseline is the newest DONE scan of the domain and team, with no id or time condition.
+    expect(latestDone).toHaveBeenCalledWith('d1', 't1');
+    expect(readCt).toHaveBeenCalledWith('a.com', ['a.a.com', 'gone.a.com'], expect.anything());
+    expect(createScan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'DONE',
+        snapshot: expect.objectContaining({
+          dns: expect.anything(),
+          ct: { names: ['a.a.com', 'new.a.com'], known: ['x'] },
+        }),
+      }),
+    );
+  });
+
+  it('alerts on a new subdomain', async () => {
+    readCt.mockResolvedValueOnce({ names: ['a.a.com', 'new.a.com'], known: [] });
+    const { service, surfaceChanged } = setup({ scan: same, previous: baseline });
+    await service.runScheduled(NOW);
+    expect(surfaceChanged).toHaveBeenCalledWith(
+      'p1',
+      expect.objectContaining({
+        changes: [{ kind: 'subdomains', added: ['new.a.com'] }],
+      }),
+    );
+  });
+
+  it('starts from a null known without a baseline ct', async () => {
+    readCt.mockClear();
+    const { service } = setup();
+    await service.runScheduled(NOW);
+    expect(readCt).toHaveBeenCalledWith('a.com', null, expect.anything());
+  });
+
+  it('never fails the scan when the read throws: ct is unavailable with the baseline known', async () => {
+    readCt.mockRejectedValueOnce(new Error('boom'));
+    const { service, createScan } = setup({ previous: baseline });
+    await service.runScheduled(NOW);
+    expect(createScan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'DONE',
+        snapshot: expect.objectContaining({
+          ct: { names: null, known: ['a.a.com', 'gone.a.com'], error: 'unavailable' },
+        }),
+      }),
+    );
+  });
+
+  it('stays DONE with ct unavailable when no source answered, keeping the known names', async () => {
+    readCt.mockResolvedValueOnce({
+      names: null,
+      known: ['a.a.com', 'gone.a.com'],
+      error: 'unavailable',
+    });
+    const { service, createScan, surfaceChanged } = setup({ scan: same, previous: baseline });
+    await service.runScheduled(NOW);
+    expect(createScan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'DONE',
+        snapshot: expect.objectContaining({
+          ct: { names: null, known: ['a.a.com', 'gone.a.com'], error: 'unavailable' },
+        }),
+      }),
+    );
+    expect(surfaceChanged).not.toHaveBeenCalled();
+  });
+
+  it('clears the 60 s timer before the logs are read: a slow read does not abort the scan', async () => {
+    vi.useFakeTimers();
+    try {
+      let signal: AbortSignal | undefined;
+      readCt.mockImplementationOnce(async () => {
+        await vi.advanceTimersByTimeAsync(180_000);
+        return { names: [], known: [] };
+      });
+      const { service, scan, createScan } = setup();
+      scan.mockImplementationOnce(((_name: string, abort: AbortSignal) => {
+        signal = abort;
+        return Promise.resolve(worse);
+      }) as never);
+      await service.runScheduled(NOW);
+      expect(signal?.aborted).toBe(false);
+      expect(createScan).toHaveBeenCalledWith(expect.objectContaining({ status: 'DONE' }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('returns ct in a scan view, and none for an old scan', async () => {
+    const ct = { names: ['a.a.com'], known: ['a.a.com'] };
+    const withCt = setup({
+      found: {
+        ...scanRow('s1', { snapshot: { ...snapshot(), ct } } as Partial<SurfaceScan>),
+        domain: { id: 'd1', name: 'a.com' },
+        project: { slug: 'acme', name: 'Acme' },
+      },
+    });
+    expect((await withCt.service.scan(ctx, 's1', 'en')).snapshot?.ct).toEqual({
+      names: ['a.a.com'],
+    });
+    const old = setup();
+    expect((await old.service.scan(ctx, 's1', 'en')).snapshot).not.toHaveProperty('ct');
   });
 });

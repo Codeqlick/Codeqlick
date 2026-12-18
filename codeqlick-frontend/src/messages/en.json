@@ -5676,7 +5676,8 @@
         "certExpiry": "The certificate expires in {days, plural, one {# day} other {# days}} (threshold: {threshold} days)",
         "certIssuer": "Certificate issuer changed: {from} → {to}",
         "records": "{record} changed",
-        "libs": "{count, plural, one {# new vulnerable library} other {# new vulnerable libraries}}"
+        "libs": "{count, plural, one {# new vulnerable library} other {# new vulnerable libraries}}",
+        "subdomains": "New subdomains in certificate logs:"
       },
       "status": {
         "pass": "Passed",
@@ -5701,7 +5702,19 @@
       "result": "Result",
       "changesBadge": "{count, plural, one {# change} other {# changes}}",
       "steady": "No changes",
-      "more": "+{count} more"
+      "more": "+{count} more",
+      "ct": {
+        "title": "Subdomains in certificate logs",
+        "scope": "Only names under {domain} are watched; verify the root domain to watch all its subdomains. The names come from public Certificate Transparency logs, and no request is made to them.",
+        "count": "{count, plural, one {# name found in this scan} other {# names found in this scan}}",
+        "none": "No names found in this scan.",
+        "listLabel": "Subdomains found in this scan",
+        "new": "New",
+        "showRest": "Show the other {count}",
+        "unavailable": "Couldn't read the certificate logs on this scan",
+        "tooMany": "Too many names to watch (over 2,000)",
+        "notRead": "Not read on this scan"
+      }
     },
     "emailSettings": {
       "off": "emails off",

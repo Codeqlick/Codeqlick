@@ -26,6 +26,7 @@ import { SecurityFindings } from '@/app/[locale]/(site)/security-check/SecurityF
 import appUi from '@/components/layout/AppPage.module.css';
 import report from '@/app/[locale]/(site)/security-check/security-check.module.css';
 import styles from '@/app/[locale]/cloud/cloud.module.css';
+import { SubdomainsChange, SurfaceCtSection } from './SurfaceCt';
 
 type PageProps = {
   params: Promise<{ locale: string; team: string; project: string; domainId: string }>;
@@ -232,6 +233,12 @@ function ScanView({ scan, locale, t }: { scan: SurfaceScan; locale: string; t: T
         )}
       </section>
 
+      <SurfaceCtSection
+        domain={scan.domain.name}
+        snapshotCt={scan.snapshot?.ct}
+        added={scan.changes.flatMap((change) => (change.kind === 'subdomains' ? change.added : []))}
+      />
+
       <div>
         <SecurityFindings groups={scan.groups} />
       </div>
@@ -249,6 +256,13 @@ function ChangeItem({
   t: Translate;
 }) {
   const text = describeSurfaceChange(change, (id) => checkTitle(scan.groups, id));
+  if (change.kind === 'subdomains') {
+    return (
+      <div className={styles.rowMain}>
+        <SubdomainsChange added={text.added} more={text.more} />
+      </div>
+    );
+  }
   const values = { ...text.values };
   if (change.kind === 'check') {
     values.from = t(`status.${change.from}`);

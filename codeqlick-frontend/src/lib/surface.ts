@@ -15,7 +15,7 @@ export function gradeBadgeTone(grade: string | null): 'success' | 'warning' | 'd
 
 /** A change written as a message key of `Cloud.surface.changes` plus what it needs. */
 export type SurfaceChangeText = {
-  key: 'check' | 'certExpiry' | 'certIssuer' | 'records' | 'libs';
+  key: 'check' | 'certExpiry' | 'certIssuer' | 'records' | 'libs' | 'subdomains';
   values: Record<string, string | number>;
   /** Added and removed items of a records or libs change, shown as lists. */
   added: string[];
@@ -66,6 +66,14 @@ export function describeSurfaceChange(
       return {
         key: 'libs',
         values: { count: change.added.length },
+        added: change.added,
+        removed: [],
+        more: change.more ?? 0,
+      };
+    case 'subdomains':
+      return {
+        key: 'subdomains',
+        values: {},
         added: change.added,
         removed: [],
         more: change.more ?? 0,

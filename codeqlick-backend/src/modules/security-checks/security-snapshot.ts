@@ -15,6 +15,17 @@ export interface SurfaceSnapshot {
     dnssec: 'signed' | 'unsigned' | null;
   };
   cert: { issuer: string | null; expires: string | null; days: number | null };
+  /** Certificate Transparency names (part 2); added by the Surface monitor, absent in old scans. */
+  ct?: CtSnapshot;
+}
+
+/** Names under the domain found in Certificate Transparency logs. */
+export interface CtSnapshot {
+  /** Found in this scan. */
+  names: string[] | null;
+  /** Every name seen so far. */
+  known: string[] | null;
+  error?: 'unavailable' | 'too_many';
 }
 
 const DAY_MS = 86_400_000;
