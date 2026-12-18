@@ -15,7 +15,17 @@ export function gradeBadgeTone(grade: string | null): 'success' | 'warning' | 'd
 
 /** A change written as a message key of `Cloud.surface.changes` plus what it needs. */
 export type SurfaceChangeText = {
-  key: 'check' | 'certExpiry' | 'certIssuer' | 'records' | 'libs' | 'subdomains';
+  key:
+    | 'check'
+    | 'certExpiry'
+    | 'certIssuer'
+    | 'records'
+    | 'libs'
+    | 'subdomains'
+    | 'blocklisted'
+    | 'defacement'
+    | 'title'
+    | 'scripts';
   values: Record<string, string | number>;
   /** Added and removed items of a records or libs change, shown as lists. */
   added: string[];
@@ -78,7 +88,52 @@ export function describeSurfaceChange(
         removed: [],
         more: change.more ?? 0,
       };
+    case 'blocklisted':
+      return {
+        key: 'blocklisted',
+        values: { resolver: change.resolver },
+        added: [],
+        removed: [],
+        more: 0,
+      };
+    case 'defacement':
+      return {
+        key: 'defacement',
+        values: {},
+        added: change.signatures.map(signaturePhrase),
+        removed: [],
+        more: 0,
+      };
+    case 'title':
+      return {
+        key: 'title',
+        values: { from: change.from, to: change.to },
+        added: [],
+        removed: [],
+        more: 0,
+      };
+    case 'scripts':
+      return {
+        key: 'scripts',
+        values: {},
+        added: change.added,
+        removed: [],
+        more: change.more ?? 0,
+      };
   }
+}
+
+const PHRASES: Record<string, string> = {
+  'hacked-by': 'hacked by',
+  h4cked: 'h4cked',
+  'defaced-by': 'defaced by',
+  greetz: 'greetz',
+  'cyber-army': 'cyber army',
+};
+
+/** The phrase a defacement signature id stands for (an unknown id is shown as it is). */
+export function signaturePhrase(id: string): string {
+  return PHRASES[id] ?? id;
 }
 
 /** The title of a check id in a scan's groups, or null when the scan does not have it. */

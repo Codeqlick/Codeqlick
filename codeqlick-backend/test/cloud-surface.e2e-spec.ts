@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { Locale, Role } from '../src/generated/prisma/client.js';
 import { CLOUD_TERMS_VERSION } from '../src/modules/cloud/cloud-plans.js';
+import { readBlocklists } from '../src/modules/cloud/cloud-surface-blocklists.js';
 import { CloudSurfaceService } from '../src/modules/cloud/cloud-surface.service.js';
 import { nextSurfaceScan, surfaceSlot } from '../src/modules/cloud/cloud-surface.js';
 import { DomainNotFoundError } from '../src/modules/security-checks/gather.js';
@@ -20,6 +21,11 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 vi.mock('../src/modules/cloud/cloud-surface-ct.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/modules/cloud/cloud-surface-ct.js')>()),
   readCertificateTransparency: vi.fn(() => Promise.resolve({ names: [], known: [] })),
+}));
+
+// Nor the real resolvers: the filtering DNS is asked after each scan.
+vi.mock('../src/modules/cloud/cloud-surface-blocklists.js', () => ({
+  readBlocklists: vi.fn(() => Promise.resolve({ cloudflare: 'clear', quad9: 'clear' })),
 }));
 
 // Its own file, so its own app: login is limited to 5 per minute and per IP.
@@ -45,11 +51,23 @@ const snapshot = (over: Record<string, unknown> = {}) => ({
   cert: { issuer: "Let's Encrypt", expires: null, days: 60 },
 });
 
-const fakeScan = (hsts: 'pass' | 'fail', over: Record<string, unknown> = {}) => ({
+const page = (over: Record<string, unknown> = {}) => ({
+  status: 200,
+  title: 'Home',
+  signatures: [] as string[],
+  scripts: ['cdn.x.net'],
+  ...over,
+});
+
+const fakeScan = (
+  hsts: 'pass' | 'fail',
+  over: Record<string, unknown> = {},
+  extra: Record<string, unknown> = {},
+) => ({
   checks: [{ id: 'hsts' as const, status: hsts, values: {} }],
   score: hsts === 'pass' ? 90 : 60,
   grade: hsts === 'pass' ? ('A' as const) : ('C' as const),
-  snapshot: snapshot(over) as never,
+  snapshot: { ...snapshot(over), ...extra } as never,
 });
 
 describe('Codeqlick Cloud: the Surface monitor (e2e)', () => {
@@ -346,7 +364,7 @@ describe('Codeqlick Cloud: the Surface monitor (e2e)', () => {
       sent.filter((m) => /Security changes on|Cambios de seguridad/.test(m.subject));
 
     // The first scan is the baseline: stored, nothing reported, the next run moved to the slot.
-    scan.mockResolvedValueOnce(fakeScan('pass'));
+    scan.mockResolvedValueOnce(fakeScan('pass', {}, { page: page() }));
     await due();
     await surface.runScheduled();
     const afterFirst = await prisma.cloudDomain.findUniqueOrThrow({ where: { id: live.id } });
@@ -362,6 +380,10 @@ describe('Codeqlick Cloud: the Surface monitor (e2e)', () => {
       projectId,
     });
     expect(first.result).toEqual([{ id: 'hsts', status: 'pass', values: {} }]);
+    expect(first.snapshot).toMatchObject({
+      blocklists: { cloudflare: 'clear', quad9: 'clear' },
+      page: { ...page(), known: ['cdn.x.net'] },
+    });
 
     // Not due again until its slot.
     await surface.runScheduled();
@@ -378,7 +400,21 @@ describe('Codeqlick Cloud: the Surface monitor (e2e)', () => {
     expect(failed).toMatchObject({ error: 'not_found', score: null, grade: null });
 
     // A worse check and a changed NS set: one email to each owner and admin, in their language.
-    scan.mockResolvedValueOnce(fakeScan('fail', { ns: ['ns1.evil.test'] }));
+    // The homepage was defaced too and Cloudflare's resolver blocks the domain.
+    vi.mocked(readBlocklists).mockResolvedValueOnce({ cloudflare: 'listed', quad9: 'clear' });
+    scan.mockResolvedValueOnce(
+      fakeScan(
+        'fail',
+        { ns: ['ns1.evil.test'] },
+        {
+          page: page({
+            title: 'Pwned',
+            signatures: ['hacked-by'],
+            scripts: ['cdn.x.net', 'evil.net'],
+          }),
+        },
+      ),
+    );
     await due();
     await surface.runScheduled();
     const mails = alerts();
@@ -386,6 +422,13 @@ describe('Codeqlick Cloud: the Surface monitor (e2e)', () => {
     expect(mails[0]!.subject).toBe(`Security changes on ${live.name}`);
     expect(mails[0]!.text).toContain('pass → fail');
     expect(mails[0]!.text).toContain('Name servers changed');
+    expect(mails[0]!.text).toContain('Signs of defacement on the homepage: "hacked by"');
+    expect(mails[0]!.text).toContain("Blocked by Cloudflare's malware-filtering DNS (1.1.1.2)");
+    expect(mails[0]!.text).toContain('Homepage title changed: "Home" → "Pwned"');
+    expect(mails[0]!.text).toContain('Scripts from new domains on the homepage: evil.net');
+    expect(mails[0]!.text.indexOf('defacement')).toBeLessThan(
+      mails[0]!.text.indexOf('pass → fail'),
+    );
     expect(mails[0]!.text).toContain(`/domains/${live.id}/security?scan=`);
 
     // A suspended project keeps its setting, but its scans are skipped (and the slot moves on).
@@ -416,7 +459,7 @@ describe('Codeqlick Cloud: the Surface monitor (e2e)', () => {
         s.changes,
       ]),
     ).toEqual([
-      ['DONE', 2],
+      ['DONE', 6],
       ['FAILED', 0],
       ['DONE', 0],
     ]);
@@ -445,9 +488,18 @@ describe('Codeqlick Cloud: the Surface monitor (e2e)', () => {
       previous: { id: firstId, grade: 'A', score: 90 },
     });
     expect(detail.body.changes).toEqual([
+      { kind: 'defacement', signatures: ['hacked-by'] },
+      { kind: 'blocklisted', resolver: 'cloudflare' },
       { kind: 'check', id: 'hsts', from: 'pass', to: 'fail' },
       { kind: 'records', record: 'ns', added: ['ns1.evil.test'], removed: ['ns1.a.test'] },
+      { kind: 'title', from: 'Home', to: 'Pwned' },
+      { kind: 'scripts', added: ['evil.net'] },
     ]);
+    expect(detail.body.snapshot.blocklists).toEqual({ cloudflare: 'listed', quad9: 'clear' });
+    // The view never carries `known`.
+    expect(detail.body.snapshot.page).toEqual(
+      page({ title: 'Pwned', signatures: ['hacked-by'], scripts: ['cdn.x.net', 'evil.net'] }),
+    );
     expect(detail.body.snapshot.dns.ns).toEqual(['ns1.evil.test']);
     expect(detail.body.snapshot.ct).toEqual({ names: [] });
     const https = (
@@ -492,7 +544,7 @@ describe('Codeqlick Cloud: the Surface monitor (e2e)', () => {
       (withLast.body.items as Array<{ id: string; surfaceLast: unknown }>).find(
         (d) => d.id === live.id,
       )!.surfaceLast,
-    ).toMatchObject({ id: latestId, status: 'DONE', grade: 'C', changes: 2 });
+    ).toMatchObject({ id: latestId, status: 'DONE', grade: 'C', changes: 6 });
 
     // ── Moving the project: the switch goes off, the scans stay with the source team ──────────
     await request(server)

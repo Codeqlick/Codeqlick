@@ -27,6 +27,12 @@ import appUi from '@/components/layout/AppPage.module.css';
 import report from '@/app/[locale]/(site)/security-check/security-check.module.css';
 import styles from '@/app/[locale]/cloud/cloud.module.css';
 import { SubdomainsChange, SurfaceCtSection } from './SurfaceCt';
+import {
+  DefacementChange,
+  ScriptsChange,
+  SurfaceBlocklistsSection,
+  SurfaceHomepageSection,
+} from './SurfaceBlocklists';
 
 type PageProps = {
   params: Promise<{ locale: string; team: string; project: string; domainId: string }>;
@@ -239,6 +245,13 @@ function ScanView({ scan, locale, t }: { scan: SurfaceScan; locale: string; t: T
         added={scan.changes.flatMap((change) => (change.kind === 'subdomains' ? change.added : []))}
       />
 
+      <SurfaceBlocklistsSection blocklists={scan.snapshot?.blocklists} />
+
+      <SurfaceHomepageSection
+        page={scan.snapshot?.page}
+        added={scan.changes.flatMap((change) => (change.kind === 'scripts' ? change.added : []))}
+      />
+
       <div>
         <SecurityFindings groups={scan.groups} />
       </div>
@@ -260,6 +273,20 @@ function ChangeItem({
     return (
       <div className={styles.rowMain}>
         <SubdomainsChange added={text.added} more={text.more} />
+      </div>
+    );
+  }
+  if (change.kind === 'scripts') {
+    return (
+      <div className={styles.rowMain}>
+        <ScriptsChange added={text.added} more={text.more} />
+      </div>
+    );
+  }
+  if (change.kind === 'defacement') {
+    return (
+      <div className={styles.rowMain}>
+        <DefacementChange phrases={text.added} />
       </div>
     );
   }

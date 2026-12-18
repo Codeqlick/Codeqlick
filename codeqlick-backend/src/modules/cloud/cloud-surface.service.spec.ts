@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 const readCt = vi.hoisted(() => vi.fn());
 vi.mock('./cloud-surface-ct.js', () => ({ readCertificateTransparency: readCt }));
+const readBlocklists = vi.hoisted(() => vi.fn());
+vi.mock('./cloud-surface-blocklists.js', () => ({ readBlocklists }));
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { SurfaceScan } from '../../generated/prisma/client.js';
 import type { MailService } from '../mail/mail.service.js';
@@ -196,6 +198,8 @@ function setup(
 const ctx = { user: { id: 'u1' } } as unknown as CloudCtx;
 
 readCt.mockResolvedValue({ names: [], known: [] });
+const CLEAR = { cloudflare: 'clear', quad9: 'clear' };
+readBlocklists.mockResolvedValue(CLEAR);
 
 describe('CloudSurfaceService.runScheduled', () => {
   it('takes up to five due domains and claims one on its current next run, moving it on', async () => {
@@ -242,7 +246,7 @@ describe('CloudSurfaceService.runScheduled', () => {
       score: 60,
       grade: 'C',
       result: [{ id: 'hsts', status: 'fail', values: {} }],
-      snapshot: { ...snapshot(), ct: { names: [], known: [] } },
+      snapshot: { ...snapshot(), ct: { names: [], known: [] }, blocklists: CLEAR, page: null },
     });
   });
 
@@ -640,5 +644,179 @@ describe('CloudSurfaceService: certificate logs', () => {
     });
     const old = setup();
     expect((await old.service.scan(ctx, 's1', 'en')).snapshot).not.toHaveProperty('ct');
+  });
+});
+
+describe('CloudSurfaceService: blocklists and homepage', () => {
+  const page = (over: Record<string, unknown> = {}) => ({
+    status: 200,
+    title: 'Home',
+    signatures: [],
+    scripts: ['cdn.x.net'],
+    ...over,
+  });
+  const withPage = (value: unknown, over: Record<string, unknown> = {}) => ({
+    ...same,
+    snapshot: { ...snapshot(), page: value, ...over },
+  });
+  const baselineWith = (value: unknown) =>
+    scanRow('s-old', { snapshot: { ...snapshot(), page: value } } as Partial<SurfaceScan>);
+
+  it('reads the blocklists for the domain name and stores them', async () => {
+    readBlocklists.mockClear();
+    readBlocklists.mockResolvedValueOnce({ cloudflare: 'listed', quad9: null });
+    const { service, createScan } = setup({ previous: null });
+    await service.runScheduled(NOW);
+    expect(readBlocklists).toHaveBeenCalledWith('a.com');
+    expect(createScan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'DONE',
+        snapshot: expect.objectContaining({ blocklists: { cloudflare: 'listed', quad9: null } }),
+      }),
+    );
+  });
+
+  it('never fails the scan when the blocklist read throws: both are null', async () => {
+    readBlocklists.mockRejectedValueOnce(new Error('boom'));
+    const { service, createScan } = setup({ previous: null });
+    await service.runScheduled(NOW);
+    expect(createScan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'DONE',
+        snapshot: expect.objectContaining({ blocklists: { cloudflare: null, quad9: null } }),
+      }),
+    );
+  });
+
+  it('alerts when a resolver starts blocking the domain, even on the first scan after deploy', async () => {
+    readBlocklists.mockResolvedValueOnce({ cloudflare: 'listed', quad9: 'clear' });
+    const { service, surfaceChanged } = setup({ scan: same, previous: scanRow('s-old') });
+    await service.runScheduled(NOW);
+    expect(surfaceChanged).toHaveBeenCalledWith(
+      'p1',
+      expect.objectContaining({ changes: [{ kind: 'blocklisted', resolver: 'cloudflare' }] }),
+    );
+  });
+
+  it('stores known as the baseline known plus this scan scripts, sorted', async () => {
+    const { service, createScan } = setup({
+      scan: withPage(page({ scripts: ['b.net', 'cdn.x.net'] })),
+      previous: baselineWith(page({ known: ['a.net', 'cdn.x.net'] })),
+    });
+    await service.runScheduled(NOW);
+    expect(createScan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        snapshot: expect.objectContaining({
+          page: {
+            ...page({ scripts: ['b.net', 'cdn.x.net'] }),
+            known: ['a.net', 'b.net', 'cdn.x.net'],
+          },
+        }),
+      }),
+    );
+  });
+
+  it('starts known from this scan scripts when the baseline has no page or no known', async () => {
+    for (const previous of [scanRow('s-old'), baselineWith(null), baselineWith(page())]) {
+      const { service, createScan, surfaceChanged } = setup({ scan: withPage(page()), previous });
+      await service.runScheduled(NOW);
+      expect(createScan).toHaveBeenCalledWith(
+        expect.objectContaining({
+          snapshot: expect.objectContaining({ page: { ...page(), known: ['cdn.x.net'] } }),
+        }),
+      );
+      // The first scan after deploy is the script baseline: nothing is announced.
+      expect(surfaceChanged).not.toHaveBeenCalled();
+    }
+  });
+
+  it('stores known as null past 200 hosts', async () => {
+    const scripts = Array.from({ length: 50 }, (_, i) => `n${String(i).padStart(2, '0')}.net`);
+    const known = Array.from({ length: 160 }, (_, i) => `k${String(i).padStart(3, '0')}.net`);
+    const { service, createScan } = setup({
+      scan: withPage(page({ scripts })),
+      previous: baselineWith(page({ known })),
+    });
+    await service.runScheduled(NOW);
+    expect(createScan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        snapshot: expect.objectContaining({ page: expect.objectContaining({ known: null }) }),
+      }),
+    );
+  });
+
+  it('keeps known at exactly 200 hosts', async () => {
+    const scripts = Array.from({ length: 50 }, (_, i) => `n${String(i).padStart(2, '0')}.net`);
+    const known = Array.from({ length: 150 }, (_, i) => `k${String(i).padStart(3, '0')}.net`);
+    const { service, createScan } = setup({
+      scan: withPage(page({ scripts })),
+      previous: baselineWith(page({ known })),
+    });
+    await service.runScheduled(NOW);
+    const stored = (createScan.mock.calls[0]![0].snapshot as { page: { known: string[] } }).page
+      .known;
+    expect(stored).toHaveLength(200);
+  });
+
+  it('stores known as null when the baseline could not be read', async () => {
+    const { service, createScan, latestDone } = setup({ scan: withPage(page()) });
+    latestDone.mockRejectedValueOnce(new Error('db down'));
+    await service.runScheduled(NOW);
+    expect(createScan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'DONE',
+        snapshot: expect.objectContaining({ page: { ...page(), known: null } }),
+      }),
+    );
+  });
+
+  it('stores a null page when the homepage was not read', async () => {
+    const { service, createScan } = setup({ scan: withPage(null), previous: baselineWith(page()) });
+    await service.runScheduled(NOW);
+    expect(createScan).toHaveBeenCalledWith(
+      expect.objectContaining({ snapshot: expect.objectContaining({ page: null }) }),
+    );
+  });
+
+  it('alerts on a new script host against the baseline known', async () => {
+    const { service, surfaceChanged } = setup({
+      scan: withPage(page({ scripts: ['cdn.x.net', 'evil.net'] })),
+      previous: baselineWith(page({ known: ['cdn.x.net'] })),
+    });
+    await service.runScheduled(NOW);
+    expect(surfaceChanged).toHaveBeenCalledWith(
+      'p1',
+      expect.objectContaining({ changes: [{ kind: 'scripts', added: ['evil.net'] }] }),
+    );
+  });
+
+  it('returns blocklists and page in a scan view without known', async () => {
+    const stored = { ...snapshot(), blocklists: CLEAR, page: page({ known: ['cdn.x.net'] }) };
+    const { service } = setup({
+      found: {
+        ...scanRow('s1', { snapshot: stored } as Partial<SurfaceScan>),
+        domain: { id: 'd1', name: 'a.com' },
+        project: { slug: 'acme', name: 'Acme' },
+      },
+    });
+    const view = await service.scan(ctx, 's1', 'en');
+    expect(view.snapshot?.blocklists).toEqual(CLEAR);
+    expect(view.snapshot?.page).toEqual(page());
+    expect(view.snapshot?.page).not.toHaveProperty('known');
+  });
+
+  it('returns neither for a scan from before part 3, and a null page as null', async () => {
+    const old = setup();
+    const snap = (await old.service.scan(ctx, 's1', 'en')).snapshot;
+    expect(snap).not.toHaveProperty('blocklists');
+    expect(snap).not.toHaveProperty('page');
+    const nullPage = setup({
+      found: {
+        ...scanRow('s1', { snapshot: { ...snapshot(), page: null } } as Partial<SurfaceScan>),
+        domain: { id: 'd1', name: 'a.com' },
+        project: { slug: 'acme', name: 'Acme' },
+      },
+    });
+    expect((await nullPage.service.scan(ctx, 's1', 'en')).snapshot?.page).toBeNull();
   });
 });

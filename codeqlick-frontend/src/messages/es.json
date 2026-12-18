@@ -5677,7 +5677,13 @@
         "certIssuer": "Ha cambiado el emisor del certificado: {from} → {to}",
         "records": "Ha cambiado: {record}",
         "libs": "{count, plural, one {# librería vulnerable nueva} other {# librerías vulnerables nuevas}}",
-        "subdomains": "Nuevos subdominios en los registros de certificados:"
+        "subdomains": "Nuevos subdominios en los registros de certificados:",
+        "blocklisted": "{resolver, select, cloudflare {Bloqueado por el DNS con filtro de malware de Cloudflare (1.1.1.2)} other {Bloqueado por Quad9 (9.9.9.9)}}: quien lo usa no puede abrir el sitio",
+        "defacement": "Señales de defacement en la página de inicio: {phrases}",
+        "quoted": "«{text}»",
+        "title": "El título de la página de inicio cambió: «{from}» → «{to}»",
+        "scripts": "Scripts de dominios nuevos en la página de inicio:",
+        "scriptsHint": "Comprueba que los añadiste tú: un script inyectado puede robar lo que escriben los visitantes."
       },
       "status": {
         "pass": "Correcto",
@@ -5713,6 +5719,31 @@
         "showRest": "Mostrar los otros {count}",
         "unavailable": "No se han podido leer los registros de certificados en este análisis",
         "tooMany": "Demasiados nombres para vigilar (más de 2.000)",
+        "notRead": "No se leyó en este análisis"
+      },
+      "blocklists": {
+        "title": "Listas de bloqueo",
+        "intro": "Codeqlick pregunta al DNS con filtro de amenazas de Cloudflare y Quad9 si bloquean el dominio. Si alguno lo hace, quien lo usa no puede abrir el sitio, así que pide al operador que lo revise.",
+        "listLabel": "Resultado por resolver",
+        "cloudflare": "Cloudflare (1.1.1.2)",
+        "quad9": "Quad9 (9.9.9.9)",
+        "clear": "No bloqueado",
+        "listed": "Bloqueado",
+        "unknown": "No se pudo comprobar",
+        "notRead": "No se comprobó en este análisis"
+      },
+      "homepage": {
+        "title": "Página de inicio",
+        "intro": "Se lee de la página de inicio que el análisis ya descarga; no se hace ninguna petición extra al sitio.",
+        "pageTitle": "Título",
+        "noTitle": "Sin título",
+        "scriptsTitle": "Scripts de otros dominios",
+        "scriptsLabel": "Dominios que sirven scripts en la página de inicio",
+        "noScripts": "Ninguno",
+        "new": "Nuevo",
+        "signsTitle": "Señales de defacement",
+        "signsLabel": "Frases de defacement encontradas",
+        "noSigns": "Ninguna",
         "notRead": "No se leyó en este análisis"
       }
     },

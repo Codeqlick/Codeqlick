@@ -5677,7 +5677,13 @@
         "certIssuer": "Certificate issuer changed: {from} → {to}",
         "records": "{record} changed",
         "libs": "{count, plural, one {# new vulnerable library} other {# new vulnerable libraries}}",
-        "subdomains": "New subdomains in certificate logs:"
+        "subdomains": "New subdomains in certificate logs:",
+        "blocklisted": "{resolver, select, cloudflare {Blocked by Cloudflare's malware-filtering DNS (1.1.1.2)} other {Blocked by Quad9 (9.9.9.9)}}: people using it can't reach the site",
+        "defacement": "Signs of defacement on the homepage: {phrases}",
+        "quoted": "\"{text}\"",
+        "title": "Homepage title changed: \"{from}\" → \"{to}\"",
+        "scripts": "Scripts from new domains on the homepage:",
+        "scriptsHint": "Check that you added them: an injected script can steal what visitors type."
       },
       "status": {
         "pass": "Passed",
@@ -5713,6 +5719,31 @@
         "showRest": "Show the other {count}",
         "unavailable": "Couldn't read the certificate logs on this scan",
         "tooMany": "Too many names to watch (over 2,000)",
+        "notRead": "Not read on this scan"
+      },
+      "blocklists": {
+        "title": "Blocklists",
+        "intro": "Codeqlick asks the threat-filtering DNS of Cloudflare and Quad9 whether they block the domain. If one does, people using it can't reach the site, so ask the operator to review it.",
+        "listLabel": "Result per resolver",
+        "cloudflare": "Cloudflare (1.1.1.2)",
+        "quad9": "Quad9 (9.9.9.9)",
+        "clear": "Not blocked",
+        "listed": "Blocked",
+        "unknown": "Couldn't check",
+        "notRead": "Not checked on this scan"
+      },
+      "homepage": {
+        "title": "Homepage",
+        "intro": "Read from the homepage the scan already downloads; no extra request is made to the site.",
+        "pageTitle": "Title",
+        "noTitle": "No title",
+        "scriptsTitle": "Scripts from other domains",
+        "scriptsLabel": "Hosts serving scripts on the homepage",
+        "noScripts": "None",
+        "new": "New",
+        "signsTitle": "Signs of defacement",
+        "signsLabel": "Defacement phrases found",
+        "noSigns": "None",
         "notRead": "Not read on this scan"
       }
     },
