@@ -144,6 +144,11 @@ test.describe('status host', () => {
     const notice = box.getByText('Codeqlick is responsible for your address', { exact: false });
     await expect(notice).toBeVisible();
     await expect(notice).not.toContainText('on its behalf');
+    // The policy is on the main host: a plain link there, never a prefetched one on this host.
+    await expect(notice.getByRole('link', { name: 'privacy policy' })).toHaveAttribute(
+      'href',
+      mainUrl('/en/privacy#status-page-subscribers'),
+    );
 
     // Forms sent less than 3 s after the page was served are taken for bots.
     await page.waitForTimeout(3200);

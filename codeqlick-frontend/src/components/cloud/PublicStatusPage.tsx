@@ -4,10 +4,12 @@ import { StatusSubscribe } from '@/components/cloud/StatusSubscribe';
 import { formatUptime, UptimeBars } from '@/components/cloud/UptimeBars';
 import { Badge } from '@/components/ui/Badge';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { STATUS_SUBSCRIBERS_ANCHOR } from '@/content/legal/anchors';
 import type { AppLocale } from '@/i18n/routing';
 import type { CloudPublicNotice, CloudPublicStatus } from '@/lib/api/cloud';
 import { formatWhen } from '@/lib/cloud';
 import { groupPublicNotices, noticeTone } from '@/lib/cloud-notices';
+import { env } from '@/lib/env';
 import appUi from '@/components/layout/AppPage.module.css';
 import styles from '@/app/[locale]/cloud/cloud.module.css';
 
@@ -26,6 +28,8 @@ export async function PublicStatusPage({
   team: string | null;
 }) {
   const t = await getTranslations({ locale, namespace: 'Cloud' });
+  // The policy lives on the main website; this page's host does not serve it.
+  const privacyHref = `${env.SITE_URL}/${locale}/privacy#${STATUS_SUBSCRIBERS_ANCHOR[locale === 'es' ? 'es' : 'en']}`;
   const groups = groupPublicNotices(status.notices ?? []);
   // Open notices on top: incidents, then maintenance in progress, then upcoming maintenance.
   const current = [...groups.incidents, ...groups.inProgress, ...groups.upcoming];
@@ -36,7 +40,12 @@ export async function PublicStatusPage({
         {status.intro ? <p className={styles.muted}>{status.intro}</p> : null}
       </PageHeader>
       {status.subscribe ? (
-        <StatusSubscribe team={team} teamName={status.teamName} platform={status.platform} />
+        <StatusSubscribe
+          team={team}
+          teamName={status.teamName}
+          platform={status.platform}
+          privacyHref={privacyHref}
+        />
       ) : null}
       <p className={`${styles.overall} ${styles[`overall_${status.overall}`]}`}>
         {t(`status.overall.${status.overall}`)}
