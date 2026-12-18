@@ -105,6 +105,10 @@ function setup(
   const previousDone = vi.fn(() =>
     Promise.resolve(options.previous === undefined ? scanRow('s-old') : options.previous),
   );
+  // The baseline of a scan about to be stored (its certificate-log names).
+  const latestDone = vi.fn((_domainId: string, _teamId: string) =>
+    Promise.resolve(options.previous === undefined ? scanRow('s-old') : options.previous),
+  );
   const scans = vi.fn(() => Promise.resolve(options.scans ?? []));
   const findScan = vi.fn(() =>
     Promise.resolve(
@@ -153,6 +157,7 @@ function setup(
       claim,
       createScan,
       previousDone,
+      latestDone,
       scans,
       findScan,
       deleteOlderThan,
@@ -178,6 +183,7 @@ function setup(
     claim,
     createScan,
     previousDone,
+    latestDone,
     scans,
     scan,
     surfaceChanged,
@@ -531,8 +537,10 @@ describe('CloudSurfaceService: certificate logs', () => {
   it('reads the logs after the scan, with the baseline known, and stores ct in the snapshot', async () => {
     readCt.mockClear();
     readCt.mockResolvedValueOnce({ names: ['a.a.com', 'new.a.com'], known: ['x'] });
-    const { service, createScan } = setup({ previous: baseline });
+    const { service, createScan, latestDone } = setup({ previous: baseline });
     await service.runScheduled(NOW);
+    // The baseline is the newest DONE scan of the domain and team, with no id or time condition.
+    expect(latestDone).toHaveBeenCalledWith('d1', 't1');
     expect(readCt).toHaveBeenCalledWith('a.com', ['a.a.com', 'gone.a.com'], expect.anything());
     expect(createScan).toHaveBeenCalledWith(
       expect.objectContaining({

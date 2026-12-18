@@ -247,12 +247,7 @@ export class CloudSurfaceService implements OnApplicationBootstrap, OnApplicatio
   private async readCtFor(domain: SurfaceDomainRow): Promise<CtSnapshot> {
     let known: string[] | null = null;
     try {
-      const baseline = await this.repository.previousDone({
-        domainId: domain.id,
-        teamId: domain.project.teamId,
-        createdAt: new Date(),
-        id: '',
-      });
+      const baseline = await this.repository.latestDone(domain.id, domain.project.teamId);
       known = baseline ? (readSnapshot(baseline.snapshot)?.ct?.known ?? null) : null;
       return await readCertificateTransparency(domain.name, known, {
         apiKey: this.config.certSpotterApiKey,

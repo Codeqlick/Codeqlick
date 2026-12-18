@@ -85,6 +85,14 @@ export class CloudSurfaceRepository {
     });
   }
 
+  /** The newest DONE scan of a domain made by this team: the baseline of a scan about to be stored. */
+  latestDone(domainId: string, teamId: string) {
+    return this.prisma.surfaceScan.findFirst({
+      where: { domainId, teamId, status: 'DONE' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+  }
+
   findScan(id: string): Promise<SurfaceScanRow | null> {
     return this.prisma.surfaceScan.findFirst({
       where: { id, project: { deletedAt: null } },
