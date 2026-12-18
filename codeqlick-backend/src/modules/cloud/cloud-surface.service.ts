@@ -18,7 +18,12 @@ import {
   type SecurityCheckReport,
   type StoredResult,
 } from '../security-checks/security-checks.service.js';
-import type { CtSnapshot } from '../security-checks/security-snapshot.js';
+import type {
+  BlocklistsSnapshot,
+  CtSnapshot,
+  PageSnapshot,
+  SurfaceSnapshot,
+} from '../security-checks/security-snapshot.js';
 import type { CheckResult } from '../security-checks/security-check-types.js';
 import type { CloudCtx } from './cloud-caller.js';
 import { cloudSurfaceChangesEmail } from './cloud-emails.js';
@@ -43,6 +48,7 @@ import {
   type SurfaceChange,
   type SurfaceError,
 } from './cloud-surface.js';
+import { readBlocklists } from './cloud-surface-blocklists.js';
 import { readCertificateTransparency } from './cloud-surface-ct.js';
 import { CloudSurfaceRepository, type SurfaceDomainRow } from './cloud-surface.repository.js';
 
@@ -69,16 +75,33 @@ export interface SurfaceView {
 }
 
 type StoredSnapshot = NonNullable<ReturnType<typeof readSnapshot>>;
-export type SurfaceScanSnapshotView = Omit<StoredSnapshot, 'ct'> & {
+export type SurfaceScanSnapshotView = Omit<StoredSnapshot, 'ct' | 'page'> & {
   ct?: { names: string[] | null; error?: 'unavailable' | 'too_many' };
+  page?: Omit<PageSnapshot, 'known'> | null;
 };
 
-/** A stored snapshot for the API: `ct.known` stays in the database. */
+/** Most external script hosts remembered (`page.known`); past it the list is dropped. */
+export const SURFACE_SCRIPTS_KNOWN_MAX = 200;
+
+/** A stored snapshot for the API: `ct.known` and `page.known` stay in the database. */
 function snapshotView(raw: unknown): SurfaceScanSnapshotView | null {
   const snapshot = readSnapshot(raw);
   if (!snapshot) return null;
-  const { ct, ...rest } = snapshot;
-  return ct ? { ...rest, ct: { names: ct.names, ...(ct.error ? { error: ct.error } : {}) } } : rest;
+  const { ct, page, ...rest } = snapshot;
+  return {
+    ...rest,
+    ...(ct ? { ct: { names: ct.names, ...(ct.error ? { error: ct.error } : {}) } } : {}),
+    ...(page !== undefined
+      ? {
+          page: page && {
+            status: page.status,
+            title: page.title,
+            signatures: page.signatures,
+            scripts: page.scripts,
+          },
+        }
+      : {}),
+  };
 }
 
 export interface SurfaceScanView {
@@ -91,11 +114,26 @@ export interface SurfaceScanView {
   score: number | null;
   grade: string | null;
   groups: SecurityCheckReport['groups'];
-  /** The stored snapshot; `ct` without `known` (up to 2,000 names the console doesn't use). */
+  /** The stored snapshot; `ct` and `page` without `known` (lists the console doesn't use). */
   snapshot: SurfaceScanSnapshotView | null;
   changes: SurfaceChange[];
   previous: { id: string; grade: string | null; score: number | null; createdAt: string } | null;
   createdAt: string;
+}
+
+/**
+ * This scan's `page` with `known`: the baseline's external script hosts (none when it has no
+ * page or no `known`) plus this scan's. Past 200 hosts it is `null` (the next scan starts over),
+ * and so it is when the baseline could not be read (`undefined`: the history is unknown).
+ */
+export function pageWithKnown(
+  page: PageSnapshot | null | undefined,
+  baseline: SurfaceSnapshot | null | undefined,
+): PageSnapshot | null {
+  if (!page) return null;
+  if (baseline === undefined) return { ...page, known: null };
+  const known = [...new Set([...(baseline?.page?.known ?? []), ...page.scripts])].toSorted();
+  return { ...page, known: known.length > SURFACE_SCRIPTS_KNOWN_MAX ? null : known };
 }
 
 const errorOf = (scan: SurfaceScan): SurfaceError | null =>
@@ -207,7 +245,12 @@ export class CloudSurfaceService implements OnApplicationBootstrap, OnApplicatio
       const scan = await security.scan(domain.name, controller.signal);
       // The CT read has its own timeouts: it doesn't inherit this scan's abort.
       clearTimeout(timer);
-      const ct = await this.readCtFor(domain);
+      const baseline = await this.baselineOf(domain);
+      const [ct, blocklists] = await Promise.all([
+        this.readCtFor(domain, baseline),
+        this.readBlocklistsFor(domain),
+      ]);
+      const page = pageWithKnown(scan.snapshot.page, baseline);
       row = await this.repository.createScan({
         domainId: domain.id,
         projectId: domain.projectId,
@@ -216,7 +259,7 @@ export class CloudSurfaceService implements OnApplicationBootstrap, OnApplicatio
         score: scan.score,
         grade: scan.grade,
         result: toStoredChecks(scan.checks) as never,
-        snapshot: { ...scan.snapshot, ct } as never,
+        snapshot: { ...scan.snapshot, ct, blocklists, page } as never,
       });
     } catch (error) {
       const code = surfaceErrorCode(error);
@@ -243,12 +286,39 @@ export class CloudSurfaceService implements OnApplicationBootstrap, OnApplicatio
     }
   }
 
-  /** The `ct` of a new scan; a failure of any kind is `unavailable`, never a failed scan. */
-  private async readCtFor(domain: SurfaceDomainRow): Promise<CtSnapshot> {
-    let known: string[] | null = null;
+  /**
+   * The snapshot of the domain's last DONE scan: `null` when there is none, `undefined` when it
+   * couldn't be read (the CT read is then `unavailable`, as the history is unknown).
+   */
+  private async baselineOf(domain: SurfaceDomainRow): Promise<SurfaceSnapshot | null | undefined> {
     try {
       const baseline = await this.repository.latestDone(domain.id, domain.project.teamId);
-      known = baseline ? (readSnapshot(baseline.snapshot)?.ct?.known ?? null) : null;
+      return baseline ? readSnapshot(baseline.snapshot) : null;
+    } catch (error) {
+      this.logger.warn(`Domain ${domain.id}: previous scan failed to load: ${String(error)}`);
+      return undefined;
+    }
+  }
+
+  /** The verdicts of the filtering resolvers; a failure of any kind is `null`s, never a failed scan. */
+  private async readBlocklistsFor(domain: SurfaceDomainRow): Promise<BlocklistsSnapshot> {
+    try {
+      return await readBlocklists(domain.name);
+    } catch (error) {
+      this.logger.warn(`Domain ${domain.id}: blocklists failed: ${String(error)}`);
+      return { cloudflare: null, quad9: null };
+    }
+  }
+
+  /** The `ct` of a new scan; a failure of any kind is `unavailable`, never a failed scan. */
+  private async readCtFor(
+    domain: SurfaceDomainRow,
+    baseline: SurfaceSnapshot | null | undefined,
+  ): Promise<CtSnapshot> {
+    let known: string[] | null = null;
+    try {
+      if (baseline === undefined) throw new Error('the previous scan could not be read');
+      known = baseline?.ct?.known ?? null;
       return await readCertificateTransparency(domain.name, known, {
         apiKey: this.config.certSpotterApiKey,
         log: (level, message) =>

@@ -224,7 +224,28 @@ export type SurfaceChange =
       more?: number;
     }
   | { kind: 'libs'; added: string[]; more?: number }
-  | { kind: 'subdomains'; added: string[]; more?: number };
+  | { kind: 'subdomains'; added: string[]; more?: number }
+  | { kind: 'blocklisted'; resolver: SurfaceResolver }
+  /** Phrase ids new on the homepage. */
+  | { kind: 'defacement'; signatures: SurfaceSignature[] }
+  | { kind: 'title'; from: string; to: string }
+  /** Hosts of new external scripts on the homepage; at most 10 listed. */
+  | { kind: 'scripts'; added: string[]; more?: number };
+
+export type SurfaceResolver = 'cloudflare' | 'quad9';
+export type SurfaceSignature = 'hacked-by' | 'h4cked' | 'defaced-by' | 'greetz' | 'cyber-army';
+
+/** What each threat-filtering resolver said; null when it could not be asked. */
+export type SurfaceBlocklists = Record<SurfaceResolver, 'listed' | 'clear' | null>;
+
+/** The homepage the scan downloaded (the stored page also keeps every script host seen; the API never sends it). */
+export type SurfacePage = {
+  status: number;
+  title: string | null;
+  signatures: string[];
+  /** Hosts of scripts loaded from other domains. */
+  scripts: string[];
+};
 
 /** The scan view's certificate-log names (the stored snapshot also keeps every name seen; the API never sends it). */
 export type SurfaceCt = {
@@ -257,6 +278,10 @@ export type SurfaceScan = {
     cert: { issuer: string | null; expires: string | null; days: number | null };
     /** Subdomains in Certificate Transparency logs; absent in scans from before they were read. */
     ct?: SurfaceCt;
+    /** Absent in scans from before part 3. */
+    blocklists?: SurfaceBlocklists;
+    /** The homepage; null (or absent) when it was not read. */
+    page?: SurfacePage | null;
   } | null;
   changes: SurfaceChange[];
   /** Null: this scan is the baseline. */

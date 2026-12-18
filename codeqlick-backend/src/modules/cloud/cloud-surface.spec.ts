@@ -473,3 +473,222 @@ describe('subdomains from certificate logs', () => {
     expect(readSnapshot(withCt())).not.toHaveProperty('ct');
   });
 });
+
+const page = (over: Record<string, unknown> = {}) => ({
+  status: 200,
+  title: 'Home',
+  signatures: [] as string[],
+  scripts: [] as string[],
+  known: [] as string[] | null,
+  ...over,
+});
+const snap = (extra: Record<string, unknown>) => ({ ...snapshot(), ...extra });
+const compare = (before: unknown, after: unknown) =>
+  computeChanges({ result: [], snapshot: before }, { result: [], snapshot: after });
+const lists = (cloudflare: unknown, quad9: unknown) => ({ blocklists: { cloudflare, quad9 } });
+
+describe('blocklists and the homepage', () => {
+  describe('blocklisted', () => {
+    it('reports each resolver that is listed now and was not before', () => {
+      expect(compare(snap(lists('clear', 'clear')), snap(lists('listed', 'listed')))).toEqual([
+        { kind: 'blocklisted', resolver: 'cloudflare' },
+        { kind: 'blocklisted', resolver: 'quad9' },
+      ]);
+      expect(compare(snap(lists('listed', 'clear')), snap(lists('listed', 'listed')))).toEqual([
+        { kind: 'blocklisted', resolver: 'quad9' },
+      ]);
+    });
+
+    it('counts clear, null and absent as not listed, even in the first scan after deploy', () => {
+      for (const before of [snap(lists('clear', null)), snap(lists(null, null)), snapshot()]) {
+        expect(compare(before, snap(lists('listed', null)))).toEqual([
+          { kind: 'blocklisted', resolver: 'cloudflare' },
+        ]);
+      }
+    });
+
+    it('does not report a resolver that stops listing, still lists, or could not be asked', () => {
+      expect(compare(snap(lists('listed', 'listed')), snap(lists('clear', null)))).toEqual([]);
+      expect(compare(snap(lists('listed', null)), snap(lists('listed', null)))).toEqual([]);
+      expect(compare(snap(lists('clear', 'clear')), snap(lists(null, null)))).toEqual([]);
+      expect(compare(snap(lists('listed', 'listed')), snapshot())).toEqual([]);
+    });
+
+    it('alerts a second time after listed, null, listed (accepted)', () => {
+      expect(compare(snap(lists(null, null)), snap(lists('listed', null)))).toHaveLength(1);
+    });
+  });
+
+  describe('defacement', () => {
+    it('reports the signature ids new in this scan', () => {
+      const before = snap({ page: page({ signatures: ['greetz'] }) });
+      const after = snap({ page: page({ signatures: ['greetz', 'hacked-by', 'h4cked'] }) });
+      expect(compare(before, after)).toEqual([
+        { kind: 'defacement', signatures: ['hacked-by', 'h4cked'] },
+      ]);
+      expect(compare(after, before)).toEqual([]);
+    });
+
+    it('is not computed when either page is null or absent', () => {
+      const bad = snap({ page: page({ signatures: ['hacked-by'] }) });
+      expect(compare(snap({ page: null }), bad)).toEqual([]);
+      expect(compare(snapshot(), bad)).toEqual([]);
+      expect(compare(bad, snap({ page: null }))).toEqual([]);
+      expect(compare(bad, snapshot())).toEqual([]);
+    });
+
+    it('ignores ids it does not know', () => {
+      const after = readSnapshot(snap({ page: page({ signatures: ['x', 'greetz'] }) }));
+      expect(after?.page?.signatures).toEqual(['greetz']);
+    });
+
+    it('comes first in the list, with blocklisted next, before the other changes', () => {
+      const before = {
+        ...scan([check('hsts', 'pass')], snap({ page: page(), ...lists('clear', 'clear') })),
+      };
+      const after = scan(
+        [check('hsts', 'fail')],
+        snap({ page: page({ signatures: ['hacked-by'] }), ...lists('clear', 'listed') }),
+      );
+      expect(computeChanges(before, after).map((change) => change.kind)).toEqual([
+        'defacement',
+        'blocklisted',
+        'check',
+      ]);
+    });
+  });
+
+  describe('title', () => {
+    it('reports a different title when both pages answered 2xx', () => {
+      expect(
+        compare(snap({ page: page({ title: 'A' }) }), snap({ page: page({ title: 'B' }) })),
+      ).toEqual([{ kind: 'title', from: 'A', to: 'B' }]);
+    });
+
+    it('is silent for the same title, a missing title, or a page that did not answer 2xx', () => {
+      const a = page({ title: 'A' });
+      expect(compare(snap({ page: a }), snap({ page: a }))).toEqual([]);
+      expect(compare(snap({ page: a }), snap({ page: page({ title: null }) }))).toEqual([]);
+      expect(compare(snap({ page: page({ title: null }) }), snap({ page: a }))).toEqual([]);
+      for (const status of [301, 404, 503]) {
+        expect(compare(snap({ page: a }), snap({ page: page({ title: 'B', status }) }))).toEqual(
+          [],
+        );
+        expect(compare(snap({ page: page({ title: 'B', status }) }), snap({ page: a }))).toEqual(
+          [],
+        );
+      }
+      expect(compare(snap({ page: null }), snap({ page: a }))).toEqual([]);
+    });
+  });
+
+  describe('scripts', () => {
+    it('reports the hosts of this scan that are not in the baseline known', () => {
+      const before = snap({ page: page({ known: ['a.net'] }) });
+      const after = snap({ page: page({ scripts: ['a.net', 'b.net', 'c.net'], known: [] }) });
+      expect(compare(before, after)).toEqual([{ kind: 'scripts', added: ['b.net', 'c.net'] }]);
+    });
+
+    it('is silent without a baseline known: no page, no known, known null', () => {
+      const after = snap({ page: page({ scripts: ['b.net'] }) });
+      expect(compare(snapshot(), after)).toEqual([]);
+      expect(compare(snap({ page: null }), after)).toEqual([]);
+      expect(compare(snap({ page: page({ known: null }) }), after)).toEqual([]);
+      const { known: _known, ...withoutKnown } = page();
+      expect(compare(snap({ page: withoutKnown }), after)).toEqual([]);
+      expect(compare(snap({ page: page({ known: [] }) }), snap({ page: null }))).toEqual([]);
+    });
+
+    it('does not report a host that was known and came back', () => {
+      const before = snap({ page: page({ known: ['a.net'], scripts: [] }) });
+      expect(compare(before, snap({ page: page({ scripts: ['a.net'] }) }))).toEqual([]);
+    });
+  });
+
+  describe('readSnapshot', () => {
+    it('keeps blocklists and page, and leaves them out when absent or malformed', () => {
+      const stored = snap({ ...lists('listed', 'weird'), page: page({ known: ['a.net'] }) });
+      const read = readSnapshot(stored);
+      expect(read?.blocklists).toEqual({ cloudflare: 'listed', quad9: null });
+      expect(read?.page).toEqual(page({ known: ['a.net'] }));
+      expect(readSnapshot(snapshot())).not.toHaveProperty('blocklists');
+      expect(readSnapshot(snapshot())).not.toHaveProperty('page');
+      expect(readSnapshot(snap({ page: null }))?.page).toBeNull();
+      expect(readSnapshot(snap({ page: { status: 'x' }, blocklists: 4 }))).not.toHaveProperty(
+        'page',
+      );
+      expect(
+        readSnapshot(snap({ page: { status: 200, scripts: [1], signatures: [] } })),
+      ).not.toHaveProperty('page');
+      expect(
+        readSnapshot(snap({ page: { status: 200, title: 7, scripts: [], signatures: [] } }))?.page,
+      ).toEqual({
+        status: 200,
+        title: null,
+        signatures: [],
+        scripts: [],
+        known: null,
+      });
+    });
+  });
+
+  describe('texts', () => {
+    it('writes blocklisted in English and Spanish', () => {
+      const cf: SurfaceChange = { kind: 'blocklisted', resolver: 'cloudflare' };
+      const q9: SurfaceChange = { kind: 'blocklisted', resolver: 'quad9' };
+      expect(changeText(cf, 'en')).toBe(
+        "Blocked by Cloudflare's malware-filtering DNS (1.1.1.2): people using it can't reach the site",
+      );
+      expect(changeText(cf, 'es')).toBe(
+        'Bloqueado por el DNS con filtro de malware de Cloudflare (1.1.1.2): quien lo usa no puede abrir el sitio',
+      );
+      expect(changeText(q9, 'en')).toBe(
+        "Blocked by Quad9 (9.9.9.9): people using it can't reach the site",
+      );
+      expect(changeText(q9, 'es')).toBe(
+        'Bloqueado por Quad9 (9.9.9.9): quien lo usa no puede abrir el sitio',
+      );
+      expect(changeShortText(cf, 'en')).toBe(changeText(cf, 'en'));
+    });
+
+    it('writes defacement with the phrases, not the ids', () => {
+      const change: SurfaceChange = { kind: 'defacement', signatures: ['hacked-by', 'cyber-army'] };
+      expect(changeText(change, 'en')).toBe(
+        'Signs of defacement on the homepage: "hacked by", "cyber army"',
+      );
+      expect(changeText(change, 'es')).toBe(
+        'Señales de defacement en la página de inicio: «hacked by», «cyber army»',
+      );
+    });
+
+    it('writes the title change, bounded to 200 code points, with a URL scheme broken', () => {
+      const change: SurfaceChange = { kind: 'title', from: 'A', to: 'B' };
+      expect(changeText(change, 'en')).toBe('Homepage title changed: "A" → "B"');
+      expect(changeText(change, 'es')).toBe('El título de la página de inicio cambió: «A» → «B»');
+      const long = changeText({ kind: 'title', from: 'x', to: '😀'.repeat(250) }, 'en');
+      expect(long).toContain(`${'😀'.repeat(200)}…`);
+      expect(long).not.toContain('😀'.repeat(201));
+      expect(changeText({ kind: 'title', from: 'x', to: 'see https://evil.test' }, 'en')).toContain(
+        'https:​//evil.test',
+      );
+      expect(changeShortText(change, 'en')).toBe('homepage title changed');
+    });
+
+    it('writes the scripts with the hint, at most 10 hosts and then the rest counted', () => {
+      const change: SurfaceChange = { kind: 'scripts', added: ['cdn.example.net'] };
+      expect(changeText(change, 'en')).toBe(
+        'Scripts from new domains on the homepage: cdn.example.net. Check that you added them: an injected script can steal what visitors type.',
+      );
+      expect(changeText(change, 'es')).toMatch(
+        /^Scripts de dominios nuevos en la página de inicio: cdn\.example\.net\. Comprueba/,
+      );
+      const many: SurfaceChange = {
+        kind: 'scripts',
+        added: Array.from({ length: 12 }, (_, i) => `h${i}.net`),
+      };
+      expect(changeText(many, 'en')).toMatch(/h9\.net \+2 more\. Check/);
+      expect(changeShortText(many, 'es')).toBe('scripts de dominios nuevos en la página de inicio');
+      expect(changeShortText(many, 'en')).toBe('scripts from new domains on the homepage');
+    });
+  });
+});

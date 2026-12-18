@@ -1,6 +1,13 @@
 import { createHash } from 'node:crypto';
 import type { ApiLocale } from '../../common/schemas/common.schemas.js';
-import type { CtSnapshot, SurfaceSnapshot } from '../security-checks/security-snapshot.js';
+import {
+  SIGNATURES,
+  type BlocklistsSnapshot,
+  type CtSnapshot,
+  type PageSignature,
+  type PageSnapshot,
+  type SurfaceSnapshot,
+} from '../security-checks/security-snapshot.js';
 import {
   checkText,
   failureText,
@@ -45,7 +52,11 @@ export type SurfaceChange =
       more?: number;
     }
   | { kind: 'libs'; added: string[]; more?: number }
-  | { kind: 'subdomains'; added: string[]; more?: number };
+  | { kind: 'subdomains'; added: string[]; more?: number }
+  | { kind: 'blocklisted'; resolver: 'cloudflare' | 'quad9' }
+  | { kind: 'defacement'; signatures: string[] }
+  | { kind: 'title'; from: string; to: string }
+  | { kind: 'scripts'; added: string[]; more?: number };
 
 /** A check as stored in a scan's `result`: no titles or explanations. */
 export interface StoredCheck {
@@ -146,11 +157,41 @@ function readCt(ct: unknown): CtSnapshot | undefined {
   };
 }
 
+const verdict = (value: unknown): 'listed' | 'clear' | null =>
+  value === 'listed' || value === 'clear' ? value : null;
+
+/** Stored `blocklists`, or undefined when absent or malformed. */
+function readBlocklistsOf(blocklists: unknown): BlocklistsSnapshot | undefined {
+  if (!isRecord(blocklists)) return undefined;
+  return { cloudflare: verdict(blocklists.cloudflare), quad9: verdict(blocklists.quad9) };
+}
+
+const SIGNATURE_IDS: readonly string[] = SIGNATURES.map(([id]) => id);
+const isSignature = (id: string): id is PageSignature => SIGNATURE_IDS.includes(id);
+
+/** A stored `page` (null: not read), or undefined when absent or malformed. */
+function readPageOf(page: unknown): PageSnapshot | null | undefined {
+  if (page === null) return null;
+  if (!isRecord(page) || typeof page.status !== 'number') return undefined;
+  const scripts = stringSet(page.scripts);
+  const signatures = stringSet(page.signatures);
+  if (!scripts || !signatures) return undefined;
+  return {
+    status: page.status,
+    title: typeof page.title === 'string' ? page.title : null,
+    signatures: signatures.filter(isSignature),
+    scripts,
+    known: stringSet(page.known),
+  };
+}
+
 /** A stored snapshot, with `null` for anything that is missing or malformed. */
 export function readSnapshot(snapshot: unknown): SurfaceSnapshot | null {
   if (!isRecord(snapshot) || !isRecord(snapshot.dns) || !isRecord(snapshot.cert)) return null;
   const { dns, cert } = snapshot;
   const ct = readCt(snapshot.ct);
+  const blocklists = readBlocklistsOf(snapshot.blocklists);
+  const page = readPageOf(snapshot.page);
   const dnssec = dns.dnssec === 'signed' || dns.dnssec === 'unsigned' ? dns.dnssec : null;
   return {
     dns: {
@@ -168,6 +209,8 @@ export function readSnapshot(snapshot: unknown): SurfaceSnapshot | null {
       days: typeof cert.days === 'number' ? cert.days : null,
     },
     ...(ct ? { ct } : {}),
+    ...(blocklists ? { blocklists } : {}),
+    ...(page !== undefined ? { page } : {}),
   };
 }
 
@@ -183,6 +226,8 @@ const RECORDS = [
   ['mta-sts', 'mtaSts'],
   ['ns', 'ns'],
 ] as const;
+
+const isOk = (status: number): boolean => status >= 200 && status < 300;
 
 const daysOf = (checks: StoredCheck[]): number | null => {
   const days = checks.find((check) => check.id === 'cert-expiry')?.values.days;
@@ -277,6 +322,38 @@ export function computeChanges(previous: ComparableScan, next: ComparableScan): 
     const added = now.ct.names.filter((name) => !seen.has(name));
     if (added.length > 0) changes.push({ kind: 'subdomains', added });
   }
+
+  // Blocked by a threat-filtering resolver; defacement signs. The most serious come first.
+  const serious: SurfaceChange[] = [];
+  if (old?.page && now?.page) {
+    const was = new Set(old.page.signatures);
+    const signatures = now.page.signatures.filter((id) => !was.has(id));
+    if (signatures.length > 0) serious.push({ kind: 'defacement', signatures });
+  }
+  for (const resolver of ['cloudflare', 'quad9'] as const) {
+    if (now?.blocklists?.[resolver] === 'listed' && old?.blocklists?.[resolver] !== 'listed') {
+      serious.push({ kind: 'blocklisted', resolver });
+    }
+  }
+  changes.unshift(...serious);
+
+  // The homepage's title and scripts from new hosts (when both scans read the homepage).
+  if (old?.page && now?.page) {
+    if (
+      old.page.title !== null &&
+      now.page.title !== null &&
+      old.page.title !== now.page.title &&
+      isOk(old.page.status) &&
+      isOk(now.page.status)
+    ) {
+      changes.push({ kind: 'title', from: old.page.title, to: now.page.title });
+    }
+    if (old.page.known) {
+      const known = new Set(old.page.known);
+      const added = now.page.scripts.filter((host) => !known.has(host));
+      if (added.length > 0) changes.push({ kind: 'scripts', added });
+    }
+  }
   return changes;
 }
 
@@ -342,10 +419,13 @@ export function boundChange(change: SurfaceChange): SurfaceChange {
       const added = boundValues(change.added);
       return { ...change, added: added.values, ...(added.more > 0 ? { more: added.more } : {}) };
     }
-    case 'subdomains': {
+    case 'subdomains':
+    case 'scripts': {
       const added = boundValues(change.added);
       return { ...change, added: added.values, ...(added.more > 0 ? { more: added.more } : {}) };
     }
+    case 'title':
+      return { ...change, from: boundValue(change.from), to: boundValue(change.to) };
     default:
       return change;
   }
@@ -353,6 +433,11 @@ export function boundChange(change: SurfaceChange): SurfaceChange {
 
 const moreText = (more: number | undefined, es: boolean) =>
   more ? (es ? ` +${more} más` : ` +${more} more`) : '';
+
+/** The phrase of a defacement signature id. */
+const SIGNATURE_PHRASES: Record<string, string> = Object.fromEntries(
+  SIGNATURES.map(([id, , phrase]) => [id, phrase]),
+);
 
 const quoted = (values: string[]) => values.map((value) => `"${value}"`).join(', ');
 
@@ -401,6 +486,33 @@ function changeTextOf(raw: SurfaceChange, locale: ApiLocale): string {
       return es
         ? `Nuevos subdominios en los registros de certificados: ${change.added.join(', ')}${moreText(change.more, es)}`
         : `New subdomains in certificate logs: ${change.added.join(', ')}${moreText(change.more, es)}`;
+    case 'blocklisted': {
+      const who =
+        change.resolver === 'cloudflare'
+          ? es
+            ? 'el DNS con filtro de malware de Cloudflare (1.1.1.2)'
+            : "Cloudflare's malware-filtering DNS (1.1.1.2)"
+          : 'Quad9 (9.9.9.9)';
+      return es
+        ? `Bloqueado por ${who}: quien lo usa no puede abrir el sitio`
+        : `Blocked by ${who}: people using it can't reach the site`;
+    }
+    case 'defacement': {
+      const phrases = change.signatures.map((id) => SIGNATURE_PHRASES[id] ?? id);
+      return es
+        ? `Señales de defacement en la página de inicio: ${phrases.map((p) => `«${p}»`).join(', ')}`
+        : `Signs of defacement on the homepage: ${phrases.map((p) => `"${p}"`).join(', ')}`;
+    }
+    case 'title':
+      return es
+        ? `El título de la página de inicio cambió: «${change.from}» → «${change.to}»`
+        : `Homepage title changed: "${change.from}" → "${change.to}"`;
+    case 'scripts': {
+      const list = `${change.added.join(', ')}${moreText(change.more, es)}`;
+      return es
+        ? `Scripts de dominios nuevos en la página de inicio: ${list}. Comprueba que los añadiste tú: un script inyectado puede robar lo que escriben los visitantes.`
+        : `Scripts from new domains on the homepage: ${list}. Check that you added them: an injected script can steal what visitors type.`;
+    }
   }
 }
 
@@ -421,6 +533,12 @@ export function changeShortText(change: SurfaceChange, locale: ApiLocale): strin
       return es
         ? 'nuevos subdominios en los registros de certificados'
         : 'new subdomains in certificate logs';
+    case 'title':
+      return es ? 'título de la página de inicio cambiado' : 'homepage title changed';
+    case 'scripts':
+      return es
+        ? 'scripts de dominios nuevos en la página de inicio'
+        : 'scripts from new domains on the homepage';
     case 'cert_expiry':
       return es
         ? `el certificado caduca en ${change.days} ${change.days === 1 ? 'día' : 'días'}`
