@@ -133,6 +133,8 @@ services:
       GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
       GITHUB_APP_WEBHOOK_SECRET: ${GITHUB_APP_WEBHOOK_SECRET:-}
       CLOUD_BUILDER_TOKEN: ${CLOUD_BUILDER_TOKEN:-}
+      # Optional: raises Cert Spotter's rate limit for the Surface monitor's subdomain reads.
+      CERTSPOTTER_API_KEY: ${CERTSPOTTER_API_KEY:-}
       # Managed databases (architecture 4.13 "Databases"): off while CLOUD_PG_HOST is empty.
       CLOUD_PG_ADMIN_URL: postgresql://cqadmin:${CLOUD_PG_PASSWORD:-}@cloud-pg-admin:5432/postgres
       CLOUD_PG_HOST: ${CLOUD_PG_HOST:-}

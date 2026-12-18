@@ -217,6 +217,10 @@ export class AppConfigService {
       : undefined;
   }
 
+  get certSpotterApiKey(): string | undefined {
+    return this.get('CERTSPOTTER_API_KEY');
+  }
+
   get cloudBuilderToken(): string | undefined {
     return this.get('CLOUD_BUILDER_TOKEN');
   }

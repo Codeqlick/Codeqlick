@@ -16,6 +16,12 @@ import { SecurityChecksService } from '../src/modules/security-checks/security-c
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
+// The scheduled job reads Certificate Transparency after each scan: never the real sources here.
+vi.mock('../src/modules/cloud/cloud-surface-ct.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/modules/cloud/cloud-surface-ct.js')>()),
+  readCertificateTransparency: vi.fn(() => Promise.resolve({ names: [], known: [] })),
+}));
+
 // Its own file, so its own app: login is limited to 5 per minute and per IP.
 const tag = randomUUID().slice(0, 8);
 const password = 'cloud-surface-password-1';
@@ -443,6 +449,7 @@ describe('Codeqlick Cloud: the Surface monitor (e2e)', () => {
       { kind: 'records', record: 'ns', added: ['ns1.evil.test'], removed: ['ns1.a.test'] },
     ]);
     expect(detail.body.snapshot.dns.ns).toEqual(['ns1.evil.test']);
+    expect(detail.body.snapshot.ct).toEqual({ names: [] });
     const https = (
       detail.body.groups as Array<{
         key: string;

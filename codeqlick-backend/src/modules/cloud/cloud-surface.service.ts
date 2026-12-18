@@ -18,6 +18,7 @@ import {
   type SecurityCheckReport,
   type StoredResult,
 } from '../security-checks/security-checks.service.js';
+import type { CtSnapshot } from '../security-checks/security-snapshot.js';
 import type { CheckResult } from '../security-checks/security-check-types.js';
 import type { CloudCtx } from './cloud-caller.js';
 import { cloudSurfaceChangesEmail } from './cloud-emails.js';
@@ -42,6 +43,7 @@ import {
   type SurfaceChange,
   type SurfaceError,
 } from './cloud-surface.js';
+import { readCertificateTransparency } from './cloud-surface-ct.js';
 import { CloudSurfaceRepository, type SurfaceDomainRow } from './cloud-surface.repository.js';
 
 const MINUTE = 60_000;
@@ -66,6 +68,19 @@ export interface SurfaceView {
   domain: { id: string; name: string };
 }
 
+type StoredSnapshot = NonNullable<ReturnType<typeof readSnapshot>>;
+export type SurfaceScanSnapshotView = Omit<StoredSnapshot, 'ct'> & {
+  ct?: { names: string[] | null; error?: 'unavailable' | 'too_many' };
+};
+
+/** A stored snapshot for the API: `ct.known` stays in the database. */
+function snapshotView(raw: unknown): SurfaceScanSnapshotView | null {
+  const snapshot = readSnapshot(raw);
+  if (!snapshot) return null;
+  const { ct, ...rest } = snapshot;
+  return ct ? { ...rest, ct: { names: ct.names, ...(ct.error ? { error: ct.error } : {}) } } : rest;
+}
+
 export interface SurfaceScanView {
   id: string;
   domain: { id: string; name: string };
@@ -76,7 +91,8 @@ export interface SurfaceScanView {
   score: number | null;
   grade: string | null;
   groups: SecurityCheckReport['groups'];
-  snapshot: ReturnType<typeof readSnapshot>;
+  /** The stored snapshot; `ct` without `known` (up to 2,000 names the console doesn't use). */
+  snapshot: SurfaceScanSnapshotView | null;
   changes: SurfaceChange[];
   previous: { id: string; grade: string | null; score: number | null; createdAt: string } | null;
   createdAt: string;
@@ -189,6 +205,9 @@ export class CloudSurfaceService implements OnApplicationBootstrap, OnApplicatio
         throw error;
       }
       const scan = await security.scan(domain.name, controller.signal);
+      // The CT read has its own timeouts: it doesn't inherit this scan's abort.
+      clearTimeout(timer);
+      const ct = await this.readCtFor(domain);
       row = await this.repository.createScan({
         domainId: domain.id,
         projectId: domain.projectId,
@@ -197,7 +216,7 @@ export class CloudSurfaceService implements OnApplicationBootstrap, OnApplicatio
         score: scan.score,
         grade: scan.grade,
         result: toStoredChecks(scan.checks) as never,
-        snapshot: scan.snapshot as never,
+        snapshot: { ...scan.snapshot, ct } as never,
       });
     } catch (error) {
       const code = surfaceErrorCode(error);
@@ -221,6 +240,30 @@ export class CloudSurfaceService implements OnApplicationBootstrap, OnApplicatio
       await this.alert(domain, row);
     } catch (error) {
       this.logger.error(`Domain ${domain.id}: surface alert failed: ${String(error)}`);
+    }
+  }
+
+  /** The `ct` of a new scan; a failure of any kind is `unavailable`, never a failed scan. */
+  private async readCtFor(domain: SurfaceDomainRow): Promise<CtSnapshot> {
+    let known: string[] | null = null;
+    try {
+      const baseline = await this.repository.previousDone({
+        domainId: domain.id,
+        teamId: domain.project.teamId,
+        createdAt: new Date(),
+        id: '',
+      });
+      known = baseline ? (readSnapshot(baseline.snapshot)?.ct?.known ?? null) : null;
+      return await readCertificateTransparency(domain.name, known, {
+        apiKey: this.config.certSpotterApiKey,
+        log: (level, message) =>
+          level === 'warn'
+            ? this.logger.warn(`Domain ${domain.id}: ${message}`)
+            : this.logger.log(`Domain ${domain.id}: ${message}`),
+      });
+    } catch (error) {
+      this.logger.warn(`Domain ${domain.id}: certificate logs failed: ${String(error)}`);
+      return { names: null, known, error: 'unavailable' };
     }
   }
 
@@ -343,7 +386,7 @@ export class CloudSurfaceService implements OnApplicationBootstrap, OnApplicatio
       score: row.score,
       grade: row.grade,
       groups: done ? reportGroups(result, locale) : [],
-      snapshot: done ? readSnapshot(row.snapshot) : null,
+      snapshot: done ? snapshotView(row.snapshot) : null,
       changes: previous ? computeChanges(previous, row).map(boundChange) : [],
       previous: previous
         ? {

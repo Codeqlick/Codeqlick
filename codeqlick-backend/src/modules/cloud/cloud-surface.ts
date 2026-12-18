@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { ApiLocale } from '../../common/schemas/common.schemas.js';
-import type { SurfaceSnapshot } from '../security-checks/security-snapshot.js';
+import type { CtSnapshot, SurfaceSnapshot } from '../security-checks/security-snapshot.js';
 import {
   checkText,
   failureText,
@@ -44,7 +44,8 @@ export type SurfaceChange =
       /** Values left out of `added` and `removed` by the bounds (alerts only). */
       more?: number;
     }
-  | { kind: 'libs'; added: string[]; more?: number };
+  | { kind: 'libs'; added: string[]; more?: number }
+  | { kind: 'subdomains'; added: string[]; more?: number };
 
 /** A check as stored in a scan's `result`: no titles or explanations. */
 export interface StoredCheck {
@@ -134,10 +135,22 @@ const stringSet = (value: unknown): string[] | null =>
     ? (value as string[])
     : null;
 
+/** A stored `ct`, or undefined when absent or malformed. */
+function readCt(ct: unknown): CtSnapshot | undefined {
+  if (!isRecord(ct)) return undefined;
+  const error = ct.error === 'unavailable' || ct.error === 'too_many' ? ct.error : undefined;
+  return {
+    names: stringSet(ct.names),
+    known: stringSet(ct.known),
+    ...(error ? { error } : {}),
+  };
+}
+
 /** A stored snapshot, with `null` for anything that is missing or malformed. */
 export function readSnapshot(snapshot: unknown): SurfaceSnapshot | null {
   if (!isRecord(snapshot) || !isRecord(snapshot.dns) || !isRecord(snapshot.cert)) return null;
   const { dns, cert } = snapshot;
+  const ct = readCt(snapshot.ct);
   const dnssec = dns.dnssec === 'signed' || dns.dnssec === 'unsigned' ? dns.dnssec : null;
   return {
     dns: {
@@ -154,6 +167,7 @@ export function readSnapshot(snapshot: unknown): SurfaceSnapshot | null {
       expires: typeof cert.expires === 'string' ? cert.expires : null,
       days: typeof cert.days === 'number' ? cert.days : null,
     },
+    ...(ct ? { ct } : {}),
   };
 }
 
@@ -256,6 +270,13 @@ export function computeChanges(previous: ComparableScan, next: ComparableScan): 
     const added = libsOf(after).filter((lib) => !known.has(lib));
     if (added.length > 0) changes.push({ kind: 'libs', added });
   }
+
+  // New names in the certificate logs (not without a CT baseline or names in this scan).
+  if (old?.ct?.known && now?.ct?.names) {
+    const seen = new Set(old.ct.known);
+    const added = now.ct.names.filter((name) => !seen.has(name));
+    if (added.length > 0) changes.push({ kind: 'subdomains', added });
+  }
   return changes;
 }
 
@@ -321,6 +342,10 @@ export function boundChange(change: SurfaceChange): SurfaceChange {
       const added = boundValues(change.added);
       return { ...change, added: added.values, ...(added.more > 0 ? { more: added.more } : {}) };
     }
+    case 'subdomains': {
+      const added = boundValues(change.added);
+      return { ...change, added: added.values, ...(added.more > 0 ? { more: added.more } : {}) };
+    }
     default:
       return change;
   }
@@ -372,6 +397,10 @@ function changeTextOf(raw: SurfaceChange, locale: ApiLocale): string {
         ? `${total === 1 ? 'Nueva librería vulnerable' : 'Nuevas librerías vulnerables'}: ${list}`
         : `New vulnerable ${total === 1 ? 'library' : 'libraries'}: ${list}`;
     }
+    case 'subdomains':
+      return es
+        ? `Nuevos subdominios en los registros de certificados: ${change.added.join(', ')}${moreText(change.more, es)}`
+        : `New subdomains in certificate logs: ${change.added.join(', ')}${moreText(change.more, es)}`;
   }
 }
 
@@ -388,6 +417,10 @@ export function changeShortText(change: SurfaceChange, locale: ApiLocale): strin
       return es ? 'emisor del certificado cambiado' : 'certificate issuer changed';
     case 'libs':
       return es ? 'nuevas librerías vulnerables' : 'new vulnerable libraries';
+    case 'subdomains':
+      return es
+        ? 'nuevos subdominios en los registros de certificados'
+        : 'new subdomains in certificate logs';
     case 'cert_expiry':
       return es
         ? `el certificado caduca en ${change.days} ${change.days === 1 ? 'día' : 'días'}`

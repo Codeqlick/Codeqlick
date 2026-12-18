@@ -405,3 +405,71 @@ describe('changeText and changeShortText', () => {
     expect(changeShortText(changes[0]!, 'en')).toMatch(/pass → fail/);
   });
 });
+
+describe('subdomains from certificate logs', () => {
+  const withCt = (ct?: unknown) => ({ ...snapshot(), ...(ct === undefined ? {} : { ct }) });
+  const compare = (before: unknown, after: unknown) =>
+    computeChanges({ result: [], snapshot: before }, { result: [], snapshot: after }).filter(
+      (change) => change.kind === 'subdomains',
+    );
+
+  it('reports names not in the baseline known, sorted as found, and not the removed ones', () => {
+    const before = withCt({ names: ['a.a.com'], known: ['a.a.com', 'gone.a.com'] });
+    const after = withCt({ names: ['a.a.com', 'b.a.com', 'c.a.com'], known: [] });
+    expect(compare(before, after)).toEqual([{ kind: 'subdomains', added: ['b.a.com', 'c.a.com'] }]);
+    expect(compare(before, withCt({ names: ['a.a.com'], known: [] }))).toEqual([]);
+  });
+
+  it('does not report a name that was known and came back', () => {
+    const before = withCt({ names: [], known: ['old.a.com'] });
+    expect(compare(before, withCt({ names: ['old.a.com'], known: [] }))).toEqual([]);
+  });
+
+  it('is silent for the first CT baseline: no ct, null known, or null names', () => {
+    const after = withCt({ names: ['a.a.com'], known: ['a.a.com'] });
+    expect(compare(withCt(), after)).toEqual([]);
+    expect(compare(withCt({ names: null, known: null, error: 'too_many' }), after)).toEqual([]);
+    expect(
+      compare(
+        withCt({ names: [], known: [] }),
+        withCt({ names: null, known: [], error: 'unavailable' }),
+      ),
+    ).toEqual([]);
+    expect(compare(withCt({ names: [], known: [] }), withCt())).toEqual([]);
+  });
+
+  it('writes the line in English and Spanish, bounded to 10 names and 200 characters', () => {
+    const change: SurfaceChange = { kind: 'subdomains', added: ['a.a.com', 'b.a.com'] };
+    expect(changeText(change, 'en')).toBe('New subdomains in certificate logs: a.a.com, b.a.com');
+    expect(changeText(change, 'es')).toBe(
+      'Nuevos subdominios en los registros de certificados: a.a.com, b.a.com',
+    );
+    const many: SurfaceChange = {
+      kind: 'subdomains',
+      added: Array.from({ length: 12 }, (_, i) => `h${i}.a.com`),
+    };
+    expect(changeText(many, 'en')).toMatch(/h9\.a\.com \+2 more$/);
+    expect(changeText(many, 'es')).toMatch(/h9\.a\.com \+2 más$/);
+    const long = changeText({ kind: 'subdomains', added: [`${'x'.repeat(250)}.a.com`] }, 'en');
+    expect(long).toContain(`${'x'.repeat(200)}…`);
+    expect(changeShortText(change, 'en')).toBe('new subdomains in certificate logs');
+    expect(changeShortText(change, 'es')).toBe(
+      'nuevos subdominios en los registros de certificados',
+    );
+  });
+
+  it('readSnapshot keeps ct, and leaves it out when absent', () => {
+    const ct = { names: ['a.a.com'], known: ['a.a.com', 'b.a.com'] };
+    expect(readSnapshot(withCt(ct))?.ct).toEqual(ct);
+    expect(readSnapshot(withCt({ names: null, known: null, error: 'too_many' }))?.ct).toEqual({
+      names: null,
+      known: null,
+      error: 'too_many',
+    });
+    expect(readSnapshot(withCt({ names: 'x', known: [1], error: 'weird' }))?.ct).toEqual({
+      names: null,
+      known: null,
+    });
+    expect(readSnapshot(withCt())).not.toHaveProperty('ct');
+  });
+});

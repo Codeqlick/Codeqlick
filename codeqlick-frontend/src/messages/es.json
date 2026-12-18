@@ -5676,7 +5676,8 @@
         "certExpiry": "El certificado caduca en {days, plural, one {# día} other {# días}} (umbral: {threshold} días)",
         "certIssuer": "Ha cambiado el emisor del certificado: {from} → {to}",
         "records": "Ha cambiado: {record}",
-        "libs": "{count, plural, one {# librería vulnerable nueva} other {# librerías vulnerables nuevas}}"
+        "libs": "{count, plural, one {# librería vulnerable nueva} other {# librerías vulnerables nuevas}}",
+        "subdomains": "Nuevos subdominios en los registros de certificados:"
       },
       "status": {
         "pass": "Correcto",
@@ -5701,7 +5702,19 @@
       "result": "Resultado",
       "changesBadge": "{count, plural, one {# cambio} other {# cambios}}",
       "steady": "Sin cambios",
-      "more": "+{count} más"
+      "more": "+{count} más",
+      "ct": {
+        "title": "Subdominios en los registros de certificados",
+        "scope": "Solo se vigilan los nombres bajo {domain}; verifica el dominio raíz para vigilar todos sus subdominios. Los nombres vienen de los registros públicos de Certificate Transparency y no se hace ninguna petición a ellos.",
+        "count": "{count, plural, one {# nombre encontrado en este análisis} other {# nombres encontrados en este análisis}}",
+        "none": "No se ha encontrado ningún nombre en este análisis.",
+        "listLabel": "Subdominios encontrados en este análisis",
+        "new": "Nuevo",
+        "showRest": "Mostrar los otros {count}",
+        "unavailable": "No se han podido leer los registros de certificados en este análisis",
+        "tooMany": "Demasiados nombres para vigilar (más de 2.000)",
+        "notRead": "No se leyó en este análisis"
+      }
     },
     "emailSettings": {
       "off": "correos desactivados",

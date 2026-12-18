@@ -66,6 +66,13 @@ describe('describeSurfaceChange', () => {
     const out = describeSurfaceChange({ kind: 'libs', added: ['jquery 1.12.4', 'x 1'] }, titleOf);
     expect(out).toMatchObject({ key: 'libs', values: { count: 2 }, removed: [] });
   });
+  it('lists the new subdomains', () => {
+    const out = describeSurfaceChange(
+      { kind: 'subdomains', added: ['a.example.com'], more: 3 },
+      titleOf,
+    );
+    expect(out).toMatchObject({ key: 'subdomains', added: ['a.example.com'], more: 3 });
+  });
 });
 
 describe('checkTitle', () => {
