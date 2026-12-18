@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { accountUrl, adminHeaders, API_URL, apiLogin, asAdmin, runTag } from './helpers';
+import { accountUrl, adminHeaders, API_URL, apiLogin, asAdmin, AXE_TAGS, runTag } from './helpers';
 import { WEBAPPS } from '../src/lib/webapps';
 
 /*
@@ -8,8 +8,6 @@ import { WEBAPPS } from '../src/lib/webapps';
  * have loaded, in both languages where the page has both. Any violation fails the test, whatever
  * its impact. An exception is allowed only per rule and per page, in EXCEPTIONS with its reason.
  */
-const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-
 /**
  * Rule ids allowed to fail on one page, keyed by host + path (e.g. `localhost/es/work`,
  * `account.localhost/es/login`), so an exception never covers more than one page. Ideally empty.
@@ -22,7 +20,7 @@ async function scan(page: Page, label: string) {
   await page.waitForLoadState('networkidle');
   const { hostname, pathname } = new URL(page.url());
   const pageKey = `${hostname}${pathname}`;
-  let builder = new AxeBuilder({ page }).withTags(TAGS);
+  let builder = new AxeBuilder({ page }).withTags(AXE_TAGS);
   // Next's dev indicator only exists in the dev server, never in the production build.
   if (!process.env.CI) builder = builder.exclude('nextjs-portal');
   const allowed = (EXCEPTIONS[pageKey] ?? []).map((exception) => exception.rule);
