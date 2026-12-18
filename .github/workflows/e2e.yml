@@ -52,6 +52,9 @@ jobs:
       E2E_BASE_URL: http://localhost:3000
       E2E_API_URL: http://localhost:4000/v1
       E2E_MAIL_OUTBOX: ${{ github.workspace }}/outbox
+      # The platform team's id (CLOUD_PLATFORM_TEAM_ID, set in the API step): a fixed test id. Its
+      # slug, codeqlick-e2e, is the one e2e/status-host.spec.ts uses.
+      E2E_PLATFORM_TEAM_ID: 00000000-0000-4000-8000-0000000e2e01
       SITE_BUILDER_TOKEN: ci-builder-token
       UPLOADS_DIR: ${{ github.workspace }}/uploads
       NEXT_TELEMETRY_DISABLED: '1'
@@ -97,11 +100,33 @@ jobs:
           SITE_BUILDER_URL: http://127.0.0.1:4100
           MAIL_OUTBOX_DIR: ${{ env.E2E_MAIL_OUTBOX }}
           LOG_LEVEL: warn
+          CLOUD_PLATFORM_TEAM_ID: ${{ env.E2E_PLATFORM_TEAM_ID }}
         run: |
           npm ci
           npx prisma generate
           npx prisma migrate deploy
           npx prisma db seed
+          # The API reads CLOUD_PLATFORM_TEAM_ID when it starts, and teams made through the API
+          # get random ids, so the platform team is inserted here (the seeded admin owns it).
+          # Used by e2e/status-host.spec.ts.
+          terms=$(sed -n "s/^export const CLOUD_TERMS_VERSION = '\([^']*\)';.*/\1/p" src/modules/cloud/cloud-plans.ts)
+          if [ -z "$terms" ]; then echo 'CLOUD_TERMS_VERSION not found' >&2; exit 1; fi
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -v team_id="$CLOUD_PLATFORM_TEAM_ID" -v email="$SEED_ADMIN_EMAIL" -v terms="$terms" <<'SQL'
+          BEGIN;
+          INSERT INTO cloud_teams (id, slug, name, created_at, updated_at)
+          VALUES (:'team_id'::uuid, 'codeqlick-e2e', 'Codeqlick E2E', now(), now())
+          ON CONFLICT (id) DO NOTHING;
+          INSERT INTO cloud_members
+            (id, team_id, user_id, role, terms_version, terms_accepted_at, created_at, updated_at)
+          SELECT gen_random_uuid(), :'team_id'::uuid, u.id, 'OWNER', :'terms', now(), now(), now()
+          FROM users u WHERE lower(u.email) = lower(:'email')
+          ON CONFLICT (team_id, user_id) DO NOTHING;
+          COMMIT;
+          SQL
+          owners=$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tA -v team_id="$CLOUD_PLATFORM_TEAM_ID" \
+            <<< "SELECT count(*) FROM cloud_members WHERE team_id = :'team_id'::uuid AND role = 'OWNER';")
+          if [ "$owners" != 1 ]; then echo 'The platform team has no owner (seeded admin missing?)' >&2; exit 1; fi
           npm run build
           nohup node dist/main.js > ../api.log 2>&1 &
           for i in $(seq 1 30); do curl -fs http://localhost:4000/v1/health && exit 0; sleep 2; done

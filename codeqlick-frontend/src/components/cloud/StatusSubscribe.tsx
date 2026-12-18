@@ -5,8 +5,6 @@ import { useActionState, useEffect, useId, useRef } from 'react';
 import { Alert } from '@/components/ui/Alert';
 import { Checkbox, Input } from '@/components/ui/Field';
 import { SubmitButton } from '@/components/ui/SubmitButton';
-import { STATUS_SUBSCRIBERS_ANCHOR } from '@/content/legal/anchors';
-import { Link } from '@/i18n/navigation';
 import { initialFormState } from '@/lib/forms';
 import { subscribeToStatusAction } from './status-subscribe-actions';
 import styles from './StatusSubscribe.module.css';
@@ -22,10 +20,13 @@ export function StatusSubscribe({
   team,
   teamName,
   platform = false,
+  privacyHref,
 }: {
   team: string | null;
   teamName: string;
   platform?: boolean;
+  /** Absolute address of the privacy policy section on the main website (not served on this host). */
+  privacyHref: string;
 }) {
   const t = useTranslations('Cloud.subscribe');
   const locale = useLocale();
@@ -94,12 +95,9 @@ export function StatusSubscribe({
         {t.rich(platform ? 'noticePlatform' : 'notice', {
           team: teamName,
           link: (chunks) => (
-            <Link
-              href={`/privacy#${STATUS_SUBSCRIBERS_ANCHOR[locale === 'es' ? 'es' : 'en']}`}
-              target="_blank"
-            >
+            <a href={privacyHref} target="_blank" rel="noopener">
               {chunks}
-            </Link>
+            </a>
           ),
         })}
       </p>

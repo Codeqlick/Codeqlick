@@ -10,6 +10,9 @@ import {
 } from '@playwright/test';
 
 export const API_URL = process.env.E2E_API_URL ?? 'http://localhost:4000/v1';
+
+/** The WCAG tags every axe scan of the browser tests checks (architecture 6.2). */
+export const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 export const ADMIN = {
   email: process.env.E2E_ADMIN_EMAIL ?? 'admin@codeqlick.com',
   password: process.env.E2E_ADMIN_PASSWORD ?? 'change-me-please-123',
