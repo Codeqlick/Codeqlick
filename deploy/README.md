@@ -1026,12 +1026,13 @@ the one manual step, in **live mode** of Codeqlick's account:
    `customer.subscription.created`, `customer.subscription.updated`,
    `customer.subscription.deleted` and `invoice.payment_failed` (check they are all ticked).
 4. `STRIPE_MAINTENANCE_PRICE_ID=price_…` in `/srv/codeqlick/.env`, then recreate the API.
-### Menu's paid plan (Stripe, planned)
 
-The paid plan of Menu (architecture 4.20, 3e: 5 € a month + VAT, per account) is **not built yet**.
-From the release that adds it, it can't be bought until `STRIPE_MENU_PRICE_ID` is set (with the
-keys above). Before that release, check in Admin -> Menus that no menu uses the link `plan`, which
-becomes the app's own page. To switch the plan on, in **live mode** of Codeqlick's account:
+### Menu's paid plan (Stripe)
+
+The paid plan of Menu (architecture 4.20, 3e: 5 € a month + VAT, per account) can't be bought until
+`STRIPE_MENU_PRICE_ID` is set (with the
+keys above). Check in Admin -> Menus that no menu uses the link `plan`, which is the app's own
+page. To switch the plan on, in **live mode** of Codeqlick's account:
 
 1. Product catalogue -> Add product **"Codeqlick Menu"** with a **recurring monthly** price of
    **5,00 EUR**, tax behaviour **exclusive** (the API adds the "IVA" tax rate). Copy the price's
@@ -1042,6 +1043,9 @@ becomes the app's own page. To switch the plan on, in **live mode** of Codeqlick
    `checkout.session.completed`, `customer.subscription.created`,
    `customer.subscription.updated`, `customer.subscription.deleted` and `invoice.payment_failed`.
 4. `STRIPE_MENU_PRICE_ID=price_…` in `/srv/codeqlick/.env`, then recreate the API.
+5. Billing -> Subscriptions settings: after all retries of a failed payment fail, Stripe must cancel
+   the subscription or mark it unpaid, not leave it past due (the terms say the plan ends). The
+   setting is shared with Cloud PRO and the maintenance plan.
 
 ### Codeqlick Cloud's databases (cloud-pg)
 

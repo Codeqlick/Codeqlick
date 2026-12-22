@@ -53,6 +53,7 @@ describe("Menu's paid plan through Stripe (e2e)", () => {
   const checkouts: CheckoutParams[] = [];
   const subscriptions = new Map<string, StripeSubscription>();
   const cancelled: string[] = [];
+  const expired: string[] = [];
 
   const server = () => app.getHttpServer();
   const from = () => ({ 'X-Forwarded-For': `10.14.${tag.charCodeAt(0)}.${++ip}` });
@@ -115,10 +116,18 @@ describe("Menu's paid plan through Stripe (e2e)", () => {
     vi.spyOn(stripe, 'subscriptions').mockImplementation(() =>
       Promise.resolve([...subscriptions.values()].map(({ id, status }) => ({ id, status }))),
     );
-    vi.spyOn(stripe, 'cancelSubscription').mockImplementation((id) => {
+    vi.spyOn(stripe, 'cancelSubscription').mockImplementation((id, comment) => {
       cancelled.push(id);
       const found = subscriptions.get(id);
-      if (found) found.status = 'canceled';
+      if (found) {
+        found.status = 'canceled';
+        found.cancellation_details = { comment } as StripeSubscription['cancellation_details'];
+      }
+      return Promise.resolve();
+    });
+    vi.spyOn(stripe, 'openCheckouts').mockResolvedValue(['cs_left_open']);
+    vi.spyOn(stripe, 'expireCheckout').mockImplementation((id) => {
+      expired.push(id);
       return Promise.resolve();
     });
     vi.spyOn(app.get(MailService), 'send').mockImplementation((message) => {
@@ -213,6 +222,7 @@ describe("Menu's paid plan through Stripe (e2e)", () => {
       .set(from())
       .send({ password })
       .expect(204);
+    expect(expired).toEqual(['cs_left_open']);
     expect(cancelled).toEqual([`sub_${tag}`]);
     expect(await prisma.menuSubscription.count({ where: { userId } })).toBe(0);
     await webhook('customer.subscription.deleted', { id: `sub_${tag}`, metadata: metadata() });
@@ -220,6 +230,7 @@ describe("Menu's paid plan through Stripe (e2e)", () => {
     expect(sent.filter((m) => m.subject.includes('Menu'))).toEqual([]);
 
     // A Checkout page left open through the deletion is paid: it is cancelled at once.
+    sent.length = 0;
     stripeSays('active');
     await webhook('checkout.session.completed', {
       object: 'checkout.session',
@@ -228,5 +239,8 @@ describe("Menu's paid plan through Stripe (e2e)", () => {
       metadata: metadata(),
     });
     expect(cancelled).toEqual([`sub_${tag}`, `sub_${tag}`]);
+    expect(sent.map((m) => [m.to, m.subject])).toEqual([
+      ['hello@codeqlick.com', `[codeqlick] Refund a Menu paid plan charge: sub_${tag}`],
+    ]);
   });
 });

@@ -7,6 +7,12 @@ import type { MenuPlan } from './menu-limits.js';
 /** Metadata that marks a Checkout Session, a customer or a subscription as Menu's plan. */
 export const MENU_PLAN_KIND = 'menu-plan';
 
+/**
+ * Left on a subscription cancelled because its account was deleted (Stripe's
+ * `cancellation_details.comment`): the webhook sends nothing about its end.
+ */
+export const MENU_DELETION_COMMENT = 'codeqlick:account-deleted';
+
 /** Stripe statuses that keep the account paid (`past_due`: Stripe is retrying the charge). */
 export const MENU_PAID_STATUSES = ['active', 'trialing', 'past_due'];
 

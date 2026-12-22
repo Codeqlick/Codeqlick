@@ -13,10 +13,12 @@ import {
 } from '../managed-sites/stripe.client.js';
 import {
   menuPlanOwnerEmail,
+  menuPlanRefundEmail,
   menuPlanTeamEmail,
   type MenuPlanEmailKind,
 } from './menu-billing-emails.js';
 import {
+  MENU_DELETION_COMMENT,
   MENU_PLAN_KIND,
   menuPlanOf,
   menuSubscriptionState,
@@ -49,6 +51,8 @@ export interface MenuPlanView {
 }
 
 const PRICE_CACHE_MS = 3_600_000;
+/** An inactive or unreadable price is asked for again sooner. */
+const NO_PRICE_CACHE_MS = 300_000;
 const STRIPE_ACTOR = { id: null, name: 'Stripe' };
 
 /**
@@ -59,7 +63,7 @@ const STRIPE_ACTOR = { id: null, name: 'Stripe' };
 @Injectable()
 export class MenuBillingService {
   private readonly logger = new Logger(MenuBillingService.name);
-  private priceCache?: { at: number; value: MenuPlanPrice };
+  private priceCache?: { until: number; value: MenuPlanPrice | null };
 
   constructor(
     private readonly repository: MenuBillingRepository,
@@ -72,24 +76,23 @@ export class MenuBillingService {
   private async price(): Promise<MenuPlanPrice | null> {
     const id = this.config.menuPriceId;
     if (!id) return null;
-    if (this.priceCache && Date.now() - this.priceCache.at < PRICE_CACHE_MS) {
-      return this.priceCache.value;
-    }
+    if (this.priceCache && Date.now() < this.priceCache.until) return this.priceCache.value;
+    let value: MenuPlanPrice | null = null;
     try {
       const price = await this.stripe.price(id);
-      if (!price.active) return null;
-      const value = {
-        amountCents: price.amount,
-        currency: price.currency,
-        interval: price.interval,
-        vatPercent: this.config.siteVatPercent,
-      };
-      this.priceCache = { at: Date.now(), value };
-      return value;
+      if (price.active) {
+        value = {
+          amountCents: price.amount,
+          currency: price.currency,
+          interval: price.interval,
+          vatPercent: this.config.siteVatPercent,
+        };
+      }
     } catch (error) {
       this.logger.error(`The Menu plan's price couldn't be read from Stripe: ${String(error)}`);
-      return null;
     }
+    this.priceCache = { until: Date.now() + (value ? PRICE_CACHE_MS : NO_PRICE_CACHE_MS), value };
+    return value;
   }
 
   async view(user: AuthUser): Promise<MenuPlanView> {
@@ -116,12 +119,7 @@ export class MenuBillingService {
       throw new ServiceUnavailableException('The paid plan is not available yet');
     }
     const row = await this.repository.find(user.id);
-    if (menuPlanOf(row?.status) === 'PAID') {
-      throw new ConflictException({
-        message: 'You already have the paid plan',
-        code: 'MENU_PLAN_ON',
-      });
-    }
+    if (menuPlanOf(row?.status) === 'PAID') throw planOn();
     const metadata = { kind: MENU_PLAN_KIND, userId: user.id };
     let customer = row?.stripeCustomerId;
     if (!customer) {
@@ -133,6 +131,9 @@ export class MenuBillingService {
       // Two requests at once: the one stored first is the account's.
       customer = (await this.repository.createIfMissing(user.id, created)).stripeCustomerId;
     }
+    // Stripe is asked too: a paid page whose webhook hasn't arrived must not be paid twice.
+    const subscriptions = await this.stripe.subscriptions(customer);
+    if (subscriptions.some(({ status }) => !subscriptionEnded(status))) throw planOn();
     const vat = this.config.siteVatPercent;
     const taxRates = vat > 0 ? [await this.stripe.taxRate(vat)] : [];
     const back = this.planUrl(locale);
@@ -168,9 +169,9 @@ export class MenuBillingService {
   // ── Account deletion ───────────────────────────────────────────────────────────────────────
 
   /**
-   * Before an account is deleted: cancels at once, without refund or proration, every
-   * subscription not yet ended of every account the deletion removes. Throws 503, so nothing is
-   * deleted, when that can't be done.
+   * Before an account is deleted: closes the open Checkout pages and cancels at once, without
+   * refund or proration, every subscription not yet ended of every account the deletion removes.
+   * Throws 503, so nothing is deleted, when that can't be done.
    */
   async cancelForDeletion(userId: string): Promise<void> {
     const rows = await this.repository.removedWith(userId);
@@ -189,23 +190,31 @@ export class MenuBillingService {
   }
 
   private async cancelAll(row: MenuSubscription): Promise<void> {
-    const open = (await this.stripe.subscriptions(row.stripeCustomerId)).filter(
-      (subscription) => !subscriptionEnded(subscription.status),
-    );
+    const customer = row.stripeCustomerId;
+    // Pages first: one paid after the subscriptions were listed would charge a deleted account.
+    for (const id of await this.ofCustomer(customer, this.stripe.openCheckouts(customer))) {
+      await this.stripe.expireCheckout(id);
+    }
+    const listed = await this.ofCustomer(customer, this.stripe.subscriptions(customer));
+    const open = listed.filter((subscription) => !subscriptionEnded(subscription.status));
     if (open.length === 0) return;
-    for (const subscription of open) await this.stripe.cancelSubscription(subscription.id);
-    // Stored as cancelled now, so the webhook that follows sees no change and sends no email.
-    const changed = await this.repository.change(row.userId, () => ({
+    for (const subscription of open) {
+      await this.stripe.cancelSubscription(subscription.id, MENU_DELETION_COMMENT);
+    }
+    await this.repository.change(row.userId, () => ({
       status: 'canceled',
       cancelAtPeriodEnd: false,
     }));
-    if (changed && menuPlanOf(changed.before.status) === 'PAID') {
-      // Without the email: a deleted account leaves no name behind.
-      await this.activity.record(STRIPE_ACTOR, {
-        action: 'menu.plan_changed',
-        targetId: row.userId,
-        details: { from: 'PAID', to: 'FREE' },
-      });
+  }
+
+  /** What Stripe lists for a stored customer; nothing when it no longer has that customer. */
+  private async ofCustomer<T>(customer: string, list: Promise<T[]>): Promise<T[]> {
+    try {
+      return await list;
+    } catch (error) {
+      if ((error as { code?: unknown }).code !== 'resource_missing') throw error;
+      this.logger.warn(`Stripe has no customer ${customer}: nothing to cancel`);
+      return [];
     }
   }
 
@@ -240,7 +249,8 @@ export class MenuBillingService {
         const customer =
           typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
         const row = await this.rowFor(userId, customer);
-        if (row) await this.tell(row, 'failed');
+        // Once the plan is over, its "ended" email has said so.
+        if (row && menuPlanOf(row.status) === 'PAID') await this.tell(row, 'failed');
         return;
       }
       default:
@@ -258,13 +268,12 @@ export class MenuBillingService {
       row = await this.repository.createIfMissing(metadata.userId, customer);
     }
     if (!row) {
+      const unknown = `Menu plan subscription ${subscription.id} names no account`;
+      // Expected after a deletion, which cancels before the account goes.
+      if (subscriptionEnded(subscription.status)) this.logger.warn(unknown);
       // A Checkout page left open through the account's deletion: nobody must be charged.
-      if (checkout && metadata.userId && !subscriptionEnded(subscription.status)) {
-        await this.stripe.cancelSubscription(subscription.id);
-        this.logger.warn(`Cancelled ${subscription.id}: its account no longer exists`);
-        return;
-      }
-      this.logger.error(`Menu plan subscription ${subscription.id} names no account`);
+      else if (checkout && metadata.userId) await this.refuse(subscription.id, customer);
+      else this.logger.error(unknown);
       return;
     }
 
@@ -295,6 +304,9 @@ export class MenuBillingService {
     const from = menuPlanOf(changed.before.status);
     const to = menuPlanOf(changed.after.status);
     if (from === to) return;
+    // Ended by an account deletion: nothing to tell, whether or not the row was written first.
+    const deleted = subscription.cancellation_details?.comment === MENU_DELETION_COMMENT;
+    if (deleted && to === 'FREE') return;
     const account = await this.repository.account(row.userId);
     await this.activity.record(STRIPE_ACTOR, {
       action: 'menu.plan_changed',
@@ -303,6 +315,28 @@ export class MenuBillingService {
       details: { from, to },
     });
     await this.tell(changed.after, to === 'PAID' ? 'active' : 'ended');
+  }
+
+  /** Cancels a subscription paid for a deleted account and asks the team to refund it. */
+  private async refuse(subscriptionId: string, customerId: string): Promise<void> {
+    await this.stripe.cancelSubscription(subscriptionId, MENU_DELETION_COMMENT);
+    this.logger.error(
+      `Cancelled ${subscriptionId}: its account no longer exists; refund its first charge`,
+    );
+    try {
+      await this.mail.send(
+        menuPlanRefundEmail({
+          to: this.config.leadsNotifyTo,
+          subscriptionId,
+          customerId,
+          siteUrl: this.config.siteUrl,
+        }),
+      );
+    } catch (error) {
+      this.logger.error(
+        `The refund email for ${subscriptionId} couldn't be sent: ${String(error)}`,
+      );
+    }
   }
 
   /** The account's row, by the account the metadata names, then by the Stripe customer. */
@@ -353,6 +387,13 @@ export class MenuBillingService {
   private planUrl(locale: ApiLocale): string {
     return `${this.config.webappUrl('menu')}/${locale}/plan`;
   }
+}
+
+function planOn(): ConflictException {
+  return new ConflictException({
+    message: 'You already have the paid plan',
+    code: 'MENU_PLAN_ON',
+  });
 }
 
 function cancelFailed(): ServiceUnavailableException {

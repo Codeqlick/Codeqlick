@@ -1,4 +1,4 @@
-import { ConflictException, ServiceUnavailableException } from '@nestjs/common';
+import { ConflictException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import type { MenuSubscription } from '../../generated/prisma/client.js';
@@ -133,8 +133,12 @@ describe('MenuBillingService (architecture 4.20, 3e)', () => {
     createCheckout: vi.fn(async () => ({ id: 'cs_1', url: 'https://checkout/1' })),
     portal: vi.fn(async () => 'https://portal/1'),
     subscription: vi.fn(async (id: string) => subscriptions.get(id)!),
-    subscriptions: vi.fn(async (_customer: string) => [{ id: 'sub_1', status: 'active' }]),
-    cancelSubscription: vi.fn(async (_id: string) => undefined),
+    subscriptions: vi.fn(
+      async (_customer: string): Promise<Array<{ id: string; status: string }>> => [],
+    ),
+    cancelSubscription: vi.fn(async (_id: string, _comment: string) => undefined),
+    openCheckouts: vi.fn(async (_customer: string): Promise<string[]> => []),
+    expireCheckout: vi.fn(async (_id: string) => undefined),
   };
   const activity = { record: vi.fn(async () => undefined) };
   const mail = {
@@ -152,6 +156,7 @@ describe('MenuBillingService (architecture 4.20, 3e)', () => {
     webappUrl: () => 'https://menu.codeqlick.com',
   };
   let service: MenuBillingService;
+  const logged = { warn: vi.fn(), error: vi.fn() };
 
   const sync = async (status: string, id = 'sub_1', type = 'customer.subscription.updated') => {
     subscriptions.set(id, subscription(status, id));
@@ -174,6 +179,8 @@ describe('MenuBillingService (architecture 4.20, 3e)', () => {
       mail as never,
       config as never,
     );
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(logged.warn);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(logged.error);
   });
 
   describe('view', () => {
@@ -211,16 +218,35 @@ describe('MenuBillingService (architecture 4.20, 3e)', () => {
       });
     });
 
-    it('is unavailable while the price is inactive or unreadable', async () => {
-      stripe.price.mockResolvedValueOnce({
-        amount: 500,
-        currency: 'eur',
-        interval: 'month',
-        active: false,
-      });
-      expect((await service.view(user)).available).toBe(false);
-      stripe.price.mockRejectedValueOnce(new Error('down'));
-      expect((await service.view(user)).available).toBe(false);
+    it.each([
+      [
+        'inactive',
+        () =>
+          stripe.price.mockResolvedValueOnce({
+            amount: 500,
+            currency: 'eur',
+            interval: 'month',
+            active: false,
+          }),
+      ],
+      ['unreadable', () => stripe.price.mockRejectedValueOnce(new Error('down'))],
+    ])('is unavailable while the price is %s, for 5 minutes', async (_case, arrange) => {
+      vi.useFakeTimers();
+      try {
+        arrange();
+        expect((await service.view(user)).available).toBe(false);
+        vi.advanceTimersByTime(299_000);
+        expect((await service.view(user)).available).toBe(false);
+        expect(stripe.price).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(2_000);
+        expect((await service.view(user)).available).toBe(true);
+        // A good price is kept an hour.
+        vi.advanceTimersByTime(3_599_000);
+        await service.view(user);
+        expect(stripe.price).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 
@@ -241,6 +267,30 @@ describe('MenuBillingService (architecture 4.20, 3e)', () => {
       expect(error).toBeInstanceOf(ConflictException);
       expect((error as ConflictException).getResponse()).toMatchObject({ code: 'MENU_PLAN_ON' });
       expect(stripe.createCheckout).not.toHaveBeenCalled();
+    });
+
+    it.each(['active', 'incomplete', 'unpaid', 'paused'])(
+      'answers 409 when Stripe still has a subscription that is %s',
+      async (status) => {
+        rows.set(USER, stored({ status: null }));
+        stripe.subscriptions.mockResolvedValueOnce([
+          { id: 'sub_old', status: 'canceled' },
+          { id: 'sub_1', status },
+        ]);
+        const error = await service.checkout(user, 'es').catch((e: unknown) => e);
+        expect((error as ConflictException).getResponse()).toMatchObject({ code: 'MENU_PLAN_ON' });
+        expect(stripe.subscriptions).toHaveBeenCalledWith('cus_1');
+        expect(stripe.createCheckout).not.toHaveBeenCalled();
+      },
+    );
+
+    it('sells again once every subscription has ended', async () => {
+      rows.set(USER, stored({ status: 'canceled' }));
+      stripe.subscriptions.mockResolvedValueOnce([
+        { id: 'sub_a', status: 'canceled' },
+        { id: 'sub_b', status: 'incomplete_expired' },
+      ]);
+      await expect(service.checkout(user, 'es')).resolves.toEqual({ url: 'https://checkout/1' });
     });
 
     it('makes the customer once and a subscription Checkout with the metadata', async () => {
@@ -376,9 +426,44 @@ describe('MenuBillingService (architecture 4.20, 3e)', () => {
           metadata: { kind: 'menu-plan' },
         }),
       );
-      expect(stripe.cancelSubscription).toHaveBeenCalledWith('sub_1');
+      expect(stripe.cancelSubscription).toHaveBeenCalledWith('sub_1', 'codeqlick:account-deleted');
       expect(repository.createIfMissing).not.toHaveBeenCalled();
+      // The team is told the first charge needs a refund.
+      expect(sent.map((m) => m.to)).toEqual(['team@codeqlick.com']);
+      expect(sent[0]!.subject).toBe('[codeqlick] Refund a Menu paid plan charge: sub_1');
+      expect(sent[0]!.text).toContain('cus_1');
+      expect(sent[0]!.text).toContain('refund its first charge');
+      expect(logged.error).toHaveBeenCalledWith(expect.stringContaining('refund its first charge'));
+    });
+
+    it('only warns about an ended subscription that names no account', async () => {
+      rows.clear();
+      accounts.clear();
+      await sync('canceled', 'sub_1', 'customer.subscription.deleted');
+      await service.handle(
+        event('checkout.session.completed', {
+          subscription: 'sub_1',
+          metadata: { kind: 'menu-plan' },
+        }),
+      );
+      expect(logged.warn).toHaveBeenCalledTimes(2);
+      expect(logged.error).not.toHaveBeenCalled();
+      expect(stripe.cancelSubscription).not.toHaveBeenCalled();
       expect(sent).toEqual([]);
+    });
+
+    it('says nothing about a deletion cancel, even before the row is written', async () => {
+      rows.set(USER, stored({ status: 'active', stripeSubscriptionId: 'sub_1' }));
+      subscriptions.set('sub_1', {
+        ...subscription('canceled'),
+        cancellation_details: { comment: 'codeqlick:account-deleted' },
+      } as unknown as StripeSubscription);
+      await service.handle(
+        event('customer.subscription.deleted', { id: 'sub_1', metadata: { kind: 'menu-plan' } }),
+      );
+      expect(rows.get(USER)!.status).toBe('canceled');
+      expect(sent).toEqual([]);
+      expect(activity.record).not.toHaveBeenCalled();
     });
 
     it('emails about a failed charge, found by the invoice metadata', async () => {
@@ -392,6 +477,20 @@ describe('MenuBillingService (architecture 4.20, 3e)', () => {
       expect(sent.map((m) => m.to)).toEqual(['pepe@x.test', 'team@codeqlick.com']);
       expect(sent[0]!.subject).toBe('No hemos podido cobrar tu plan de Menu');
     });
+
+    it.each(['canceled', 'unpaid', 'incomplete'])(
+      'sends no "payment failed" email once the account is %s',
+      async (status) => {
+        rows.set(USER, stored({ status }));
+        await service.handle(
+          event('invoice.payment_failed', {
+            customer: 'cus_1',
+            parent: { subscription_details: { metadata: { kind: 'menu-plan', userId: USER } } },
+          }),
+        );
+        expect(sent).toEqual([]);
+      },
+    );
 
     it('only logs a mail failure', async () => {
       mail.send.mockRejectedValueOnce(new Error('smtp'));
@@ -418,20 +517,49 @@ describe('MenuBillingService (architecture 4.20, 3e)', () => {
         ])
         .mockResolvedValueOnce([{ id: 'sub_2', status: 'incomplete' }]);
       await service.cancelForDeletion(USER);
-      expect(stripe.cancelSubscription.mock.calls.map(([id]) => id)).toEqual([
-        'sub_1',
-        'sub_extra',
-        'sub_2',
-      ]);
+      expect(stripe.cancelSubscription.mock.calls).toEqual(
+        ['sub_1', 'sub_extra', 'sub_2'].map((id) => [id, 'codeqlick:account-deleted']),
+      );
       expect([...rows.values()].map((row) => row.status)).toEqual(['canceled', 'canceled']);
 
       // The webhook that follows sees no change, so no "ended" email.
       await sync('canceled', 'sub_1', 'customer.subscription.deleted');
       expect(sent).toEqual([]);
+      expect(activity.record).not.toHaveBeenCalled();
+    });
+
+    it('expires the open Checkout pages before looking for subscriptions', async () => {
+      rows.set(USER, stored());
+      stripe.openCheckouts.mockResolvedValueOnce(['cs_1', 'cs_2']);
+      await service.cancelForDeletion(USER);
+      expect(stripe.openCheckouts).toHaveBeenCalledWith('cus_1');
+      expect(stripe.expireCheckout.mock.calls).toEqual([['cs_1'], ['cs_2']]);
+      expect(stripe.expireCheckout.mock.invocationCallOrder[1]).toBeLessThan(
+        stripe.subscriptions.mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it("answers 503 when a page can't be expired", async () => {
+      rows.set(USER, stored());
+      stripe.openCheckouts.mockResolvedValueOnce(['cs_1']);
+      stripe.expireCheckout.mockRejectedValueOnce(new Error('down'));
+      await expect(service.cancelForDeletion(USER)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+    });
+
+    it('lets the account go when Stripe no longer has its customer', async () => {
+      rows.set(USER, stored({ status: 'active' }));
+      const missing = Object.assign(new Error('No such customer'), { code: 'resource_missing' });
+      stripe.openCheckouts.mockRejectedValueOnce(missing);
+      stripe.subscriptions.mockRejectedValueOnce(missing);
+      await expect(service.cancelForDeletion(USER)).resolves.toBeUndefined();
+      expect(stripe.cancelSubscription).not.toHaveBeenCalled();
     });
 
     it('answers 503 when Stripe fails, and leaves the row as it was', async () => {
       rows.set(USER, stored({ status: 'active' }));
+      stripe.subscriptions.mockResolvedValueOnce([{ id: 'sub_1', status: 'active' }]);
       stripe.cancelSubscription.mockRejectedValueOnce(new Error('down'));
       await expect(service.cancelForDeletion(USER)).rejects.toThrow(
         "We couldn't cancel your paid plan. Try again later",

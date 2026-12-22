@@ -142,3 +142,40 @@ export function menuPlanTeamEmail(input: {
     ),
   };
 }
+
+/**
+ * To the team inbox: a Checkout page was paid after its account was deleted. The subscription is
+ * cancelled already; its first charge has to be refunded by hand.
+ */
+export function menuPlanRefundEmail(input: {
+  to: string;
+  subscriptionId: string;
+  customerId: string;
+  siteUrl: string;
+}): MailMessage {
+  const title = 'Refund a Menu paid plan charge';
+  const intro =
+    'A Menu paid plan was paid after its account was deleted. The subscription is cancelled; refund its first charge in Stripe.';
+  return {
+    to: input.to,
+    subject: `[codeqlick] ${title}: ${input.subscriptionId}`,
+    ...renderEmail(
+      {
+        locale: 'en',
+        preheader: intro,
+        title,
+        intro: [intro],
+        details: [
+          ['Subscription', input.subscriptionId],
+          ['Customer', input.customerId],
+        ],
+        button: {
+          label: 'Open in Stripe',
+          url: `https://dashboard.stripe.com/subscriptions/${input.subscriptionId}`,
+        },
+        signoff: [],
+      },
+      input.siteUrl,
+    ),
+  };
+}
