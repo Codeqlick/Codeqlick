@@ -312,7 +312,9 @@ How it is wired:
   `.env` (only those names, only plain values, empty ones ignored) before releasing, once it holds
   the release lock, so the write never races a rotation of cloud-pg's password. Changing them in
   GitHub and running the workflow is enough; nothing is typed on the server. An empty value changes
-  nothing: to take a plan off sale, archive its price in Stripe or empty the line in `.env`.
+  nothing. To take a plan off sale, delete its Actions variable first (the next release would write
+  it back), then empty the line in `.env` and run `./deploy/deploy.sh --no-pull`; or archive its
+  price in Stripe, which can take an hour to show (the API caches the price).
   A name new to `ci-deploy.sh` is written from the second release on: the first one still runs the
   version already on the server.
 
@@ -327,8 +329,8 @@ Cloudflare Turnstile is free and needs no Cloudflare DNS (architecture 4.3, deci
 3. Run Actions → Deploy → Run workflow. The release writes both to `.env`; `/login` and
    `/register` show the widget and the API checks every token.
 
-To turn it off, empty both lines of `.env` (as the deploy user) and release with
-`./deploy/deploy.sh --no-pull`, then delete the two secrets.
+To turn it off, delete the two secrets first (the next release would write them back), then empty
+both lines of `.env` (as the deploy user) and release with `./deploy/deploy.sh --no-pull`.
 
 ## Operations
 
