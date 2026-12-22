@@ -2465,6 +2465,11 @@ to `POST /v1/forms/:key` (a project's `SiteForm`).
   the lead is converted (onboarding does it at once) or marked as spam (a job every 6 hours), and
   from the lead page: the builder's `DELETE /sites/:slug` writes `sites/<slug>/remove`, and
   `sync-sites.sh` runs `cq-site remove` for each of its domains and deletes the folder.
+- **A takedown wins over a build** (previews and managed sites alike, also when a whole project is
+  deleted): the builder numbers each removal, and a build or draft whose request arrived before one
+  publishes nothing (a removal that lands while publishing leaves the `remove` mark). The API does
+  not send or save a build of a site it is taking down, and a preview taken down is never set
+  `READY` or `FAILED` again, so nobody is emailed about an address that stops working.
 - **Preview follow-up:** three days after a preview became `READY`, a lead still `NEW` (nobody has
   answered it), not converted and whose preview is still up gets one email in its language: "what
   do you think of it?", the preview's button and an invitation to reply with what to change or to

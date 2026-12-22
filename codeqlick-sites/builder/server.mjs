@@ -69,6 +69,16 @@ const TYPES = {
 
 class BuildError extends Error {}
 
+// A removal must win over every build or draft asked for before it, also one still running: each
+// removal is numbered, and a job remembers the number there was when its request arrived.
+let removalCount = 0;
+const removedSites = new Map();
+const removedDrafts = new Map();
+const removedSince = (removals, slug, asked) => (removals.get(slug) ?? 0) > asked;
+const SITE_REMOVED = 'The site was removed while it was being built';
+
+const markForRemoval = (root) => writeFile(join(root, 'remove'), `${new Date().toISOString()}\n`);
+
 /** Every image a site uses, so they can be copied next to its content. */
 function imagesOf(content) {
   return [
@@ -151,7 +161,7 @@ async function compile(slug, preset, content, base) {
 }
 
 /** A draft's preview (the portal's editor): built under `base`, never published. */
-async function buildDraft({ slug, preset, content, base }) {
+async function buildDraft({ slug, preset, content, base }, asked) {
   const started = Date.now();
   if (typeof slug !== 'string' || !SLUG.test(slug)) throw new BuildError('Invalid slug');
   if (!PRESETS.includes(preset)) throw new BuildError('Invalid preset');
@@ -159,13 +169,26 @@ async function buildDraft({ slug, preset, content, base }) {
   if (!content || typeof content !== 'object' || typeof content.url !== 'string') {
     throw new BuildError('Invalid content');
   }
+  // Discarded while it waited its turn: don't compile it.
+  if (removedSince(removedDrafts, slug, asked)) {
+    throw new BuildError('The draft was discarded while it was being built');
+  }
   const { dist, work } = await compile(slug, preset, { ...content, draft: true }, base);
   const target = join(DRAFTS, slug);
+  const discarded = async () => {
+    if (!removedSince(removedDrafts, slug, asked)) return;
+    await Promise.all(
+      [target, `${target}.new`, work].map((path) => rm(path, { recursive: true, force: true })),
+    );
+    throw new BuildError('The draft was discarded while it was being built');
+  };
+  await discarded();
   await rm(`${target}.new`, { recursive: true, force: true });
   await mkdir(DRAFTS, { recursive: true });
   await cp(dist, `${target}.new`, { recursive: true });
   await rm(target, { recursive: true, force: true });
   await rename(`${target}.new`, target);
+  await discarded();
   await rm(work, { recursive: true, force: true });
   return { ok: true, ms: Date.now() - started };
 }
@@ -186,7 +209,7 @@ async function draftFile(slug, path) {
   return { file, type: TYPES[extension] ?? 'application/octet-stream' };
 }
 
-async function build({ slug, preset, domains, content }) {
+async function build({ slug, preset, domains, content }, asked) {
   const started = Date.now();
   if (typeof slug !== 'string' || !SLUG.test(slug)) throw new BuildError('Invalid slug');
   if (!PRESETS.includes(preset)) throw new BuildError('Invalid preset');
@@ -196,8 +219,13 @@ async function build({ slug, preset, domains, content }) {
   if (!content || typeof content !== 'object' || typeof content.url !== 'string') {
     throw new BuildError('Invalid content');
   }
+  if (removedSince(removedSites, slug, asked)) throw new BuildError(SITE_REMOVED);
 
   const { dist, work } = await compile(slug, preset, content);
+  if (removedSince(removedSites, slug, asked)) {
+    await rm(work, { recursive: true, force: true });
+    throw new BuildError(SITE_REMOVED);
+  }
 
   const release = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
   const root = join(SITES, slug);
@@ -213,25 +241,32 @@ async function build({ slug, preset, domains, content }) {
   }
   // Read by deploy/sites/sync-sites.sh on the host, which publishes the domains through Nginx.
   await writeFile(join(root, 'domains'), `${domains.join('\n')}\n`);
-  // Built again: no longer on its way out.
+  // Built again: no longer on its way out. Unless it was removed while publishing: then the mark
+  // is written (again), so the host takes down what was just written.
   await rm(join(root, 'remove'), { force: true });
   await rm(work, { recursive: true, force: true });
+  if (removedSince(removedSites, slug, asked)) {
+    await markForRemoval(root);
+    throw new BuildError(SITE_REMOVED);
+  }
   return { ok: true, release, ms: Date.now() - started };
 }
 
 /**
  * Marks a site for removal: the host's sync-sites.sh unpublishes its domains and deletes the
- * folder. The API only asks this for request previews.
+ * folder. Asked for request previews and for managed sites taken down.
  */
 async function remove(slug) {
   if (!SLUG.test(slug)) throw new BuildError('Invalid slug');
+  // Counted before anything else: a first build may not have made the folder yet.
+  removedSites.set(slug, ++removalCount);
   const root = join(SITES, slug);
   try {
     await stat(root);
   } catch {
     return { ok: true, removed: false };
   }
-  await writeFile(join(root, 'remove'), `${new Date().toISOString()}\n`);
+  await markForRemoval(root);
   return { ok: true, removed: true };
 }
 
@@ -266,6 +301,8 @@ const server = createServer(async (req, res) => {
     if (!authorized(req.headers.authorization)) return send(res, 401, { ok: false, error: 'Unauthorized' });
     if (req.method === 'GET' && req.url === '/presets') return send(res, 200, await presets());
     if (req.method === 'POST' && (req.url === '/build' || req.url === '/drafts')) {
+      // Read before the body: a removal that arrives from here on cancels this job.
+      const asked = removalCount;
       const chunks = [];
       let size = 0;
       for await (const chunk of req) {
@@ -274,7 +311,9 @@ const server = createServer(async (req, res) => {
         chunks.push(chunk);
       }
       const input = JSON.parse(Buffer.concat(chunks).toString() || '{}');
-      const job = queue.then(() => (req.url === '/build' ? build(input) : buildDraft(input)));
+      const job = queue.then(() =>
+        req.url === '/build' ? build(input, asked) : buildDraft(input, asked),
+      );
       queue = job.catch(() => undefined);
       try {
         return send(res, 200, await job);
@@ -292,6 +331,7 @@ const server = createServer(async (req, res) => {
     }
     if (draft && req.method === 'DELETE' && !draft[2]) {
       if (!SLUG.test(draft[1])) return send(res, 422, { ok: false, error: 'Invalid slug' });
+      removedDrafts.set(draft[1], ++removalCount);
       await rm(join(DRAFTS, draft[1]), { recursive: true, force: true });
       return send(res, 200, { ok: true });
     }

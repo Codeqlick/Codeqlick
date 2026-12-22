@@ -83,6 +83,9 @@ export class SitePreviewsService implements OnApplicationBootstrap, OnApplicatio
   private readonly logger = new Logger(SitePreviewsService.name);
   private timer: NodeJS.Timeout | undefined;
 
+  /** Addresses taken down by this process. */
+  private readonly removedSlugs = new Set<string>();
+
   constructor(
     private readonly repository: SitePreviewsRepository,
     private readonly builder: SiteBuilderClient,
@@ -152,7 +155,9 @@ export class SitePreviewsService implements OnApplicationBootstrap, OnApplicatio
   ): void {
     void this.build(leadId, slug, request, person, notify).catch(async (error: unknown) => {
       this.logger.error(`Preview ${slug} failed: ${String(error)}`);
-      await this.repository.update(leadId, { previewStatus: 'FAILED' }).catch(() => undefined);
+      await this.repository
+        .finishBuild(leadId, slug, { previewStatus: 'FAILED' })
+        .catch(() => undefined);
     });
   }
 
@@ -290,7 +295,15 @@ export class SitePreviewsService implements OnApplicationBootstrap, OnApplicatio
     if (!lead) throw new NotFoundException('Lead not found');
     if (!lead.previewSlug || lead.previewStatus === 'REMOVED')
       return lead.previewStatus ? 'REMOVED' : null;
-    await this.builder.remove(lead.previewSlug);
+    // Before asking the builder: a build of this address not yet sent is dropped. A removed
+    // preview is rebuilt on a new address, so the slug is never built again.
+    this.removedSlugs.add(lead.previewSlug);
+    try {
+      await this.builder.remove(lead.previewSlug);
+    } catch (error) {
+      this.removedSlugs.delete(lead.previewSlug);
+      throw error;
+    }
     await this.repository.update(leadId, { previewStatus: 'REMOVED' });
     return 'REMOVED';
   }
@@ -370,6 +383,12 @@ export class SitePreviewsService implements OnApplicationBootstrap, OnApplicatio
     const content = siteContentSchema.parse(contentFromRequest(parsed, request));
     const url = this.urlOf(slug);
     const buy = this.buyLinkOf(slug, person.locale);
+    // Taken down while this was preparing: sending it would publish it again.
+    if (this.removedSlugs.has(slug)) {
+      // The removal may still fail: the preview must not stay BUILDING with nothing building it.
+      await this.repository.finishBuild(leadId, slug, { previewStatus: 'FAILED' });
+      return;
+    }
     const result = await this.builder.build({
       slug,
       preset: request.preset,
@@ -383,12 +402,22 @@ export class SitePreviewsService implements OnApplicationBootstrap, OnApplicatio
         ...(buy ? { previewBuy: { url: buy.url, price: priceWithVat(buy, true) } } : {}),
       },
     });
+    if (this.removedSlugs.has(slug)) {
+      // Taken down while building. The removal may have reached the builder first: ask again.
+      if (result.ok) await this.builder.remove(slug).catch(() => undefined);
+      return;
+    }
     if (!result.ok) throw new Error(result.error.slice(-500));
     // Until the host serves it over HTTPS, its address answers with another site of the server.
     // Only production has a host that publishes it.
     if (this.config.isProduction && !(await this.waitLive(url)))
       throw new Error(`${url} not served after the build`);
-    await this.repository.update(leadId, { previewStatus: 'READY', previewBuiltAt: new Date() });
+    const ready = await this.repository.finishBuild(leadId, slug, {
+      previewStatus: 'READY',
+      previewBuiltAt: new Date(),
+    });
+    // Taken down while it was going live: nobody is told about an address that stops working.
+    if (!ready) return;
     if (!notify || !person.email) return;
     await this.mail
       .send(

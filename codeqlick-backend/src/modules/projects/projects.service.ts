@@ -391,8 +391,15 @@ export class ProjectsService {
     }
     // Its managed site is taken down first (architecture 8.2): the row goes with the project.
     const slug = await this.repository.siteSlugOf(id);
-    if (slug) await this.builder.remove(slug);
-    await this.repository.delete(id);
+    if (slug) {
+      await this.builder.takedowns.takeDown(slug, async () => {
+        await this.builder.remove(slug);
+        await this.builder.removeDraft(slug);
+        await this.repository.delete(id);
+      });
+    } else {
+      await this.repository.delete(id);
+    }
     // The rows went with the project (cascade); the content goes once they are gone.
     await Promise.all(project.files.map((file) => this.storage.remove(file.id)));
     await this.activity.record(actor, {
