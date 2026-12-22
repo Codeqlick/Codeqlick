@@ -1,13 +1,16 @@
 import 'server-only';
-import { cookies } from 'next/headers';
+import { cookies, headers as requestHeaders } from 'next/headers';
 import { env } from '@/lib/env';
 import { ACCESS_COOKIE } from '@/lib/auth/constants';
+import { clientHeaders } from '@/lib/auth/refresh';
 import type {
   MenuAppearance,
   MenuContent,
   MenuHours,
   MenuLimits,
   MenuPageLang,
+  MenuPlanName,
+  MenuPlanView,
   MenuReportReason,
   MenuSettings,
   MenuSummary,
@@ -36,10 +39,37 @@ export type MenuCreateInput = MenuSettings & { content?: MenuContent } & MenuTer
 export async function listMenus(): Promise<{
   items: MenuSummary[];
   limits: MenuLimits;
+  /** The caller's plan (3e): `limits` are its own. */
+  plan: MenuPlanName;
   /** The current version of the terms of Menu. */
   termsVersion: string;
 }> {
   return apiFetch('/menus', { auth: 'required' });
+}
+
+/** The caller's plan: price, subscription and both plans' limits (architecture 4.20, 3e). */
+export function getMenuPlan() {
+  return apiFetch<MenuPlanView>('/menus/plan', { auth: 'required', forwardClientIp: true });
+}
+
+/**
+ * The plan, when the app may offer it to this person: they are on the free one and it can be
+ * bought. Null otherwise, and when it can't be read: an offer is never worth breaking a page.
+ */
+export async function getMenuPlanOffer(plan: MenuPlanName | undefined) {
+  if (plan !== 'FREE') return null;
+  const view = await getMenuPlan().catch(() => null);
+  return view?.available ? view : null;
+}
+
+/** A link to Stripe: Checkout to subscribe, or the customer portal. */
+export function menuPlanLink(kind: 'checkout' | 'portal', locale: string) {
+  return apiFetch<{ url: string }>(`/menus/plan/${kind}`, {
+    method: 'POST',
+    auth: 'required',
+    body: { locale },
+    forwardClientIp: true,
+  });
 }
 
 export function getMenu(id: string) {
@@ -127,7 +157,12 @@ async function requestMenuQr(id: string, file: 'qr.svg' | 'qr.png', type: string
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!token) throw new ApiError(401, { title: 'Unauthorized', detail: 'Not signed in' });
   const response = await fetch(`${env.API_URL}/menus/${encodeURIComponent(id)}/${file}`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: type },
+    // The visitor's IP, or the API's limit would be one for every owner (the web server's).
+    headers: {
+      ...clientHeaders(await requestHeaders()),
+      Authorization: `Bearer ${token}`,
+      Accept: type,
+    },
     cache: 'no-store',
     signal: AbortSignal.timeout(10_000),
   });
@@ -224,7 +259,14 @@ export type AdminMenu = {
   slug: string;
   businessName: string;
   kind: 'MENU' | 'CATALOGUE';
-  owner: { id: string; name: string; email: string };
+  owner: {
+    id: string;
+    name: string;
+    email: string;
+    plan: MenuPlanName;
+    /** Stripe's word; null without a subscription. */
+    subscriptionStatus: string | null;
+  };
   enabled: boolean;
   indexable: boolean;
   suspendedAt: string | null;

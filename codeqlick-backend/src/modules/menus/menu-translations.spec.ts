@@ -14,7 +14,7 @@ import {
 import { menuLimits } from './menu-limits.js';
 import { publicMenuQuerySchema } from './menus.schemas.js';
 
-const limits = menuLimits({ id: 'u' });
+const limits = menuLimits('FREE');
 const parse = (input: unknown, language: 'EN' | 'ES' = 'ES') =>
   parseContent(input, { kind: 'MENU', limits, language });
 

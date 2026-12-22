@@ -22,6 +22,7 @@ import {
   defaultContent,
   menuImages,
   parseContent,
+  photoCount,
   photoIssues,
   publicContent,
   readContent,
@@ -51,8 +52,10 @@ import {
   SLUG_REDIRECT_DAYS,
   menuFolderLimit,
   menuLimits,
+  type MenuPlan,
   type MenuPlanLimits,
 } from './menu-limits.js';
+import { menuPlanOf } from './menu-billing.js';
 import {
   MENU_FOLDER,
   MenuPhotoStorage,
@@ -133,6 +136,8 @@ export interface MenuView {
   content: MenuContent;
   /** How many items may have a photo (the menu owner's limit). */
   photoLimit: number;
+  /** "Made with Codeqlick" on the page and the poster (the menu owner's plan). */
+  showBadge: boolean;
   /** The old slugs still redirecting here. */
   redirects: Array<{ slug: string; expiresAt: string }>;
   /** The website that shows it (section 4.20, part 2b). */
@@ -160,7 +165,7 @@ export interface PublicMenu {
   openingHours: OpeningHours | null;
   content: MenuContent;
   indexable: boolean;
-  /** "Made with Codeqlick" (free menus). */
+  /** "Made with Codeqlick" (menus of accounts on the free plan). */
   showBadge: boolean;
   /** There is English text to show (twins of hidden items do not count). */
   hasEnglish: boolean;
@@ -227,10 +232,16 @@ export class MenusService {
 
   // ---- The owner's menus ----------------------------------------------------------------------
 
-  async list(
-    user: AuthUser,
-  ): Promise<{ items: MenuSummary[]; limits: MenuPlanLimits; termsVersion: string }> {
-    const rows = await this.repository.listByOwner(user.id);
+  async list(user: AuthUser): Promise<{
+    items: MenuSummary[];
+    plan: MenuPlan;
+    limits: MenuPlanLimits;
+    termsVersion: string;
+  }> {
+    const [rows, plan] = await Promise.all([
+      this.repository.listByOwner(user.id),
+      this.planOf(user.id),
+    ]);
     return {
       items: rows.map((row) => ({
         id: row.id,
@@ -242,7 +253,8 @@ export class MenusService {
         site: row.site ? { projectId: row.site.projectId, name: row.site.project.name } : null,
         updatedAt: row.updatedAt.toISOString(),
       })),
-      limits: menuLimits(user),
+      plan,
+      limits: menuLimits(plan),
       termsVersion: MENU_TERMS_VERSION,
     };
   }
@@ -252,7 +264,7 @@ export class MenusService {
   }
 
   async create(user: AuthUser, input: CreateMenuInput, now = new Date()): Promise<MenuView> {
-    const limits = menuLimits(user);
+    const limits = menuLimits(await this.planOf(user.id));
     const problem = slugProblem(input.slug, { admin: user.role === 'ADMIN' });
     const errors: ContentIssue[] = [];
     if (problem) errors.push({ path: 'slug', message: SLUG_MESSAGES[problem] });
@@ -324,7 +336,7 @@ export class MenusService {
     const { menu, foreign } = await this.access(user, id);
     if (input.revision !== menu.revision) throw staleRevision();
     // Whoever edits, the owner's account decides the limits and the admin rule on slugs.
-    const limits = menuLimits({ id: menu.ownerId });
+    const limits = menuLimits(await this.planOf(menu.ownerId));
     const suspended = menu.suspendedAt !== null;
     if (suspended && input.enabled === true && !menu.enabled) {
       throw new ForbiddenException('This menu is suspended: it cannot be turned on');
@@ -353,7 +365,7 @@ export class MenusService {
       });
       if (parsed.ok) {
         content = parsed.content;
-        errors.push(...(await this.checkPhotos(menu.id, content, limits.photos)));
+        errors.push(...(await this.checkPhotos(menu, content, limits.photos)));
       } else errors.push(...parsed.errors);
     } else if (language === 'EN' && hasEnglishTwins(readContent(menu.content))) {
       errors.push({ path: 'language', message: 'Remove the English texts first' });
@@ -432,14 +444,14 @@ export class MenusService {
   ): Promise<MenuView> {
     const { menu, foreign } = await this.access(user, id);
     if (input.revision !== menu.revision) throw staleRevision();
-    const limits = menuLimits({ id: menu.ownerId });
+    const limits = menuLimits(await this.planOf(menu.ownerId));
     const parsed = parseContent(input.content, {
       kind: menu.kind,
       limits,
       language: menu.language,
     });
     const errors = parsed.ok
-      ? await this.checkPhotos(menu.id, parsed.content, limits.photos)
+      ? await this.checkPhotos(menu, parsed.content, limits.photos)
       : [...parsed.errors];
     const terms = { acceptTerms: input.acceptTerms, termsVersion: input.termsVersion };
     if (!foreign) errors.push(...termsIssues(terms));
@@ -603,7 +615,10 @@ export class MenusService {
     }
     // Photos and logo share the folder's limit. Checked before the work of processing and again
     // as the file is written.
-    const max = menuFolderLimit(menuLimits({ id: menu.ownerId }));
+    const max = menuFolderLimit(
+      menuLimits(await this.planOf(menu.ownerId)),
+      photoCount(readContent(menu.content)),
+    );
     if ((await this.photos.list(menu.id)).length >= max) throw tooManyPhotos();
     const image = await process(data);
     if (!image) throw new BadRequestException('Only PNG, JPEG and WebP images are accepted');
@@ -639,7 +654,8 @@ export class MenusService {
     if (menu) {
       if (!isLive(menu)) throw notAvailable();
       const site = await this.repository.linkedSite(menu.id);
-      return { found: 'menu', menu: this.publicView(menu, lang, site) };
+      const plan = await this.planOf(menu.ownerId);
+      return { found: 'menu', menu: this.publicView(menu, lang, site, plan) };
     }
     const redirect = await this.repository.findRedirect(slug);
     if (redirect && redirect.expiresAt > now) {
@@ -702,15 +718,21 @@ export class MenusService {
 
   // ---- Helpers ----------------------------------------------------------------------------------
 
-  /** `photoIssues` against the menu's own folder. */
+  /** The plan of the account that owns a menu (3e): it decides the limits and the badge. */
+  private async planOf(ownerId: string): Promise<MenuPlan> {
+    return menuPlanOf(await this.repository.subscriptionStatus(ownerId));
+  }
+
+  /** `photoIssues` against the menu's own folder and what it has stored now. */
   private async checkPhotos(
-    menuId: string,
+    menu: Menu,
     content: MenuContent,
     max: number,
   ): Promise<ContentIssue[]> {
     if (contentPhotos(content).length === 0) return [];
-    const stored = await this.photos.list(menuId);
-    return photoIssues(content, new Set(stored.map((file) => file.name)), max);
+    const stored = await this.photos.list(menu.id);
+    const before = photoCount(readContent(menu.content));
+    return photoIssues(content, new Set(stored.map((file) => file.name)), max, before);
   }
 
   /**
@@ -835,6 +857,7 @@ export class MenusService {
   private async view(menu: Menu, now: Date, viewer: AuthUser): Promise<MenuView> {
     const redirects = await this.repository.activeRedirects(menu.id, now);
     const site = await this.repository.linkedSite(menu.id);
+    const limits = menuLimits(await this.planOf(menu.ownerId));
     return {
       id: menu.id,
       owned: menu.ownerId === viewer.id,
@@ -860,7 +883,8 @@ export class MenusService {
       termsVersion: MENU_TERMS_VERSION,
       termsAccepted: menu.termsVersion === MENU_TERMS_VERSION,
       content: readContent(menu.content),
-      photoLimit: menuLimits({ id: menu.ownerId }).photos,
+      photoLimit: limits.photos,
+      showBadge: limits.showBadge,
       redirects: redirects.map((row) => ({
         slug: row.slug,
         expiresAt: row.expiresAt.toISOString(),
@@ -884,6 +908,7 @@ export class MenusService {
     menu: Menu,
     lang: PublicMenuQuery['lang'],
     site: LinkedSite | null,
+    plan: MenuPlan,
   ): PublicMenu {
     const stored = readContent(menu.content);
     const visible = publicContent(stored, menu.kind);
@@ -915,7 +940,7 @@ export class MenusService {
       openingHours: readOpeningHours(menu.openingHours),
       content: code ? resolveTwin(visible, code) : withoutTwins(visible),
       indexable: menu.indexable,
-      showBadge: menuLimits({ id: menu.ownerId }).showBadge,
+      showBadge: menuLimits(plan).showBadge,
       hasEnglish: translations.includes('EN'),
       translations,
       textsLanguage: code ? (code.toUpperCase() as TranslationLanguage) : menu.language,

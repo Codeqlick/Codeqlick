@@ -644,6 +644,8 @@
     "download": "Download my data",
     "deleteTitle": "Delete account",
     "deleteBody": "Your account and what hangs from it (requests, proposals…) will be deleted. This cannot be undone. You will get a confirmation email.",
+    "deleteMenuPlan": "If you have Menu's paid plan, it is cancelled at once, without a refund.",
+    "deletePlanFailed": "We couldn't cancel your paid plan, so nothing was deleted. Try again later.",
     "deleteConfirm": "I understand this cannot be undone",
     "deleteConfirmNeeded": "Tick the box to confirm.",
     "deleteSubmit": "Delete my account",
@@ -790,7 +792,7 @@
         "portal": "Project updates, briefs, invoices, proposals, support answers, domains and the maintenance plan.",
         "cloud": "Team invitations, billing and plan, suspensions, API token expiry, a read-only database, a notification channel or scheduled rebuild switched off, and a project transferred to your team.",
         "citas": "Booking confirmations, changes and reminders.",
-        "menu": "The suspension of a menu."
+        "menu": "The suspension of a menu. With the paid plan, also when it turns on, a payment fails or it ends."
       },
       "noneOptional": "The apps you use send no optional emails. These are the ones you always get."
     },
@@ -1443,8 +1445,9 @@
       "personAddedNoEmail": "Person added, but the invitation email didn't go out. Send it from their page.",
       "deleteTitle": "Delete the user",
       "deleteBlocked": "{count, plural, one {It has a project} other {It has # projects}}. Delete them from Projects first to delete the account.",
-      "deleteBody": "The account and what hangs from it are deleted: its sessions{members, plural, =0 {} one {, the person of its company} other {, the # people of its company}}{proposals, plural, =0 {} one {, its proposal} other {, its # proposals}}{tickets, plural, =0 {} one {, its support request} other {, its # support requests}}. Its comments, files and hours stay without author.",
+      "deleteBody": "The account and what hangs from it are deleted: its sessions{members, plural, =0 {} one {, the person of its company} other {, the # people of its company}}{proposals, plural, =0 {} one {, its proposal} other {, its # proposals}}{tickets, plural, =0 {} one {, its support request} other {, its # support requests}}. Its comments, files and hours stay without author. Menu's paid plan, if any, is cancelled at once, without a refund.",
       "deleteHasProjects": "This account has projects: delete them first.",
+      "deletePlanFailed": "We couldn't cancel the account's paid Menu plan, so nothing was deleted. Try again later.",
       "kind": "Type",
       "kindsLabel": "Account types",
       "allAccounts": "All",
@@ -1645,9 +1648,11 @@
           "suspend": "suspended the menu <target>{label}</target>",
           "unsuspend": "lifted the suspension of the menu <target>{label}</target>",
           "report_close": "closed a report about the menu <target>{label}</target>",
-          "team_edit": "edited the menu <target>{label}</target> of a client"
+          "team_edit": "edited the menu <target>{label}</target> of a client",
+          "plan_changed": "{to, select, PAID {turned on the Menu paid plan of <target>{label}</target>} FREE {ended the Menu paid plan of <target>{label}</target>} other {changed the Menu plan of <target>{label}</target>}}"
         }
       },
+      "deletedAccount": "a deleted account",
       "details": {
         "status": "Status: {value}",
         "phase": "Phase: {value}",
@@ -2015,6 +2020,8 @@
         "MENU": "Menu",
         "CATALOGUE": "Catalogue"
       },
+      "plan": "Plan: {plan, select, PAID {Paid} other {Free}}",
+      "subscription": "Subscription: {status, select, active {active} trialing {trial} past_due {payment failed} canceled {cancelled} unpaid {unpaid} incomplete {not completed} incomplete_expired {never completed} paused {paused} other {{status}}}",
       "reports": "{count, plural, =0 {no reports} one {# report} other {# reports}}",
       "unsuspend": "Lift suspension",
       "suspend": "Suspend",
@@ -4185,7 +4192,7 @@
     "pausedLinked": "Your menu is paused or suspended in the Menu app, so your website does not show it. Put it online there and this page gives you its QR.",
     "notLinked": "Your website has no menu yet. Choose or create one in the website editor, in the menu part.",
     "appTitle": "The Menu app's page is another one",
-    "appBody": "Your menu also has its own page in the Menu app ({url}), with its own QR and poster. Both work: this QR and this poster lead to your website's /carta, the Menu app's lead to that page, which says \"Made with Codeqlick\".",
+    "appBody": "Your menu also has its own page in the Menu app ({url}), with its own QR and poster. Both work: this QR and this poster lead to your website's /carta, the Menu app's lead to that page, which says \"Made with Codeqlick\" unless you have the paid plan.",
     "appEdit": "Edit the menu",
     "appPoster": "Menu app poster",
     "emptyLinked": "Your linked menu has nothing to show (it is empty or every item is hidden), so your website has no /carta. Add or show items in the Menu app.",
@@ -5940,6 +5947,7 @@
       "subscriptions": "Subscriptions",
       "mrr": "MRR",
       "cloudPro": "Cloud PRO",
+      "menu": "Menu plans",
       "maintenance": "Maintenance plans (paid)",
       "included": "Maintenance plans (included)",
       "total": "Total",
@@ -6083,7 +6091,8 @@
     "signIn": "Sign in",
     "signOut": "Sign out",
     "nav": {
-      "new": "New menu"
+      "new": "New menu",
+      "plan": "Plan"
     },
     "landing": {
       "eyebrow": "Menu by Codeqlick",
@@ -6102,7 +6111,7 @@
       "feature4": "Download the QR as an SVG or print the ready-made A5 poster. If you change the link, the old QR keeps working."
     },
     "menus": {
-      "title": "My menu",
+      "title": "{count, plural, =0 {My menu} one {My menu} other {My menus}}",
       "empty": "You don't have a menu yet. Create it and print its QR code.",
       "loadError": "We couldn't load your menus. Reload in a moment.",
       "toggleFailed": "We couldn't change it. Try again in a moment.",
@@ -6130,6 +6139,48 @@
       "shownOn": "Shown on the website {name}.",
       "deleteLinked": "This menu is shown on your website {name}: deleting it removes /carta from it.",
       "downloadPng": "Download PNG"
+    },
+    "plan": {
+      "title": "Your plan",
+      "back": "Menu",
+      "lead": "With the paid plan you have up to {menus} menus, {photos} photos in each and no “Made with Codeqlick”.",
+      "freePlan": "Free",
+      "paidPlan": "Paid",
+      "yours": "Your subscription",
+      "states": {
+        "free": "You are on the free plan.",
+        "renewing": "You are on the paid plan. It renews on {date}.",
+        "renewingNoDate": "You are on the paid plan.",
+        "ending": "You have cancelled the paid plan. It stays on until {date}.",
+        "endingNoDate": "You have cancelled the paid plan. It stays on until the end of the paid month.",
+        "pastDue": "Your last payment failed. We will try again, and the paid plan stays on meanwhile: check your card under “Manage the plan”.",
+        "failed": "Your last payment failed, so you are on the free plan."
+      },
+      "unavailable": "The paid plan isn't available yet.",
+      "upgrade": "Upgrade",
+      "manage": "Manage the plan",
+      "opening": "Opening Stripe…",
+      "terms": "Charged every month, cancel whenever you like. By subscribing you ask us to start the plan at once: <link>terms of the paid plan</link>.",
+      "alreadyOpen": "Stripe already has a subscription to this plan for you. It can take a few minutes to show here; if it doesn't, check it under “Manage the plan” or write to us.",
+      "downgrade": "If the plan ends, nothing is taken offline or deleted. “Made with Codeqlick” comes back and you can’t add anything beyond the free limits: {menus, plural, one {# menu} other {# menus}} per account and {photos} photos per menu.",
+      "compare": "Compare the plans",
+      "feature": "What you get",
+      "menus": "Menus per account",
+      "photos": "Photos per menu",
+      "badge": "“Made with Codeqlick” on your page and poster",
+      "yes": "Yes",
+      "no": "No",
+      "price": "Price",
+      "monthly": "{price} a month + VAT",
+      "withVat": "{total} with VAT ({vat}%)",
+      "done": "Thank you. The paid plan can take a few seconds to show here.",
+      "doneActive": "Thank you. Your paid plan is on.",
+      "reload": "Reload",
+      "canceled": "You left before paying: nothing was charged.",
+      "error": "We couldn't open Stripe. Try again in a moment.",
+      "loadError": "We couldn't load your plan. Reload in a moment.",
+      "offer": "The paid plan gives you up to {menus} menus, {photos} photos in each and no “Made with Codeqlick”.",
+      "see": "See the paid plan"
     },
     "allergens": {
       "gluten": "Gluten",
@@ -6366,6 +6417,7 @@
         "alt": "Photo of {name}",
         "count": "{count} of {limit, plural, one {# photo} other {# photos}}",
         "limitReached": "To add another, remove one first. You can still change them.",
+        "overLimit": "Over your limit: you can change or remove photos, but not add them.",
         "afterCreate": "Once the menu is created you can add a photo to each dish or product.",
         "uploading": "Uploading the photo…",
         "added": "Photo added. Save to publish it.",

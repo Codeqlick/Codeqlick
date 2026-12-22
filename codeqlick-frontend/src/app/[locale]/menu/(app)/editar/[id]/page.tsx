@@ -7,10 +7,11 @@ import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveLocale } from '@/i18n/locale';
+import { Link } from '@/i18n/navigation';
 import { env, legalOwner } from '@/lib/env';
 import { menuTermsHref } from '@/lib/app-menus';
 import { isNotFound } from '@/lib/api/errors';
-import { getMenu, listMenus } from '@/lib/api/menus';
+import { getMenu, getMenuPlanOffer, listMenus } from '@/lib/api/menus';
 import { shortLink } from '@/lib/menu';
 import { webappOrigin } from '@/lib/webapp-seo';
 import { deleteMenuAction } from '../../../actions';
@@ -33,7 +34,7 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
   const locale = resolveLocale(raw);
   const t = await getTranslations({ locale, namespace: 'Menu.editor' });
   const isNew = id === 'nueva';
-  const { items, limits, termsVersion } = await listMenus();
+  const { items, limits, plan, termsVersion } = await listMenus();
   const menu = isNew
     ? null
     : await getMenu(id).catch((error: unknown) => {
@@ -43,12 +44,22 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
   const origin = webappOrigin('menu');
   const back = { href: '/menu', label: t('back') };
 
-  // The free plan's single menu: say so instead of letting the form fail at the end.
+  // The plan's menus are all made: say so instead of letting the form fail at the end.
   if (isNew && items.length >= limits.menus) {
+    const offered = await getMenuPlanOffer(plan);
+    const tp = await getTranslations({ locale, namespace: 'Menu.plan' });
     return (
       <div className={styles.stack}>
         <PageHeader back={back} title={t('newTitle')} />
-        <Alert tone="info">{t('limit')}</Alert>
+        <Alert tone="info">
+          {t('limit')}
+          {offered ? (
+            <>
+              {' '}
+              <Link href="/menu/plan">{tp('see')}</Link>
+            </>
+          ) : null}
+        </Alert>
         <div>
           <Button href="/menu">{t('back')}</Button>
         </div>
@@ -61,6 +72,8 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
   // is theirs to edit but not to delete (architecture 4.20, part 2b).
   const owns = menu ? (menu.owned ?? items.some((item) => item.id === menu.id)) : true;
   const site = menu?.site ?? null;
+  // Limits are the owner's: someone else editing a linked menu can't raise them with their plan.
+  const offered = owns ? await getMenuPlanOffer(plan) : null;
 
   return (
     <div className={styles.stack}>
@@ -136,6 +149,7 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
         origin={origin}
         badgeHref={origin}
         linked={site !== null}
+        planOffered={offered !== null}
         terms={{
           version: menu?.termsVersion ?? termsVersion,
           // A new menu always accepts; an existing one only its owner, and only while it lacks it.

@@ -96,6 +96,7 @@ describe('MenusService (architecture 4.20)', () => {
         ),
       delete: vi.fn().mockResolvedValue(null),
       linkedSite: vi.fn().mockResolvedValue(null),
+      subscriptionStatus: vi.fn().mockResolvedValue(null),
       roleOf: vi.fn().mockResolvedValue('CLIENT'),
       sitemap: vi.fn().mockResolvedValue([]),
       createReport: vi.fn().mockResolvedValue({}),

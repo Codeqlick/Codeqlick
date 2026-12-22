@@ -50,9 +50,10 @@ describe('Admin overview (decision 122)', () => {
         currency: 'eur',
         mrrCents: 0,
         cloudPro: { active: 2, mrrCents: 0, unpriced: 2 },
+        menu: { active: 1, mrrCents: 0, unpriced: 1 },
         maintenance: { paid: 1, included: 0, mrrCents: 0, unpriced: 1 },
       }),
-    ).toBe(3);
+    ).toBe(4);
   });
 
   it('has the same texts in English and Spanish', () => {

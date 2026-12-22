@@ -45,6 +45,7 @@ describe('session refresh helpers', () => {
       '/en/menu/editar/abc',
       '/es/menu/disponibilidad/abc',
       '/es/menu/cartel/abc',
+      '/es/menu/plan',
       '/es/menu/qr/abc',
     ]) {
       expect(protectedPathLocale(path), path).not.toBeNull();
@@ -53,6 +54,8 @@ describe('session refresh helpers', () => {
       '/es/menu',
       '/es/menu/mi-bar',
       '/es/menu/reportar',
+      // A menu whose link only begins like a route is still public.
+      '/es/menu/plan-del-dia',
       '/en/menu/qr/short/mi-bar',
     ]) {
       expect(protectedPathLocale(path), path).toBeNull();

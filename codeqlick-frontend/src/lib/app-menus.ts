@@ -1,4 +1,4 @@
-import { MENU_TERMS_ANCHOR } from '@/content/legal/anchors';
+import { MENU_PLAN_TERMS_ANCHOR, MENU_TERMS_ANCHOR } from '@/content/legal/anchors';
 import { siteLocale } from '@/i18n/routing';
 import { appHref, type Webapp } from './webapps';
 
@@ -94,6 +94,7 @@ export function menuAppMenu({ signedIn }: MenuState): AppMenuConfig {
       items: items(
         { id: 'home', href: '/menu', label: 'AppMenu.home' },
         { id: 'new', href: '/menu/editar/nueva', label: 'Menu.nav.new', when: signedIn },
+        { id: 'plan', href: '/menu/plan', label: 'Menu.nav.plan', when: signedIn },
       ),
     }),
     footer: [],
@@ -237,4 +238,10 @@ export function appFooter(
 export function menuTermsHref(siteUrl: string, locale: string): string {
   const lang = siteLocale(locale);
   return `${siteUrl.replace(/\/$/, '')}/${lang}/terms#${MENU_TERMS_ANCHOR[lang]}`;
+}
+
+/** The website's section of the terms on Menu's paid plan (3e), in the website's language. */
+export function menuPlanTermsHref(siteUrl: string, locale: string): string {
+  const lang = siteLocale(locale);
+  return `${siteUrl.replace(/\/$/, '')}/${lang}/terms#${MENU_PLAN_TERMS_ANCHOR[lang]}`;
 }

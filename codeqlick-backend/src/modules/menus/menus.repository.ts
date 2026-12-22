@@ -34,7 +34,12 @@ export type MenuWithOwner = Menu & {
   owner: { id: string; name: string; email: string; locale: Locale };
 };
 export type AdminMenuRow = Menu & {
-  owner: { id: string; name: string; email: string };
+  owner: {
+    id: string;
+    name: string;
+    email: string;
+    menuSubscription: { status: string | null } | null;
+  };
   _count: { reports: number };
 };
 export type ReportRow = MenuReport & {
@@ -107,6 +112,15 @@ export class MenusRepository {
           menu_dirty_seq = menu_dirty_seq + 1
       WHERE menu_id = ${menuId}::uuid AND menu_enabled = true
     `;
+  }
+
+  /** The status of the account's Menu paid plan (3e); null without one. */
+  async subscriptionStatus(userId: string): Promise<string | null> {
+    const row = await this.prisma.menuSubscription.findUnique({
+      where: { userId },
+      select: { status: true },
+    });
+    return row?.status ?? null;
   }
 
   findById(id: string): Promise<Menu | null> {
@@ -340,7 +354,14 @@ export class MenusRepository {
       this.prisma.menu.findMany({
         where,
         include: {
-          owner: { select: { id: true, name: true, email: true } },
+          owner: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              menuSubscription: { select: { status: true } },
+            },
+          },
           _count: { select: { reports: { where: { status: 'OPEN' } } } },
         },
         orderBy: { updatedAt: 'desc' },

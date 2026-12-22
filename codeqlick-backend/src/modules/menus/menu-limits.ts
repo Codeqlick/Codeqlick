@@ -14,28 +14,26 @@ export interface MenuPlanLimits {
   showBadge: boolean;
 }
 
-const FREE_LIMITS: MenuPlanLimits = {
-  menus: 1,
-  categories: 20,
-  itemsPerCategory: 60,
-  photos: 20,
-  showBadge: true,
+/** An account's plan (3e): the free one, or the paid one through Stripe. */
+export type MenuPlan = 'FREE' | 'PAID';
+
+export const MENU_PLANS: Record<MenuPlan, MenuPlanLimits> = {
+  FREE: { menus: 1, categories: 20, itemsPerCategory: 60, photos: 20, showBadge: true },
+  PAID: { menus: 5, categories: 20, itemsPerCategory: 60, photos: 60, showBadge: false },
 };
 
-/**
- * The limits of an account. Everyone has the free ones today; a paid plan later changes this
- * function and nothing else.
- */
-export function menuLimits(_user: { id: string }): MenuPlanLimits {
-  return FREE_LIMITS;
+/** The limits of a plan; the plan is the menu owner's (`menuPlanOf`). */
+export function menuLimits(plan: MenuPlan): MenuPlanLimits {
+  return MENU_PLANS[plan];
 }
 
 /**
  * The files a menu's folder holds: the photos and the logo, twice over, so they can be replaced
- * before saving.
+ * before saving. A menu that already has more photos than its plan allows (the owner lost the
+ * paid plan) keeps room to replace those (`storedPhotos`, the items with a photo now).
  */
-export function menuFolderLimit(limits: Pick<MenuPlanLimits, 'photos'>): number {
-  return (limits.photos + 1) * 2;
+export function menuFolderLimit(limits: Pick<MenuPlanLimits, 'photos'>, storedPhotos = 0): number {
+  return (Math.max(limits.photos, storedPhotos) + 1) * 2;
 }
 
 /** The whole content as JSON, in bytes. */

@@ -13,6 +13,7 @@ import {
   deleteMenu,
   getMenu,
   listMenus,
+  menuPlanLink,
   reportMenu,
   setMenuItemFlags,
   updateMenuSettings,
@@ -313,6 +314,22 @@ export async function toggleMenuAction(formData: FormData): Promise<void> {
     redirect(await appPath(`/${locale}/menu/editar/${encodeURIComponent(id)}?terms=1`, locale));
   }
   if (problem) redirect(await appPath(`/${locale}/menu?error=toggle`, locale));
+}
+
+/** Sends the person to Stripe: Checkout to take the paid plan, or the customer portal (3e). */
+export async function menuBillingAction(formData: FormData): Promise<void> {
+  const locale = localeOrDefault(formData.get('locale'));
+  const kind = formString(formData, 'kind') === 'portal' ? 'portal' : 'checkout';
+  let url: string;
+  try {
+    url = (await menuPlanLink(kind, locale)).url;
+  } catch (error) {
+    // Stripe already has a subscription (another tab, or one the page doesn't know of yet), or it
+    // didn't open.
+    const open = isApiError(error) && error.code === 'MENU_PLAN_ON';
+    redirect(await appPath(`/${locale}/menu/plan?billing=${open ? 'open' : 'error'}`, locale));
+  }
+  redirect(url);
 }
 
 /** Deletes a menu: its content and old links go with it. Back to the app's home. */

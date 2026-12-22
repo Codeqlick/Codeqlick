@@ -173,6 +173,8 @@ export type MenuView = MenuSettings &
     content: MenuContent;
     /** How many items may have a photo: the menu owner's limit (architecture 4.20, 3a). */
     photoLimit: number;
+    /** "Made with Codeqlick", by the owner's plan (3e): not the caller's. */
+    showBadge: boolean;
     redirects: { slug: string; expiresAt: string }[];
     /** The website that shows it on `/carta` (architecture 4.20, part 2b). */
     site: MenuSite | null;
@@ -215,6 +217,31 @@ export type MenuLimits = {
   /** Items with a photo, per menu. */
   photos: number;
   showBadge: boolean;
+};
+
+/** Menu's plan of an account (architecture 4.20, 3e). */
+export type MenuPlanName = 'FREE' | 'PAID';
+
+/** `GET /menus/plan`: the caller's plan. */
+export type MenuPlanView = {
+  /** It can be bought: Stripe's keys and the price are set, and the price is active. */
+  available: boolean;
+  plan: MenuPlanName;
+  price: {
+    amountCents: number;
+    currency: string;
+    interval: string | null;
+    vatPercent: number;
+  } | null;
+  subscription: {
+    /** Stripe's word. */
+    status: string;
+    currentPeriodEnd: string | null;
+    cancelAtPeriodEnd: boolean;
+  } | null;
+  /** The account has a Stripe customer and Stripe is on. */
+  canManage: boolean;
+  limits: Record<MenuPlanName, MenuLimits>;
 };
 
 /** The file names the API gives a menu's photos. */
@@ -288,9 +315,9 @@ export function translationQuery(query: URLSearchParams): 'fr' | 'de' | null {
  */
 export const PAGE_LANG_HEADER = 'x-page-lang';
 
-/** Whether a route path is a menu's public page (the report form is not one). */
+/** Whether a route path is a menu's public page (the report form and the plan page are not). */
 export function isMenuPagePath(pathname: string): boolean {
-  return /^\/(?:en|es)\/menu\/(?!reportar\/?$)[^/]+\/?$/.test(pathname);
+  return /^\/(?:en|es)\/menu\/(?!(?:reportar|plan)\/?$)[^/]+\/?$/.test(pathname);
 }
 
 /** A menu's language as the website's locale (routes and `<html lang>`). */

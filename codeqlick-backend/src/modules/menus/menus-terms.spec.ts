@@ -89,6 +89,7 @@ describe('terms of Menu (architecture 4.20, decision 149)', () => {
           menu({ ...data, revision: revision + 1 } as Partial<Menu>),
         ),
       linkedSite: vi.fn().mockResolvedValue(null),
+      subscriptionStatus: vi.fn().mockResolvedValue(null),
       listByOwner: vi.fn().mockResolvedValue([]),
       roleOf: vi.fn().mockResolvedValue('CLIENT'),
     };

@@ -26,6 +26,7 @@ import {
 } from './account-emails.js';
 import { CloudTeamsService } from '../cloud/cloud-teams.service.js';
 import { AccountRepository } from './account.repository.js';
+import { MenuBillingService } from '../menus/menu-billing.service.js';
 import { contentPhotos, readContent } from '../menus/menu-content.js';
 import { readOpeningHours } from '../menus/menu-hours.js';
 import { AvatarStorage, processAvatar } from './avatar.storage.js';
@@ -65,6 +66,7 @@ export class AccountService {
     private readonly avatars: AvatarStorage,
     private readonly usernames: UsernameService,
     private readonly cloud: CloudTeamsService,
+    private readonly menuPlan: MenuBillingService,
   ) {}
 
   /** Sets the profile photo (re-encoded to a 256×256 WebP); the old file is deleted. */
@@ -222,7 +224,11 @@ export class AccountService {
     if (!user.memberOfId && (await this.repository.ownedProjects(user.id)) > 0) {
       throw new ConflictException('This account owns projects: ask the team to close it');
     }
-    // Codeqlick Cloud: refused while the last owner of a shared team; own teams go with it.
+    // Codeqlick Cloud refuses the last owner of a shared team; asked before anything is touched.
+    await this.cloud.assertAccountDeletable(user.id);
+    // Menu's paid plan is cancelled first; a failure answers 503 and nothing is deleted.
+    await this.menuPlan.cancelForDeletion(user.id);
+    // Own Cloud teams go with the account.
     await this.cloud.beforeAccountDeletion(user.id);
     // Recorded first (the log's link to the account is cleared with it), without who it was.
     await this.activity.record(

@@ -49,9 +49,9 @@ describe('the apps', () => {
     expect(citasMenu().signInHref).toBe('/login?next=/citas');
   });
 
-  it('Menu: its home, and a new menu when signed in', () => {
+  it('Menu: its home, and a new menu and the plan when signed in', () => {
     expect(shape(menuAppMenu({ signedIn: false }))).toEqual({ menu: ['home'] });
-    expect(shape(menuAppMenu({ signedIn: true }))).toEqual({ menu: ['home', 'new'] });
+    expect(shape(menuAppMenu({ signedIn: true }))).toEqual({ menu: ['home', 'new', 'plan'] });
     expect(menuAppMenu({ signedIn: false }).signInHref).toBe('/login?next=/menu');
     expect(menuAppMenu({ signedIn: true }).profile).toBeNull();
   });

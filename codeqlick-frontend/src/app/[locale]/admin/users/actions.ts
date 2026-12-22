@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { failedState, invalidState, savedState, unconfirmedDelete } from '@/lib/actions';
-import { isApiError } from '@/lib/api/errors';
+import { isApiError, isApiUnavailableAnswer } from '@/lib/api/errors';
 import {
   adminCreateUser,
   adminDeleteUser,
@@ -181,6 +181,11 @@ export async function deleteUserAction(
     if (isApiError(error) && error.status === 409) {
       const t = await getTranslations({ locale, namespace: 'Admin.users' });
       return { status: 'error', message: t('deleteHasProjects') };
+    }
+    // Menu's paid plan couldn't be cancelled, so nothing was deleted (architecture 4.20, 3e).
+    if (isApiUnavailableAnswer(error)) {
+      const t = await getTranslations({ locale, namespace: 'Admin.users' });
+      return { status: 'error', message: t('deletePlanFailed') };
     }
     return failedState(error, locale, formData);
   }

@@ -11,6 +11,13 @@ const upload = vi.hoisted(() => vi.fn());
 const uploadLogo = vi.hoisted(() => vi.fn());
 const compress = vi.hoisted(() => vi.fn(async (file: File) => file));
 const shrinkLogo = vi.hoisted(() => vi.fn(async (file: File) => file));
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
 vi.mock('@/lib/compress-photo', () => ({ compressPhoto: compress, compressLogo: shrinkLogo }));
 vi.mock('../../../actions', () => ({
   uploadMenuLogoAction: uploadLogo,
@@ -163,6 +170,7 @@ describe('the translations (architecture 4.20, 2a and 3d)', () => {
     revision: 1,
     content,
     photoLimit: 20,
+    showBadge: true,
     logo: null,
     accentColor: null,
     openingHours: null,
@@ -337,6 +345,7 @@ describe('the items’ photos (architecture 4.20, 3a)', () => {
     revision: 1,
     content: { categories: [{ name: 'Entrantes', items }] },
     photoLimit: 20,
+    showBadge: true,
     logo: null,
     accentColor: null,
     openingHours: null,
@@ -480,6 +489,95 @@ describe('the items’ photos (architecture 4.20, 3a)', () => {
     act(() => container.querySelector<HTMLButtonElement>('[role="tab"][lang="en"]')?.click());
     expect(inputs()).toHaveLength(0);
     expect(count()).toBeUndefined();
+  });
+
+  describe('over the photo limit, after losing the paid plan (architecture 4.20, 3e)', () => {
+    const rows = (withPhoto: number, without: number): MenuItem[] => [
+      ...Array.from({ length: withPhoto }, (_, i) => ({ name: `P${i}`, photo: file })),
+      ...Array.from({ length: without }, (_, i) => ({ name: `S${i}` })),
+    ];
+    const open = (menu: MenuView, planOffered = false) =>
+      act(() =>
+        root.render(
+          <MenuEditor
+            locale="es"
+            menu={menu}
+            limits={limits}
+            origin="https://menu.example"
+            badgeHref="https://menu.example"
+            planOffered={planOffered}
+            terms={{ ...terms, ask: false }}
+          />,
+        ),
+      );
+    const planLink = () => container.querySelector<HTMLAnchorElement>('a[href="/menu/plan"]');
+
+    it('says photos can be changed or removed, not added', () => {
+      open(stored(rows(3, 1), { photoLimit: 2 }));
+      expect(count()).toBe('photo.count {"count":3,"limit":2} · photo.overLimit');
+      expect(count()).not.toContain('photo.limitReached');
+      // Changing and removing still work; adding doesn't.
+      expect(inputs()[0]?.disabled).toBe(false);
+      expect(inputs()[3]?.disabled).toBe(true);
+      expect(button('remove — P0')).toBeDefined();
+    });
+
+    it('caps at what the loaded menu had, as the API does: a removed photo can be put back', () => {
+      open(stored(rows(3, 1), { photoLimit: 2 }));
+      act(() => button('remove — P0')?.click());
+      // Two left, the limit, and the loaded three are still allowed.
+      expect(count()).toBe('photo.count {"count":2,"limit":2}');
+      expect(inputs()[3]?.disabled).toBe(false);
+    });
+
+    it('takes the cap from what was last saved', async () => {
+      save.mockResolvedValue({
+        ok: true,
+        menu: stored(rows(2, 2), { photoLimit: 2, revision: 2 }),
+      });
+      open(stored(rows(3, 1), { photoLimit: 2 }));
+      fill('menu-name', 'Bar Alba II');
+      await submit();
+      expect(inputs()[3]?.disabled).toBe(true);
+      expect(count()).toContain('photo.limitReached');
+    });
+
+    it('links the plan from the limit, in a new tab, only when it can be offered', () => {
+      open(stored(rows(2, 1), { photoLimit: 2 }));
+      expect(planLink()).toBeNull();
+      act(() => root.unmount());
+      root = createRoot(container);
+      open(stored(rows(2, 1), { photoLimit: 2 }), true);
+      expect(planLink()?.textContent).toContain('plan.see');
+      expect(planLink()?.getAttribute('target')).toBe('_blank');
+    });
+
+    it('has no link to the plan below the limit', () => {
+      open(stored(rows(1, 1), { photoLimit: 2 }), true);
+      expect(planLink()).toBeNull();
+    });
+
+    it('links the plan from the menu limit of a save', async () => {
+      save.mockResolvedValue({ ok: false, reason: 'limit', errors: {} });
+      open(stored(rows(0, 1)), true);
+      fill('menu-name', 'Bar Alba II');
+      await submit();
+      expect(planLink()?.textContent).toContain('plan.see');
+    });
+  });
+
+  describe('the preview’s badge (architecture 4.20, 3e)', () => {
+    const preview = () => container.querySelector('[data-panel="preview"]')?.textContent;
+
+    it('follows the menu owner’s plan, not the viewer’s limits', () => {
+      // The viewer's limits are free (badge); the menu's owner pays.
+      open(stored([{ name: 'Pan' }], { showBadge: false }));
+      expect(preview()).not.toContain('view.madeWith');
+      act(() => root.unmount());
+      root = createRoot(container);
+      open(stored([{ name: 'Pan' }], { showBadge: true }));
+      expect(preview()).toContain('view.madeWith');
+    });
   });
 
   describe('the logo and the accent colour (architecture 4.20, 3b)', () => {

@@ -183,6 +183,13 @@ export default async function AdminMenusPage({ params, searchParams }: PageProps
                   {t(`kind.${menu.kind}`)} · {menu.owner.name} ({menu.owner.email}) ·{' '}
                   {t('reports', { count: menu.reports })} · {formatDateTime(menu.updatedAt, locale)}
                 </p>
+                {/* The owner's plan (3e): there is no way to give it from here. */}
+                <p className={styles.muted}>
+                  {t('plan', { plan: menu.owner.plan })}
+                  {menu.owner.subscriptionStatus
+                    ? ` · ${t('subscription', { status: menu.owner.subscriptionStatus })}`
+                    : ''}
+                </p>
                 {menu.suspendedAt ? (
                   <ActionForm
                     action={unsuspendMenuAction.bind(null, locale, menu.id, menu.slug)}

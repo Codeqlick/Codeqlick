@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
 import type { MenuSettings } from '@/lib/menu';
 import {
+  menuBillingAction,
   saveMenuAction,
   toggleMenuAction,
   uploadMenuLogoAction,
@@ -16,6 +17,7 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   upload: vi.fn(),
   uploadLogo: vi.fn(),
+  planLink: vi.fn(),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 vi.mock('next/navigation', () => ({
@@ -38,6 +40,7 @@ vi.mock('@/lib/api/menus', () => ({
   setMenuItemFlags: vi.fn(),
   uploadMenuPhoto: api.upload,
   uploadMenuLogo: api.uploadLogo,
+  menuPlanLink: api.planLink,
 }));
 
 const settings: MenuSettings = {
@@ -376,5 +379,36 @@ describe('saveMenuAction and the translations (architecture 4.20, 3d)', () => {
     };
     await saveMenuAction('es', input({ id: 'm1', revision: 1, content: translated }));
     expect(api.update.mock.calls[0]?.[1]).toMatchObject({ content: translated });
+  });
+});
+
+describe('menuBillingAction (architecture 4.20, 3e)', () => {
+  const form = (kind: string, locale = 'es') => {
+    const data = new FormData();
+    data.set('kind', kind);
+    data.set('locale', locale);
+    return data;
+  };
+
+  it.each(['checkout', 'portal'])('sends the person to Stripe’s %s', async (kind) => {
+    api.planLink.mockResolvedValue({ url: `https://${kind}.stripe.com/x` });
+    await expect(menuBillingAction(form(kind))).rejects.toThrow(
+      `redirect:https://${kind}.stripe.com/x`,
+    );
+    expect(api.planLink).toHaveBeenCalledWith(kind, 'es');
+  });
+
+  it('comes back to the plan page with the error when Stripe does not open', async () => {
+    api.planLink.mockRejectedValue(new ApiError(503, { title: 'Service Unavailable' }));
+    await expect(menuBillingAction(form('checkout', 'en'))).rejects.toThrow(
+      'redirect:/en/menu/plan?billing=error',
+    );
+  });
+
+  it('comes back without an error when the plan is already on', async () => {
+    api.planLink.mockRejectedValue(refused('MENU_PLAN_ON'));
+    await expect(menuBillingAction(form('checkout'))).rejects.toThrow(
+      /redirect:\/es\/menu\/plan\?billing=open$/,
+    );
   });
 });

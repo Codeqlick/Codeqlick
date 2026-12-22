@@ -644,6 +644,8 @@
     "download": "Descargar mis datos",
     "deleteTitle": "Eliminar cuenta",
     "deleteBody": "Se borrará tu cuenta y lo que cuelga de ella (peticiones, propuestas…). No se puede deshacer. Te llegará un correo de confirmación.",
+    "deleteMenuPlan": "Si tienes el plan de pago de Menu, se cancela en el momento, sin reembolso.",
+    "deletePlanFailed": "No hemos podido cancelar tu plan de pago, así que no se ha borrado nada. Inténtalo más tarde.",
     "deleteConfirm": "Entiendo que no se puede deshacer",
     "deleteConfirmNeeded": "Marca la casilla para confirmar.",
     "deleteSubmit": "Eliminar mi cuenta",
@@ -790,7 +792,7 @@
         "portal": "Novedades de proyectos, briefs, facturas, propuestas, respuestas de soporte, dominios y el plan de mantenimiento.",
         "cloud": "Invitaciones a equipos, facturación y plan, suspensiones, caducidad de tokens de API, base de datos en solo lectura, un canal de notificación o una recompilación programada desactivados, y un proyecto transferido a tu equipo.",
         "citas": "Confirmaciones, cambios y recordatorios de reservas.",
-        "menu": "La suspensión de una carta."
+        "menu": "La suspensión de una carta. Con el plan de pago, además, cuando se activa, falla un cobro o termina."
       },
       "noneOptional": "Las apps que usas no envían correos opcionales. Estos son los que siempre recibes."
     },
@@ -1443,8 +1445,9 @@
       "personAddedNoEmail": "Persona añadida, pero el correo de invitación no ha salido. Envíalo desde su ficha.",
       "deleteTitle": "Eliminar el usuario",
       "deleteBlocked": "{count, plural, one {Tiene un proyecto} other {Tiene # proyectos}}. Bórralos antes desde Proyectos para poder eliminar la cuenta.",
-      "deleteBody": "Se borran la cuenta y lo que depende de ella: sus sesiones{members, plural, =0 {} one {, la persona de su empresa} other {, las # personas de su empresa}}{proposals, plural, =0 {} one {, su propuesta} other {, sus # propuestas}}{tickets, plural, =0 {} one {, su solicitud de soporte} other {, sus # solicitudes de soporte}}. Sus comentarios, archivos y horas se quedan sin autor.",
+      "deleteBody": "Se borran la cuenta y lo que depende de ella: sus sesiones{members, plural, =0 {} one {, la persona de su empresa} other {, las # personas de su empresa}}{proposals, plural, =0 {} one {, su propuesta} other {, sus # propuestas}}{tickets, plural, =0 {} one {, su solicitud de soporte} other {, sus # solicitudes de soporte}}. Sus comentarios, archivos y horas se quedan sin autor. El plan de pago de Menu, si lo tiene, se cancela en el momento, sin reembolso.",
       "deleteHasProjects": "Esta cuenta tiene proyectos: bórralos antes.",
+      "deletePlanFailed": "No hemos podido cancelar el plan de pago de Menu de la cuenta, así que no se ha borrado nada. Inténtalo más tarde.",
       "kind": "Tipo",
       "kindsLabel": "Tipos de cuenta",
       "allAccounts": "Todas",
@@ -1645,9 +1648,11 @@
           "suspend": "suspendió la carta <target>{label}</target>",
           "unsuspend": "levantó la suspensión de la carta <target>{label}</target>",
           "report_close": "cerró una denuncia sobre la carta <target>{label}</target>",
-          "team_edit": "editó la carta <target>{label}</target> de un cliente"
+          "team_edit": "editó la carta <target>{label}</target> de un cliente",
+          "plan_changed": "{to, select, PAID {activó el plan de pago de Menu de <target>{label}</target>} FREE {dio por terminado el plan de pago de Menu de <target>{label}</target>} other {cambió el plan de Menu de <target>{label}</target>}}"
         }
       },
+      "deletedAccount": "una cuenta borrada",
       "details": {
         "status": "Estado: {value}",
         "phase": "Fase: {value}",
@@ -2015,6 +2020,8 @@
         "MENU": "Carta",
         "CATALOGUE": "Catálogo"
       },
+      "plan": "Plan: {plan, select, PAID {de pago} other {gratuito}}",
+      "subscription": "Suscripción: {status, select, active {activa} trialing {en prueba} past_due {cobro fallido} canceled {cancelada} unpaid {impagada} incomplete {sin completar} incomplete_expired {no llegó a completarse} paused {en pausa} other {{status}}}",
       "reports": "{count, plural, =0 {sin denuncias} one {# denuncia} other {# denuncias}}",
       "unsuspend": "Levantar suspensión",
       "suspend": "Suspender",
@@ -4185,7 +4192,7 @@
     "pausedLinked": "Tu carta está pausada o suspendida en la app Carta, así que tu web no la muestra. Ponla en línea allí y esta página te dará su QR.",
     "notLinked": "Tu web aún no tiene carta. Elige o crea una en el editor de tu web, en la parte de la carta.",
     "appTitle": "La página de la app Carta es otra",
-    "appBody": "Tu carta también tiene su propia página en la app Carta ({url}), con su QR y su cartel. Funcionan las dos: este QR y este cartel llevan a /carta de tu web; los de la app Carta, a esa página, que dice \"Hecho con Codeqlick\".",
+    "appBody": "Tu carta también tiene su propia página en la app Carta ({url}), con su QR y su cartel. Funcionan las dos: este QR y este cartel llevan a /carta de tu web; los de la app Carta, a esa página, que dice \"Hecho con Codeqlick\" salvo con el plan de pago.",
     "appEdit": "Editar la carta",
     "appPoster": "Cartel de la app Carta",
     "emptyLinked": "Tu carta enlazada no tiene nada que mostrar (está vacía o con todo oculto), así que tu web no tiene /carta. Añade o muestra platos en la app Carta.",
@@ -5940,6 +5947,7 @@
       "subscriptions": "Suscripciones",
       "mrr": "MRR",
       "cloudPro": "Cloud PRO",
+      "menu": "Planes de Menu",
       "maintenance": "Planes de mantenimiento (de pago)",
       "included": "Planes de mantenimiento (incluidos)",
       "total": "Total",
@@ -6083,7 +6091,8 @@
     "signIn": "Entrar",
     "signOut": "Cerrar sesión",
     "nav": {
-      "new": "Nueva carta"
+      "new": "Nueva carta",
+      "plan": "Plan"
     },
     "landing": {
       "eyebrow": "Menu de Codeqlick",
@@ -6102,7 +6111,7 @@
       "feature4": "Descarga el QR en SVG o imprime el cartel A5 ya preparado. Si cambias el enlace, el QR antiguo sigue funcionando."
     },
     "menus": {
-      "title": "Mi carta",
+      "title": "{count, plural, =0 {Mi carta} one {Mi carta} other {Mis cartas}}",
       "empty": "Todavía no tienes ninguna carta. Créala e imprime su código QR.",
       "loadError": "No hemos podido cargar tus cartas. Recarga en un momento.",
       "toggleFailed": "No hemos podido cambiarla. Inténtalo de nuevo en un momento.",
@@ -6130,6 +6139,48 @@
       "shownOn": "Se muestra en la web {name}.",
       "deleteLinked": "Esta carta se muestra en tu web {name}: al borrarla, /carta desaparece de ella.",
       "downloadPng": "Descargar PNG"
+    },
+    "plan": {
+      "title": "Tu plan",
+      "back": "Menu",
+      "lead": "Con el plan de pago tienes hasta {menus} cartas, {photos} fotos en cada una y sin «Hecho con Codeqlick».",
+      "freePlan": "Gratis",
+      "paidPlan": "De pago",
+      "yours": "Tu suscripción",
+      "states": {
+        "free": "Tienes el plan gratuito.",
+        "renewing": "Tienes el plan de pago. Se renueva el {date}.",
+        "renewingNoDate": "Tienes el plan de pago.",
+        "ending": "Has cancelado el plan de pago. Sigue activo hasta el {date}.",
+        "endingNoDate": "Has cancelado el plan de pago. Sigue activo hasta el final del mes pagado.",
+        "pastDue": "El último cobro ha fallado. Lo volveremos a intentar y el plan de pago sigue activo mientras tanto: revisa tu tarjeta en «Gestionar el plan».",
+        "failed": "El último cobro ha fallado, así que tienes el plan gratuito."
+      },
+      "unavailable": "El plan de pago todavía no está disponible.",
+      "upgrade": "Mejorar el plan",
+      "manage": "Gestionar el plan",
+      "opening": "Abriendo Stripe…",
+      "terms": "Se cobra cada mes y lo cancelas cuando quieras. Al suscribirte nos pides que empecemos a prestar el plan enseguida: <link>condiciones del plan de pago</link>.",
+      "alreadyOpen": "Stripe ya tiene a tu nombre una suscripción a este plan. Puede tardar unos minutos en aparecer aquí; si no aparece, revísala en «Gestionar el plan» o escríbenos.",
+      "downgrade": "Si el plan termina, nada se quita de internet ni se borra. Vuelve «Hecho con Codeqlick» y no puedes añadir nada por encima de los límites gratuitos: {menus, plural, one {# carta} other {# cartas}} por cuenta y {photos} fotos por carta.",
+      "compare": "Compara los planes",
+      "feature": "Qué incluye",
+      "menus": "Cartas por cuenta",
+      "photos": "Fotos por carta",
+      "badge": "«Hecho con Codeqlick» en tu página y tu cartel",
+      "yes": "Sí",
+      "no": "No",
+      "price": "Precio",
+      "monthly": "{price} al mes + IVA",
+      "withVat": "{total} con IVA ({vat} %)",
+      "done": "Gracias. El plan de pago puede tardar unos segundos en aparecer aquí.",
+      "doneActive": "Gracias. Tu plan de pago está activo.",
+      "reload": "Recargar",
+      "canceled": "Has salido sin pagar: no se ha cobrado nada.",
+      "error": "No hemos podido abrir Stripe. Inténtalo de nuevo en un momento.",
+      "loadError": "No hemos podido cargar tu plan. Recarga en un momento.",
+      "offer": "Con el plan de pago tienes hasta {menus} cartas, {photos} fotos en cada una y sin «Hecho con Codeqlick».",
+      "see": "Ver el plan de pago"
     },
     "allergens": {
       "gluten": "Gluten",
@@ -6366,6 +6417,7 @@
         "alt": "Foto de {name}",
         "count": "{count} de {limit, plural, one {# foto} other {# fotos}}",
         "limitReached": "Para añadir otra, quita antes una. Puedes seguir cambiándolas.",
+        "overLimit": "Has superado el límite: puedes cambiar o quitar fotos, pero no añadir.",
         "afterCreate": "Cuando la carta esté creada podrás añadir una foto a cada plato o producto.",
         "uploading": "Subiendo la foto…",
         "added": "Foto añadida. Guarda para publicarla.",

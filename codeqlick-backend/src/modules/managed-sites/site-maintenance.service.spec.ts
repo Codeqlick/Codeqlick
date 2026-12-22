@@ -4,6 +4,7 @@ import type { AppConfigService } from '../../config/app-config.service.js';
 import type { AccountsService } from '../accounts/accounts.service.js';
 import type { ActivityService } from '../activity/activity.service.js';
 import type { CloudBillingService } from '../cloud/cloud-billing.service.js';
+import type { MenuBillingService } from '../menus/menu-billing.service.js';
 import type { MailMessage, MailService } from '../mail/mail.service.js';
 import type {
   MaintenanceProject,
@@ -313,6 +314,10 @@ describe('Stripe webhook dispatch', () => {
       (e.data.object as { metadata?: { kind?: string } }).metadata?.kind === 'site-maintenance',
   );
   const billing = handler('billing', (e) => e.type.startsWith('customer.subscription.'));
+  const menuPlan = handler(
+    'menu',
+    (e) => (e.data.object as { metadata?: { kind?: string } }).metadata?.kind === 'menu-plan',
+  );
   const purchases = {
     ...handler('purchases', () => false),
     enabled: true,
@@ -322,6 +327,7 @@ describe('Stripe webhook dispatch', () => {
     purchases as unknown as SitePurchasesService,
     billing as unknown as CloudBillingService,
     maintenance as unknown as SiteMaintenanceService,
+    menuPlan as unknown as MenuBillingService,
   );
   const send = (type: string, metadata: Record<string, string>) =>
     controller.stripe(

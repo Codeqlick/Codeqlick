@@ -7,9 +7,10 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveLocale } from '@/i18n/locale';
-import { getMenu, listMenus } from '@/lib/api/menus';
+import { Link } from '@/i18n/navigation';
+import { getMenu, getMenuPlanOffer, listMenus } from '@/lib/api/menus';
 import { getCurrentUser } from '@/lib/auth/session';
-import { shortLink, type MenuLimits, type MenuSummary } from '@/lib/menu';
+import { shortLink, type MenuLimits, type MenuPlanView, type MenuSummary } from '@/lib/menu';
 import { webappAlternates, webappOrigin } from '@/lib/webapp-seo';
 import { deleteMenuAction, toggleMenuAction } from '../actions';
 import appUi from '@/components/layout/AppPage.module.css';
@@ -34,10 +35,13 @@ export default async function MenuLandingPage({ params, searchParams }: PageProp
   const user = await getCurrentUser();
   let menus: MenuSummary[] | null = null;
   let limits: MenuLimits | null = null;
+  // The paid plan, only while it can be bought and this person is on the free one (3e).
+  let offer: MenuPlanView | null = null;
   if (user) {
     const listed = await listMenus().catch(() => null);
     menus = listed?.items ?? null;
     limits = listed?.limits ?? null;
+    offer = await getMenuPlanOffer(listed?.plan);
   }
   const origin = webappOrigin('menu');
   // The reason of a suspension is only on the full menu.
@@ -105,8 +109,17 @@ export default async function MenuLandingPage({ params, searchParams }: PageProp
       {user ? (
         <section aria-labelledby="menus-title">
           <h2 id="menus-title" className={appUi.sectionTitle}>
-            {t('menus.title')}
+            {t('menus.title', { count: menus?.length ?? 0 })}
           </h2>
+          {offer ? (
+            <p className={styles.offer}>
+              {t('plan.offer', {
+                menus: offer.limits.PAID.menus,
+                photos: offer.limits.PAID.photos,
+              })}{' '}
+              <Link href="/menu/plan">{t('plan.see')}</Link>
+            </p>
+          ) : null}
           {toggleFailed ? <Alert tone="error">{t('menus.toggleFailed')}</Alert> : null}
           {menus === null ? (
             <p className={styles.muted}>{t('menus.loadError')}</p>

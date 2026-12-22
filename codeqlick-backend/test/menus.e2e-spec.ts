@@ -154,6 +154,7 @@ describe('Menu (e2e)', () => {
           updatedAt: expect.any(String),
         },
       ],
+      plan: 'FREE',
       limits: { menus: 1, categories: 20, itemsPerCategory: 60, photos: 20, showBadge: true },
       termsVersion: MENU_TERMS_VERSION,
     });
@@ -596,7 +597,13 @@ describe('Menu (e2e)', () => {
         slug: slugNow(),
         businessName: 'Bar Pepe',
         kind: 'MENU',
-        owner: { id: owner.id, name: 'Menu owner', email: `e2e-menu-owner-${tag}@codeqlick.test` },
+        owner: {
+          id: owner.id,
+          name: 'Menu owner',
+          email: `e2e-menu-owner-${tag}@codeqlick.test`,
+          plan: 'FREE',
+          subscriptionStatus: null,
+        },
         enabled: true,
         indexable: true,
         suspendedAt: null,

@@ -5,6 +5,8 @@ import { pageToSkipTake, paginate, type Paginated } from '../../common/types/pag
 import { AppConfigService } from '../../config/app-config.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { MailService } from '../mail/mail.service.js';
+import { menuPlanOf } from './menu-billing.js';
+import type { MenuPlan } from './menu-limits.js';
 import { menuSuspendedEmail } from './menus-emails.js';
 import { MenusRepository } from './menus.repository.js';
 import type { AdminMenusQuery, AdminReportsQuery } from './menus.schemas.js';
@@ -14,7 +16,14 @@ export interface AdminMenuView {
   slug: string;
   businessName: string;
   kind: 'MENU' | 'CATALOGUE';
-  owner: { id: string; name: string; email: string };
+  owner: {
+    id: string;
+    name: string;
+    email: string;
+    plan: MenuPlan;
+    /** Stripe's word for the owner's subscription; null without one. */
+    subscriptionStatus: string | null;
+  };
   enabled: boolean;
   indexable: boolean;
   suspendedAt: string | null;
@@ -59,7 +68,13 @@ export class MenusAdminService {
         slug: row.slug,
         businessName: row.businessName,
         kind: row.kind,
-        owner: { id: row.owner.id, name: row.owner.name, email: row.owner.email },
+        owner: {
+          id: row.owner.id,
+          name: row.owner.name,
+          email: row.owner.email,
+          plan: menuPlanOf(row.owner.menuSubscription?.status),
+          subscriptionStatus: row.owner.menuSubscription?.status ?? null,
+        },
         enabled: row.enabled,
         indexable: row.indexable,
         suspendedAt: row.suspendedAt?.toISOString() ?? null,

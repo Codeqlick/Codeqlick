@@ -51,6 +51,7 @@ const NEW_ACTIONS: Array<[string, string]> = [
   ['menu.team_edit', 'menu'],
   ['menu.suspend', 'menu'],
   ['menu.unsuspend', 'menu'],
+  ['menu.plan_changed', 'menu'],
 ];
 
 describe('the activity labels of the menus in websites (architecture 4.20, 2b)', () => {
@@ -106,5 +107,34 @@ describe('the activity labels of the menus in websites (architecture 4.20, 2b)',
     expect(await sentence('es', entry('menu.team_edit', 'menu'))).toContain(
       'editó la carta Bar Alba de un cliente',
     );
+  });
+});
+
+describe('the activity labels of Menu’s paid plan (architecture 4.20, 3e)', () => {
+  const changed = (locale: 'en' | 'es', details: Record<string, unknown> | null) =>
+    sentence(locale, entry('menu.plan_changed', 'menu', details));
+
+  it('says whether it turned on or ended, in both languages', async () => {
+    expect(await changed('en', { from: 'FREE', to: 'PAID' })).toContain(
+      'turned on the Menu paid plan of Bar Alba',
+    );
+    expect(await changed('es', { from: 'FREE', to: 'PAID' })).toContain(
+      'activó el plan de pago de Menu de Bar Alba',
+    );
+    expect(await changed('en', { from: 'PAID', to: 'FREE' })).toContain(
+      'ended the Menu paid plan of Bar Alba',
+    );
+    expect(await changed('es', { from: 'PAID', to: 'FREE' })).toContain(
+      'dio por terminado el plan de pago de Menu de Bar Alba',
+    );
+    // Without details: the plain sentence, never a broken one.
+    expect(await changed('en', null)).toContain('changed the Menu plan of Bar Alba');
+  });
+
+  it('names the account that was deleted, which is logged without a name', async () => {
+    const item = entry('menu.plan_changed', 'menu', { from: 'PAID', to: 'FREE' });
+    item.target.label = null;
+    expect(await sentence('en', item)).toContain('paid plan of a deleted account');
+    expect(await sentence('es', item)).toContain('plan de pago de Menu de una cuenta borrada');
   });
 });

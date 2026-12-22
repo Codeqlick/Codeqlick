@@ -127,6 +127,7 @@ export class AccountRepository {
       meetingRooms,
       bookingPages,
       menus,
+      menuPlan,
       cloudTeams,
       cloudTokens,
       cloudEvents,
@@ -306,6 +307,17 @@ export class AccountRepository {
           createdAt: true,
         },
       }),
+      // Menu's paid plan (3e), without Stripe's ids.
+      p.menuSubscription.findUnique({
+        where: { userId },
+        select: {
+          status: true,
+          currentPeriodEnd: true,
+          cancelAtPeriodEnd: true,
+          amountCents: true,
+          since: true,
+        },
+      }),
       p.cloudMember.findMany({
         where: { userId },
         orderBy: { createdAt: 'asc' },
@@ -352,6 +364,7 @@ export class AccountRepository {
         ...menu,
         linkedSite: site ? { projectId: site.projectId } : null,
       })),
+      menuPlan,
       cloud:
         cloudTeams.length + cloudTokens.length + cloudEvents.length > 0
           ? { teams: cloudTeams, tokens: cloudTokens, events: cloudEvents }

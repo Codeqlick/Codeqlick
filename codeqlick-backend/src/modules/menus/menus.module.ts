@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { MenuBillingController } from './menu-billing.controller.js';
+import { MenuBillingModule } from './menu-billing.module.js';
 import { MenuPhotoStorage } from './menu-photo.storage.js';
 import { MenusAdminService } from './menus-admin.service.js';
 import { MenusMaintenanceService } from './menus-maintenance.service.js';
@@ -12,7 +14,14 @@ import { MenusService } from './menus.service.js';
 
 /** QR menus and catalogues at menu.codeqlick.com (architecture 4.20). */
 @Module({
-  controllers: [MenusPublicController, MenusController, MenusAdminController],
+  imports: [MenuBillingModule],
+  // The plan's routes come first: `menus/plan` must not be read as `menus/:id`.
+  controllers: [
+    MenuBillingController,
+    MenusPublicController,
+    MenusController,
+    MenusAdminController,
+  ],
   providers: [
     MenusService,
     MenusAdminService,

@@ -16,6 +16,9 @@ function totals(over: Partial<OverviewTotalsRow> = {}): OverviewTotalsRow {
     cloudProActive: 0,
     cloudProMrr: 0,
     cloudProUnpriced: 0,
+    menuPaidActive: 0,
+    menuPaidMrr: 0,
+    menuPaidUnpriced: 0,
     maintenancePaid: 0,
     maintenanceIncluded: 0,
     maintenanceMrr: 0,
@@ -123,6 +126,9 @@ describe('AdminOverviewService (decision 122)', () => {
           cloudProActive: 3,
           cloudProMrr: 5800,
           cloudProUnpriced: 1,
+          menuPaidActive: 3,
+          menuPaidMrr: 1000,
+          menuPaidUnpriced: 1,
           maintenancePaid: 2,
           maintenanceIncluded: 4,
           maintenanceMrr: 3800,
@@ -133,8 +139,9 @@ describe('AdminOverviewService (decision 122)', () => {
     const { revenue } = await service.overview(NOW);
     expect(revenue).toEqual({
       currency: 'eur',
-      mrrCents: 9600,
+      mrrCents: 10600,
       cloudPro: { active: 3, mrrCents: 5800, unpriced: 1 },
+      menu: { active: 3, mrrCents: 1000, unpriced: 1 },
       maintenance: { paid: 2, included: 4, mrrCents: 3800, unpriced: 0 },
     });
   });

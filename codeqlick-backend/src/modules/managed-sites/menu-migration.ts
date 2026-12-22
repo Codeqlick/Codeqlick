@@ -81,10 +81,10 @@ function sitePath(path: string): string {
  * with its path, and so is an unpublished draft whose menu differs from the published one (moving
  * would lose those edits).
  */
-export function planMenuMigration(
-  site: { content: unknown; draftContent: unknown },
-  clientId: string,
-): MigrationPlan {
+export function planMenuMigration(site: {
+  content: unknown;
+  draftContent: unknown;
+}): MigrationPlan {
   const published = site.content as { business?: { name?: unknown }; menu?: unknown; en?: unknown };
   const issues: ContentIssue[] = [];
 
@@ -177,7 +177,7 @@ export function planMenuMigration(
         };
       }),
     },
-    { kind: 'MENU', limits: menuLimits({ id: clientId }), language: 'ES' },
+    { kind: 'MENU', limits: menuLimits('FREE'), language: 'ES' },
   );
   if (!parsed.ok) {
     issues.push(

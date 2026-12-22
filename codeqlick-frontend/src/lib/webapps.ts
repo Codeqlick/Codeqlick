@@ -66,6 +66,7 @@ const MENU_ROUTES = [
   'report',
   'qr',
   'disponibilidad',
+  'plan',
 ];
 
 /**

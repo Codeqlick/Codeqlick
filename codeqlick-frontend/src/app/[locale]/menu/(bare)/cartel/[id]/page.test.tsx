@@ -5,7 +5,11 @@ import MenuPosterPage from './page';
 
 const menuId = '11111111-2222-4333-8444-555555555555';
 const file = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.webp';
-const api = vi.hoisted(() => ({ get: vi.fn() }));
+const api = vi.hoisted(() => ({
+  get: vi.fn(),
+  // The viewer's own limits, which the poster must not read.
+  list: vi.fn(async () => ({ limits: { showBadge: true } })),
+}));
 vi.mock('next/navigation', () => ({ notFound: () => undefined }));
 vi.mock('next-intl/server', () => ({
   getTranslations: async () => (key: string) => key,
@@ -13,7 +17,7 @@ vi.mock('next-intl/server', () => ({
 vi.mock('@/lib/api/menus', () => ({
   getMenu: api.get,
   fetchMenuQr: async () => '<svg></svg>',
-  listMenus: async () => ({ limits: { showBadge: true } }),
+  listMenus: api.list,
 }));
 vi.mock('@/lib/webapp-seo', () => ({ webappOrigin: () => 'https://menu.example' }));
 vi.mock('@/i18n/navigation', () => ({ Link: () => null }));
@@ -28,6 +32,7 @@ const menu = (extra: Partial<MenuView>) =>
     language: 'ES',
     logo: null,
     accentColor: null,
+    showBadge: true,
     ...extra,
   }) as MenuView;
 
@@ -56,5 +61,13 @@ describe('the poster’s logo and accent colour (architecture 4.20, 3b)', () => 
   it('stays as it was without them', async () => {
     const html = await render();
     expect(html).not.toMatch(/<img|data-logo|data-accent|style=/);
+  });
+});
+
+describe('the poster’s badge (architecture 4.20, 3e)', () => {
+  it('follows the menu owner’s plan, not the viewer’s limits', async () => {
+    expect(await render({ showBadge: true })).toContain('madeWith');
+    expect(await render({ showBadge: false })).not.toContain('madeWith');
+    expect(api.list).not.toHaveBeenCalled();
   });
 });

@@ -21,10 +21,11 @@ export type LegalPage = 'legal' | 'privacy' | 'terms';
 const UPDATED = { es: '28 de octubre de 2026', en: '28 October 2026' } as const;
 /**
  * The privacy policy changed later (newsletter; status page subscribers, decision 105; Codeqlick as
- * the controller of its own status page's subscribers; Menu, its photos and their backups).
+ * the controller of its own status page's subscribers; Menu, its photos and their backups; Menu's
+ * paid plan).
  */
 const PRIVACY_UPDATED = { es: '22 de diciembre de 2026', en: '22 December 2026' } as const;
-/** The terms of sale changed later (the maintenance plan, decision 110; the Menu section). */
+/** The terms of sale changed later (the maintenance plan, decision 110; Menu and its paid plan). */
 const TERMS_UPDATED = { es: '22 de diciembre de 2026', en: '22 December 2026' } as const;
 
 export function ownerLines(owner: LegalOwner, locale: SiteLocale): string {
@@ -114,7 +115,7 @@ ${ownerLines(owner, locale)}
 
 **Boletín del blog.** Si te suscribes, guardamos tu correo electrónico y el idioma en que quieres recibirlo, y la fecha en que confirmaste la suscripción. Los usamos solo para enviarte por correo cada artículo nuevo del blog. La base legal es tu consentimiento (artículo 6.1.a del RGPD), que das al suscribirte y confirmar desde el enlace que te enviamos. Puedes darte de baja cuando quieras con el enlace que lleva cada correo. Las suscripciones que no se confirman se borran a los nueve días, aproximadamente. No enviamos publicidad.
 
-**Compra de tu web y plan de mantenimiento.** Si compras tu web desde su vista previa o contratas su plan de mantenimiento, el pago lo procesa Stripe: tú le das los datos de tu tarjeta, tu nombre, tu dirección de facturación y, si quieres, tu NIF, y nosotros no vemos ni guardamos los datos de tu tarjeta. Conservamos tu correo, el importe, la fecha y la factura que emite Stripe y, si tienes el plan, el estado de tu suscripción y su próxima renovación. La base legal es el contrato (artículo 6.1.b del RGPD) y nuestras obligaciones fiscales y contables (artículo 6.1.c).
+**Compra de tu web, plan de mantenimiento y plan de pago de Menu.** Si compras tu web desde su vista previa o contratas su plan de mantenimiento o el plan de pago de Menu, el pago lo procesa Stripe: tú le das los datos de tu tarjeta, tu nombre, tu dirección de facturación y, si quieres, tu NIF, y nosotros no vemos ni guardamos los datos de tu tarjeta. Conservamos tu correo, el importe, la fecha y la factura que emite Stripe y, si tienes uno de esos planes, el estado de tu suscripción y su próxima renovación. La base legal es el contrato (artículo 6.1.b del RGPD) y nuestras obligaciones fiscales y contables (artículo 6.1.c).
 
 **Estadísticas de visitas.** Medimos las visitas con Umami, una herramienta instalada en nuestro propio servidor que no usa cookies ni guarda datos que te identifiquen: solo cuenta páginas vistas, de dónde llegan las visitas, el país, el tipo de dispositivo, el navegador y acciones como enviar un formulario o pulsar un botón, de forma agregada. Si tu navegador tiene activada la opción «No rastrear», no se registra nada.
 
@@ -150,7 +151,7 @@ Los mensajes del formulario, mientras sean necesarios para atender tu solicitud 
 Con nadie, salvo obligación legal y con estos encargados del tratamiento:
 
 - **OVHcloud**, que aloja el sitio, la base de datos y el correo en servidores de la Unión Europea.
-- **Stripe** (Stripe Payments Europe, Ltd., Irlanda), solo si compras tu web o contratas su plan de mantenimiento: procesa los pagos, la suscripción y las facturas. Stripe puede tratar datos en Estados Unidos, con las garantías del Marco de Privacidad de Datos UE-EE. UU. y cláusulas contractuales tipo ([stripe.com/es/privacy](https://stripe.com/es/privacy)).
+- **Stripe** (Stripe Payments Europe, Ltd., Irlanda), solo si compras tu web o contratas su plan de mantenimiento o el plan de pago de Menu: procesa los pagos, la suscripción y las facturas. Stripe puede tratar datos en Estados Unidos, con las garantías del Marco de Privacidad de Datos UE-EE. UU. y cláusulas contractuales tipo ([stripe.com/es/privacy](https://stripe.com/es/privacy)).
 
 ## Tus derechos
 
@@ -179,7 +180,7 @@ ${ownerLines(owner, locale)}
 
 **Blog newsletter.** If you subscribe, we keep your email address, the language you want to receive it in and the date you confirmed the subscription. We use them only to email you each new blog post. The legal basis is your consent (article 6.1.a GDPR), which you give by subscribing and confirming through the link we send you. You can unsubscribe at any time from the link in every email. Sign-ups that are never confirmed are deleted after about nine days. We send no advertising.
 
-**Buying your website and its maintenance plan.** If you buy your website from its preview or take its maintenance plan, Stripe processes the payment: you give it your card details, your name, your billing address and, if you like, your tax ID, and we never see or keep your card details. We keep your email, the amount, the date and the invoice Stripe issues and, if you have the plan, the state of your subscription and its next renewal. The legal basis is the contract (article 6.1.b GDPR) and our tax and accounting obligations (article 6.1.c).
+**Buying your website, its maintenance plan and the Menu paid plan.** If you buy your website from its preview or take its maintenance plan or the Menu paid plan, Stripe processes the payment: you give it your card details, your name, your billing address and, if you like, your tax ID, and we never see or keep your card details. We keep your email, the amount, the date and the invoice Stripe issues and, if you have one of those plans, the state of your subscription and its next renewal. The legal basis is the contract (article 6.1.b GDPR) and our tax and accounting obligations (article 6.1.c).
 
 **Visit statistics.** We measure visits with Umami, a tool running on our own server that uses no cookies and stores nothing that identifies you: it only counts page views, where visits come from, the country, the type of device, the browser and actions such as sending a form or clicking a button, in aggregate. If your browser has "Do Not Track" on, nothing is recorded.
 
@@ -215,7 +216,7 @@ Contact form messages, for as long as needed to handle your request or until you
 No one, unless the law requires it, and these data processors:
 
 - **OVHcloud**, which hosts the site, the database and the email on servers in the European Union.
-- **Stripe** (Stripe Payments Europe, Ltd., Ireland), only if you buy your website or take its maintenance plan: it processes the payments, the subscription and the invoices. Stripe may process data in the United States, under the EU-US Data Privacy Framework and standard contractual clauses ([stripe.com/privacy](https://stripe.com/privacy)).
+- **Stripe** (Stripe Payments Europe, Ltd., Ireland), only if you buy your website or take its maintenance plan or the Menu paid plan: it processes the payments, the subscription and the invoices. Stripe may process data in the United States, under the EU-US Data Privacy Framework and standard contractual clauses ([stripe.com/privacy](https://stripe.com/privacy)).
 
 ## Your rights
 
@@ -237,7 +238,7 @@ We use no advertising or analytics cookies.`;
  */
 function termsOfSale(owner: LegalOwner, locale: SiteLocale): string {
   if (locale === 'es') {
-    return `Estas condiciones se aplican cuando compras en codeqlick.com la web básica de tu negocio a partir de su vista previa. La sección «Menu (cartas y catálogos)» se aplica a quien publica una carta o un catálogo con Menu, aunque no compre nada.
+    return `Estas condiciones se aplican cuando compras en codeqlick.com la web básica de tu negocio a partir de su vista previa. La sección «Menu (cartas y catálogos)» se aplica a quien publica una carta o un catálogo con Menu, aunque no compre nada, y la sección «Plan de pago de Menu», a quien se suscribe a él.
 
 ## Quién te la vende
 
@@ -290,11 +291,22 @@ Antes de consumir un producto, las personas con alergias o intolerancias deben c
 
 Las fotos y el logo que subas deben ser tuyos o debes tener permiso para usarlos. Si en una foto se reconoce a una persona, necesitas su permiso para publicarla y, si es menor de edad, el de su padre, madre o tutor.
 
+## Plan de pago de Menu
+
+Es opcional: Menu sigue siendo gratis sin él. Lo contratas para tu cuenta desde Menu (menu.codeqlick.com, «Plan»), por el precio que se muestra antes de pagar (5 € al mes más IVA), cobrado cada mes por adelantado con Stripe, que te envía cada factura.
+
+- **Qué incluye:** hasta 5 cartas o catálogos por cuenta (1 sin el plan), 60 fotos en cada uno (20 sin el plan) y sin el texto «Hecho con Codeqlick» en su página y su cartel. Se aplica a las cartas de las que es dueña tu cuenta.
+- **Duración y cancelación:** sin permanencia. Se renueva cada mes hasta que lo cancelas en «Gestionar el plan»; sigue activo hasta el final del mes ya pagado y no se devuelve ese mes. Si un cobro falla, Stripe lo reintenta; si no se puede cobrar, el plan termina.
+- **Cuando termina:** nada se quita de internet ni se borra. Tus cartas publicadas siguen en línea, vuelve «Hecho con Codeqlick» y conservas y puedes editar todas tus cartas y fotos, pero no puedes crear otra carta si ya tienes una ni añadir fotos a una carta que tenga 20 o más.
+- **Borrar tu cuenta:** cancela el plan en el momento, sin reembolso.
+- **Desistimiento:** como consumidor, puedes desistir en los 14 días siguientes a contratarlo escribiéndonos. Al contratarlo nos pides que empecemos a prestarlo enseguida, así que te devolvemos el primer mes descontando la parte proporcional del servicio ya prestado.
+- **Cambios de precio:** te avisaremos por email con al menos un mes de antelación, y podrás cancelarlo antes de que se aplique.
+
 ## Legislación aplicable
 
 Estas condiciones se rigen por la legislación española. Si tienes cualquier duda o reclamación, escríbenos a [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).`;
   }
-  return `These terms apply when you buy your business's basic website from its preview on codeqlick.com. The section "Menu (menus and catalogues)" applies to anyone who publishes a menu or catalogue with Menu, even if they buy nothing.
+  return `These terms apply when you buy your business's basic website from its preview on codeqlick.com. The section "Menu (menus and catalogues)" applies to anyone who publishes a menu or catalogue with Menu, even if they buy nothing, and the section "Menu paid plan" to anyone who subscribes to it.
 
 ## Who sells it
 
@@ -346,6 +358,17 @@ Whoever publishes a menu or catalogue on Menu (menu.codeqlick.com) is responsibl
 Before consuming a product, people with allergies or intolerances should confirm the information with the establishment.
 
 The photos and logo you upload must be yours, or you must have permission to use them. If a person can be recognised in a photo, you need their permission to publish it and, for a child, that of a parent or guardian.
+
+## Menu paid plan
+
+It is optional: Menu stays free without it. You take it for your account from Menu (menu.codeqlick.com, "Plan"), at the price shown before paying (5 € a month plus VAT), charged each month in advance through Stripe, which emails you each invoice.
+
+- **What it includes:** up to 5 menus or catalogues per account (1 without the plan), 60 photos in each (20 without the plan) and no "Made with Codeqlick" on its page and poster. It applies to the menus your account owns.
+- **Term and cancelling:** no minimum term. It renews every month until you cancel it from "Manage the plan"; it stays on until the end of the month already paid, and that month isn't refunded. If a charge fails, Stripe retries it; if it can't be charged, the plan ends.
+- **When it ends:** nothing is taken offline or deleted. Your published menus stay online, "Made with Codeqlick" comes back and you keep, and can edit, all your menus and photos, but you can't create another menu if you already have one, or add photos to a menu that has 20 or more.
+- **Deleting your account:** cancels the plan at once, without a refund.
+- **Withdrawal:** as a consumer, you can withdraw within 14 days of taking it by writing to us. By taking it you ask us to start providing it at once, so we refund the first month minus the proportional part of the service already provided.
+- **Price changes:** we will tell you by email at least one month before, and you can cancel before they apply.
 
 ## Governing law
 

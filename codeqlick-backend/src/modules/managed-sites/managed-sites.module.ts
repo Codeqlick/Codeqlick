@@ -4,6 +4,7 @@ import { AccountsModule } from '../accounts/accounts.module.js';
 import { DomainsModule } from '../domains/domains.module.js';
 import { LeadsModule } from '../leads/leads.module.js';
 import { MediaModule } from '../media/media.module.js';
+import { MenuBillingModule } from '../menus/menu-billing.module.js';
 import { MonitoringModule } from '../monitoring/monitoring.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { ProposalsModule } from '../proposals/proposals.module.js';
@@ -59,6 +60,7 @@ import { StripeWebhookController } from './stripe-webhook.controller.js';
     AccountsModule,
     SiteBuilderModule,
     StripeModule,
+    MenuBillingModule,
   ],
   controllers: [
     ManagedSitesController,

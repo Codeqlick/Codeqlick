@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Checkbox, Input, Select, Textarea } from '@/components/ui/Field';
 import { TabList } from '@/components/ui/TabList';
+import { Link } from '@/i18n/navigation';
 import { WEEKDAYS, type Weekday } from '@/lib/booking';
 import { compressLogo, compressPhoto } from '@/lib/compress-photo';
 import {
@@ -80,6 +81,8 @@ type EditorProps = {
   badgeHref: string;
   /** A website shows this menu: the site is in Spanish, so the menu cannot be in English. */
   linked?: boolean;
+  /** The paid plan can be offered to this person, the menu's owner (architecture 4.20, 3e). */
+  planOffered?: boolean;
   /** The terms of Menu (decision 149). */
   terms: {
     /** The current version, which the checkbox accepts. */
@@ -177,6 +180,7 @@ export function MenuEditor({
   origin,
   badgeHref,
   linked = false,
+  planOffered = false,
   terms,
 }: EditorProps) {
   const t = useTranslations('Menu.editor');
@@ -201,6 +205,7 @@ export function MenuEditor({
     logo: menu?.logo ?? null,
     accentColor: menu?.accentColor ?? null,
     openingHours: JSON.stringify(canonicalHours(menu?.openingHours)),
+    photos: photoCount(menu?.content ?? { categories: [] }),
   }));
   // The logo and the accent colour (architecture 4.20, 3b): the colour as typed, empty for the
   // default one.
@@ -275,7 +280,10 @@ export function MenuEditor({
       total + category.items.filter((item) => !item.photo && photoStates[item.uid]?.busy).length,
     0,
   );
-  const atPhotoLimit = photos + adding >= photoLimit;
+  // A menu saved with more than the limit (its owner lost the paid plan) keeps them: as the API
+  // does, the cap is then what it had when loaded (architecture 4.20, 3e).
+  const atPhotoLimit = photos + adding >= Math.max(photoLimit, saved.photos);
+  const overPhotoLimit = photos > photoLimit;
   // Saving waits for them: a save made meanwhile would leave the new photo out.
   const uploading =
     Boolean(logoState?.busy) || Object.values(photoStates).some((state) => state.busy);
@@ -556,6 +564,7 @@ export function MenuEditor({
           logo: next.logo ?? null,
           accentColor: next.accentColor ?? null,
           openingHours: JSON.stringify(canonicalHours(next.openingHours)),
+          photos: photoCount(next.content),
         });
         setNotice('saved');
         setAccepted(false);
@@ -597,7 +606,8 @@ export function MenuEditor({
     ...(resolved?.texts ?? settings),
     id: menu?.id,
     textsLanguage: tk ? (tk.toUpperCase() as MenuTextsLanguage) : settings.language,
-    showBadge: limits.showBadge,
+    // The owner's plan, not the viewer's (a linked menu may be edited by someone else).
+    showBadge: menu?.showBadge ?? limits.showBadge,
     logo,
     // The preview keeps the default colour until the typed one can be read on white.
     accentColor: accentColor && !accentProblem(accentColor) ? menuAccent(accentColor) : null,
@@ -630,6 +640,13 @@ export function MenuEditor({
     termsChanged: { tone: 'error', text: t('terms.changedNotice') },
   };
   const shown = notice ? notices[notice] : null;
+  // In a new tab: what has been typed and not saved stays here.
+  const seePlan = (
+    <Link href="/menu/plan" target="_blank">
+      {tm('plan.see')}
+      <span className="visually-hidden"> {t('site.newTab')}</span>
+    </Link>
+  );
 
   return (
     <form
@@ -994,7 +1011,12 @@ export function MenuEditor({
               {tk ? null : menu ? (
                 <p id="menu-photo-count" className={styles.muted}>
                   {t('photo.count', { count: photos, limit: photoLimit })}
-                  {atPhotoLimit ? ` · ${t('photo.limitReached')}` : null}
+                  {overPhotoLimit
+                    ? ` · ${t('photo.overLimit')}`
+                    : atPhotoLimit
+                      ? ` · ${t('photo.limitReached')}`
+                      : null}
+                  {planOffered && (atPhotoLimit || overPhotoLimit) ? <> {seePlan}</> : null}
                 </p>
               ) : (
                 // A menu that isn't created yet has nowhere to keep them.
@@ -1476,6 +1498,7 @@ export function MenuEditor({
           {shown ? (
             <Alert tone={shown.tone}>
               {shown.text}
+              {notice === 'limit' && planOffered ? <> {seePlan}</> : null}
               {notice === 'stale' ? (
                 <>
                   {' '}
