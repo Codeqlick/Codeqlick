@@ -154,7 +154,8 @@ describe('Menu’s plan page (architecture 4.20, 3e)', () => {
       }),
     );
     expect(gone.text).toContain('so you are on the free plan');
-    expect(gone.forms).toEqual(['checkout', 'portal']);
+    // Its subscription is still open at Stripe: manage it, not a second one.
+    expect(gone.forms).toEqual(['portal']);
   });
 
   it('says it isn’t available yet, with no price and no button, without a subscription', async () => {

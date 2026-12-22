@@ -35,6 +35,10 @@ Run production builds on the host, not inside the `web` dev container (it sets
 | `npm test` / `test:watch`         | Vitest unit tests (`src/**/*.test.ts(x)`)                              |
 | `npm run test:e2e`                | Playwright against a running stack (`E2E_BASE_URL`, default port 3000) |
 
+Menu's paid-plan browser test writes a subscription row in the database through the `psql` command
+in `E2E_PSQL` (on the dev stack: `docker exec -i codeqlick-postgres psql -U codeqlick -d codeqlick`);
+without it that test is skipped, and CI sets it.
+
 ## Rules of thumb
 
 - **BFF:** the browser never calls the API. Server Components read with `src/lib/api/*`, Server

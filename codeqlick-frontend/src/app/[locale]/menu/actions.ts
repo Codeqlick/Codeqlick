@@ -324,9 +324,10 @@ export async function menuBillingAction(formData: FormData): Promise<void> {
   try {
     url = (await menuPlanLink(kind, locale)).url;
   } catch (error) {
-    // Already paid (another tab): the page says so by itself. Anything else: Stripe didn't open.
-    const paid = isApiError(error) && error.code === 'MENU_PLAN_ON';
-    redirect(await appPath(`/${locale}/menu/plan${paid ? '' : '?billing=error'}`, locale));
+    // Stripe already has a subscription (another tab, or one the page doesn't know of yet), or it
+    // didn't open.
+    const open = isApiError(error) && error.code === 'MENU_PLAN_ON';
+    redirect(await appPath(`/${locale}/menu/plan?billing=${open ? 'open' : 'error'}`, locale));
   }
   redirect(url);
 }

@@ -69,6 +69,13 @@ describe('the state of Menu’s plan (architecture 4.20, 3e)', () => {
     },
   );
 
+  it('offers to manage, not to buy, when Stripe already had a subscription', () => {
+    expect(menuPlanButtons(view({ canManage: true }), { alreadyOpen: true })).toEqual({
+      upgrade: false,
+      manage: true,
+    });
+  });
+
   it('does not offer a second subscription just after paying', () => {
     expect(menuPlanButtons(view(), { justPaid: true }).upgrade).toBe(false);
   });

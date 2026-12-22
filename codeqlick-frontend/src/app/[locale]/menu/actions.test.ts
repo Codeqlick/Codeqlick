@@ -407,6 +407,8 @@ describe('menuBillingAction (architecture 4.20, 3e)', () => {
 
   it('comes back without an error when the plan is already on', async () => {
     api.planLink.mockRejectedValue(refused('MENU_PLAN_ON'));
-    await expect(menuBillingAction(form('checkout'))).rejects.toThrow(/redirect:\/es\/menu\/plan$/);
+    await expect(menuBillingAction(form('checkout'))).rejects.toThrow(
+      /redirect:\/es\/menu\/plan\?billing=open$/,
+    );
   });
 });

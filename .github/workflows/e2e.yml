@@ -52,6 +52,8 @@ jobs:
       E2E_BASE_URL: http://localhost:3000
       E2E_API_URL: http://localhost:4000/v1
       E2E_MAIL_OUTBOX: ${{ github.workspace }}/outbox
+      # e2e/menu-plan.spec.ts writes a paid account's row here: without Stripe keys nothing else can.
+      E2E_PSQL: psql postgresql://codeqlick:codeqlick@localhost:5432/codeqlick
       # The platform team's id (CLOUD_PLATFORM_TEAM_ID, set in the API step): a fixed test id. Its
       # slug, codeqlick-e2e, is the one e2e/status-host.spec.ts uses.
       E2E_PLATFORM_TEAM_ID: 00000000-0000-4000-8000-0000000e2e01

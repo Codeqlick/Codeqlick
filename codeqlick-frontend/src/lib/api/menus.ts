@@ -1,7 +1,8 @@
 import 'server-only';
-import { cookies } from 'next/headers';
+import { cookies, headers as requestHeaders } from 'next/headers';
 import { env } from '@/lib/env';
 import { ACCESS_COOKIE } from '@/lib/auth/constants';
+import { clientHeaders } from '@/lib/auth/refresh';
 import type {
   MenuAppearance,
   MenuContent,
@@ -156,7 +157,12 @@ async function requestMenuQr(id: string, file: 'qr.svg' | 'qr.png', type: string
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!token) throw new ApiError(401, { title: 'Unauthorized', detail: 'Not signed in' });
   const response = await fetch(`${env.API_URL}/menus/${encodeURIComponent(id)}/${file}`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: type },
+    // The visitor's IP, or the API's limit would be one for every owner (the web server's).
+    headers: {
+      ...clientHeaders(await requestHeaders()),
+      Authorization: `Bearer ${token}`,
+      Accept: type,
+    },
     cache: 'no-store',
     signal: AbortSignal.timeout(10_000),
   });

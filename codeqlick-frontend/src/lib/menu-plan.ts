@@ -29,15 +29,17 @@ function hasOpenSubscription(subscription: MenuPlanView['subscription']): boolea
  * The buttons of the plan page. "Upgrade" for a free account while the plan can be bought;
  * "Manage the plan" for a paid one, or one with a payment to sort out (which gets no "Upgrade":
  * its subscription is still open). Just back from paying (`justPaid`), a still free account is not
- * offered a second subscription.
+ * offered a second subscription. The same when checkout was refused because Stripe already has one
+ * (`alreadyOpen`), which can then be managed.
  */
 export function menuPlanButtons(
   view: MenuPlanView,
-  { justPaid = false }: { justPaid?: boolean } = {},
+  { justPaid = false, alreadyOpen = false }: { justPaid?: boolean; alreadyOpen?: boolean } = {},
 ): { upgrade: boolean; manage: boolean } {
   const state = menuPlanState(view);
   return {
-    upgrade: view.plan === 'FREE' && view.available && !justPaid && state === 'free',
-    manage: view.canManage && (view.plan === 'PAID' || state === 'failed'),
+    upgrade:
+      view.plan === 'FREE' && view.available && !justPaid && !alreadyOpen && state === 'free',
+    manage: view.canManage && (view.plan === 'PAID' || state === 'failed' || alreadyOpen),
   };
 }

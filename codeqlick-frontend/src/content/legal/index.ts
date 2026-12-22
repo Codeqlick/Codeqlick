@@ -295,9 +295,9 @@ Las fotos y el logo que subas deben ser tuyos o debes tener permiso para usarlos
 
 Es opcional: Menu sigue siendo gratis sin él. Lo contratas para tu cuenta desde Menu (menu.codeqlick.com, «Plan»), por el precio que se muestra antes de pagar (5 € al mes más IVA), cobrado cada mes por adelantado con Stripe, que te envía cada factura.
 
-- **Qué incluye:** hasta 5 cartas o catálogos por cuenta (1 sin el plan), 60 fotos en cada uno (20 sin el plan) y sin el texto «Made with Codeqlick» en su página y su cartel. Se aplica a las cartas de las que es dueña tu cuenta.
+- **Qué incluye:** hasta 5 cartas o catálogos por cuenta (1 sin el plan), 60 fotos en cada uno (20 sin el plan) y sin el texto «Hecho con Codeqlick» en su página y su cartel. Se aplica a las cartas de las que es dueña tu cuenta.
 - **Duración y cancelación:** sin permanencia. Se renueva cada mes hasta que lo cancelas en «Gestionar el plan»; sigue activo hasta el final del mes ya pagado y no se devuelve ese mes. Si un cobro falla, Stripe lo reintenta; si no se puede cobrar, el plan termina.
-- **Cuando termina:** nada se quita de internet ni se borra. Tus cartas publicadas siguen en línea, vuelve «Made with Codeqlick» y conservas y puedes editar todas tus cartas y fotos, pero no puedes crear otra carta si ya tienes una ni añadir fotos a una carta que tenga 20 o más.
+- **Cuando termina:** nada se quita de internet ni se borra. Tus cartas publicadas siguen en línea, vuelve «Hecho con Codeqlick» y conservas y puedes editar todas tus cartas y fotos, pero no puedes crear otra carta si ya tienes una ni añadir fotos a una carta que tenga 20 o más.
 - **Borrar tu cuenta:** cancela el plan en el momento, sin reembolso.
 - **Desistimiento:** como consumidor, puedes desistir en los 14 días siguientes a contratarlo escribiéndonos. Al contratarlo nos pides que empecemos a prestarlo enseguida, así que te devolvemos el primer mes descontando la parte proporcional del servicio ya prestado.
 - **Cambios de precio:** te avisaremos por email con al menos un mes de antelación, y podrás cancelarlo antes de que se aplique.

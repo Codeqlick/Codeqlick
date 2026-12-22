@@ -48,7 +48,8 @@ export default async function MenuPlanPage({ params, searchParams }: PageProps) 
   const state = menuPlanState(view);
   const paid = view.plan === 'PAID';
   const justPaid = notice === 'done' && !paid;
-  const buttons = menuPlanButtons(view, { justPaid });
+  const alreadyOpen = notice === 'open' && !paid;
+  const buttons = menuPlanButtons(view, { justPaid, alreadyOpen });
   const end = view.subscription?.currentPeriodEnd;
   const date = end ? formatDate(end, locale) : null;
   const { price, limits } = view;
@@ -79,6 +80,7 @@ export default async function MenuPlanPage({ params, searchParams }: PageProps) 
       ) : null}
       {notice === 'canceled' ? <Alert tone="info">{t('canceled')}</Alert> : null}
       {notice === 'error' ? <Alert tone="error">{t('error')}</Alert> : null}
+      {alreadyOpen ? <Alert tone="info">{t('alreadyOpen')}</Alert> : null}
 
       <section className={appUi.card} aria-labelledby="plan-state">
         <h2 id="plan-state" className={appUi.cardTitle}>

@@ -69,7 +69,7 @@ describe('Menu’s paid plan in the legal texts (architecture 4.20, 3e)', () => 
         '5 € al mes más IVA',
         '5 cartas',
         '60 fotos',
-        'Made with Codeqlick',
+        'Hecho con Codeqlick',
         'sin permanencia',
         'Gestionar el plan',
         'no se devuelve',
