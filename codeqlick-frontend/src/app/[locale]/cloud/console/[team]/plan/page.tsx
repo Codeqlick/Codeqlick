@@ -5,7 +5,9 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { SubmitButton } from '@/components/ui/SubmitButton';
+import { CLOUD_PRO_TERMS_ANCHOR } from '@/content/legal/anchors';
 import { resolveLocale } from '@/i18n/locale';
+import { Link } from '@/i18n/navigation';
 import { getCloudBilling, getCloudTeam } from '@/lib/api/cloud';
 import { isApiError } from '@/lib/api/errors';
 import { formatBytes, formatWhen } from '@/lib/cloud';
@@ -132,6 +134,20 @@ export default async function CloudPlanPage({ params, searchParams }: PageProps)
         ) : (
           <p className={styles.small}>{t('plan.ownersOnly')}</p>
         )}
+        {billing.available && owner && !manage ? (
+          <p className={styles.small}>
+            {t.rich('plan.terms', {
+              link: (chunks) => (
+                <Link
+                  href={`/cloud/terms-of-use#${CLOUD_PRO_TERMS_ANCHOR[locale === 'es' ? 'es' : 'en']}`}
+                  target="_blank"
+                >
+                  {chunks}
+                </Link>
+              ),
+            })}
+          </p>
+        ) : null}
         <p className={styles.small}>{t('plan.downgrade')}</p>
       </section>
 

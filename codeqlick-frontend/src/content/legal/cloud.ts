@@ -6,7 +6,7 @@ import { type LegalDocument, type LegalOwner, ownerLines } from './index';
  * Codeqlick Cloud's terms (architecture 4.13). Their version is the API's CLOUD_TERMS_VERSION:
  * changing what they say means a new version there, so people accept them again.
  */
-const UPDATED = { es: '17 de noviembre de 2026', en: '17 November 2026' } as const;
+const UPDATED = { es: '22 de diciembre de 2026', en: '22 December 2026' } as const;
 const MAIL = `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`;
 
 function terms(owner: LegalOwner, locale: SiteLocale, hostingDomain: string): string {
@@ -19,7 +19,20 @@ ${ownerLines(owner, locale)}
 
 ## Qué es
 
-Una plataforma para developers: equipos, tokens de API, una herramienta de línea de comandos y alojamiento de sitios web estáticos en \`<proyecto>.${hostingDomain}\` y en tus propios dominios. El plan gratuito tiene los límites que muestra la consola; podemos cambiarlos avisando con 30 días de antelación.
+Una plataforma para developers: equipos, tokens de API, una herramienta de línea de comandos y alojamiento de sitios web estáticos en \`<proyecto>.${hostingDomain}\` y en tus propios dominios. El plan gratuito tiene los límites que muestra la consola; podemos cambiarlos avisando con 30 días de antelación. Hay además un plan de pago, PRO, con límites más altos.
+
+## Plan PRO
+
+Es opcional. Lo contrata un propietario para un equipo, en la página «Plan» de la consola, por el precio que se muestra antes de pagar, más el IVA, cobrado cada mes por adelantado con Stripe, que envía las facturas al correo del propietario que lo contrató primero.
+
+- **Qué incluye:** límites más altos para ese equipo, los que muestra la página «Plan» antes de contratar.
+- **Duración y cancelación:** sin permanencia. Se renueva cada mes hasta que un propietario lo cancela en «Gestionar la suscripción»; sigue activo hasta el final del mes ya pagado y no se devuelve ese mes.
+- **Si falla un cobro:** el equipo sigue en PRO mientras Stripe lo reintenta, y avisamos a los propietarios por email. Si no se puede cobrar, el equipo vuelve al plan gratuito.
+- **Cuando termina:** no se borra nada y tus webs siguen en línea, pero se aplican al momento los límites gratuitos: no se puede añadir nada por encima de ellos y bajan los de ritmo y tamaño (por mes y por hora, tiempo de compilación, conexiones a bases de datos). Una base de datos que supere el tamaño gratuito pasa a solo lectura y, **si lo supera en más de un 50 %, deja de aceptar conexiones** hasta que vuelva a estar por debajo: vuelve a PRO, o escríbenos y te ayudamos a liberar espacio. Un bucket que supere su cuota no admite subidas, y si el equipo ocupa más almacenamiento del gratuito no puede desplegar hasta que borres despliegues antiguos.
+- **Borrar el equipo o tu cuenta:** borrar el equipo cancela su plan en el momento, sin reembolso. Borrar tu cuenta cancela el de los equipos que se queden sin propietario, también sin reembolso.
+- **Si la baja es nuestra:** si damos de baja tu cuenta, tu equipo o el plan sin que hayas incumplido estas condiciones, te devolvemos la parte del mes que no hayas usado. Si suspendemos un proyecto por incumplirlas, la suscripción sigue hasta que la canceles; si desactivamos tu cuenta, escríbenos y la cancelamos.
+- **Desistimiento:** como consumidor, puedes desistir en los 14 días siguientes a contratarlo escribiéndonos. Al contratarlo nos pides que empecemos a prestarlo enseguida, así que te devolvemos el primer mes descontando la parte proporcional del servicio ya prestado.
+- **Cambios:** si sube el precio o se reduce un límite de PRO, te avisaremos por email con al menos un mes de antelación, y podrás cancelarlo antes de que se aplique.
 
 ## Tu cuenta y tu equipo
 
@@ -44,7 +57,7 @@ Cualquiera puede denunciar una página alojada en cloud.codeqlick.com/es/report.
 
 ## Disponibilidad y copias
 
-Hacemos lo posible por mantener el servicio en marcha, pero el plan gratuito no tiene garantía de disponibilidad. **No hacemos copia de los archivos que despliegas**: guarda tus fuentes y vuelve a desplegar si hace falta.
+Hacemos lo posible por mantener el servicio en marcha, pero ningún plan, tampoco PRO, tiene garantizada una disponibilidad determinada. Esto no limita los derechos que la ley reconoce a los consumidores. **No hacemos copia de los archivos que despliegas**: guarda tus fuentes y vuelve a desplegar si hace falta.
 
 ## Datos personales
 
@@ -82,7 +95,20 @@ ${ownerLines(owner, locale)}
 
 ## What it is
 
-A platform for developers: teams, API tokens, a command-line tool and static website hosting at \`<project>.${hostingDomain}\` and on your own domains. The free plan has the limits the console shows; we may change them with 30 days' notice.
+A platform for developers: teams, API tokens, a command-line tool and static website hosting at \`<project>.${hostingDomain}\` and on your own domains. The free plan has the limits the console shows; we may change them with 30 days' notice. There is also a paid plan, PRO, with higher limits.
+
+## PRO plan
+
+It is optional. An owner takes it for one team, on the console's "Plan" page, at the price shown before paying, plus VAT, charged each month in advance through Stripe, which emails the invoices to the owner who first subscribed.
+
+- **What it includes:** higher limits for that team, the ones the "Plan" page shows before you subscribe.
+- **Term and cancelling:** no minimum term. It renews every month until an owner cancels it from "Manage the subscription"; it stays on until the end of the month already paid, and that month isn't refunded.
+- **If a charge fails:** the team stays on PRO while Stripe retries it, and we email the owners. If it can't be charged, the team goes back to the free plan.
+- **When it ends:** nothing is deleted and your sites stay online, but the free limits apply at once: nothing can be added beyond them, and the limits on rate and size drop (monthly and hourly limits, build time, database connections). A database over the free size becomes read-only and, **if it is more than 50 % over, stops accepting connections** until it is back under: go back to PRO, or write to us and we help you free space. A bucket over its quota takes no uploads, and if the team stores more than the free storage it can't deploy until you delete old deployments.
+- **Deleting the team or your account:** deleting the team cancels its plan at once, without a refund. Deleting your account cancels the plan of the teams left without an owner, also without a refund.
+- **If we end it:** if we delete your account, your team or the plan and you haven't breached these terms, we refund the part of the month you haven't used. If we suspend a project for breaching them, the subscription goes on until you cancel it; if we deactivate your account, write to us and we will cancel it.
+- **Withdrawal:** as a consumer, you can withdraw within 14 days of taking it by writing to us. By taking it you ask us to start providing it at once, so we refund the first month minus the proportional part of the service already provided.
+- **Changes:** if the price goes up or a PRO limit goes down, we will tell you by email at least one month before, and you can cancel before it applies.
 
 ## Your account and your team
 
@@ -107,7 +133,7 @@ Anyone can report a hosted page at cloud.codeqlick.com/en/report. We review ever
 
 ## Availability and backups
 
-We do our best to keep the service running, but the free plan has no availability guarantee. **We don't back up the files you deploy**: keep your sources and deploy again when needed.
+We do our best to keep the service running, but no plan, PRO included, comes with a guaranteed availability. This doesn't limit the rights the law gives consumers. **We don't back up the files you deploy**: keep your sources and deploy again when needed.
 
 ## Personal data
 
@@ -147,8 +173,8 @@ export function cloudTermsDocument(
   return {
     title: es ? 'Condiciones de Codeqlick Cloud' : 'Codeqlick Cloud terms',
     description: es
-      ? 'Qué se puede publicar en Codeqlick Cloud, cómo tratamos las denuncias y tus datos.'
-      : 'What can be published on Codeqlick Cloud, how we handle reports and your data.',
+      ? 'Qué se puede publicar en Codeqlick Cloud, el plan PRO y cómo tratamos las denuncias y tus datos.'
+      : 'What can be published on Codeqlick Cloud, the PRO plan, and how we handle reports and your data.',
     updated: UPDATED[locale],
     markdown: terms(owner, locale, hostingDomain),
   };

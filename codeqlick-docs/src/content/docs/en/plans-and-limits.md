@@ -68,7 +68,7 @@ If a payment fails, the team stays PRO while Stripe retries and the owners get a
 
 ## Going back to free
 
-Going back deletes nothing. What is over the free limits keeps working, but you can't add more: the API answers `409` and names the limit. The monthly limits, such as builds, analytics events and form submissions, apply at once.
+Going back deletes nothing. What is over the free limits keeps working, but you can't add more: the API answers `409` and names the limit. The monthly limits, such as builds, analytics events and form submissions, apply at once. So do the databases': one over the free size becomes read-only and, past 150% of it, stops accepting connections.
 
 ## When you reach a limit
 

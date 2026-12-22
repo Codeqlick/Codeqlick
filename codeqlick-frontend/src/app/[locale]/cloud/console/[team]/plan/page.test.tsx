@@ -18,6 +18,11 @@ vi.mock('@/lib/api/cloud', () => ({
 }));
 vi.mock('../../../actions', () => ({ billingAction: async () => undefined }));
 vi.mock('@/components/ui/PageHeader', () => ({ PageHeader: () => null }));
+vi.mock('@/i18n/navigation', () => ({
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
 vi.mock('@/components/ui/SubmitButton', () => ({
   SubmitButton: ({ children }: { children: React.ReactNode }) => (
     <button type="submit">{children}</button>
@@ -26,8 +31,7 @@ vi.mock('@/components/ui/SubmitButton', () => ({
 
 const limits = new Proxy({}, { get: () => 1 });
 
-/** What the page's button asks for: Stripe's portal or a new Checkout. */
-async function button(plan: 'FREE' | 'PRO', status: string | null) {
+async function render(plan: 'FREE' | 'PRO', status: string | null) {
   api.billing.mockResolvedValue({
     available: true,
     plan,
@@ -41,13 +45,23 @@ async function button(plan: 'FREE' | 'PRO', status: string | null) {
       searchParams: Promise.resolve({}),
     }),
   );
-  return /name="kind" value="(\w+)"/.exec(html)?.[1];
+  return html;
 }
+
+/** What the page's button asks for: Stripe's portal or a new Checkout. */
+const button = async (plan: 'FREE' | 'PRO', status: string | null) =>
+  /name="kind" value="(\w+)"/.exec(await render(plan, status))?.[1];
 
 describe('Cloud’s plan page button (architecture 4.13)', () => {
   it('opens Stripe’s portal while the subscription isn’t over', async () => {
     expect(await button('PRO', 'active')).toBe('portal');
     expect(await button('FREE', 'unpaid')).toBe('portal');
+  });
+
+  it('links the plan’s terms only where it can be taken', async () => {
+    const link = 'href="/cloud/terms-of-use#pro-plan"';
+    expect(await render('FREE', null)).toContain(link);
+    expect(await render('PRO', 'active')).not.toContain(link);
   });
 
   it('offers PRO when there is nothing left to manage', async () => {

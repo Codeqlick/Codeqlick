@@ -35,7 +35,7 @@ test('a pending domain has no security monitor switch, and its security page exp
     const shop = `shop-${tag}`;
     const team = await request.post(`${API_URL}/cloud/teams`, {
       headers: auth,
-      data: { name: `Surface ${tag}`, slug, acceptTerms: true, termsVersion: '2026-11-17' },
+      data: { name: `Surface ${tag}`, slug, acceptTerms: true, termsVersion: '2026-12-22' },
     });
     expect(team.status()).toBe(201);
     const project = await request.post(`${API_URL}/cloud/teams/${slug}/projects`, {
