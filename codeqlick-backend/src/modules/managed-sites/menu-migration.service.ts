@@ -11,7 +11,6 @@ import { ActivityService, type ActivityActor } from '../activity/activity.servic
 import { renderEmail } from '../mail/email-layout.js';
 import { MailService } from '../mail/mail.service.js';
 import { ManagedSitesRepository, type SiteRow } from './managed-sites.repository.js';
-import { ManagedSitesService } from './managed-sites.service.js';
 import { issueNote, planMenuMigration, slugCandidates } from './menu-migration.js';
 
 /** The answer of `POST /admin/projects/:id/site/menu/migrate` (architecture 4.20). */
@@ -39,7 +38,6 @@ export class MenuMigrationService implements OnApplicationBootstrap, OnApplicati
 
   constructor(
     private readonly repository: ManagedSitesRepository,
-    private readonly sites: ManagedSitesService,
     private readonly activity: ActivityService,
     private readonly mail: MailService,
     private readonly config: AppConfigService,
