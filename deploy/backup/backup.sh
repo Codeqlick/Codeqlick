@@ -22,7 +22,8 @@ same_uploads_volume() {
     cp "$uploads/.volume-id" "$backups/uploads-volume-id" || return 1
   fi
   if ! cmp -s "$uploads/.volume-id" "$backups/uploads-volume-id"; then
-    # The healthcheck fails while this file exists, so the monitor tells someone.
+    # deploy/monitor/monitor.sh alerts while this file exists. Not the container's healthcheck:
+    # that would fail every release.
     : >"$backups/expiry-blocked"
     echo "uploads volume replaced: nothing expires until uploads-volume-id is removed from the backups (deploy/README.md)" >&2
     return 1

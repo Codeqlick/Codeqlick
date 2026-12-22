@@ -85,13 +85,13 @@ rm "$up/menus/a/kept.webp"
 run_once
 [ -f "$copy/menus/a/kept.webp" ] || fail "a replaced volume must not empty the copy"
 grep -q "uploads volume replaced" "$work/log" || fail "a replaced volume is reported"
-[ -f "$work/backups/expiry-blocked" ] || fail "a stopped expiry turns the healthcheck red"
+[ -f "$work/backups/expiry-blocked" ] || fail "a stopped expiry is left for the monitor to see"
 
 # Once a person has removed the recorded id, it goes on as usual.
 rm "$work/backups/uploads-volume-id"
 run_once
 [ -f "$aside/menus/a/kept.webp" ] || fail "expiry goes on after the id is removed"
-[ ! -e "$work/backups/expiry-blocked" ] || fail "the healthcheck is green again"
+[ ! -e "$work/backups/expiry-blocked" ] || fail "the monitor stops alerting"
 
 # No id at all (the API has not written it yet): nothing moves.
 : >"$up/menus/a/kept.webp"
