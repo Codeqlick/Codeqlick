@@ -29,7 +29,7 @@ import {
   SiteMaintenanceRepository,
   type MaintenanceProject,
 } from './site-maintenance.repository.js';
-import { closeCheckouts, endedByDeletion, subscriptionEnded } from './stripe-end.js';
+import { alreadySubscribed, endedByDeletion, subscriptionEnded } from './stripe-end.js';
 import { StripeClient, type StripeEvent, type StripeSubscription } from './stripe.client.js';
 
 export interface MaintenancePrice {
@@ -58,6 +58,8 @@ export interface MaintenanceView {
   periodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   canManage: boolean;
+  /** The plan is off but its subscription isn't over: paid or cancelled in Stripe's portal. */
+  unpaid: boolean;
   allowance: { limit: number; used: number; month: string };
   invoices: Array<{
     id: string;
@@ -175,7 +177,7 @@ export class SiteMaintenanceService {
       await this.repository.update(project.id, { maintenanceCustomerId: customer });
     }
     // An earlier page is closed, and one paid whose webhook hasn't arrived isn't paid twice.
-    if ((await closeCheckouts(this.stripe, customer, this.logger)).length > 0) {
+    if (await alreadySubscribed(this.stripe, customer, this.logger)) {
       throw new ConflictException('The maintenance plan is already on');
     }
     const vat = this.config.siteVatPercent;
@@ -446,6 +448,7 @@ export class SiteMaintenanceService {
       periodEnd: project.maintenancePeriodEnd?.toISOString() ?? null,
       cancelAtPeriodEnd: project.maintenanceCancelAtPeriodEnd,
       canManage: project.maintenanceCustomerId !== null && this.stripe.enabled,
+      unpaid: ['unpaid', 'paused'].includes(project.maintenanceSubscriptionStatus ?? ''),
       allowance: { limit: MAINTENANCE_ALLOWANCE, used, month: month.key },
       invoices,
     };

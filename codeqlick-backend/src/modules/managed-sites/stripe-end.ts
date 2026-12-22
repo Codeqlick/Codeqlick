@@ -33,7 +33,7 @@ export function cancelFailed(): ServiceUnavailableException {
 
 /**
  * Closes a customer's open Checkout pages, so none can be paid any more, and returns its
- * subscriptions not yet ended. Also run before opening a new page. Throws when Stripe fails.
+ * subscriptions not yet ended. Throws when Stripe fails.
  */
 export async function closeCheckouts(
   stripe: StripeClient,
@@ -55,6 +55,22 @@ export async function closeCheckouts(
   return (await listed(stripe.subscriptions(customer))).filter(
     (subscription) => !subscriptionEnded(subscription.status),
   );
+}
+
+/**
+ * Before a customer opens a new payment page: closes the earlier ones, so none is paid too, and
+ * drops a first payment that failed (`incomplete`), so it can be tried again. True when a
+ * subscription that can charge exists already: it is managed in the portal, not taken twice.
+ */
+export async function alreadySubscribed(
+  stripe: StripeClient,
+  customer: string,
+  logger: Logger,
+): Promise<boolean> {
+  const open = await closeCheckouts(stripe, customer, logger);
+  if (open.some(({ status }) => status !== 'incomplete')) return true;
+  for (const { id } of open) await stripe.cancelSubscription(id, 'codeqlick:payment-restarted');
+  return false;
 }
 
 /**

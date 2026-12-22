@@ -20,6 +20,7 @@ const view = (overrides: Partial<MaintenanceView> = {}): MaintenanceView => ({
   periodEnd: null,
   cancelAtPeriodEnd: false,
   canManage: false,
+  unpaid: false,
   allowance: { limit: 3, used: 0, month: '2026-11' },
   invoices: [],
   ...overrides,
@@ -33,6 +34,7 @@ describe('maintenance plan card', () => {
     expect(maintenanceState(view({ status: 'ACTIVE', cancelAtPeriodEnd: true }))).toBe('ending');
     expect(maintenanceState(view({ status: 'PAST_DUE' }))).toBe('pastDue');
     expect(maintenanceState(view({ status: 'CANCELED' }))).toBe('ended');
+    expect(maintenanceState(view({ status: 'CANCELED', unpaid: true }))).toBe('unpaid');
     expect(maintenanceState(view({ status: 'CANCELED', included: true }))).toBe('included');
   });
 
@@ -53,6 +55,10 @@ describe('maintenance plan card', () => {
     );
     expect(maintenanceAction(view({ status: 'PENDING', canManage: true }))).toBe('checkout');
     expect(maintenanceAction(view({ status: 'CANCELED', canManage: true }))).toBe('checkout');
+    // Not over at Stripe: taking it again is refused, so it is paid there.
+    expect(maintenanceAction(view({ status: 'CANCELED', canManage: true, unpaid: true }))).toBe(
+      'portal',
+    );
     expect(maintenanceAction(view({ included: true, on: true }))).toBeNull();
   });
 
