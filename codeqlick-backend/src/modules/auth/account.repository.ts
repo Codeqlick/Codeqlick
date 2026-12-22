@@ -273,6 +273,8 @@ export class AccountRepository {
         where: { ownerId: userId },
         orderBy: { createdAt: 'asc' },
         select: {
+          // For the photos' addresses; not part of the export.
+          id: true,
           slug: true,
           kind: true,
           businessName: true,

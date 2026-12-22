@@ -397,6 +397,7 @@ describe('free plan limits and retention', () => {
       menus: 1,
       categories: 20,
       itemsPerCategory: 60,
+      photos: 20,
       showBadge: true,
     });
   });

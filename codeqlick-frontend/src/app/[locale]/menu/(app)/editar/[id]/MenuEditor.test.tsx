@@ -3,22 +3,36 @@ import { redirect } from 'next/navigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MenuLimits } from '@/lib/menu';
+import type { MenuItem, MenuLimits, MenuView } from '@/lib/menu';
 import { MenuEditor } from './MenuEditor';
 
 const save = vi.hoisted(() => vi.fn());
+const upload = vi.hoisted(() => vi.fn());
+const compress = vi.hoisted(() => vi.fn(async (file: File) => file));
+vi.mock('@/lib/compress-photo', () => ({ compressPhoto: compress }));
 vi.mock('../../../actions', () => ({
+  uploadMenuPhotoAction: upload,
   saveMenuAction: save,
   checkSlugAction: vi.fn(async () => null),
 }));
 // The key stands for the text: the tests check which words show, not their wording.
 vi.mock('next-intl', () => ({
-  useTranslations: () => Object.assign((key: string) => key, { rich: (key: string) => key }),
+  useTranslations: () =>
+    Object.assign(
+      (key: string, values?: object) => (values ? `${key} ${JSON.stringify(values)}` : key),
+      { rich: (key: string) => key },
+    ),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const limits: MenuLimits = { menus: 1, categories: 20, itemsPerCategory: 60, showBadge: true };
+const limits: MenuLimits = {
+  menus: 1,
+  categories: 20,
+  itemsPerCategory: 60,
+  photos: 20,
+  showBadge: true,
+};
 const terms = { version: '2026-11-29', ask: true, href: null };
 
 let container: HTMLDivElement;
@@ -29,6 +43,7 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   save.mockReset();
+  upload.mockReset();
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -90,5 +105,170 @@ describe('saving from the editor', () => {
     await submit();
     expect(container.textContent).toContain('failed');
     expect(container.querySelector<HTMLInputElement>('#menu-name')?.value).toBe('Bar Alba');
+  });
+});
+
+describe('the items’ photos (architecture 4.20, 3a)', () => {
+  const menuId = '11111111-2222-4333-8444-555555555555';
+  const file = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.webp';
+  const other = 'ffffffff-bbbb-4ccc-8ddd-eeeeeeeeeeee.webp';
+
+  const stored = (items: MenuItem[], extra: Partial<MenuView> = {}): MenuView => ({
+    id: menuId,
+    url: 'https://menu.example/bar-alba',
+    slug: 'bar-alba',
+    kind: 'MENU',
+    businessName: 'Bar Alba',
+    language: 'ES',
+    currency: 'EUR',
+    title: 'Carta',
+    intro: '',
+    address: '',
+    openingNote: '',
+    note: '',
+    enabled: true,
+    indexable: true,
+    suspended: false,
+    suspendedReason: null,
+    revision: 1,
+    content: { categories: [{ name: 'Entrantes', items }] },
+    photoLimit: 20,
+    redirects: [],
+    site: null,
+    termsVersion: '2026-11-29',
+    termsAccepted: true,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    ...extra,
+  });
+
+  const open = (menu: MenuView) =>
+    act(() =>
+      root.render(
+        <MenuEditor
+          locale="es"
+          menu={menu}
+          limits={limits}
+          origin="https://menu.example"
+          badgeHref="https://menu.example"
+          terms={{ ...terms, ask: false }}
+        />,
+      ),
+    );
+
+  const inputs = () => [...container.querySelectorAll<HTMLInputElement>('input[type="file"]')];
+  const label = (input: HTMLInputElement) =>
+    container.querySelector(`label[for="${input.id}"]`)?.textContent;
+  const button = (text: string) =>
+    [...container.querySelectorAll('button')].find((b) => b.textContent?.startsWith(text));
+  const count = () => container.querySelector('#menu-photo-count')?.textContent;
+  /** The editor's thumbnails (the preview has its own images). */
+  const thumbs = () => [...container.querySelectorAll<HTMLImageElement>('[data-panel="edit"] img')];
+  const pick = (input: HTMLInputElement) =>
+    act(async () => {
+      Object.defineProperty(input, 'files', {
+        configurable: true,
+        value: [new File(['x'], 'a.jpg', { type: 'image/jpeg' })],
+      });
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+  it('has no photo controls before the menu is created, and says when there will be', () => {
+    newMenu();
+    expect(inputs()).toHaveLength(0);
+    expect(container.textContent).toContain('afterCreate');
+  });
+
+  it('offers to add, or shows the thumbnail with change and remove, and counts', () => {
+    open(stored([{ name: 'Croquetas', photo: file }, { name: 'Pan' }]));
+    const [withPhoto, without] = inputs();
+    expect(withPhoto?.accept).toBe('image/jpeg,image/png,image/webp');
+    expect(withPhoto?.hasAttribute('capture')).toBe(false);
+    expect(label(withPhoto!)).toBe('change — Croquetas');
+    expect(label(without!)).toBe('add — Pan');
+    expect(thumbs().map((img) => img.getAttribute('src'))).toEqual([
+      `/menu-photo/${menuId}/${file}`,
+    ]);
+    expect(button('remove — Croquetas')).toBeDefined();
+    expect(button('remove — Pan')).toBeUndefined();
+    expect(count()).toBe('photo.count {"count":1,"limit":20}');
+  });
+
+  it('refuses only adding at the limit, hidden items counted, and says why', () => {
+    open(
+      stored([{ name: 'Croquetas', photo: file, hidden: true }, { name: 'Pan' }], {
+        photoLimit: 1,
+      }),
+    );
+    const [withPhoto, without] = inputs();
+    expect(withPhoto?.disabled).toBe(false);
+    expect(without?.disabled).toBe(true);
+    expect(without?.getAttribute('aria-describedby')).toBe('menu-photo-count');
+    expect(count()).toContain('photo.limitReached');
+
+    act(() => button('remove — Croquetas')?.click());
+    expect(inputs()[1]?.disabled).toBe(false);
+    expect(thumbs()).toHaveLength(0);
+    expect(count()).toBe('photo.count {"count":0,"limit":1}');
+    expect(container.textContent).toContain('removed');
+    expect(document.activeElement).toBe(inputs()[0]);
+  });
+
+  it('sends a picked photo at once, shows it and saves it with the item', async () => {
+    upload.mockResolvedValue({ ok: true, photo: other });
+    save.mockResolvedValue({
+      ok: true,
+      menu: stored([{ name: 'Pan', photo: other }], { revision: 2 }),
+    });
+    open(stored([{ name: 'Pan' }]));
+    await pick(inputs()[0]!);
+    expect(upload).toHaveBeenCalledWith('es', menuId, expect.any(FormData));
+    expect(compress).toHaveBeenCalled();
+    expect(thumbs()[0]?.getAttribute('src')).toBe(`/menu-photo/${menuId}/${other}`);
+    expect(thumbs()[0]?.alt).toBe('alt {"name":"Pan"}');
+    expect(container.textContent).toContain('added');
+    expect(save).not.toHaveBeenCalled();
+
+    await submit();
+    expect(save.mock.calls[0]?.[1].content.categories[0].items[0].photo).toBe(other);
+  });
+
+  it('waits for the upload before saving, and says why one failed', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    upload.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    open(stored([{ name: 'Pan' }]));
+    await pick(inputs()[0]!);
+    const submitButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(container.textContent).toContain('uploading');
+    expect(submitButton?.disabled).toBe(true);
+    expect(inputs()[0]?.getAttribute('aria-disabled')).toBe('true');
+
+    await act(async () => answer({ ok: false, message: 'storedLimit' }));
+    expect(submitButton?.disabled).toBe(false);
+    expect(container.textContent).toContain('storedLimit');
+    expect(thumbs()).toHaveLength(0);
+  });
+
+  it('shows what the save refused on the item, and drops it when the photo changes', async () => {
+    save.mockResolvedValue({
+      ok: false,
+      reason: 'invalid',
+      errors: { 'categories.0.items.0.photo': 'Upload this photo again.' },
+    });
+    open(stored([{ name: 'Pan', photo: file }]));
+    fill('menu-name', 'Bar Alba II');
+    await submit();
+    const input = inputs()[0]!;
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(container.textContent).toContain('Upload this photo again.');
+    act(() => button('remove — Pan')?.click());
+    expect(container.textContent).not.toContain('Upload this photo again.');
+  });
+
+  it('keeps the photo controls in the Spanish mode', () => {
+    open(stored([{ name: 'Pan', photo: file }]));
+    act(() => container.querySelector<HTMLButtonElement>('[role="tab"][lang="en"]')?.click());
+    expect(inputs()).toHaveLength(0);
+    expect(count()).toBeUndefined();
   });
 });

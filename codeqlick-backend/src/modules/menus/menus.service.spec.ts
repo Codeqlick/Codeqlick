@@ -102,7 +102,13 @@ describe('MenusService (architecture 4.20)', () => {
     };
     mail = { send: vi.fn().mockResolvedValue(undefined) };
     activity = { record: vi.fn().mockResolvedValue(undefined) };
-    service = new MenusService(repo as never, mail as never, config as never, activity as never);
+    service = new MenusService(
+      repo as never,
+      mail as never,
+      config as never,
+      activity as never,
+      { removeMenu: vi.fn().mockResolvedValue(undefined) } as never,
+    );
   });
 
   describe('create', () => {

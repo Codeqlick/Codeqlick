@@ -154,7 +154,7 @@ describe('Menu (e2e)', () => {
           updatedAt: expect.any(String),
         },
       ],
-      limits: { menus: 1, categories: 20, itemsPerCategory: 60, showBadge: true },
+      limits: { menus: 1, categories: 20, itemsPerCategory: 60, photos: 20, showBadge: true },
       termsVersion: MENU_TERMS_VERSION,
     });
     expect((await get(other, '').expect(200)).body.items).toEqual([]);
@@ -209,6 +209,7 @@ describe('Menu (e2e)', () => {
       hasEnglish: false,
       textsLanguage: 'ES',
       site: null,
+      id: expect.any(String),
       content: {
         categories: [
           {

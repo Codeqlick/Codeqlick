@@ -5,6 +5,8 @@ import {
   allergenText,
   buildMenuLabels,
   contentForApi,
+  menuPhotoPath,
+  photoCount,
   contentIssueCount,
   defaultTitle,
   formatMenuPrice,
@@ -478,5 +480,49 @@ describe('the terms of Menu in the editor (decision 149)', () => {
     expect(termsBlockEmptySave({ ...state, dirty: true })).toBe(false);
     expect(termsBlockEmptySave({ ...state, asking: false })).toBe(false);
     expect(termsBlockEmptySave({ ...state, isNew: true })).toBe(false);
+  });
+});
+
+describe('photos of menu items (architecture 4.20, 3a)', () => {
+  const menuId = '11111111-2222-4333-8444-555555555555';
+  const file = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.webp';
+  const content = {
+    categories: [
+      {
+        name: 'A',
+        items: [
+          { name: 'x', photo: file },
+          { name: 'y', photo: file, hidden: true },
+          { name: 'z' },
+        ],
+      },
+      { name: 'B', items: [{ name: 'w', photo: file }] },
+    ],
+  };
+
+  it('counts every item with one, hidden ones included', () => {
+    expect(photoCount(content)).toBe(3);
+  });
+
+  it('keeps the photo in what is sent to be saved', () => {
+    expect(contentForApi(content).categories[0]?.items.map((item) => item.photo)).toEqual([
+      file,
+      file,
+      undefined,
+    ]);
+    expect(contentForApi(content, 'CATALOGUE').categories[1]?.items[0]?.photo).toBe(file);
+  });
+
+  it('builds an address only from a menu id and a photo name', () => {
+    expect(menuPhotoPath(menuId, file)).toBe(`/menu-photo/${menuId}/${file}`);
+    expect(menuPhotoPath(undefined, file)).toBeNull();
+    expect(menuPhotoPath(menuId, undefined)).toBeNull();
+    expect(menuPhotoPath('..', file)).toBeNull();
+    expect(menuPhotoPath(menuId, `../${file}`)).toBeNull();
+  });
+
+  it('names what the API refused about photos', () => {
+    expect(issueKind('Upload this photo again')).toBe('photoAgain');
+    expect(issueKind('At most 20 photos per menu')).toBe('photoLimit');
   });
 });

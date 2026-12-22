@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { pageOf, site as spanish } from '../lib/site';
+import { imageOf, pageOf, site as spanish } from '../lib/site';
 
 /** No props: `/en/carta` renders this page as a component. */
 type Props = Record<string, never>;
@@ -72,33 +72,49 @@ const schema = {
           </h2>
           <ul class="items">
             {category.items.map((item, j) => (
-              <li class={item.soldOut ? 'sold-out' : undefined}>
-                <div class="line">
-                  <h3 data-edit={editPath(`menu.categories.${i}.items.${j}.name`)}>{item.name}</h3>
-                  {item.soldOut ? <span class="tag">{t.soldOut}</span> : null}
-                  {item.price ? (
-                    <span
-                      class="price"
-                      data-edit={editPath(`menu.categories.${i}.items.${j}.price`)}
+              <li class:list={[{ 'sold-out': item.soldOut, 'has-photo': item.photo }]}>
+                {item.photo ? (
+                  <a class="photo" href={imageOf(item.photo).src}>
+                    <img
+                      src={imageOf(item.photo).src}
+                      alt={item.name}
+                      width="88"
+                      height="88"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </a>
+                ) : null}
+                <div class="texts">
+                  <div class="line">
+                    <h3 data-edit={editPath(`menu.categories.${i}.items.${j}.name`)}>
+                      {item.name}
+                    </h3>
+                    {item.soldOut ? <span class="tag">{t.soldOut}</span> : null}
+                    {item.price ? (
+                      <span
+                        class="price"
+                        data-edit={editPath(`menu.categories.${i}.items.${j}.price`)}
+                      >
+                        {item.price}
+                      </span>
+                    ) : null}
+                  </div>
+                  {item.description ? (
+                    <p
+                      class="description"
+                      data-edit={editPath(`menu.categories.${i}.items.${j}.description`)}
                     >
-                      {item.price}
-                    </span>
+                      {item.description}
+                    </p>
+                  ) : null}
+                  {!catalogue && item.allergens?.length ? (
+                    <p class="allergens">
+                      <span>{t.allergens}</span>{' '}
+                      {item.allergens.map((allergen) => t.allergenNames[allergen]).join(', ')}
+                    </p>
                   ) : null}
                 </div>
-                {item.description ? (
-                  <p
-                    class="description"
-                    data-edit={editPath(`menu.categories.${i}.items.${j}.description`)}
-                  >
-                    {item.description}
-                  </p>
-                ) : null}
-                {!catalogue && item.allergens?.length ? (
-                  <p class="allergens">
-                    <span>{t.allergens}</span>{' '}
-                    {item.allergens.map((allergen) => t.allergenNames[allergen]).join(', ')}
-                  </p>
-                ) : null}
               </li>
             ))}
           </ul>
@@ -184,9 +200,32 @@ const schema = {
 
   .items li {
     display: grid;
-    gap: 0.3rem;
     padding: 1.1rem 0;
     border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+  }
+
+  .items li.has-photo {
+    grid-template-columns: 88px minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+  }
+
+  .texts {
+    display: grid;
+    gap: 0.3rem;
+    min-width: 0;
+  }
+
+  .photo,
+  .photo img {
+    display: block;
+    width: 88px;
+    height: 88px;
+    border-radius: var(--radius);
+  }
+
+  .photo img {
+    object-fit: cover;
   }
 
   .line {
@@ -203,6 +242,7 @@ const schema = {
     font-weight: 700;
   }
 
+  .sold-out .photo,
   .sold-out h3,
   .sold-out .price,
   .sold-out .description,

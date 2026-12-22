@@ -1,13 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
 import type { MenuSettings } from '@/lib/menu';
-import { saveMenuAction, toggleMenuAction, type SaveMenuInput } from './actions';
+import {
+  saveMenuAction,
+  toggleMenuAction,
+  uploadMenuPhotoAction,
+  type SaveMenuInput,
+} from './actions';
 
 const api = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   get: vi.fn(),
   list: vi.fn(),
+  upload: vi.fn(),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 vi.mock('next/navigation', () => ({
@@ -28,6 +34,7 @@ vi.mock('@/lib/api/menus', () => ({
   deleteMenu: vi.fn(),
   reportMenu: vi.fn(),
   setMenuItemFlags: vi.fn(),
+  uploadMenuPhoto: api.upload,
 }));
 
 const settings: MenuSettings = {
@@ -205,5 +212,50 @@ describe('toggleMenuAction (the pause and resume switch of the list)', () => {
     api.get.mockResolvedValue({ id: 'm1', slug: 'bar-alba', revision: 3, site: null });
     api.update.mockRejectedValue(new ApiError(500, { title: 'Server error' }));
     await expect(toggleMenuAction(form('off'))).rejects.toThrow('redirect:/es/menu?error=toggle');
+  });
+});
+
+describe('uploadMenuPhotoAction (architecture 4.20, 3a)', () => {
+  const photo = (bytes = 10) => {
+    const form = new FormData();
+    form.set('file', new File([new Uint8Array(bytes)], 'photo.jpg', { type: 'image/jpeg' }));
+    return form;
+  };
+
+  it('answers with the stored file’s name', async () => {
+    api.upload.mockResolvedValue({ photo: 'a.webp' });
+    await expect(uploadMenuPhotoAction('es', 'm1', photo())).resolves.toEqual({
+      ok: true,
+      photo: 'a.webp',
+    });
+    expect(api.upload).toHaveBeenCalledWith('m1', expect.any(File));
+  });
+
+  it('sends nothing without a file or above the size', async () => {
+    await expect(uploadMenuPhotoAction('es', 'm1', new FormData())).resolves.toEqual({
+      ok: false,
+      message: 'notImage',
+    });
+    await expect(uploadMenuPhotoAction('es', 'm1', photo(5 * 1024 * 1024 + 1))).resolves.toEqual({
+      ok: false,
+      message: 'tooBig',
+    });
+    expect(api.upload).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [400, undefined, 'notImage'],
+    [401, undefined, 'failed'],
+    [404, undefined, 'notFound'],
+    [409, 'MENU_PHOTO_LIMIT', 'storedLimit'],
+    [413, undefined, 'tooBig'],
+    [429, undefined, 'rateLimited'],
+    [503, undefined, 'failed'],
+  ])('says what a %i means, without redirecting', async (status, code, message) => {
+    api.upload.mockRejectedValue(new ApiError(status, { title: 'x', code }));
+    await expect(uploadMenuPhotoAction('es', 'm1', photo())).resolves.toEqual({
+      ok: false,
+      message,
+    });
   });
 });

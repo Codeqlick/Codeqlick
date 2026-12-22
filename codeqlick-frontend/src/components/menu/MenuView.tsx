@@ -3,6 +3,7 @@ import {
   allergenText,
   formatMenuPrice,
   menuLocale,
+  menuPhotoPath,
   visibleCategories,
   type MenuCategory,
   type MenuCurrency,
@@ -13,6 +14,8 @@ import {
 import styles from './MenuView.module.css';
 
 export type MenuViewData = {
+  /** The menu's id, for its photos' addresses (none for a menu not created yet). */
+  id?: string;
   kind: MenuKind;
   businessName: string;
   language: MenuLanguage;
@@ -44,7 +47,8 @@ type MenuViewProps = {
 /**
  * A menu page's content (architecture 4.20): the public page and the editor's preview render
  * this same component, so what the owner sees is what the page shows. Pure: no hooks, no client
- * code, no images. Hidden items and empty categories are left out here too.
+ * code. An item's photo is a plain `<img>` inside a link to the photo itself (no `next/image`,
+ * no JavaScript). Hidden items and empty categories are left out here too.
  */
 export function MenuView({ menu, labels, uiLocale, badgeHref, preview, footer }: MenuViewProps) {
   const textsLanguage = menu.textsLanguage ?? menu.language;
@@ -114,12 +118,9 @@ export function MenuView({ menu, labels, uiLocale, badgeHref, preview, footer }:
                 ? allergenText(item.allergens, labels.allergens, labels.contains, ui ?? lang)
                 : '';
               const price = formatMenuPrice(item.price, menu.currency, textsLanguage);
-              return (
-                <li
-                  key={item.key ?? position}
-                  className={styles.item}
-                  data-sold-out={item.soldOut ? '' : undefined}
-                >
+              const photo = menuPhotoPath(menu.id, item.photo);
+              const texts = (
+                <>
                   <div className={styles.itemHead}>
                     <span className={styles.itemName}>
                       {item.name}
@@ -140,6 +141,38 @@ export function MenuView({ menu, labels, uiLocale, badgeHref, preview, footer }:
                       {contains}
                     </p>
                   ) : null}
+                </>
+              );
+              return (
+                <li
+                  key={item.key ?? position}
+                  className={styles.item}
+                  data-sold-out={item.soldOut ? '' : undefined}
+                  data-photo={photo ? '' : undefined}
+                >
+                  {photo ? (
+                    <>
+                      {/* In the editor's preview a new tab: the unsaved changes stay. */}
+                      <a
+                        href={photo}
+                        className={styles.photo}
+                        {...(preview ? { target: '_blank', rel: 'noopener' } : {})}
+                      >
+                        {/* oxlint-disable-next-line nextjs/no-img-element */}
+                        <img
+                          src={photo}
+                          alt={item.name}
+                          width={88}
+                          height={88}
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </a>
+                      <div className={styles.itemBody}>{texts}</div>
+                    </>
+                  ) : (
+                    texts
+                  )}
                 </li>
               );
             })}

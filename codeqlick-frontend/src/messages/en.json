@@ -6309,7 +6309,9 @@
         "tooLong": "This text is too long.",
         "invalid": "This value is not valid.",
         "englishTexts": "Remove the English texts of this menu before changing its language to English.",
-        "linkedEnglish": "A menu shown on a website must be in Spanish, like the website."
+        "linkedEnglish": "A menu shown on a website must be in Spanish, like the website.",
+        "photoAgain": "Upload this photo again.",
+        "photoLimit": "This menu has more photos than allowed. Remove some and save again."
       },
       "qrTitle": "QR code and poster",
       "qrBody": "The QR carries your short link. Download it or print the A5 poster for your tables or your shop window.",
@@ -6349,6 +6351,24 @@
         "view": "See the website",
         "deleteWarning": "This menu is shown on the website {name}. Deleting it removes /carta from that website.",
         "newTab": "(opens in a new tab)"
+      },
+      "photo": {
+        "add": "Add photo",
+        "change": "Change photo",
+        "remove": "Remove photo",
+        "alt": "Photo of {name}",
+        "count": "{count} of {limit, plural, one {# photo} other {# photos}}",
+        "limitReached": "To add another, remove one first. You can still change them.",
+        "afterCreate": "Once the menu is created you can add a photo to each dish or product.",
+        "uploading": "Uploading the photo…",
+        "added": "Photo added. Save to publish it.",
+        "removed": "Photo removed. Save to publish the change.",
+        "notImage": "Only PNG, JPEG or WebP photos.",
+        "tooBig": "The photo is too large.",
+        "storedLimit": "Too many photos uploaded without saving. The unused ones are deleted within two days; try again then.",
+        "rateLimited": "Too many photos in a short time. Try again in a while.",
+        "notFound": "This menu no longer exists.",
+        "failed": "We couldn't upload the photo. Try again in a moment."
       }
     }
   }

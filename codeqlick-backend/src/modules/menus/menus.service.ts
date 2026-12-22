@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   HttpException,
@@ -8,6 +9,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import type { ReadStream } from 'node:fs';
 import { accountOf, type AuthUser } from '../../common/types/auth-user.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { Menu, Prisma } from '../../generated/prisma/client.js';
@@ -15,9 +17,11 @@ import { ActivityService } from '../activity/activity.service.js';
 import { RateWindow } from '../cloud/cloud-deploy-hooks.js';
 import { MailService } from '../mail/mail.service.js';
 import {
+  contentPhotos,
   defaultContent,
   hasEnglish,
   parseContent,
+  photoIssues,
   publicContent,
   readContent,
   resolveEnglish,
@@ -37,6 +41,7 @@ import {
   menuLimits,
   type MenuPlanLimits,
 } from './menu-limits.js';
+import { MENU_FOLDER, MenuPhotoStorage, processMenuPhoto } from './menu-photo.storage.js';
 import { menuQrSvg } from './menu-qr.js';
 import { slugProblem, type SlugProblem } from './menu-slug.js';
 import { textProblem } from './menu-text.js';
@@ -102,6 +107,8 @@ export interface MenuView {
   /** The menu's owner accepted the current version; if not, their next editor save asks for it. */
   termsAccepted: boolean;
   content: MenuContent;
+  /** How many items may have a photo (the menu owner's limit). */
+  photoLimit: number;
   /** The old slugs still redirecting here. */
   redirects: Array<{ slug: string; expiresAt: string }>;
   /** The website that shows it (section 4.20, part 2b). */
@@ -112,6 +119,8 @@ export interface MenuView {
 
 /** What anyone with the link sees. */
 export interface PublicMenu {
+  /** For the addresses of the items' photos. */
+  id: string;
   slug: string;
   kind: 'MENU' | 'CATALOGUE';
   businessName: string;
@@ -183,6 +192,7 @@ export class MenusService {
     private readonly mail: MailService,
     private readonly config: AppConfigService,
     private readonly activity: ActivityService,
+    private readonly photos: MenuPhotoStorage,
   ) {}
 
   // ---- The owner's menus ----------------------------------------------------------------------
@@ -227,6 +237,8 @@ export class MenusService {
         ? { ok: true as const, content: defaultContent(input.kind, input.language) }
         : parseContent(input.content, { kind: input.kind, limits, language: input.language });
     if (!parsed.ok) errors.push(...parsed.errors);
+    // A new menu has no folder, so no photo can be named yet.
+    else errors.push(...photoIssues(parsed.content, new Set(), limits.photos));
     if (errors.length > 0) throw unprocessable(errors);
     if (!parsed.ok) throw unprocessable([]);
     // After the field errors and before anything that looks at other menus (slug, limit).
@@ -307,8 +319,10 @@ export class MenusService {
         limits,
         language,
       });
-      if (parsed.ok) content = parsed.content;
-      else errors.push(...parsed.errors);
+      if (parsed.ok) {
+        content = parsed.content;
+        errors.push(...(await this.checkPhotos(menu.id, content, limits.photos)));
+      } else errors.push(...parsed.errors);
     } else if (language === 'EN' && hasTwins(readContent(menu.content))) {
       errors.push({ path: 'language', message: 'Remove the English texts first' });
     }
@@ -367,6 +381,7 @@ export class MenusService {
       throw error;
     }
     if (!updated) throw staleRevision();
+    if (content) await this.removeReplacedPhotos(menu, content);
     await this.logTeamEdit(user, menu, foreign, 'settings');
     return this.view(updated, now, user);
   }
@@ -379,12 +394,15 @@ export class MenusService {
   ): Promise<MenuView> {
     const { menu, foreign } = await this.access(user, id);
     if (input.revision !== menu.revision) throw staleRevision();
+    const limits = menuLimits({ id: menu.ownerId });
     const parsed = parseContent(input.content, {
       kind: menu.kind,
-      limits: menuLimits({ id: menu.ownerId }),
+      limits,
       language: menu.language,
     });
-    const errors = parsed.ok ? [] : [...parsed.errors];
+    const errors = parsed.ok
+      ? await this.checkPhotos(menu.id, parsed.content, limits.photos)
+      : [...parsed.errors];
     const terms = { acceptTerms: input.acceptTerms, termsVersion: input.termsVersion };
     if (!foreign) errors.push(...termsIssues(terms));
     if (!parsed.ok || errors.length > 0) throw unprocessable(errors);
@@ -398,6 +416,7 @@ export class MenusService {
       { at: new Date(now.getTime() + SITE_BUILD_DELAY_MS) },
     );
     if (!updated) throw staleRevision();
+    await this.removeReplacedPhotos(menu, parsed.content);
     await this.logTeamEdit(user, menu, foreign, 'content');
     return this.view(updated, now, user);
   }
@@ -491,6 +510,10 @@ export class MenusService {
   async remove(user: AuthUser, id: string, now = new Date()): Promise<void> {
     const menu = await this.own(user, id);
     const site = await this.repository.delete(id, now);
+    // A folder left behind is removed by the daily job.
+    await this.photos
+      .removeMenu(menu.id)
+      .catch((error: unknown) => this.logger.error(`Menu photos not deleted: ${String(error)}`));
     if (site) {
       await this.activity.record(user, {
         action: 'project.site_menu_unlinked',
@@ -499,6 +522,44 @@ export class MenusService {
         details: { menuId: menu.id, slug: menu.slug, reason: 'menu_deleted' },
       });
     }
+  }
+
+  // ---- Photos -----------------------------------------------------------------------------------
+
+  /**
+   * Stores a photo for one of the menu's items (whoever may edit the menu). Nothing in the menu
+   * changes: it shows once the item that refers to it is saved.
+   */
+  async uploadPhoto(
+    user: AuthUser,
+    id: string,
+    data: Buffer | undefined,
+  ): Promise<{ photo: string }> {
+    const { menu } = await this.access(user, id);
+    if (!data || data.length === 0) {
+      throw new BadRequestException('Send the image in a multipart field called "file"');
+    }
+    // Twice the limit, so photos can be replaced before saving. Checked before the work of
+    // processing and again as the file is written.
+    const max = menuLimits({ id: menu.ownerId }).photos * 2;
+    if ((await this.photos.list(menu.id)).length >= max) throw tooManyPhotos();
+    const image = await processMenuPhoto(data);
+    if (!image) throw new BadRequestException('Only PNG, JPEG and WebP photos are accepted');
+    const photo = await this.photos.write(menu.id, image, max);
+    if (!photo) throw tooManyPhotos();
+    return { photo };
+  }
+
+  /**
+   * A stored photo, for anyone: 404 for an unknown menu or file and for a suspended menu (a
+   * takedown reaches direct links). A paused menu still serves them.
+   */
+  async photo(menuId: string, file: string): Promise<{ stream: ReadStream; size: number }> {
+    const menu = MENU_FOLDER.test(menuId) ? await this.repository.findSuspension(menuId) : null;
+    const size =
+      menu && menu.suspendedAt === null ? await this.photos.size(menuId, file) : undefined;
+    if (size === undefined) throw new NotFoundException('Photo not found');
+    return { stream: this.photos.read(menuId, file), size };
   }
 
   // ---- Public -----------------------------------------------------------------------------------
@@ -573,6 +634,33 @@ export class MenusService {
   }
 
   // ---- Helpers ----------------------------------------------------------------------------------
+
+  /** `photoIssues` against the menu's own folder. */
+  private async checkPhotos(
+    menuId: string,
+    content: MenuContent,
+    max: number,
+  ): Promise<ContentIssue[]> {
+    if (contentPhotos(content).length === 0) return [];
+    const stored = await this.photos.list(menuId);
+    return photoIssues(content, new Set(stored.map((file) => file.name)), max);
+  }
+
+  /**
+   * After a successful save: the files the previous content referred to and the saved one does
+   * not are deleted. The save already happened, so a failure is logged and left to the daily job.
+   */
+  private async removeReplacedPhotos(previous: Menu, saved: MenuContent): Promise<void> {
+    const kept = new Set(contentPhotos(saved));
+    for (const file of contentPhotos(readContent(previous.content))) {
+      if (kept.has(file)) continue;
+      try {
+        await this.photos.remove(previous.id, file);
+      } catch (error) {
+        this.logger.error(`Menu photo not deleted: ${String(error)}`);
+      }
+    }
+  }
 
   /** The public link, `menu.codeqlick.com/<slug>`. */
   link(slug: string): string {
@@ -679,6 +767,7 @@ export class MenusService {
       termsVersion: MENU_TERMS_VERSION,
       termsAccepted: menu.termsVersion === MENU_TERMS_VERSION,
       content: readContent(menu.content),
+      photoLimit: menuLimits({ id: menu.ownerId }).photos,
       redirects: redirects.map((row) => ({
         slug: row.slug,
         expiresAt: row.expiresAt.toISOString(),
@@ -714,6 +803,7 @@ export class MenusService {
       return text !== undefined && text.trim() !== '' ? text : menu[field];
     };
     return {
+      id: menu.id,
       slug: menu.slug,
       kind: menu.kind,
       businessName: menu.businessName,
@@ -775,6 +865,13 @@ function termsChanged(): ConflictException {
   return new ConflictException({
     message: 'The terms of Menu changed; read and accept them again',
     code: 'MENU_TERMS_CHANGED',
+  });
+}
+
+function tooManyPhotos(): ConflictException {
+  return new ConflictException({
+    message: 'This menu has too many uploaded photos; save it or try again tomorrow',
+    code: 'MENU_PHOTO_LIMIT',
   });
 }
 

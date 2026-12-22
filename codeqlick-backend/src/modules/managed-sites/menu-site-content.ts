@@ -3,6 +3,7 @@ import {
   formatMenuPrice,
   hasEnglish,
   numberOnly,
+  PHOTO_FILE,
   publicContent,
   readContent,
 } from '../menus/menu-content.js';
@@ -26,6 +27,8 @@ export interface BuildMenu {
       price?: string;
       allergens?: string[];
       soldOut?: true;
+      /** `menu-photos/<menuId>/<file>`: the builder copies it into the website. */
+      photo?: { file: string; alt: string };
     }>;
   }>;
 }
@@ -79,6 +82,9 @@ export function buildMenu(
           ...(price ? { price } : {}),
           ...(item.allergens && item.allergens.length > 0 ? { allergens: item.allergens } : {}),
           ...(item.soldOut ? { soldOut: true as const } : {}),
+          ...(item.photo && PHOTO_FILE.test(item.photo)
+            ? { photo: { file: `menu-photos/${menu.id}/${item.photo}`, alt: item.name } }
+            : {}),
         };
       }),
     })),

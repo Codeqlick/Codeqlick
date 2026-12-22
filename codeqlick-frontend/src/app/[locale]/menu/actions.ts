@@ -6,6 +6,7 @@ import { getTranslations } from 'next-intl/server';
 import { localeOrDefault } from '@/i18n/locale';
 import { SITE_LOCALES } from '@/i18n/routing';
 import { isApiError } from '@/lib/api/errors';
+import { MAX_IMAGE_BYTES } from '@/lib/api/media';
 import {
   checkMenuSlug,
   createMenu,
@@ -15,6 +16,7 @@ import {
   reportMenu,
   setMenuItemFlags,
   updateMenuSettings,
+  uploadMenuPhoto,
   type MenuTermsInput,
 } from '@/lib/api/menus';
 import { formString, formValues, type FormState } from '@/lib/forms';
@@ -204,6 +206,41 @@ export async function checkSlugAction(
     return await checkMenuSlug(slug.slice(0, 80), menuId ?? undefined);
   } catch {
     return null;
+  }
+}
+
+export type UploadMenuPhotoResult = { ok: true; photo: string } | { ok: false; message: string };
+
+/**
+ * Sends the photo of an item as soon as it is picked. Nothing is published and nothing is
+ * revalidated: the menu changes when it is saved. Every failure is an answer (never a redirect),
+ * so what was typed in the editor stays.
+ */
+export async function uploadMenuPhotoAction(
+  locale: string,
+  menuId: string,
+  formData: FormData,
+): Promise<UploadMenuPhotoResult> {
+  const t = await getTranslations({
+    locale: localeOrDefault(locale),
+    namespace: 'Menu.editor.photo',
+  });
+  const file = formData.get('file');
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: t('notImage') };
+  if (file.size > MAX_IMAGE_BYTES) return { ok: false, message: t('tooBig') };
+  try {
+    const { photo } = await uploadMenuPhoto(menuId, file);
+    return { ok: true, photo };
+  } catch (error) {
+    const status = isApiError(error) ? error.status : 0;
+    if (status === 400) return { ok: false, message: t('notImage') };
+    if (status === 413) return { ok: false, message: t('tooBig') };
+    if (status === 404) return { ok: false, message: t('notFound') };
+    if (status === 429) return { ok: false, message: t('rateLimited') };
+    if (isApiError(error) && error.code === 'MENU_PHOTO_LIMIT') {
+      return { ok: false, message: t('storedLimit') };
+    }
+    return { ok: false, message: t('failed') };
   }
 }
 

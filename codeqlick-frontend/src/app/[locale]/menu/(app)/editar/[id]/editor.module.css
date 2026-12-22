@@ -160,6 +160,45 @@
   margin: 0;
 }
 
+/* An item's photo: its thumbnail next to the buttons. */
+.photoRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+/* Framed, so a photo that can't be shown (a suspended menu) leaves an empty frame. */
+.thumb {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-blush);
+}
+
+.photoBody {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.photoActions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The file input is hidden: its label, the button to the eye, shows where the keyboard is. */
+.fileInput:focus-visible + label {
+  outline: 2px solid var(--color-fuchsia);
+  outline-offset: 2px;
+}
+
 /* The live preview: the page's own component, framed like a phone-width page. */
 .preview {
   display: grid;

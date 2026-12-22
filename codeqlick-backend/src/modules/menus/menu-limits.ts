@@ -8,6 +8,8 @@ export interface MenuPlanLimits {
   menus: number;
   categories: number;
   itemsPerCategory: number;
+  /** Items with a photo (hidden ones count); a menu's folder holds twice as many files. */
+  photos: number;
   /** "Made with Codeqlick" on the public page and the poster. */
   showBadge: boolean;
 }
@@ -16,6 +18,7 @@ const FREE_LIMITS: MenuPlanLimits = {
   menus: 1,
   categories: 20,
   itemsPerCategory: 60,
+  photos: 20,
   showBadge: true,
 };
 

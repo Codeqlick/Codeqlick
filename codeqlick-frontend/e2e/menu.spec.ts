@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { adminHeaders, API_URL, apiLogin, asAdmin, runTag, signIn } from './helpers';
+import { testPng } from './images';
 
 /*
  * Menu on its own host (menu.localhost): the owner signs in and creates a menu with an item and
- * its allergens, edits the item and marks it sold out; a visitor opens the short link, sees the
- * page (allergens in words, the price for the language), sends a report and meets the neutral 404
+ * its allergens, edits the item, adds its photo and marks it sold out; a visitor opens the short
+ * link, sees the page (allergens in words, the price for the language), sends a report and meets the neutral 404
  * of a link that doesn't exist.
  */
 /** The box every new menu needs (decision 149): its label, the same for owners asked on a save. */
@@ -94,6 +95,19 @@ test('an owner publishes a menu and a visitor reads it, reports it and meets the
     const menuId = host.url().match(/\/editar\/([^/?]+)/)?.[1];
     expect(menuId).toBeTruthy();
 
+    // A photo for the item: sent as soon as it is picked, published by "Guardar".
+    await expect(host.getByText('0 de 20 fotos')).toBeVisible();
+    await host.getByLabel('Añadir foto — Croquetas caseras').setInputFiles({
+      name: 'croquetas.png',
+      mimeType: 'image/png',
+      buffer: testPng(1),
+    });
+    await expect(host.getByText('Foto añadida. Guarda para publicarla.')).toBeVisible();
+    await expect(host.getByRole('img', { name: 'Foto de Croquetas caseras' })).toBeVisible();
+    await expect(host.getByText('1 de 20 fotos')).toBeVisible();
+    await host.getByRole('button', { name: 'Guardar' }).click();
+    await expect(host.getByText('Guardado. La página está al día.')).toBeVisible();
+
     // A visitor opens the short link (what the QR carries): the menu's language, the price in
     // the menu's currency, the allergens in words and the allergen note.
     const visitor = await visitorContext.newPage();
@@ -108,6 +122,17 @@ test('an owner publishes a menu and a visitor reads it, reports it and meets the
       visitor.getByText('Si tienes alguna alergia o intolerancia, pregúntanos.'),
     ).toBeVisible();
     await expect(visitor.getByRole('link', { name: 'Hecho con Codeqlick' })).toBeVisible();
+    // The photo: served by the menu host, inside a link to it, and it really loads.
+    const photo = visitor.getByRole('img', { name: 'Croquetas caseras' });
+    await expect(photo).toHaveAttribute('src', new RegExp(`^/menu-photo/${menuId}/[^/]+\\.webp$`));
+    await expect(visitor.getByRole('link', { name: 'Croquetas caseras' })).toHaveAttribute(
+      'href',
+      (await photo.getAttribute('src')) ?? '',
+    );
+    await photo.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
 
     // The quick availability page: one tap and the page says "Agotado".
     await host.goto(`/es/disponibilidad/${menuId}`);

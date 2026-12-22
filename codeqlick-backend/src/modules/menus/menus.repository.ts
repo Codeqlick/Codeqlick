@@ -112,6 +112,16 @@ export class MenusRepository {
     return this.prisma.menu.findUnique({ where: { id } });
   }
 
+  /** What serving a photo needs: whether the menu exists and is suspended. */
+  findSuspension(id: string): Promise<Pick<Menu, 'suspendedAt'> | null> {
+    return this.prisma.menu.findUnique({ where: { id }, select: { suspendedAt: true } });
+  }
+
+  /** The stored content, for the sweep of photos; null once the menu is gone. */
+  findContent(id: string): Promise<Pick<Menu, 'content'> | null> {
+    return this.prisma.menu.findUnique({ where: { id }, select: { content: true } });
+  }
+
   findBySlug(slug: string): Promise<Menu | null> {
     return this.prisma.menu.findUnique({ where: { slug } });
   }
