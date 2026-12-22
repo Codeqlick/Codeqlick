@@ -1,8 +1,7 @@
 import 'server-only';
-import { cookies, headers as requestHeaders } from 'next/headers';
+import { cookies } from 'next/headers';
 import { env } from '@/lib/env';
 import { ACCESS_COOKIE } from '@/lib/auth/constants';
-import { clientHeaders } from '@/lib/auth/refresh';
 import type {
   MenuAppearance,
   MenuContent,
@@ -18,7 +17,7 @@ import type {
   MenuView,
   PublicMenu,
 } from '@/lib/menu';
-import { apiFetch } from './client';
+import { apiFetch, visitorHeaders } from './client';
 import { ApiError } from './errors';
 import type { Paginated } from './types';
 
@@ -159,7 +158,7 @@ async function requestMenuQr(id: string, file: 'qr.svg' | 'qr.png', type: string
   const response = await fetch(`${env.API_URL}/menus/${encodeURIComponent(id)}/${file}`, {
     // The visitor's IP, or the API's limit would be one for every owner (the web server's).
     headers: {
-      ...clientHeaders(await requestHeaders()),
+      ...(await visitorHeaders()),
       Authorization: `Bearer ${token}`,
       Accept: type,
     },

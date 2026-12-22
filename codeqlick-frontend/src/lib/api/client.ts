@@ -32,7 +32,7 @@ export type ApiFetchOptions = {
   /**
    * Sends the visitor's IP as `X-Forwarded-For` so the API rate-limits per visitor instead of
    * per web server (it trusts one proxy hop), and their `User-Agent`, which the API records on new
-   * sessions. Reads request headers: Server Actions and Route Handlers.
+   * sessions. Reads request headers, so not for cached reads. Signed-in calls send it anyway.
    */
   forwardClientIp?: boolean;
   /** Fetch cache mode. Defaults to `no-store` for authenticated calls. */
@@ -61,6 +61,11 @@ export function buildQuery(query: Record<string, QueryValue> | undefined): strin
 async function readAccessToken(): Promise<string | undefined> {
   const store = await cookies();
   return store.get(ACCESS_COOKIE)?.value || undefined;
+}
+
+/** The visitor's IP and `User-Agent`, for the calls to the API that don't go through `apiFetch`. */
+export async function visitorHeaders(): Promise<Record<string, string>> {
+  return clientHeaders(await requestHeaders());
 }
 
 async function parseProblem(response: Response): Promise<ProblemDetails> {
@@ -95,8 +100,10 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers.set('Content-Type', 'application/json');
 
-  if (options.forwardClientIp) {
-    for (const [name, value] of Object.entries(clientHeaders(await requestHeaders()))) {
+  // A signed-in call always says who is asking: the API's limits count per IP, and without it
+  // every user (and anyone sending a made-up token) would share the web server's.
+  if (options.forwardClientIp || token) {
+    for (const [name, value] of Object.entries(await visitorHeaders())) {
       headers.set(name, value);
     }
   }

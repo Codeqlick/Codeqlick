@@ -40,5 +40,9 @@ export function createSiteAudit(input: {
 }
 
 export function getSiteAudit(id: string, locale: 'es' | 'en') {
-  return apiFetch<SiteAuditReport>(`/site-audits/${encodeURIComponent(id)}`, { query: { locale } });
+  return apiFetch<SiteAuditReport>(`/site-audits/${encodeURIComponent(id)}`, {
+    query: { locale },
+    // The page reloads while the report runs: a limit per visitor, not for everyone.
+    forwardClientIp: true,
+  });
 }

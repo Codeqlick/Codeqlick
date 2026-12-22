@@ -58,7 +58,7 @@ export async function getPublicMeetingRoom(code: string): Promise<PublicMeetingR
   try {
     return await apiFetch<PublicMeetingRoom>(
       `/meetings/rooms/by-code/${encodeURIComponent(code)}`,
-      { cache: 'no-store' },
+      { cache: 'no-store', forwardClientIp: true },
     );
   } catch (error) {
     if (isApiError(error) && (error.status === 404 || error.status === 400)) return null;

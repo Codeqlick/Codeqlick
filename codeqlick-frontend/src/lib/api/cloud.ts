@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { clientHeaders } from '@/lib/auth/refresh';
 import { type CloudEventFilters, type CorsRuleInput, cloudEventFiltersQuery } from '@/lib/cloud';
 import { env } from '@/lib/env';
-import { apiFetch } from './client';
+import { apiFetch, visitorHeaders } from './client';
 import type { SecurityCheckReport } from './security-checks';
 import { authHeader } from './projects';
 import type { Paginated } from './types';
@@ -593,7 +593,7 @@ export async function downloadCloudDeployment(
   if (!authorization) return undefined;
   return fetch(
     `${env.API_URL}/cloud/projects/${encodeURIComponent(id)}/deployments/${encodeURIComponent(deploymentId)}/archive`,
-    { headers: { Authorization: authorization }, cache: 'no-store' },
+    { headers: { ...(await visitorHeaders()), Authorization: authorization }, cache: 'no-store' },
   );
 }
 
@@ -609,7 +609,7 @@ export async function downloadCloudBuildLog(
   if (!authorization) return undefined;
   return fetch(
     `${env.API_URL}/cloud/projects/${encodeURIComponent(id)}/builds/${encodeURIComponent(String(number))}/log`,
-    { headers: { Authorization: authorization }, cache: 'no-store' },
+    { headers: { ...(await visitorHeaders()), Authorization: authorization }, cache: 'no-store' },
   );
 }
 

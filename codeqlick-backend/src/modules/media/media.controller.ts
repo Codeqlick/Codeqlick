@@ -1,10 +1,13 @@
 import { Controller, Get, Header, Param, StreamableFile } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { MediaService } from './media.service.js';
 
 @ApiTags('media')
 @Public()
+// The website and its image optimizer fetch these for every visitor, from one address.
+@SkipThrottle()
 @Controller('media')
 export class MediaController {
   constructor(private readonly media: MediaService) {}
