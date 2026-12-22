@@ -64,6 +64,8 @@ export type MenuItem = {
   allergens?: MenuAllergen[];
   hidden?: boolean;
   soldOut?: boolean;
+  /** The file name of one of this menu's photos (architecture 4.20, 3a); never a path. */
+  photo?: string;
   en?: MenuItemTwin;
 };
 
@@ -78,6 +80,8 @@ export type MenuContent = { categories: MenuCategory[]; en?: MenuTextsTwin };
 
 /** `GET /menus/p/:slug`: what the public page shows (hidden items already left out). */
 export type PublicMenu = {
+  /** What the photos' addresses need. */
+  id: string;
   slug: string;
   kind: MenuKind;
   businessName: string;
@@ -122,6 +126,8 @@ export type MenuView = MenuSettings & {
   suspendedReason: string | null;
   revision: number;
   content: MenuContent;
+  /** How many items may have a photo: the menu owner's limit (architecture 4.20, 3a). */
+  photoLimit: number;
   redirects: { slug: string; expiresAt: string }[];
   /** The website that shows it on `/carta` (architecture 4.20, part 2b). */
   site: MenuSite | null;
@@ -161,8 +167,33 @@ export type MenuLimits = {
   menus: number;
   categories: number;
   itemsPerCategory: number;
+  /** Items with a photo, per menu. */
+  photos: number;
   showBadge: boolean;
 };
+
+/** The file names the API gives a menu's photos. */
+export const MENU_PHOTO_FILE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.webp$/;
+/** A menu's id, as it goes in its photos' addresses. */
+export const MENU_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/** Where the website serves a menu's photo, or null when there is none (or it isn't one). */
+export function menuPhotoPath(
+  menuId: string | null | undefined,
+  file: string | null | undefined,
+): string | null {
+  return menuId && file && MENU_ID.test(menuId) && MENU_PHOTO_FILE.test(file)
+    ? `/menu-photo/${menuId}/${file}`
+    : null;
+}
+
+/** How many items have a photo, hidden ones included (what the limit counts). */
+export function photoCount(content: { categories: readonly MenuCategory[] }): number {
+  return content.categories.reduce(
+    (total, category) => total + category.items.filter((item) => item.photo).length,
+    0,
+  );
+}
 
 /** The page's title when the owner doesn't write one: "Menu"/"Carta", "Catalogue"/"Catálogo". */
 export function defaultTitle(kind: MenuKind, language: MenuLanguage): string {
@@ -283,6 +314,8 @@ export function mapIssuePaths(issues: readonly FieldIssue[]): Record<string, str
 }
 
 export type IssueKind =
+  | 'photoAgain'
+  | 'photoLimit'
   | 'linkedEnglish'
   | 'englishTexts'
   | 'reserved'
@@ -298,6 +331,9 @@ export type IssueKind =
  * language; `other` keeps the API's own words.
  */
 export function issueKind(message: string): IssueKind {
+  // Before the general rules: "At most 20 photos per menu" is not a text that is too long.
+  if (/upload this photo/i.test(message)) return 'photoAgain';
+  if (/at most \d+ photos/i.test(message)) return 'photoLimit';
   if (/shown on a website/i.test(message)) return 'linkedEnglish';
   if (/english texts/i.test(message)) return 'englishTexts';
   if (/reserved/i.test(message)) return 'reserved';
@@ -404,6 +440,7 @@ export function contentForApi(content: MenuContent, kind: MenuKind = 'MENU'): Me
               : {}),
             ...(item.hidden ? { hidden: true } : {}),
             ...(item.soldOut ? { soldOut: true } : {}),
+            ...(item.photo ? { photo: item.photo } : {}),
             ...(twin ? { en: twin } : {}),
           };
         }),

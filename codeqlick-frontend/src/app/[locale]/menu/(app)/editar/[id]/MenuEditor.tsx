@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Checkbox, Input, Select, Textarea } from '@/components/ui/Field';
 import { TabList } from '@/components/ui/TabList';
+import { compressPhoto } from '@/lib/compress-photo';
 import {
   buildMenuLabels,
   contentForApi,
@@ -19,10 +20,12 @@ import {
   languageOfLocale,
   MENU_ALLERGENS,
   MENU_CURRENCIES,
+  menuPhotoPath,
   missingEnglishCount,
   modeOfErrors,
   moveItem,
   normalizeSlugInput,
+  photoCount,
   resolveEnglish,
   suggestSlug,
   termsBlockEmptySave,
@@ -36,7 +39,14 @@ import {
   type MenuTextsTwin,
   type MenuView,
 } from '@/lib/menu';
-import { checkSlugAction, saveMenuAction, type SaveMenuResult } from '../../../actions';
+import {
+  checkSlugAction,
+  saveMenuAction,
+  uploadMenuPhotoAction,
+  type SaveMenuResult,
+  type UploadMenuPhotoResult,
+} from '../../../actions';
+import { ItemPhoto, type PhotoState } from './ItemPhoto';
 import styles from './editor.module.css';
 
 /** A row the editor holds: the API's shape plus an id of its own for React (never sent). */
@@ -180,6 +190,8 @@ export function MenuEditor({
   const [slugTouched, setSlugTouched] = useState(Boolean(menu));
   const [titleTouched, setTitleTouched] = useState(Boolean(menu));
   const [pending, startTransition] = useTransition();
+  // The items' photos (architecture 4.20, 3a), by row: uploading, added, removed or refused.
+  const [photoStates, setPhotoStates] = useState<Record<string, PhotoState>>({});
   // The terms of Menu: the box shows while the current version is not accepted. It is asked again
   // (unticked, with what was typed kept) when the API says so.
   const [askTerms, setAskTerms] = useState(terms.ask);
@@ -202,6 +214,18 @@ export function MenuEditor({
   const en = hasTwinTexts && mode === 'en';
   const missing = missingEnglishCount(settings, current);
   const twinsBlockLanguage = settings.language === 'EN' && hasEnglishTexts(current);
+
+  // The owner's limit, which counts hidden items too; uploads on their way count as well.
+  const photoLimit = menu?.photoLimit ?? limits.photos;
+  const photos = photoCount({ categories });
+  const adding = categories.reduce(
+    (total, category) =>
+      total + category.items.filter((item) => !item.photo && photoStates[item.uid]?.busy).length,
+    0,
+  );
+  const atPhotoLimit = photos + adding >= photoLimit;
+  // Saving waits for them: a save made meanwhile would leave the new photo out.
+  const uploading = Object.values(photoStates).some((state) => state.busy);
 
   // Unsaved changes warn before leaving.
   useEffect(() => {
@@ -271,15 +295,68 @@ export function MenuEditor({
     editItem(index, position, { allergens: next.length > 0 ? next : undefined });
   };
 
+  const setPhotoState = (uid: string, state: PhotoState) =>
+    setPhotoStates((all) => ({ ...all, [uid]: state }));
+  /** By row id, not by position: rows may move while a photo is on its way. */
+  const setPhoto = (uid: string, photo: string | undefined) => {
+    setCategories((list) =>
+      list.map((category) => ({
+        ...category,
+        items: category.items.map((item) => (item.uid === uid ? { ...item, photo } : item)),
+      })),
+    );
+    setNotice(null);
+  };
+  /** What the last save said about this photo no longer applies. */
+  const clearPhotoErrors = (path: string) =>
+    setErrors(({ [path]: _photo, content: _content, ...rest }) => rest);
+
+  /** A picked photo is shrunk in the browser and sent at once; "Save" publishes it. */
+  const pickPhoto = async (uid: string, path: string, file: File) => {
+    if (!menu) return;
+    setPhotoState(uid, { busy: true });
+    setNotice(null);
+    let small: File;
+    try {
+      small = await compressPhoto(file);
+    } catch {
+      setPhotoState(uid, { error: t('photo.notImage') });
+      return;
+    }
+    let result: UploadMenuPhotoResult;
+    try {
+      const form = new FormData();
+      form.set('file', small);
+      result = await uploadMenuPhotoAction(locale, menu.id, form);
+    } catch (error) {
+      unstable_rethrow(error);
+      setPhotoState(uid, { error: t('photo.failed') });
+      return;
+    }
+    if (!result.ok) {
+      setPhotoState(uid, { error: result.message });
+      return;
+    }
+    setPhoto(uid, result.photo);
+    clearPhotoErrors(path);
+    setPhotoState(uid, { note: 'added' });
+  };
+
+  const removePhoto = (uid: string, path: string) => {
+    setPhoto(uid, undefined);
+    clearPhotoErrors(path);
+    setPhotoState(uid, { note: 'removed' });
+  };
+
   const editTexts = (patch: Partial<MenuTextsTwin>) => {
     setTwin((value) => ({ ...value, ...patch }));
     setNotice(null);
   };
   /** The explicit way out when English is chosen for a menu that has English texts. */
   const removeTwins = () => {
-    const bare = withoutEnglish(current);
     setTwin({});
-    setCategories(withUids(bare));
+    // The rows keep their ids (a photo may be on its way to one).
+    setCategories((list) => withoutEnglish({ categories: list }).categories as ECategory[]);
     setMode('original');
     setErrors({});
     setNotice(null);
@@ -292,6 +369,7 @@ export function MenuEditor({
   }, [termsFocus, askTerms]);
 
   const save = () => {
+    if (uploading) return;
     const clientErrors: Record<string, string> = {};
     if (!settings.businessName.trim()) clientErrors.businessName = t('issues.required');
     if (slug.length < 3) clientErrors.slug = t('issues.invalid');
@@ -336,6 +414,8 @@ export function MenuEditor({
         const next = result.menu;
         setSettings(settingsOf(next));
         setCategories(withUids(next.content));
+        // The saved rows have new ids.
+        setPhotoStates({});
         setTwin(next.content.en ?? {});
         setRevision(next.revision);
         setSaved({
@@ -375,6 +455,7 @@ export function MenuEditor({
   const resolved = en ? resolveEnglish(settings, current) : null;
   const previewMenu = {
     ...(resolved?.texts ?? settings),
+    id: menu?.id,
     textsLanguage: en ? ('EN' as const) : settings.language,
     showBadge: limits.showBadge,
     content: resolved?.content ?? plain(categories),
@@ -718,6 +799,15 @@ export function MenuEditor({
               {settings.kind === 'MENU' && !en ? (
                 <Alert tone="warning">{t('allergenWarning')}</Alert>
               ) : null}
+              {en ? null : menu ? (
+                <p id="menu-photo-count" className={styles.muted}>
+                  {t('photo.count', { count: photos, limit: photoLimit })}
+                  {atPhotoLimit ? ` · ${t('photo.limitReached')}` : null}
+                </p>
+              ) : (
+                // A menu that isn't created yet has nowhere to keep them.
+                <p className={styles.muted}>{t('photo.afterCreate')}</p>
+              )}
               {errors.content ? <Alert tone="error">{errors.content}</Alert> : null}
               {contentErrors > 0 ? (
                 <Alert tone="error">{t('contentErrors', { count: contentErrors })}</Alert>
@@ -920,6 +1010,22 @@ export function MenuEditor({
                                       editItem(index, position, { description: event.target.value })
                                     }
                                   />
+                                  {menu ? (
+                                    <ItemPhoto
+                                      id={`item-${item.uid}-photo`}
+                                      name={itemLabel}
+                                      src={menuPhotoPath(menu.id, item.photo)}
+                                      state={photoStates[item.uid]}
+                                      saving={pending}
+                                      atLimit={atPhotoLimit}
+                                      limitId="menu-photo-count"
+                                      error={errors[`${base}.photo`]}
+                                      onPick={(file) =>
+                                        void pickPhoto(item.uid, `${base}.photo`, file)
+                                      }
+                                      onRemove={() => removePhoto(item.uid, `${base}.photo`)}
+                                    />
+                                  ) : null}
                                   {settings.kind === 'MENU' ? (
                                     <details className={styles.allergens}>
                                       <summary>
@@ -1165,7 +1271,7 @@ export function MenuEditor({
             <p className={styles.muted}>{t('unsaved')}</p>
           ) : null}
         </div>
-        <Button type="submit" disabled={pending || slugUnavailable}>
+        <Button type="submit" disabled={pending || uploading || slugUnavailable}>
           {pending ? t('saving') : isNew ? t('create') : t('save')}
         </Button>
       </div>

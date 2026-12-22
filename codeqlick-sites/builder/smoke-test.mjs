@@ -1,5 +1,9 @@
-// Builds the first preset through a running builder: `node smoke-test.mjs <url> <token>`.
-const [base, token] = process.argv.slice(2);
+// Builds the first preset through a running builder:
+//   node smoke-test.mjs <url> <token> <uploads dir>
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+const [base, token, uploads] = process.argv.slice(2);
 const auth = { Authorization: `Bearer ${token}` };
 const { presets } = await (await fetch(`${base}/presets`, { headers: auth })).json();
 const content = { ...presets[0].content, url: 'https://ci-demo.demo.codeqlick.com' };
@@ -40,6 +44,71 @@ const withMenu = await fetch(`${base}/build`, {
 const menuResult = await withMenu.json();
 console.log(withMenu.status, menuResult);
 if (!menuResult.ok) process.exit(1);
+
+// A menu item's photo (architecture 4.20, 3a) is copied from the Menu app's folder in the uploads
+// and shown on /carta as a thumbnail that links to it. A 64x48 WebP stands in for it.
+const menuId = '11111111-1111-4111-8111-111111111111';
+const photo = '22222222-2222-4222-8222-222222222222.webp';
+await mkdir(join(uploads, 'menus', menuId), { recursive: true });
+await writeFile(
+  join(uploads, 'menus', menuId, photo),
+  Buffer.from(
+    'UklGRkoAAABXRUJQVlA4ID4AAACQAwCdASpAADAAPm02mEkkIyKhIqgAgA2JZwB2AAAqNMY4fBmAAP7uCmf8jIbdHP//tof/rQ//Wh/0oAAAAA==',
+    'base64',
+  ),
+);
+const withPhoto = (file) => ({
+  ...menuContent,
+  menu: {
+    ...menuContent.menu,
+    categories: [{ name: 'Platos', items: [{ name: 'Paella', photo: { file, alt: 'Paella' } }] }],
+  },
+});
+const draftPhoto = (file) =>
+  fetch(`${base}/drafts`, {
+    method: 'POST',
+    headers: { ...auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      slug: 'ci-demo-photo',
+      preset: presets[0].key,
+      content: withPhoto(file),
+      base: '/site-draft/ci-demo-photo-key-001',
+    }),
+  });
+
+// Anything that is not exactly `menu-photos/<menuId>/<file>` of an existing photo fails the build.
+for (const file of [
+  `menu-photos/${menuId}/../${menuId}/${photo}`,
+  `menu-photos/../menus/${menuId}/${photo}`,
+  `menu-photos/${menuId}/..%2F${photo}`,
+  `menu-photos/${menuId}/33333333-3333-4333-8333-333333333333.webp`,
+]) {
+  const refused = await draftPhoto(file);
+  if (refused.status !== 422) {
+    console.error('A photo that should be refused was not', file, refused.status);
+    process.exit(1);
+  }
+}
+
+const photographed = await (await draftPhoto(`menu-photos/${menuId}/${photo}`)).json();
+console.log(photographed);
+if (!photographed.ok) process.exit(1);
+const carta = await (await fetch(`${base}/drafts/ci-demo-photo/carta`, { headers: auth })).text();
+const source =
+  /<img src="\/site-draft\/ci-demo-photo-key-001\/(_astro\/[^"]+\.webp)" alt="Paella"/.exec(
+    carta,
+  )?.[1];
+if (!source || !carta.includes(`href="/site-draft/ci-demo-photo-key-001/${source}"`)) {
+  console.error('The photo is not on /carta as expected');
+  process.exit(1);
+}
+const served = await fetch(`${base}/drafts/ci-demo-photo/${source}`, { headers: auth });
+if (!served.ok || served.headers.get('content-type') !== 'image/webp') {
+  console.error('The photo was not copied into the build', served.status);
+  process.exit(1);
+}
+await fetch(`${base}/drafts/ci-demo-photo`, { method: 'DELETE', headers: auth });
+console.log('menu photo ok');
 
 // A draft's preview: built under its base path and served by the builder.
 const draft = await fetch(`${base}/drafts`, {

@@ -73,6 +73,13 @@ export const itemParamSchema = z.object({
 });
 export type ItemParam = z.infer<typeof itemParamSchema>;
 
+/** Lenient: anything that is not one of the menu's photos answers 404 (the service decides). */
+export const photoParamSchema = z.object({
+  menuId: z.string().max(100),
+  file: z.string().max(100),
+});
+export type PhotoParam = z.infer<typeof photoParamSchema>;
+
 export const itemFlagsSchema = z
   .object({ hidden: z.boolean().optional(), soldOut: z.boolean().optional() })
   .strict()

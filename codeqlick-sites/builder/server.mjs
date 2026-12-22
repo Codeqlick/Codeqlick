@@ -13,7 +13,8 @@
 //   DELETE /drafts/:slug    Bearer; deletes that preview -> { ok: true }
 //
 // Images in the content are `file` names: `media/<name>` comes from the API's uploads (read-only
-// mount), anything else from the preset's images. Builds run one at a time.
+// mount), `menu-photos/<menuId>/<name>` from the Menu app's photos in the same mount (`menus/`),
+// anything else from the preset's images. Builds run one at a time.
 import { spawn } from 'node:child_process';
 import { timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -46,6 +47,9 @@ const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const IMAGE = /^[\w-]{1,100}\.(?:jpe?g|png|webp|avif)$/i;
 const BASE = /^\/site-draft\/[\w-]{16,64}$/;
+/** A photo of the Menu app (architecture 4.20): the menu's id and the file, both UUIDs. */
+const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+const MENU_PHOTO = new RegExp(`^menu-photos/(${UUID})/(${UUID}\\.webp)$`);
 const TYPES = {
   html: 'text/html; charset=utf-8',
   css: 'text/css; charset=utf-8',
@@ -72,18 +76,29 @@ function imagesOf(content) {
     content.about?.image,
     ...(content.gallery?.images ?? []),
     ...(content.news?.posts ?? []).map((post) => post.photo),
+    ...(content.menu?.categories ?? []).flatMap((category) =>
+      (category.items ?? []).map((item) => item.photo),
+    ),
   ].filter((image) => image && typeof image.file === 'string');
 }
 
-/** Copies the images into the work folder; `media/<name>` becomes `<name>` in the content. */
+/** The name an image gets in the work folder, and where it is copied from. */
+function imageSource(file, preset) {
+  const photo = MENU_PHOTO.exec(file);
+  if (photo) return { name: photo[2], source: join(UPLOADS, 'menus', photo[1], photo[2]) };
+  const fromMedia = file.startsWith('media/');
+  const name = fromMedia ? file.slice('media/'.length) : file;
+  if (!IMAGE.test(name)) throw new BuildError(`Invalid image name: ${file}`);
+  return {
+    name,
+    source: fromMedia ? join(UPLOADS, name) : join(TEMPLATE, 'examples', preset, 'images', name),
+  };
+}
+
+/** Copies the images into the work folder; the content keeps only their names. */
 async function copyImages(content, preset, imagesDir) {
   for (const image of imagesOf(content)) {
-    const fromMedia = image.file.startsWith('media/');
-    const name = fromMedia ? image.file.slice('media/'.length) : image.file;
-    if (!IMAGE.test(name)) throw new BuildError(`Invalid image name: ${image.file}`);
-    const source = fromMedia
-      ? join(UPLOADS, name)
-      : join(TEMPLATE, 'examples', preset, 'images', name);
+    const { name, source } = imageSource(image.file, preset);
     try {
       await copyFile(source, join(imagesDir, name));
     } catch {

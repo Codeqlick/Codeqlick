@@ -1,0 +1,76 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { MenuItem, MenuLabels } from '@/lib/menu';
+import { MenuView, type MenuViewData } from './MenuView';
+
+const menuId = '11111111-2222-4333-8444-555555555555';
+const file = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.webp';
+const src = `/menu-photo/${menuId}/${file}`;
+
+const labels = {
+  jump: 'Jump',
+  soldOut: 'Sold out',
+  contains: 'Contains:',
+  allergenNote: 'Ask us',
+  madeWith: 'Made with Codeqlick',
+  allergens: {},
+} as unknown as MenuLabels;
+
+const menu = (items: MenuItem[], extra: Partial<MenuViewData> = {}): MenuViewData => ({
+  id: menuId,
+  kind: 'MENU',
+  businessName: 'Bar Alba',
+  language: 'ES',
+  currency: 'EUR',
+  title: 'Carta',
+  intro: '',
+  address: '',
+  openingNote: '',
+  note: '',
+  showBadge: false,
+  content: { categories: [{ name: 'Entrantes', items }] },
+  ...extra,
+});
+
+const render = (data: MenuViewData, preview = false) =>
+  renderToStaticMarkup(
+    <MenuView
+      menu={data}
+      labels={labels}
+      uiLocale="es"
+      badgeHref="https://menu.example"
+      preview={preview}
+    />,
+  );
+
+describe('an item’s photo on the menu page (architecture 4.20, 3a)', () => {
+  it('is a plain lazy image with its size, inside a link to the photo, named after the item', () => {
+    const html = render(menu([{ name: 'Croquetas', photo: file }]));
+    const link = /<a href="([^"]+)"[^>]*><img ([^>]*)\/><\/a>/.exec(html);
+    expect(link?.[1]).toBe(src);
+    const img = link?.[2] ?? '';
+    expect(img).toContain(`src="${src}"`);
+    expect(img).toContain('alt="Croquetas"');
+    expect(img).toContain('width="88"');
+    expect(img).toContain('height="88"');
+    expect(img).toContain('loading="lazy"');
+    expect(img).toContain('decoding="async"');
+    expect(html).not.toContain('target="_blank"');
+  });
+
+  it('opens in a new tab in the editor’s preview, so the unsaved changes stay', () => {
+    expect(render(menu([{ name: 'Croquetas', photo: file }]), true)).toContain('target="_blank"');
+  });
+
+  it('leaves an item without a photo as it was, and shows none without the menu’s id', () => {
+    expect(render(menu([{ name: 'Pan' }]))).not.toMatch(/<img|data-photo/);
+    expect(render(menu([{ name: 'Pan', photo: file }], { id: undefined }))).not.toContain('<img');
+    expect(render(menu([{ name: 'Pan', photo: '../x.webp' }]))).not.toContain('<img');
+  });
+
+  it('shows none for a hidden item, and marks a sold-out one so it is dimmed', () => {
+    expect(render(menu([{ name: 'Pan', photo: file, hidden: true }]))).not.toContain('<img');
+    const html = render(menu([{ name: 'Pan', photo: file, soldOut: true }]));
+    expect(html).toMatch(/<li [^>]*data-sold-out=""[^>]*data-photo=""/);
+  });
+});

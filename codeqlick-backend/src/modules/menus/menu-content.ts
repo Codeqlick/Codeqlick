@@ -23,6 +23,8 @@ export interface MenuItem {
   allergens?: MenuAllergen[];
   hidden?: boolean;
   soldOut?: boolean;
+  /** The file name of one of this menu's photos (never a path or an address). */
+  photo?: string;
   en?: MenuItemEnglish;
 }
 
@@ -55,6 +57,10 @@ export interface ContentIssue {
 
 export type ContentResult =
   { ok: true; content: MenuContent } | { ok: false; errors: ContentIssue[] };
+
+/** The name of a stored photo: a UUID plus `.webp`, nothing else. */
+export const PHOTO_FILE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.webp$/;
+const PHOTO_AGAIN = 'Upload this photo again';
 
 const KEY_PATTERN = /^[a-z0-9]{8}$/;
 const KEY_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -128,6 +134,11 @@ function contentSchema(kind: MenuKindValue, limits: MenuPlanLimits) {
       allergens: z.array(z.enum(ALLERGENS)).max(ALLERGENS.length).optional(),
       hidden: z.boolean().optional(),
       soldOut: z.boolean().optional(),
+      // Whether the file is in the menu's folder is checked by the service (`photoIssues`).
+      photo: z
+        .string()
+        .refine((file) => file === '' || PHOTO_FILE.test(file), PHOTO_AGAIN)
+        .optional(),
       en: itemEnglishSchema.optional(),
     })
     .strict()
@@ -230,6 +241,7 @@ export function parseContent(
         if (allergens.length > 0) out.allergens = allergens;
         if (item.hidden) out.hidden = true;
         if (item.soldOut) out.soldOut = true;
+        if (item.photo) out.photo = item.photo;
         const twin = compactEnglish(item.en);
         // A number-only price is formatted, not translated: its twin is not stored.
         if (twin && numberOnly(out.price)) delete twin.price;
@@ -247,6 +259,39 @@ export function parseContent(
     };
   }
   return { ok: true, content };
+}
+
+/** The photo files the content refers to, each once (hidden items included). */
+export function contentPhotos(content: MenuContent): string[] {
+  const files = content.categories.flatMap((category) =>
+    category.items.flatMap((item) => (item.photo ? [item.photo] : [])),
+  );
+  return [...new Set(files)];
+}
+
+/**
+ * The checks of a content's photos that need the menu (architecture 4.20, 3a): every file is one
+ * of **this** menu's (`stored`, its folder), so a name from another menu is refused like any other
+ * missing one, and at most `max` items have a photo, hidden ones included.
+ */
+export function photoIssues(
+  content: MenuContent,
+  stored: ReadonlySet<string>,
+  max: number,
+): ContentIssue[] {
+  const errors: ContentIssue[] = [];
+  let used = 0;
+  content.categories.forEach((category, c) =>
+    category.items.forEach((item, i) => {
+      if (!item.photo) return;
+      used += 1;
+      if (!stored.has(item.photo)) {
+        errors.push({ path: `content.categories.${c}.items.${i}.photo`, message: PHOTO_AGAIN });
+      }
+    }),
+  );
+  if (used > max) errors.push({ path: 'content', message: `At most ${max} photos per menu` });
+  return errors;
 }
 
 /** The content as stored; an empty one when what is stored isn't the expected shape. */

@@ -111,6 +111,40 @@
   gap: var(--space-1);
 }
 
+/* An item with a photo: a square thumbnail beside its texts. */
+.item[data-photo] {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.photo {
+  flex: none;
+  display: block;
+  border-radius: var(--radius-md);
+}
+
+.photo img {
+  display: block;
+  width: 88px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  background: var(--color-blush);
+}
+
+.photo:focus-visible {
+  outline: 2px solid var(--color-fuchsia);
+  outline-offset: 2px;
+}
+
+.itemBody {
+  flex: 1;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 .itemHead {
   display: flex;
   justify-content: space-between;
@@ -145,6 +179,11 @@
 .item[data-sold-out] .price {
   color: var(--color-slate);
   font-weight: 400;
+}
+
+.item[data-sold-out] .photo img {
+  filter: grayscale(1);
+  opacity: 0.6;
 }
 
 .soldOut {
@@ -187,7 +226,8 @@
     padding: 0;
   }
 
-  .jump {
+  .jump,
+  .photo {
     display: none;
   }
 

@@ -13,9 +13,13 @@ import {
   Put,
   Query,
   Res,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
@@ -23,6 +27,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { idParamSchema, type IdParam } from '../../common/schemas/common.schemas.js';
 import type { AuthUser } from '../../common/types/auth-user.js';
 import type { Paginated } from '../../common/types/paginated.js';
+import { MAX_IMAGE_BYTES } from '../media/media.service.js';
 import {
   MenusAdminService,
   type AdminMenuReportView,
@@ -35,6 +40,7 @@ import {
   createMenuSchema,
   itemFlagsSchema,
   itemParamSchema,
+  photoParamSchema,
   publicMenuQuerySchema,
   publicSlugParamSchema,
   putContentSchema,
@@ -48,6 +54,7 @@ import {
   type CreateMenuInput,
   type ItemFlagsInput,
   type ItemParam,
+  type PhotoParam,
   type PublicMenuQuery,
   type PublicSlugParam,
   type PutContentInput,
@@ -135,6 +142,26 @@ export class MenusController {
     return this.menus.setItemFlags(user, params.id, params.key, body);
   }
 
+  /** A photo for one of the items: its name goes in the item's `photo` on the next save. */
+  @Post(':id/photos')
+  @Throttle({ default: { limit: 60, ttl: 3_600_000 } })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { file: { type: 'string', format: 'binary' } },
+      required: ['file'],
+    },
+  })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES, files: 1 } }))
+  uploadPhoto(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @UploadedFile() file: { buffer: Buffer } | undefined,
+  ): Promise<{ photo: string }> {
+    return this.menus.uploadPhoto(user, params.id, file?.buffer);
+  }
+
   @Get(':id/qr.svg')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Header('Content-Type', 'image/svg+xml; charset=utf-8')
@@ -178,6 +205,22 @@ export class MenusPublicController {
     if (found.found === 'menu') return found.menu;
     res.status(HttpStatus.PERMANENT_REDIRECT).setHeader('Location', `/v1/menus/p/${found.slug}`);
     return { slug: found.slug };
+  }
+
+  /**
+   * A photo of a menu's item. Cached for five minutes only, so a suspension or a removal is not
+   * held by caches.
+   */
+  @Get('photos/:menuId/:file')
+  @SkipThrottle()
+  async photo(
+    @Param({ schema: photoParamSchema }) params: PhotoParam,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const photo = await this.menus.photo(params.menuId, params.file);
+    // Set here and not with @Header, which a 404 would carry too.
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return new StreamableFile(photo.stream, { type: 'image/webp', length: photo.size });
   }
 
   @Get('sitemap')

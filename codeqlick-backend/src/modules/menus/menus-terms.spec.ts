@@ -94,7 +94,13 @@ describe('terms of Menu (architecture 4.20, decision 149)', () => {
     };
     const config = { webappUrl: () => 'https://menu.codeqlick.com' };
     const activity = { record: vi.fn().mockResolvedValue(undefined) };
-    service = new MenusService(repo as never, {} as never, config as never, activity as never);
+    service = new MenusService(
+      repo as never,
+      {} as never,
+      config as never,
+      activity as never,
+      {} as never,
+    );
   });
 
   describe('create', () => {

@@ -26,6 +26,7 @@ import {
 } from './account-emails.js';
 import { CloudTeamsService } from '../cloud/cloud-teams.service.js';
 import { AccountRepository } from './account.repository.js';
+import { contentPhotos, readContent } from '../menus/menu-content.js';
 import { AvatarStorage, processAvatar } from './avatar.storage.js';
 import { normalizeUsername } from './username.js';
 import { UsernameService } from './username.service.js';
@@ -189,10 +190,18 @@ export class AccountService {
   async export(caller: AuthUser) {
     const user = await this.activeUser(caller.id);
     const account = user.role === 'CLIENT' ? accountOf(caller) : null;
+    const data = await this.repository.export(user.id, account);
     return {
       exportedAt: new Date().toISOString(),
       by: 'Codeqlick',
-      ...(await this.repository.export(user.id, account)),
+      ...data,
+      // Each menu with the addresses of its items' photos (architecture 4.20, 3a).
+      menus: data.menus.map(({ id, ...menu }) => ({
+        ...menu,
+        photoUrls: contentPhotos(readContent(menu.content)).map(
+          (file) => `${this.config.siteUrl}/menu-photo/${id}/${file}`,
+        ),
+      })),
     };
   }
 

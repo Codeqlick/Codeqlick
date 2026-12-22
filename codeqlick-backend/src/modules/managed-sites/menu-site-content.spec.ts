@@ -240,4 +240,31 @@ describe('ManagedSitesService.composeContent (architecture 4.20, what a build ge
     );
     expect(off.content.menu).toBeUndefined();
   });
+
+  it("sends an item's photo as a file of this menu's folder, never a hidden item's (3a)", () => {
+    const shown = '11111111-1111-4111-8111-111111111111.webp';
+    const secret = '22222222-2222-4222-8222-222222222222.webp';
+    const content = {
+      categories: [
+        {
+          key: 'cat00001',
+          name: 'Platos',
+          items: [
+            { key: 'it000001', name: 'Paella', photo: shown, en: { name: 'Rice' } },
+            { key: 'it000002', name: 'Secreto', hidden: true, photo: secret },
+            { key: 'it000003', name: 'Raro', photo: '../otro.webp' },
+          ],
+        },
+      ],
+    };
+    const row = menu({ content });
+    const built = buildMenu(row, true)!;
+    expect(built.menu.categories[0]!.items).toEqual([
+      { name: 'Paella', photo: { file: `menu-photos/${row.id}/${shown}`, alt: 'Paella' } },
+      { name: 'Raro' },
+    ]);
+    expect(JSON.stringify(built)).not.toContain(secret);
+    // A photo is not translated: the English texts carry none.
+    expect(JSON.stringify(built.en)).not.toContain('webp');
+  });
 });

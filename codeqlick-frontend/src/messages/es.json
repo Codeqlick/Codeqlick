@@ -6309,7 +6309,9 @@
         "tooLong": "Este texto es demasiado largo.",
         "invalid": "Este valor no es válido.",
         "englishTexts": "Quita los textos en inglés de esta carta antes de cambiar su idioma a inglés.",
-        "linkedEnglish": "Una carta que se muestra en una web debe estar en español, como la web."
+        "linkedEnglish": "Una carta que se muestra en una web debe estar en español, como la web.",
+        "photoAgain": "Vuelve a subir esta foto.",
+        "photoLimit": "Esta carta tiene más fotos de las permitidas. Quita alguna y guarda otra vez."
       },
       "qrTitle": "Código QR y cartel",
       "qrBody": "El QR lleva tu enlace corto. Descárgalo o imprime el cartel A5 para tus mesas o tu escaparate.",
@@ -6349,6 +6351,24 @@
         "view": "Ver la web",
         "deleteWarning": "Esta carta se muestra en la web {name}. Al borrarla, /carta desaparece de esa web.",
         "newTab": "(se abre en una pestaña nueva)"
+      },
+      "photo": {
+        "add": "Añadir foto",
+        "change": "Cambiar foto",
+        "remove": "Quitar foto",
+        "alt": "Foto de {name}",
+        "count": "{count} de {limit, plural, one {# foto} other {# fotos}}",
+        "limitReached": "Para añadir otra, quita antes una. Puedes seguir cambiándolas.",
+        "afterCreate": "Cuando la carta esté creada podrás añadir una foto a cada plato o producto.",
+        "uploading": "Subiendo la foto…",
+        "added": "Foto añadida. Guarda para publicarla.",
+        "removed": "Foto quitada. Guarda para publicar el cambio.",
+        "notImage": "Solo fotos PNG, JPEG o WebP.",
+        "tooBig": "La foto es demasiado grande.",
+        "storedLimit": "Hay demasiadas fotos subidas sin guardar. Las que no se usan se borran en un plazo de dos días; vuelve a intentarlo entonces.",
+        "rateLimited": "Demasiadas fotos en poco tiempo. Inténtalo dentro de un rato.",
+        "notFound": "Esta carta ya no existe.",
+        "failed": "No hemos podido subir la foto. Inténtalo de nuevo en un momento."
       }
     }
   }

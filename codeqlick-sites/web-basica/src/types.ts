@@ -56,6 +56,8 @@ export interface Menu {
       allergens?: Allergen[];
       /** Shown dimmed with the tag "Agotado" / "Sold out". */
       soldOut?: boolean;
+      /** A square thumbnail beside the texts, linking to the whole photo. */
+      photo?: SiteImage;
     }>;
   }>;
   /** Closing line, e.g. "IVA incluido. Pan y aperitivo, 2 €". */

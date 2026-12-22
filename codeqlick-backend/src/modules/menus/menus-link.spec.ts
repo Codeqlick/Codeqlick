@@ -93,6 +93,7 @@ describe('who edits a linked menu (architecture 4.20, part 2b)', () => {
       {} as never,
       { webappUrl: () => 'https://menu.codeqlick.com', sitesPreviewDomain: 'sites.test' } as never,
       activity as never,
+      { removeMenu: vi.fn().mockResolvedValue(undefined) } as never,
     );
   });
 

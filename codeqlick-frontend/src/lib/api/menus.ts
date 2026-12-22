@@ -17,6 +17,9 @@ import type { Paginated } from './types';
 
 /** Menu: QR menus and catalogues (architecture 4.20). Shapes mirror the API's menus module. */
 
+// The API limits requests per IP: what a person does in the editor sends theirs along, or
+// everyone would share the web server's limit.
+
 /** Accepting the terms of Menu (decision 149): the version shown to the person goes with it. */
 export type MenuTermsInput = { acceptTerms?: true; termsVersion?: string };
 export type MenuSettingsInput = Partial<MenuSettings> & { content?: MenuContent } & MenuTermsInput;
@@ -36,7 +39,12 @@ export function getMenu(id: string) {
 }
 
 export function createMenu(input: MenuCreateInput) {
-  return apiFetch<MenuView>('/menus', { method: 'POST', auth: 'required', body: input });
+  return apiFetch<MenuView>('/menus', {
+    method: 'POST',
+    auth: 'required',
+    body: input,
+    forwardClientIp: true,
+  });
 }
 
 /** Saves the settings (everything but the content); `revision` is the one the person loaded. */
@@ -45,6 +53,24 @@ export function updateMenuSettings(id: string, input: MenuSettingsInput & { revi
     method: 'PATCH',
     auth: 'required',
     body: input,
+    forwardClientIp: true,
+  });
+}
+
+/**
+ * Sends a photo for one of the menu's items (already shrunk in the browser). It only stores the
+ * file: the menu changes when the item that names it is saved. The API limits uploads per IP, so
+ * the visitor's goes along.
+ */
+export function uploadMenuPhoto(id: string, file: File) {
+  const body = new FormData();
+  body.set('file', file, 'photo.jpg');
+  return apiFetch<{ photo: string }>(`/menus/${encodeURIComponent(id)}/photos`, {
+    method: 'POST',
+    body,
+    auth: 'required',
+    forwardClientIp: true,
+    signal: AbortSignal.timeout(30_000),
   });
 }
 
@@ -56,14 +82,14 @@ export function setMenuItemFlags(
 ) {
   return apiFetch<{ revision: number }>(
     `/menus/${encodeURIComponent(id)}/items/${encodeURIComponent(key)}`,
-    { method: 'PATCH', auth: 'required', body: flags },
+    { method: 'PATCH', auth: 'required', body: flags, forwardClientIp: true },
   );
 }
 
 export function checkMenuSlug(slug: string, menuId?: string) {
   return apiFetch<{ available: boolean; reason?: 'taken' | 'reserved' | 'invalid' }>(
     '/menus/slug-check',
-    { auth: 'required', query: { slug, menuId } },
+    { auth: 'required', query: { slug, menuId }, forwardClientIp: true },
   );
 }
 
@@ -71,6 +97,7 @@ export function deleteMenu(id: string) {
   return apiFetch<void>(`/menus/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     auth: 'required',
+    forwardClientIp: true,
   });
 }
 
