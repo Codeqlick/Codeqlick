@@ -60,6 +60,8 @@ async function build(slug, content) {
   });
   const result = await response.json();
   assert.equal(result.ok, true, JSON.stringify(result));
+  // To the millisecond: two builds in one second must not share a folder.
+  assert.match(result.release, /^\d{17}$/);
   return join(sites, slug, "current");
 }
 
