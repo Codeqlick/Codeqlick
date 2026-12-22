@@ -68,6 +68,27 @@ describe('telling about a plan the team ended', () => {
     expect(sent.map((m) => m.to)).toEqual(['ana@x.test']);
   });
 
+  it('writes to every payer, even when one send fails', async () => {
+    mail.send.mockImplementationOnce(async () => undefined);
+    mail.send.mockRejectedValueOnce(new Error('smtp'));
+    await service.tell({
+      ...ended,
+      people: async () => [
+        { name: 'Ana', email: 'ana@x.test', locale: 'es' },
+        { name: 'Bo', email: 'bo@x.test', locale: 'en' },
+      ],
+    });
+    expect(sent.map((m) => m.to)).toEqual(['bo@x.test']);
+  });
+
+  it('makes no link of an address typed into a name', async () => {
+    await service.tell({
+      ...ended,
+      plan: { es: 'X https://evil.test', en: 'X https://evil.test' },
+    });
+    for (const message of sent) expect(message.html).not.toContain('https://evil.test');
+  });
+
   it('writes nothing when nothing was cancelled', async () => {
     await service.tell({ ...ended, subscriptions: [] });
     expect(stripe.unused).not.toHaveBeenCalled();

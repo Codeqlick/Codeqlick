@@ -190,6 +190,7 @@ describe('deleting what a subscription pays for (e2e)', () => {
     await remove().expect(204);
     expect(await prisma.clientProject.count({ where: { id: project.id } })).toBe(0);
     expect(cancelled).toEqual([`${sub('bar')} codeqlick:project-deleted`]);
+    await vi.waitFor(() => expect(told()).toHaveLength(2));
     expect(told()).toEqual([
       expect.stringMatching(/: Refund €11\.50: the maintenance plan of Bar /),
       expect.stringContaining(`${mail('partner')}: `),
@@ -226,7 +227,7 @@ describe('deleting what a subscription pays for (e2e)', () => {
     await remove().expect(204);
     expect(await sites()).toBe(0);
     expect(cancelled).toEqual([`${sub('web')} codeqlick:site-deleted`]);
-    expect(told()).toHaveLength(2);
+    await vi.waitFor(() => expect(told()).toHaveLength(2));
     expect(
       await prisma.clientProject.findUniqueOrThrow({ where: { id: project.id } }),
     ).toMatchObject({ maintenanceStatus: 'CANCELED', maintenanceSubscriptionStatus: 'canceled' });

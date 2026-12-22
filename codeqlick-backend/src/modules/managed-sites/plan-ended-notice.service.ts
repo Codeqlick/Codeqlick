@@ -52,9 +52,12 @@ export class PlanEndedNoticeService {
         ),
       );
     });
+    // One by one: a failed send doesn't cost the others theirs.
     await this.attempt(plan, async () => {
       for (const person of await ended.people()) {
-        await this.mail.send(planEndedClientEmail(person, plan, thing, unused, site));
+        await this.attempt(plan, () =>
+          this.mail.send(planEndedClientEmail(person, plan, thing, unused, site)),
+        );
       }
     });
   }

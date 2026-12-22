@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Locale, MenuSubscription, Prisma } from '../../generated/prisma/client.js';
+import type { Locale, MenuSubscription, Prisma, User } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 /** The account a plan belongs to, for its emails and the log. */
@@ -68,9 +68,12 @@ export class MenuBillingRepository {
    * The rows of every account that deleting this one removes: its own, and those of the people of
    * its company (a main client account takes them with it).
    */
-  removedWith(userId: string): Promise<MenuSubscription[]> {
+  removedWith(
+    userId: string,
+  ): Promise<Array<MenuSubscription & { user: Pick<User, 'name' | 'email' | 'locale'> }>> {
     return this.prisma.menuSubscription.findMany({
       where: { OR: [{ userId }, { user: { memberOfId: userId } }] },
+      include: { user: { select: { name: true, email: true, locale: true } } },
       orderBy: { createdAt: 'asc' },
     });
   }

@@ -30,13 +30,13 @@ export class SiteMaintenanceEndService {
   async beforeProjectDeletion(projectId: string): Promise<void> {
     const project = await this.repository.project(projectId);
     if (!project) return;
-    const cancelled = await endBeforeDeletion(
+    await endBeforeDeletion(
       this.stripe,
       { customer: project.maintenanceCustomerId, status: project.maintenanceSubscriptionStatus },
       PROJECT_DELETED,
       this.logger,
+      (subscription) => this.tell(project, subscription, 'project'),
     );
-    await this.tell(project, cancelled, 'project');
   }
 
   /**
@@ -53,14 +53,14 @@ export class SiteMaintenanceEndService {
       { customer, status },
       SITE_DELETED,
       this.logger,
+      (subscription) => this.tell(project, subscription, 'site'),
     );
-    if (cancelled.length === 0) return null;
+    if (!cancelled) return null;
     await this.repository.update(projectId, {
       maintenanceStatus: 'CANCELED',
       maintenanceSubscriptionStatus: 'canceled',
       maintenanceCancelAtPeriodEnd: false,
     });
-    await this.tell(project, cancelled, 'site');
     return customer;
   }
 
@@ -74,13 +74,10 @@ export class SiteMaintenanceEndService {
     await endAfterDeletion(this.stripe, customer, PROJECT_DELETED, this.logger);
   }
 
-  private tell(
-    project: MaintenanceProject,
-    subscriptions: string[],
-    thing: DeletedThing,
-  ): Promise<void> {
-    return this.notices.tell({
-      subscriptions,
+  /** Not awaited: a slow mail server must not hold up the deletion. `tell` never throws. */
+  private tell(project: MaintenanceProject, subscription: string, thing: DeletedThing): void {
+    void this.notices.tell({
+      subscriptions: [subscription],
       thing,
       plan: {
         es: `el plan de mantenimiento de ${project.name}`,

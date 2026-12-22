@@ -3,10 +3,18 @@
  * decision 166): the payer is told, and the team gets what to refund.
  */
 import type { ApiLocale } from '../../common/schemas/common.schemas.js';
+import type { Locale as DbLocale } from '../../generated/prisma/client.js';
 import { renderEmail } from '../mail/email-layout.js';
 import type { MailMessage } from '../mail/mail.service.js';
 
 export type DeletedThing = 'project' | 'site' | 'account';
+
+/** Someone who paid, as stored. */
+export interface Payer {
+  name: string;
+  email: string;
+  locale: DbLocale;
+}
 
 export interface PlanName {
   es: string;
@@ -22,6 +30,9 @@ const THINGS: Record<DeletedThing, { es: string; en: string; team: string }> = {
   account: { es: 'tu cuenta', en: 'your account', team: 'the account' },
 };
 
+/** Names are what people typed: without the scheme, the layout makes no link of them. */
+const plain = (value: string) => value.replace(/https?:\/\//gi, '');
+
 export function planEndedClientEmail(
   person: { name: string; email: string; locale: ApiLocale },
   plan: PlanName,
@@ -30,10 +41,11 @@ export function planEndedClientEmail(
   siteUrl: string,
 ): MailMessage {
   const es = person.locale === 'es';
+  const name = { es: plain(plan.es), en: plain(plan.en) };
   const intro = [
     es
-      ? `Hemos cancelado ${plan.es} porque damos de baja ${THINGS[thing].es}. No se te cobrará ningún mes más.`
-      : `We've cancelled ${plan.en} because we are deleting ${THINGS[thing].en}. You won't be charged again.`,
+      ? `Hemos cancelado ${name.es} porque damos de baja ${THINGS[thing].es}. No se te cobrará ningún mes más.`
+      : `We've cancelled ${name.en} because we are deleting ${THINGS[thing].en}. You won't be charged again.`,
   ];
   if (unused === null || unused.amountCents > 0) {
     intro.push(
@@ -44,7 +56,7 @@ export function planEndedClientEmail(
   }
   return {
     to: person.email,
-    subject: es ? `Hemos cancelado ${plan.es}` : `We've cancelled ${plan.en}`,
+    subject: es ? `Hemos cancelado ${name.es}` : `We've cancelled ${name.en}`,
     ...renderEmail(
       {
         locale: person.locale,
@@ -77,18 +89,19 @@ export function planEndedTeamEmail(
       style: 'currency',
       currency: unused.currency.toUpperCase(),
     }).format(unused.amountCents / 100);
+  const name = plain(plan.en);
   const subject = !unused
-    ? `Refund to work out: ${plan.en}`
+    ? `Refund to work out: ${name}`
     : unused.amountCents > 0
-      ? `Refund ${amount}: ${plan.en}`
-      : `Cancelled, nothing to refund: ${plan.en}`;
+      ? `Refund ${amount}: ${name}`
+      : `Cancelled, nothing to refund: ${name}`;
   const refund = !unused
     ? "The unused part of the month couldn't be worked out: check it in Stripe and refund it, unless the client broke the terms."
     : unused.amountCents > 0
       ? `Unused part of the month: ${amount}. Refund it in Stripe's dashboard, unless the client broke the terms.`
       : 'Nothing was paid for the time left: there is nothing to refund.';
   const intro = [
-    `${payer}: ${plan.en} was cancelled because ${THINGS[thing].team} is being deleted.`,
+    `${plain(payer)}: ${name} was cancelled because ${THINGS[thing].team} is being deleted.`,
     refund,
   ];
   return {

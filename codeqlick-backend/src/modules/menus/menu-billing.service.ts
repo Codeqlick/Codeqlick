@@ -11,6 +11,7 @@ import {
   type StripeEvent,
   type StripeSubscription,
 } from '../managed-sites/stripe.client.js';
+import type { Payer } from '../managed-sites/plan-ended-emails.js';
 import { cancelCustomer, cancelFailed } from '../managed-sites/stripe-end.js';
 import {
   menuPlanOwnerEmail,
@@ -171,41 +172,46 @@ export class MenuBillingService {
 
   /**
    * Before an account is deleted: closes the open Checkout pages and cancels at once, without
-   * proration, every subscription not yet ended of every account the deletion removes, and
-   * returns their ids. Throws 503, so nothing is deleted, when that can't be done.
+   * refund or proration, every subscription not yet ended of every account the deletion removes.
+   * Throws 503, so nothing is deleted, when that can't be done.
    */
-  async cancelForDeletion(userId: string): Promise<string[]> {
+  async cancelForDeletion(
+    userId: string,
+    onCancelled?: (payer: Payer, subscription: string) => void,
+  ): Promise<void> {
     const rows = await this.repository.removedWith(userId);
-    if (rows.length === 0) return [];
+    if (rows.length === 0) return;
     if (!this.stripe.enabled) {
-      if (rows.every((row) => subscriptionEnded(row.status))) return [];
+      if (rows.every((row) => subscriptionEnded(row.status))) return;
       this.logger.error(`Account ${userId} has a Menu plan and Stripe is off: not deleted`);
       throw cancelFailed();
     }
-    const cancelled: string[] = [];
     try {
-      for (const row of rows) cancelled.push(...(await this.cancelAll(row)));
+      for (const row of rows) {
+        await this.cancelAll(row, (subscription) => onCancelled?.(row.user, subscription));
+      }
     } catch (error) {
       this.logger.error(`Account ${userId}: the Menu plan wasn't cancelled: ${String(error)}`);
       throw cancelFailed();
     }
-    return cancelled;
   }
 
-  private async cancelAll(row: MenuSubscription): Promise<string[]> {
+  private async cancelAll(
+    row: MenuSubscription,
+    onCancelled: (subscription: string) => void,
+  ): Promise<void> {
     const cancelled = await cancelCustomer(
       this.stripe,
       row.stripeCustomerId,
       MENU_DELETION_COMMENT,
       this.logger,
+      onCancelled,
     );
-    if (cancelled.length > 0) {
-      await this.repository.change(row.userId, () => ({
-        status: 'canceled',
-        cancelAtPeriodEnd: false,
-      }));
-    }
-    return cancelled;
+    if (!cancelled) return;
+    await this.repository.change(row.userId, () => ({
+      status: 'canceled',
+      cancelAtPeriodEnd: false,
+    }));
   }
 
   // ── Stripe's webhook ───────────────────────────────────────────────────────────────────────

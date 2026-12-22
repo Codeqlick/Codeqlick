@@ -22,22 +22,14 @@ describe('account deletion with a paid plan', () => {
     registeredAt: null,
     createdAt: new Date(),
   };
-  /** A step that says which subscriptions it cancelled. */
-  const ending = <T>(name: string, ended: T[]) =>
-    vi.fn(async () => {
-      calls.push(name);
-      return ended;
-    });
-  const notices = { tell: vi.fn() };
-  const menuPlan = { cancelForDeletion: ending('cancel plan', ['sub_menu']) };
+  const menuPlan = { cancelForDeletion: step('cancel plan') };
   const cloud = {
     assertAccountDeletable: step('cloud check'),
     beforeAccountDeletion: step('cloud teams'),
-    cancelPlansForDeletion: ending('cancel cloud plans', [
-      { teamId: 't1', team: 'Solo', subscriptions: ['sub_pro'] },
-    ]),
+    cancelPlansForDeletion: step('cancel cloud plans'),
   };
   const activity = { record: step('log') };
+  const notices = { tell: vi.fn() };
 
   beforeEach(() => {
     calls.length = 0;
@@ -88,21 +80,22 @@ describe('account deletion with a paid plan', () => {
     expect(calls).toEqual(['cancel plan', 'cancel cloud plans', 'delete', 'log']);
   });
 
-  it('tells the payer only when an admin deletes, even if a later plan fails', async () => {
-    notices.tell.mockClear();
-    await self()();
-    expect(notices.tell).not.toHaveBeenCalled();
-
-    await byAdmin()();
-    expect(notices.tell.mock.calls.map(([told]) => told.subscriptions)).toEqual([
-      ['sub_menu'],
-      ['sub_pro'],
-    ]);
-
-    notices.tell.mockClear();
+  it('tells each payer as their plan is cancelled, even if a later one fails', async () => {
+    const payer = { name: 'Ana', email: 'ana@x.test', locale: 'ES' };
+    menuPlan.cancelForDeletion.mockImplementationOnce((async (
+      _id: string,
+      onCancelled: (who: unknown, subscription: string) => void,
+    ) => {
+      onCancelled(payer, 'sub_menu');
+    }) as never);
     cloud.cancelPlansForDeletion.mockRejectedValueOnce(new ServiceUnavailableException());
     await expect(byAdmin()()).rejects.toBeInstanceOf(ServiceUnavailableException);
-    expect(notices.tell).toHaveBeenCalledTimes(1);
+    // The company's person who paid is told, not the account being deleted.
+    expect(notices.tell).toHaveBeenCalledOnce();
+    expect(notices.tell.mock.lastCall?.[0]).toMatchObject({
+      subscriptions: ['sub_menu'],
+      payer: 'ana@x.test',
+    });
   });
 
   it('deletes nothing when the plan can not be cancelled', async () => {
