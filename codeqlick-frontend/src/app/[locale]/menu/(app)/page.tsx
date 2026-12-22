@@ -8,12 +8,15 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveLocale } from '@/i18n/locale';
 import { Link } from '@/i18n/navigation';
-import { getMenu, getMenuPlanOffer, listMenus } from '@/lib/api/menus';
+import { getMenu, getMenuPlanOffer, getPublicMenuPlan, listMenus } from '@/lib/api/menus';
+import { menuPlanTermsHref } from '@/lib/app-menus';
 import { getCurrentUser } from '@/lib/auth/session';
+import { env, legalOwner } from '@/lib/env';
 import { shortLink, type MenuLimits, type MenuPlanView, type MenuSummary } from '@/lib/menu';
 import { webappAlternates, webappOrigin } from '@/lib/webapp-seo';
 import { deleteMenuAction, toggleMenuAction } from '../actions';
 import appUi from '@/components/layout/AppPage.module.css';
+import { PlanTable } from './PlanTable';
 import styles from './menu.module.css';
 
 type PageProps = {
@@ -32,6 +35,7 @@ export default async function MenuLandingPage({ params, searchParams }: PageProp
   const locale = resolveLocale((await params).locale);
   const toggleFailed = (await searchParams)?.error === 'toggle';
   const t = await getTranslations({ locale, namespace: 'Menu' });
+  const tPlan = await getTranslations({ locale, namespace: 'Menu.plan' });
   const user = await getCurrentUser();
   let menus: MenuSummary[] | null = null;
   let limits: MenuLimits | null = null;
@@ -43,6 +47,9 @@ export default async function MenuLandingPage({ params, searchParams }: PageProp
     limits = listed?.limits ?? null;
     offer = await getMenuPlanOffer(listed?.plan);
   }
+  // Signed out: both plans and the price, while the paid one is on sale.
+  const plans = user ? null : await getPublicMenuPlan();
+  const termsHref = plans && legalOwner ? menuPlanTermsHref(env.SITE_URL, locale) : null;
   const origin = webappOrigin('menu');
   // The reason of a suspension is only on the full menu.
   const reasons = new Map<string, string>();
@@ -105,6 +112,19 @@ export default async function MenuLandingPage({ params, searchParams }: PageProp
           <div className={appUi.card}>{features}</div>
         </section>
       )}
+
+      {plans ? (
+        <section aria-labelledby="plans-title">
+          <h2 id="plans-title" className={appUi.sectionTitle}>
+            {t('landing.plansTitle')}
+          </h2>
+          <p className={styles.offer}>
+            {t('landing.plansLead')}{' '}
+            {termsHref ? <a href={termsHref}>{t('landing.plansTerms')}</a> : null}
+          </p>
+          <PlanTable t={tPlan} price={plans.price} limits={plans.limits} locale={locale} />
+        </section>
+      ) : null}
 
       {user ? (
         <section aria-labelledby="menus-title">

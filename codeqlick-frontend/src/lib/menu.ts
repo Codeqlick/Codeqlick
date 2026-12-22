@@ -244,6 +244,9 @@ export type MenuPlanView = {
   limits: Record<MenuPlanName, MenuLimits>;
 };
 
+/** `GET /menus/plan/offer`: the paid plan as the landing announces it. */
+export type MenuPlanOffer = Pick<MenuPlanView, 'available' | 'price' | 'limits'>;
+
 /** The file names the API gives a menu's photos. */
 export const MENU_PHOTO_FILE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.webp$/;
 /** A menu's id, as it goes in its photos' addresses. */

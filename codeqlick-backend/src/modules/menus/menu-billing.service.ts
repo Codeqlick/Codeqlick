@@ -52,6 +52,9 @@ export interface MenuPlanView {
   limits: Record<MenuPlan, MenuPlanLimits>;
 }
 
+/** The plan as anyone may see it. */
+export type MenuPlanOffer = Pick<MenuPlanView, 'available' | 'price' | 'limits'>;
+
 const PRICE_CACHE_MS = 3_600_000;
 /** An inactive or unreadable price is asked for again sooner. */
 const NO_PRICE_CACHE_MS = 300_000;
@@ -95,6 +98,12 @@ export class MenuBillingService {
     }
     this.priceCache = { until: Date.now() + (value ? PRICE_CACHE_MS : NO_PRICE_CACHE_MS), value };
     return value;
+  }
+
+  /** For the landing (`GET /menus/plan/offer`): nothing of anyone's. */
+  async offer(): Promise<MenuPlanOffer> {
+    const price = await this.price();
+    return { available: price !== null, price, limits: MENU_PLANS };
   }
 
   async view(user: AuthUser): Promise<MenuPlanView> {
