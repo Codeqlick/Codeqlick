@@ -75,6 +75,11 @@ describe('Codeqlick Cloud PRO plan (e2e)', () => {
       checkouts.push(params);
       return Promise.resolve({ id: `cs_${tag}`, url: 'https://checkout.stripe.com/pro' });
     });
+    vi.spyOn(stripe, 'openCheckouts').mockResolvedValue(['cs_open']);
+    vi.spyOn(stripe, 'expireCheckout').mockResolvedValue();
+    vi.spyOn(stripe, 'subscriptions').mockImplementation(() =>
+      Promise.resolve([...subscriptions.values()].map(({ id, status }) => ({ id, status }))),
+    );
     vi.spyOn(stripe, 'portal').mockResolvedValue('https://billing.stripe.com/portal');
     vi.spyOn(stripe, 'subscription').mockImplementation((id) =>
       Promise.resolve(subscriptions.get(id)!),
@@ -152,6 +157,7 @@ describe('Codeqlick Cloud PRO plan (e2e)', () => {
       .send({ locale: 'es' })
       .expect(200);
     expect(checkout.body.url).toBe('https://checkout.stripe.com/pro');
+    expect(app.get(StripeClient).expireCheckout).toHaveBeenCalledWith('cs_open');
     expect(checkouts[0]).toMatchObject({
       mode: 'subscription',
       customer: `cus_${tag}`,
@@ -191,6 +197,9 @@ describe('Codeqlick Cloud PRO plan (e2e)', () => {
 
     // Paid: PRO, the owners are told once.
     subscriptions.set(`sub_${tag}`, subscription('active'));
+    // Before the webhook arrives, a second payment is refused.
+    await request(server).post(`${base}/checkout`).set(auth).send({}).expect(409);
+    expect(checkouts).toHaveLength(1);
     await send('checkout.session.completed', {
       object: 'checkout.session',
       id: `cs_${tag}`,

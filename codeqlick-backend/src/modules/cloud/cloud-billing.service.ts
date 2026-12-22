@@ -7,7 +7,7 @@ import {
   type StripeEvent,
   type StripeSubscription,
 } from '../managed-sites/stripe.client.js';
-import { endedByDeletion, subscriptionEnded } from '../managed-sites/stripe-end.js';
+import { closeCheckouts, endedByDeletion, subscriptionEnded } from '../managed-sites/stripe-end.js';
 import { CLOUD_PLAN_KIND, subscriptionState } from './cloud-billing.js';
 import { CloudBillingRepository } from './cloud-billing.repository.js';
 import type { CloudCtx } from './cloud-caller.js';
@@ -101,6 +101,10 @@ export class CloudBillingService {
         metadata: { kind: CLOUD_PLAN_KIND, cloudTeamId: team.id, cloudTeam: team.slug },
       });
       await this.billing.update(team.id, { stripeCustomerId: customer });
+    }
+    // An earlier page is closed, and one paid whose webhook hasn't arrived isn't paid twice.
+    if ((await closeCheckouts(this.stripe, customer, this.logger)).length > 0) {
+      throw new ConflictException('The team already has a subscription');
     }
     const vat = this.config.siteVatPercent;
     const taxRates = vat > 0 ? [await this.stripe.taxRate(vat)] : [];

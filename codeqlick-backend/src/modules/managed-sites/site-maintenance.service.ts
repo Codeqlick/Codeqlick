@@ -29,7 +29,7 @@ import {
   SiteMaintenanceRepository,
   type MaintenanceProject,
 } from './site-maintenance.repository.js';
-import { endedByDeletion, subscriptionEnded } from './stripe-end.js';
+import { closeCheckouts, endedByDeletion, subscriptionEnded } from './stripe-end.js';
 import { StripeClient, type StripeEvent, type StripeSubscription } from './stripe.client.js';
 
 export interface MaintenancePrice {
@@ -158,7 +158,9 @@ export class SiteMaintenanceService {
     const project = await this.findOwn(caller, projectId);
     if (caller.role !== 'CLIENT') throw new ForbiddenException('The client takes the plan');
     const priceId = this.config.maintenancePriceId;
-    if (!priceId) throw new NotFoundException('The maintenance plan is not available');
+    if (!priceId || !(await this.price())) {
+      throw new NotFoundException('The maintenance plan is not available');
+    }
     if (maintenanceOn(project.maintenanceStatus, project.maintenanceIncludedReason)) {
       throw new ConflictException('The maintenance plan is already on');
     }
@@ -171,6 +173,10 @@ export class SiteMaintenanceService {
         metadata,
       });
       await this.repository.update(project.id, { maintenanceCustomerId: customer });
+    }
+    // An earlier page is closed, and one paid whose webhook hasn't arrived isn't paid twice.
+    if ((await closeCheckouts(this.stripe, customer, this.logger)).length > 0) {
+      throw new ConflictException('The maintenance plan is already on');
     }
     const vat = this.config.siteVatPercent;
     const taxRates = vat > 0 ? [await this.stripe.taxRate(vat)] : [];

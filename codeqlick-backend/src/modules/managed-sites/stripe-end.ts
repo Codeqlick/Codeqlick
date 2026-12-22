@@ -33,7 +33,7 @@ export function cancelFailed(): ServiceUnavailableException {
 
 /**
  * Closes a customer's open Checkout pages, so none can be paid any more, and returns its
- * subscriptions not yet ended. Throws when Stripe fails.
+ * subscriptions not yet ended. Also run before opening a new page. Throws when Stripe fails.
  */
 export async function closeCheckouts(
   stripe: StripeClient,
