@@ -129,7 +129,8 @@ export class CloudBillingService {
     if (!this.config.stripe)
       throw new ServiceUnavailableException('Paid plans are not available yet');
     if (!team.stripeCustomerId) throw new ConflictException('The team has no subscription');
-    const cancellable = (await this.billing.liveProjects(team.id)) === 0;
+    // Already cancelled: the default portal is the one that offers to resume it.
+    const cancellable = team.cancelAtPeriodEnd || (await this.billing.liveProjects(team.id)) === 0;
     return {
       url: await this.stripe.portal(team.stripeCustomerId, this.planUrl(team.slug, locale), {
         cancellable,

@@ -10,6 +10,7 @@ import { toApiLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { CloudAnalyticsService } from './cloud-analytics.service.js';
+import { assertProNotEnding } from './cloud-billing.js';
 import { CloudBuildsRepository } from './cloud-builds.repository.js';
 import { ROLE_RANK, type CloudCtx } from './cloud-caller.js';
 import { cloudProjectTransferredEmail } from './cloud-emails.js';
@@ -141,6 +142,7 @@ export class CloudTransferService {
     if (state.activeBuilds > 0) {
       throw new ConflictException("Wait for the project's builds to finish");
     }
+    assertProNotEnding(state.targetEnding);
     const limits = CLOUD_PLANS[state.targetPlan];
     if (state.targetProjects + 1 > limits.projectsPerTeam) {
       throw new ConflictException(`A team has at most ${limits.projectsPerTeam} projects`);

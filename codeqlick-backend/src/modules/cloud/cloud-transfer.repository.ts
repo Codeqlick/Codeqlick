@@ -27,6 +27,8 @@ export interface TransferState {
   sourceRole: CloudRole | null;
   targetRole: CloudRole | null;
   targetPlan: CloudPlan | null;
+  /** The target's PRO is cancelled and still running. */
+  targetEnding: boolean;
   activeBuilds: number;
   targetProjects: number;
   targetStorageBytes: number;
@@ -75,7 +77,7 @@ export class CloudTransferRepository {
     const targetRole = await role(input.toTeamId);
     const target = await db.cloudTeam.findUnique({
       where: { id: input.toTeamId },
-      select: { plan: true },
+      select: { plan: true, cancelAtPeriodEnd: true },
     });
     const activeBuilds = await db.cloudBuild.count({
       where: { projectId: input.projectId, status: { in: ['QUEUED', 'RUNNING'] } },
@@ -97,6 +99,7 @@ export class CloudTransferRepository {
       sourceRole,
       targetRole,
       targetPlan: target?.plan ?? null,
+      targetEnding: target?.plan === 'PRO' && target.cancelAtPeriodEnd,
       activeBuilds,
       targetProjects,
       targetStorageBytes,

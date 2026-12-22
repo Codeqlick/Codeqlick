@@ -61,7 +61,7 @@ describe('Cloud’s plan page', () => {
 
   it('keeps the portal while an unpaid subscription isn’t over', async () => {
     expect((await render(billing('FREE', 'unpaid', false))).kind).toBe('portal');
-    for (const status of [null, 'canceled', 'incomplete_expired']) {
+    for (const status of [null, 'canceled', 'incomplete', 'incomplete_expired']) {
       expect(await render(billing('FREE', status, true))).toEqual({
         note: false,
         kind: 'checkout',

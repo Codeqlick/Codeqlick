@@ -113,12 +113,19 @@ export class StripeClient {
    * offers no cancellation (decision 166); if it can't be made, this fails.
    */
   async portal(customer: string, returnUrl: string, { cancellable = true } = {}): Promise<string> {
-    const session = await this.stripe().billingPortal.sessions.create({
-      customer,
-      return_url: returnUrl,
-      ...(cancellable ? {} : { configuration: await this.noCancelConfiguration() }),
-    });
-    return session.url;
+    const configuration = cancellable ? undefined : await this.noCancelConfiguration();
+    try {
+      const session = await this.stripe().billingPortal.sessions.create({
+        customer,
+        return_url: returnUrl,
+        ...(configuration === undefined ? {} : { configuration }),
+      });
+      return session.url;
+    } catch (error) {
+      // It may have been deactivated in Stripe's dashboard: looked up again on the next visit.
+      if (configuration !== undefined) this.noCancelPortal = undefined;
+      throw error;
+    }
   }
 
   private noCancelConfiguration(): Promise<string> {

@@ -53,6 +53,7 @@ function state(over: Partial<TransferState> = {}): TransferState {
     sourceRole: 'OWNER',
     targetRole: 'ADMIN',
     targetPlan: 'FREE',
+    targetEnding: false,
     activeBuilds: 0,
     targetProjects: 2,
     targetStorageBytes: 100 * MB,
@@ -255,6 +256,14 @@ describe('CloudTransferService', () => {
   it('follows the target plan, not the source', async () => {
     const { svc } = setup({ before: state({ targetProjects: 10, targetPlan: 'PRO' }) });
     await expect(move(svc)).resolves.toMatchObject({ git: 'none' });
+  });
+
+  it('refuses a target whose cancelled PRO is still running', async () => {
+    const { svc } = setup({ before: state({ targetPlan: 'PRO', targetEnding: true }) });
+    await expect(move(svc)).rejects.toMatchObject({
+      status: 409,
+      message: 'PRO is set to end: resume it on the Plan page first',
+    });
   });
 
   it('refuses a target without the storage', async () => {

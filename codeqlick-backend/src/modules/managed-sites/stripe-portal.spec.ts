@@ -46,7 +46,11 @@ describe('Stripe’s customer portal', () => {
     expect(sent()).toMatchObject({ configuration: 'bpc_new' });
     expect(api.billingPortal.configurations.create).toHaveBeenCalledTimes(1);
     expect(api.billingPortal.configurations.create.mock.lastCall?.[0]).toMatchObject({
-      features: { subscription_cancel: { enabled: false } },
+      features: {
+        subscription_cancel: { enabled: false },
+        payment_method_update: { enabled: true },
+        invoice_history: { enabled: true },
+      },
       metadata: { codeqlick: 'portal-no-cancel' },
     });
   });
@@ -60,6 +64,13 @@ describe('Stripe’s customer portal', () => {
     await stripe.portal('cus_1', 'https://back', { cancellable: false });
     expect(sent()).toMatchObject({ configuration: 'bpc_ours' });
     expect(api.billingPortal.configurations.create).not.toHaveBeenCalled();
+  });
+
+  it('looks the configuration up again after Stripe refuses it', async () => {
+    api.billingPortal.sessions.create.mockRejectedValueOnce(new Error('inactive configuration'));
+    await expect(stripe.portal('cus_1', 'https://back', { cancellable: false })).rejects.toThrow();
+    await stripe.portal('cus_1', 'https://back', { cancellable: false });
+    expect(api.billingPortal.configurations.list).toHaveBeenCalledTimes(2);
   });
 
   it('opens no portal when it can’t be made, and tries again later', async () => {

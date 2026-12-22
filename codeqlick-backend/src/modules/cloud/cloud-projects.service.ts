@@ -15,6 +15,7 @@ import {
 import { pageToSkipTake, paginate, type Paginated } from '../../common/types/paginated.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { assertProNotEnding } from './cloud-billing.js';
 import type { CloudCtx } from './cloud-caller.js';
 import {
   limitsFor,
@@ -174,6 +175,7 @@ export class CloudProjectsService implements OnApplicationBootstrap, OnApplicati
     if (RESERVED_SLUGS.has(input.slug) || input.slug.startsWith('xn--')) {
       throw new ConflictException('That address is reserved');
     }
+    assertProNotEnding(membership.team.plan === 'PRO' && membership.team.cancelAtPeriodEnd);
     const limits = this.teams.limits(membership.team.plan);
     if ((await this.repository.countProjects(membership.teamId)) >= limits.projectsPerTeam) {
       throw new ConflictException(`A team has at most ${limits.projectsPerTeam} projects`);
