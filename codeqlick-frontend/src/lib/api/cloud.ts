@@ -1757,8 +1757,6 @@ export type CloudBilling = {
     currentPeriodEnd: string | null;
     cancelAtPeriodEnd: boolean;
   } | null;
-  /** While true, Stripe's portal offers no cancellation. */
-  hasProjects: boolean;
   limits: { FREE: Record<string, number>; PRO: Record<string, number> };
 };
 

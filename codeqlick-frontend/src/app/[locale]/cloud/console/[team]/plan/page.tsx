@@ -132,9 +132,6 @@ export default async function CloudPlanPage({ params, searchParams }: PageProps)
         ) : (
           <p className={styles.small}>{t('plan.ownersOnly')}</p>
         )}
-        {manage && billing.hasProjects && !sub?.cancelAtPeriodEnd ? (
-          <p className={styles.small}>{t('plan.cancelNote')}</p>
-        ) : null}
         <p className={styles.small}>{t('plan.downgrade')}</p>
       </section>
 

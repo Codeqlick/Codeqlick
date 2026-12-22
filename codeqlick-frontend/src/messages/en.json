@@ -2912,7 +2912,7 @@
       "OTHER": "Email elsewhere"
     },
     "deleteTitle": "Take the website down",
-    "deleteBody": "The website stops being published at its address and domain, its monitor is turned off and its content and versions are deleted. Its photos stay in the media library and the domain’s DNS records are left as they are.",
+    "deleteBody": "The website stops being published at its address and domain, its monitor is turned off and its content and versions are deleted. Its photos stay in the media library and the domain’s DNS records are left as they are. If the client is paying the maintenance plan, it is cancelled at once, without a refund, and they get no email.",
     "deleteButton": "Take the website down",
     "deleted": "Website taken down. It will be gone within a minute.",
     "menu": {
@@ -2964,8 +2964,7 @@
       },
       "unlinkedPending": "The site is being rebuilt without /carta (or the last build failed and is retried)."
     },
-    "deletePaying": "The client is paying the maintenance plan, so the website stays. To cancel it, delete the project.",
-    "deletePlanFailed": "We couldn't check the maintenance plan with Stripe, so nothing was deleted. Try again later."
+    "deletePlanFailed": "We couldn't cancel the maintenance plan, so nothing was deleted. Try again later."
   },
   "PortalSite": {
     "title": "Your website",
@@ -5405,7 +5404,7 @@
       "lead": "What the team can use, and its PRO subscription.",
       "freeTitle": "Free plan",
       "proTitle": "PRO plan",
-      "price": "PRO: {price} a month + {vat} % VAT. You can cancel once the team has no projects; it lasts until the end of the period.",
+      "price": "PRO: {price} a month + {vat} % VAT. Cancel any time; it lasts until the end of the period.",
       "status": {
         "active": "Active",
         "trialing": "Trial",
@@ -5418,10 +5417,9 @@
       "upgrade": "Upgrade to PRO",
       "manage": "Manage the subscription",
       "opening": "Opening Stripe…",
-      "cancelNote": "To cancel PRO, delete the team’s projects first. While it has any, Stripe lets you change the card and see the invoices, but not cancel.",
       "ownersOnly": "Only the team's owners manage the plan.",
       "unavailable": "Paid plans aren't available yet.",
-      "downgrade": "If the plan ends, nothing is deleted: what is over the free limits keeps working, but nothing more can be added.",
+      "downgrade": "Going back to free deletes nothing: what is over the free limits keeps working, but nothing more can be added.",
       "done": "Thank you! The plan changes as soon as Stripe confirms the payment (usually a few seconds).",
       "canceled": "The payment was not completed. Nothing changed.",
       "error": "Stripe couldn't be opened. Try again in a moment.",
@@ -5857,10 +5855,7 @@
     "subscribe": "Take the plan",
     "manage": "Manage the plan",
     "opening": "Opening Stripe…",
-    "terms": "By taking it you accept the <link>plan’s terms</link>. To cancel it the project has to be deleted, and your website would go offline.",
-    "cancelHow": "The plan is tied to the project: to cancel it the project has to be deleted, and your website goes offline.",
-    "cancelAsk": "Ask to cancel",
-    "cancelSubject": "Cancel the maintenance plan",
+    "terms": "By taking it you accept the <link>plan’s terms</link>. Cancel it whenever you like; it stays active until the end of the paid month.",
     "withoutPlan": "Without the plan your website stays online as always and you can change it yourself in the editor; changes you ask us for are quoted apart.",
     "allowanceTitle": "This month’s changes",
     "allowance": "{used} of {limit} changes used this month",
@@ -5882,7 +5877,7 @@
     "landingTitle": "Maintenance plan, optional",
     "landingLead": "Your website stays yours and you can change it yourself. If you’d rather we looked after it, take the plan from your client area once you have it.",
     "landingPrice": "{price} a month + VAT",
-    "landingCancel": "Renews every month. To cancel it the project has to be deleted, which takes the website offline.",
+    "landingCancel": "No minimum term: cancel whenever you like.",
     "admin": {
       "lead": "The maintenance plan of the client’s website (19 € a month + VAT through Stripe), or included by us at no cost.",
       "state": "State",

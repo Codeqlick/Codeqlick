@@ -62,9 +62,7 @@ curl "https://api.codeqlick.com/v1/cloud/teams/<team>/usage" \
 
 ## Upgrade to PRO
 
-A team's owners upgrade in the console's **Plan** page. It shows the monthly price, plus VAT, and sends you to Stripe to pay. The team becomes PRO as soon as the payment completes. Owners can also manage the card and see invoices from the same page, through Stripe's customer portal. Admins and members can see the plan.
-
-To cancel PRO, delete the team's projects first: once it has none, the portal offers to cancel, and the plan lasts until the end of the period already paid. Deleting the team cancels it at once, without a refund. While a cancelled PRO is still running, you can't create projects in the team or move them into it: resume it on the Plan page first.
+A team's owners upgrade in the console's **Plan** page. It shows the monthly price, plus VAT, and sends you to Stripe to pay. The team becomes PRO as soon as the payment completes. Owners can also manage the card, see invoices and cancel from the same page, through Stripe's customer portal. Admins and members can see the plan.
 
 If a payment fails, the team stays PRO while Stripe retries and the owners get an email. When a subscription ends, the team goes back to the free plan.
 

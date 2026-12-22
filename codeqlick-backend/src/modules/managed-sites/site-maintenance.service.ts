@@ -202,11 +202,9 @@ export class SiteMaintenanceService {
       throw new ConflictException('The project has no maintenance plan to manage');
     }
     return {
-      // Stopped by deleting the project, not from the portal (decision 166).
       url: await this.stripe.portal(
         project.maintenanceCustomerId,
         this.cardUrl(project.id, locale),
-        { cancellable: false },
       ),
     };
   }

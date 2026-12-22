@@ -491,12 +491,12 @@ export function cloudPlanEmail(input: {
       ? {
           subject: `${input.team} ya tiene el plan PRO`,
           title: 'Plan PRO activo',
-          body: `Gracias. ${input.team} tiene desde ahora los límites del plan PRO. Puedes ver las facturas y cambiar la tarjeta desde la página Plan de la consola. Para cancelar, el equipo no puede tener proyectos.`,
+          body: `Gracias. ${input.team} tiene desde ahora los límites del plan PRO. Puedes ver las facturas, cambiar la tarjeta o cancelar desde la página Plan de la consola.`,
         }
       : {
           subject: `${input.team} is now on PRO`,
           title: 'PRO plan active',
-          body: `Thank you. ${input.team} has the PRO plan's limits from now on. See invoices and change the card from the console's Plan page. To cancel, the team can't have any projects.`,
+          body: `Thank you. ${input.team} has the PRO plan's limits from now on. See invoices, change the card or cancel from the console's Plan page.`,
         },
     free: es
       ? {

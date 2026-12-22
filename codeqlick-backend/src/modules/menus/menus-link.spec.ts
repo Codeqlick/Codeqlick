@@ -304,7 +304,7 @@ describe('ManagedSitesService.setMenuLink (architecture 4.20, part 2b)', () => {
       {} as never,
       {} as never,
       {} as never,
-      { beforeSiteDeletion: vi.fn() } as never,
+      { beforeSiteDeletion: vi.fn(), afterSiteDeletion: vi.fn() } as never,
     );
     vi.spyOn(service, 'build').mockResolvedValue({ status: 'LIVE' } as never);
   });

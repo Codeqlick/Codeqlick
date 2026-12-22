@@ -568,13 +568,14 @@ export class ManagedSitesService {
   async remove(actor: AuthUser, projectId: string): Promise<void> {
     const project = await this.findProject(projectId);
     const site = await this.findSite(projectId);
-    // Refused while the client pays the maintenance plan (decision 165).
-    await this.maintenance.beforeSiteDeletion(projectId);
+    // Its maintenance plan is cancelled first; a failure answers 503 and nothing is deleted.
+    const customer = await this.maintenance.beforeSiteDeletion(projectId);
     await this.builder.takedowns.takeDown(site.slug, async () => {
       await this.builder.remove(site.slug);
       await this.builder.removeDraft(site.slug);
       await this.repository.remove(site.id, projectId);
     });
+    await this.maintenance.afterSiteDeletion(customer);
     await this.activity.record(actor, {
       action: 'project.site_deleted',
       targetId: projectId,

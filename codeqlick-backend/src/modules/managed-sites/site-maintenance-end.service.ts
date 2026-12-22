@@ -1,12 +1,10 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { SiteMaintenanceRepository } from './site-maintenance.repository.js';
 import {
-  cancelFailed,
-  closeCheckouts,
   endAfterDeletion,
   endBeforeDeletion,
   PROJECT_DELETED,
-  subscriptionEnded,
+  SITE_DELETED,
 } from './stripe-end.js';
 import { StripeClient } from './stripe.client.js';
 
@@ -33,37 +31,32 @@ export class SiteMaintenanceEndService {
   }
 
   /**
-   * Deleting only the website doesn't cancel anything: it is refused (409) while the plan's
-   * subscription isn't over (`unpaid` and `paused` can charge again), the project is what
-   * ends it (decision 166). Open payment pages are closed.
+   * Deleting only the website ends the plan too (decision 165): a project with invoices can't be
+   * deleted. The project stays, so its row is set to canceled here. Returns the customer whose
+   * plan was cancelled. Throws 503, so the website stays.
    */
-  async beforeSiteDeletion(projectId: string): Promise<void> {
+  async beforeSiteDeletion(projectId: string): Promise<string | null> {
     const project = await this.repository.project(projectId);
-    const customer = project?.maintenanceCustomerId;
-    if (!project || !customer) return;
-    if (!this.stripe.enabled) {
-      const status = project.maintenanceSubscriptionStatus;
-      if (status !== null && !subscriptionEnded(status)) throw paying();
-      return;
+    if (!project) return null;
+    const { maintenanceCustomerId: customer, maintenanceSubscriptionStatus: status } = project;
+    if (!(await endBeforeDeletion(this.stripe, { customer, status }, SITE_DELETED, this.logger))) {
+      return null;
     }
-    let open: Array<{ status: string }>;
-    try {
-      open = await closeCheckouts(this.stripe, customer, this.logger);
-    } catch (error) {
-      this.logger.error(`Customer ${customer}: Stripe couldn't be asked: ${String(error)}`);
-      throw cancelFailed();
-    }
-    if (open.length > 0) throw paying();
+    await this.repository.update(projectId, {
+      maintenanceStatus: 'CANCELED',
+      maintenanceSubscriptionStatus: 'canceled',
+      maintenanceCancelAtPeriodEnd: false,
+    });
+    return customer;
+  }
+
+  /** As `afterProjectDeletion`, once the website is gone. */
+  async afterSiteDeletion(customer: string | null): Promise<void> {
+    await endAfterDeletion(this.stripe, customer, SITE_DELETED, this.logger);
   }
 
   /** `customer` is the deleted row's. */
   async afterProjectDeletion(customer: string | null | undefined): Promise<void> {
     await endAfterDeletion(this.stripe, customer, PROJECT_DELETED, this.logger);
   }
-}
-
-function paying(): ConflictException {
-  return new ConflictException(
-    'The client is paying the maintenance plan: deleting the project cancels it',
-  );
 }

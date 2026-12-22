@@ -212,33 +212,6 @@ describe('Codeqlick Cloud PRO plan (e2e)', () => {
     await request(server).post(`${base}/checkout`).set(auth).send({}).expect(409);
     const portal = await request(server).post(`${base}/portal`).set(auth).send({}).expect(200);
     expect(portal.body.url).toBe('https://billing.stripe.com/portal');
-    const portalSpy = vi.mocked(app.get(StripeClient).portal);
-    expect(portalSpy.mock.lastCall?.[2]).toEqual({ cancellable: true });
-
-    // With a project the portal offers no cancellation; a deleted one no longer counts.
-    const project = await prisma.cloudProject.create({
-      data: { teamId: team.id, slug: `p-${tag}`, name: 'Site' },
-    });
-    expect((await request(server).get(base).set(auth).expect(200)).body.hasProjects).toBe(true);
-    await request(server).post(`${base}/portal`).set(auth).send({}).expect(200);
-    expect(portalSpy.mock.lastCall?.[2]).toEqual({ cancellable: false });
-    await prisma.cloudProject.update({
-      where: { id: project.id },
-      data: { deletedAt: new Date() },
-    });
-    expect((await request(server).get(base).set(auth).expect(200)).body.hasProjects).toBe(false);
-    await request(server).post(`${base}/portal`).set(auth).send({}).expect(200);
-    expect(portalSpy.mock.lastCall?.[2]).toEqual({ cancellable: true });
-
-    // Cancelled but still running: nothing new goes in, and the portal offers to resume it.
-    await prisma.cloudTeam.update({ where: { id: team.id }, data: { cancelAtPeriodEnd: true } });
-    const refused = await request(server)
-      .post(`/v1/cloud/teams/b-${tag}/projects`)
-      .set(auth)
-      .send({ name: 'Later', slug: `l-${tag}` })
-      .expect(409);
-    expect(refused.body.detail).toMatch(/set to end/);
-    await prisma.cloudTeam.update({ where: { id: team.id }, data: { cancelAtPeriodEnd: false } });
 
     // A failed charge warns the owners and keeps PRO while Stripe retries.
     subscriptions.set(`sub_${tag}`, subscription('past_due'));

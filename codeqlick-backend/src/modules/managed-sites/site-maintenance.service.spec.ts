@@ -198,7 +198,6 @@ describe('SiteMaintenanceService', () => {
     expect(stripe.portal).toHaveBeenCalledWith(
       'cus_1',
       `https://codeqlick.com/en/portal/projects/${PROJECT}/site`,
-      { cancellable: false },
     );
   });
 

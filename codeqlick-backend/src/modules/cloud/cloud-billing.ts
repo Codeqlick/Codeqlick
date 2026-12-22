@@ -1,4 +1,3 @@
-import { ConflictException } from '@nestjs/common';
 import { monthlyAmountCents, type BilledItem } from '../../common/monthly-amount.js';
 
 /**
@@ -41,13 +40,3 @@ export function subscriptionState(subscription: {
 
 /** Metadata that marks a Checkout Session or a subscription as a Cloud team's PRO plan. */
 export const CLOUD_PLAN_KIND = 'cloud-pro';
-
-/**
- * PRO cancelled but still running: nothing new goes into the team, so it doesn't end up cancelled
- * with projects (decision 166).
- */
-export function assertProNotEnding(ending: boolean): void {
-  if (ending) {
-    throw new ConflictException('PRO is set to end: resume it on the Plan page first');
-  }
-}

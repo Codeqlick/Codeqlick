@@ -10,6 +10,7 @@ import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { CLOUD_TERMS_VERSION } from '../src/modules/cloud/cloud-plans.js';
 import { MailService } from '../src/modules/mail/mail.service.js';
+import { SiteBuilderClient } from '../src/modules/managed-sites/site-builder.client.js';
 import { StripeClient } from '../src/modules/managed-sites/stripe.client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -104,6 +105,9 @@ describe('deleting what a subscription pays for (e2e)', () => {
       return Promise.resolve();
     });
     vi.spyOn(app.get(MailService), 'send').mockResolvedValue(undefined);
+    const builder = app.get(SiteBuilderClient);
+    vi.spyOn(builder, 'remove').mockResolvedValue(undefined);
+    vi.spyOn(builder, 'removeDraft').mockResolvedValue(undefined);
     const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
     const person = async (who: string, role: Role = Role.CLIENT, memberOfId?: string) => {
       const user = await prisma.user.create({
@@ -179,7 +183,7 @@ describe('deleting what a subscription pays for (e2e)', () => {
     expect(cancelled).toEqual([`${sub('bar')} codeqlick:project-deleted`]);
   });
 
-  it('refuses to delete only the website while the client pays the plan', async () => {
+  it('cancels the plan when only the website is deleted, and keeps the project', async () => {
     cancelled.length = 0;
     const project = await prisma.clientProject.create({
       data: {
@@ -193,14 +197,21 @@ describe('deleting what a subscription pays for (e2e)', () => {
       },
     });
     const auth = await login('admin');
-    const refused = await request(server())
-      .delete(`/v1/admin/projects/${project.id}/site`)
-      .set(auth)
-      .set(from())
-      .expect(409);
-    expect(refused.body.detail).toContain('maintenance plan');
-    expect(await prisma.managedSite.count({ where: { projectId: project.id } })).toBe(1);
-    expect(cancelled).toEqual([]);
+    const remove = () =>
+      request(server()).delete(`/v1/admin/projects/${project.id}/site`).set(auth).set(from());
+    const sites = () => prisma.managedSite.count({ where: { projectId: project.id } });
+
+    stripeDown = true;
+    await remove().expect(503);
+    expect(await sites()).toBe(1);
+
+    stripeDown = false;
+    await remove().expect(204);
+    expect(await sites()).toBe(0);
+    expect(cancelled).toEqual([`${sub('web')} codeqlick:site-deleted`]);
+    expect(
+      await prisma.clientProject.findUniqueOrThrow({ where: { id: project.id } }),
+    ).toMatchObject({ maintenanceStatus: 'CANCELED', maintenanceSubscriptionStatus: 'canceled' });
   });
 
   it('an admin deleting an account cancels the teams left without an owner', async () => {

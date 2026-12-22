@@ -11,13 +11,14 @@ import type { StripeClient } from './stripe.client.js';
 export const ACCOUNT_DELETED = 'codeqlick:account-deleted';
 export const TEAM_DELETED = 'codeqlick:team-deleted';
 export const PROJECT_DELETED = 'codeqlick:project-deleted';
+export const SITE_DELETED = 'codeqlick:site-deleted';
 
 /** Whether a deletion of ours ended it: nobody is told it "ended". */
 export function endedByDeletion(subscription: {
   cancellation_details?: { comment?: string | null } | null;
 }): boolean {
   const comment = subscription.cancellation_details?.comment;
-  return comment === ACCOUNT_DELETED || comment === TEAM_DELETED || comment === PROJECT_DELETED;
+  return [ACCOUNT_DELETED, TEAM_DELETED, PROJECT_DELETED, SITE_DELETED].includes(comment ?? '');
 }
 
 /** A subscription that is over for good: there is nothing to cancel. */
