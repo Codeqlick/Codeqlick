@@ -9,6 +9,7 @@ import type {
   MenuLimits,
   MenuPageLang,
   MenuPlanName,
+  MenuPlanOffer,
   MenuPlanView,
   MenuReportReason,
   MenuSettings,
@@ -59,6 +60,18 @@ export async function getMenuPlanOffer(plan: MenuPlanName | undefined) {
   if (plan !== 'FREE') return null;
   const view = await getMenuPlan().catch(() => null);
   return view?.available ? view : null;
+}
+
+/**
+ * The plan for the signed-out landing; cached like public content. Null while it isn't sold, and
+ * when it doesn't answer soon: the landing never waits long for it.
+ */
+export async function getPublicMenuPlan() {
+  const offer = await apiFetch<MenuPlanOffer>('/menus/plan/offer', {
+    revalidate: 300,
+    signal: AbortSignal.timeout(3000),
+  }).catch(() => null);
+  return offer?.available ? offer : null;
 }
 
 /** A link to Stripe: Checkout to subscribe, or the customer portal. */

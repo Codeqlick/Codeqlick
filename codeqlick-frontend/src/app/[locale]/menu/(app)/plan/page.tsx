@@ -9,10 +9,10 @@ import { resolveLocale } from '@/i18n/locale';
 import { menuPlanTermsHref } from '@/lib/app-menus';
 import { getMenuPlan } from '@/lib/api/menus';
 import { env, legalOwner } from '@/lib/env';
-import { formatDate, formatMoney } from '@/lib/format';
-import { withVat } from '@/lib/maintenance';
+import { formatDate } from '@/lib/format';
 import { menuPlanButtons, menuPlanState } from '@/lib/menu-plan';
 import { menuBillingAction } from '../../actions';
+import { PlanTable } from '../PlanTable';
 import appUi from '@/components/layout/AppPage.module.css';
 import styles from '../menu.module.css';
 
@@ -53,8 +53,6 @@ export default async function MenuPlanPage({ params, searchParams }: PageProps) 
   const end = view.subscription?.currentPeriodEnd;
   const date = end ? formatDate(end, locale) : null;
   const { price, limits } = view;
-  const currency = price?.currency.toUpperCase() ?? 'EUR';
-  const money = (cents: number) => formatMoney(cents, currency, locale);
   const termsHref = legalOwner ? menuPlanTermsHref(env.SITE_URL, locale) : null;
 
   return (
@@ -138,50 +136,7 @@ export default async function MenuPlanPage({ params, searchParams }: PageProps) 
         </p>
       </section>
 
-      <div className={styles.compareWrap}>
-        <table className={styles.compare}>
-          <caption>{t('compare')}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('feature')}</th>
-              <th scope="col">{t('freePlan')}</th>
-              <th scope="col">{t('paidPlan')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">{t('menus')}</th>
-              <td>{limits.FREE.menus}</td>
-              <td>{limits.PAID.menus}</td>
-            </tr>
-            <tr>
-              <th scope="row">{t('photos')}</th>
-              <td>{limits.FREE.photos}</td>
-              <td>{limits.PAID.photos}</td>
-            </tr>
-            <tr>
-              <th scope="row">{t('badge')}</th>
-              <td>{t(limits.FREE.showBadge ? 'yes' : 'no')}</td>
-              <td>{t(limits.PAID.showBadge ? 'yes' : 'no')}</td>
-            </tr>
-            {price ? (
-              <tr>
-                <th scope="row">{t('price')}</th>
-                <td>{money(0)}</td>
-                <td>
-                  {t('monthly', { price: money(price.amountCents) })}
-                  <span className={styles.compareNote}>
-                    {t('withVat', {
-                      total: money(withVat(price.amountCents, price.vatPercent)),
-                      vat: price.vatPercent,
-                    })}
-                  </span>
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
+      <PlanTable t={t} price={price} limits={limits} locale={locale} />
     </div>
   );
 }

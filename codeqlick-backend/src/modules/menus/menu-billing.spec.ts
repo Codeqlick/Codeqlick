@@ -183,6 +183,18 @@ describe('MenuBillingService (architecture 4.20, 3e)', () => {
     vi.spyOn(Logger.prototype, 'error').mockImplementation(logged.error);
   });
 
+  describe('offer', () => {
+    it('is the price and both plans’ limits, without an account', async () => {
+      expect(await service.offer()).toEqual({
+        available: true,
+        price: { amountCents: 500, currency: 'eur', interval: 'month', vatPercent: 21 },
+        limits: { FREE: menuLimits('FREE'), PAID: menuLimits('PAID') },
+      });
+      priceId = undefined;
+      expect(await service.offer()).toMatchObject({ available: false, price: null });
+    });
+  });
+
   describe('view', () => {
     it('shows the free plan with the price, and nothing to manage', async () => {
       expect(await service.view(user)).toEqual({

@@ -1590,7 +1590,9 @@ Categories (20), items per category (60) and everything else are the same.
 - **Web:** the plan page's states; `showBadge` from the menu on the poster and preview; the editor over the limit; the `plan` route and short link; the legal sections and anchors.
 - Lighthouse budgets do not change.
 
-*Not in 3e:* yearly price, trial, promotion codes, a plan given by the team, a price on the signed-out landing, invoices listed in the app.
+*On the landing* (owner, 2026-12-22): signed out, menu.codeqlick.com compares both plans under the introduction, with the plan page's own table (price before and with VAT, menus, photos, the badge) and a link to the plan's terms. The price and the limits come from `GET /menus/plan/offer` (public, cached 5 minutes by the website); while the plan can't be bought or the API doesn't answer in 3 seconds, the section isn't there (a cached answer may still show meanwhile; Checkout asks again). Signed in, the home keeps its one-line offer.
+
+*Not in 3e:* yearly price, trial, promotion codes, a plan given by the team, invoices listed in the app.
 
 **Part 3, later slices (planned outline, not specified):** visit counts, if the owner wants them.
 
@@ -1736,6 +1738,7 @@ Query params for lists: `page` (default 1), `pageSize` (default 20, max 100).
 | POST | `/menus/:id/photos` | **(4.20, 3a).** Multipart `file` (PNG, JPEG or WebP, 5 MB) → `201 { photo }`, the name an item's `photo` takes; re-encoded to WebP, at most 800 px, without metadata. Whoever may edit the menu, else `404`; `400` not an image; `413` too large; `409` `code: 'MENU_PHOTO_LIMIT'` (40 stored files). 60/hour. Saving content then answers `422` for a `photo` that is not this menu's or for more than 20. **3b:** the folder's limit (`MENU_PHOTO_LIMIT`) counts the logo's uploads and grows by two files |
 | POST | `/menus/:id/logo` | **(4.20, 3b).** Multipart `file` (PNG, JPEG or WebP, 5 MB) → `201 { logo }`, the name the menu's `logo` takes; re-encoded to WebP, at most 400 px, transparency kept, without metadata. Whoever may edit the menu, else `404`; `400`, `413` and `409` `MENU_PHOTO_LIMIT` as for photos. 60/hour |
 | GET | `/menus/plan` | **(4.20, 3e).** → `MenuPlanView` (shape below): my plan. 60/min |
+| GET | `/menus/plan/offer` | **(3e).** Public. → `{ available, price, limits }`, as in `MenuPlanView`: what the landing announces. 60/min |
 | POST | `/menus/plan/checkout` | **(3e).** `{ locale }` → `{ url }` of a Stripe Checkout Session in subscription mode; `503` while the plan can't be bought; `409` `code: 'MENU_PLAN_ON'` when already paid. 10/min |
 | POST | `/menus/plan/portal` | **(3e).** `{ locale }` → `{ url }` of Stripe's customer portal; `503` without Stripe's keys; `409` when the account has no customer. 10/min |
 | GET | `/menus/slug-check` | `?slug&menuId?` → `{ available, reason? }` (`taken`, `reserved`, `invalid`). 30/min |

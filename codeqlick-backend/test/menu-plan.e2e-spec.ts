@@ -112,6 +112,11 @@ describe("Menu's paid plan with Stripe off (e2e)", () => {
     await post(null, '/menus/plan/checkout', { locale: 'es' }).expect(401);
     await post(null, '/menus/plan/portal', { locale: 'es' }).expect(401);
 
+    // The landing's offer is public, and says the plan can't be bought.
+    const offer = await get(null, '/menus/plan/offer').expect(200);
+    expect(Object.keys(offer.body)).toEqual(['available', 'price', 'limits']);
+    expect(offer.body).toMatchObject({ available: false, price: null });
+
     const owner = await account('off');
     const view = await get(owner, '/menus/plan').expect(200);
     expect(view.body).toEqual({
