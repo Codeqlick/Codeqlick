@@ -75,6 +75,14 @@ describe('formatMenuPrice (the website formatMenuPrice vectors)', () => {
 });
 
 describe('buildMenu (architecture 4.20, what a build gets)', () => {
+  it("carries neither the menu's logo nor its accent colour (3b)", () => {
+    const logo = '11111111-1111-4111-8111-111111111111.webp';
+    const built = buildMenu(menu({ logo, accentColor: '#000000' }), true);
+    expect(JSON.stringify(built)).not.toContain(logo);
+    expect(JSON.stringify(built)).not.toContain('#000000');
+    expect(built).toEqual(buildMenu(menu(), true));
+  });
+
   it('sends only what shows: no hidden item, no emptied category, the template additive fields', () => {
     const built = buildMenu(menu(), false)!;
     expect(built.menu.kind).toBe('MENU');

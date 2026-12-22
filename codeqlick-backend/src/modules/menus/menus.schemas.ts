@@ -57,10 +57,19 @@ export type CreateMenuInput = z.infer<typeof createMenuSchema>;
 
 const revision = z.number().int().min(1);
 
+/**
+ * A menu's logo and accent colour (3b), set once it exists; null removes one. Lenient on purpose:
+ * the service says why a value can't be used with a 422.
+ */
+const appearance = {
+  logo: z.string().max(200).nullable().optional(),
+  accentColor: z.string().max(200).nullable().optional(),
+};
+
 export const updateMenuSchema = z
   .object({ ...fields })
   .partial()
-  .extend({ revision, content: z.unknown().optional(), ...terms })
+  .extend({ revision, content: z.unknown().optional(), ...appearance, ...terms })
   .strict();
 export type UpdateMenuInput = z.infer<typeof updateMenuSchema>;
 

@@ -22,7 +22,7 @@ vi.mock('@/lib/webapp-request', () => ({ appPath: async (path: string) => path }
 vi.mock('@/components/menu/MenuView', () => ({ MenuView: () => null }));
 vi.mock('@/i18n/navigation', () => ({ Link: () => null }));
 
-const { generateMetadata } = await import('./page');
+const { default: PublicMenuPage, generateMetadata } = await import('./page');
 
 const base = {
   slug: 'bar-alba',
@@ -100,5 +100,14 @@ describe('the public menu page metadata with a live website (architecture 4.20, 
     expect(api.asked).toEqual([['bar-alba', 'en']]);
     api.menu.mockResolvedValue({ status: 'missing' });
     expect((await generateMetadata(props('es'))).robots).toEqual({ index: false, follow: false });
+  });
+});
+
+describe('the public menu page’s look (architecture 4.20, 3b)', () => {
+  it('hands the logo and the accent colour to the page’s view', async () => {
+    const look = { logo: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.webp', accentColor: '#0a6b4f' };
+    show(look);
+    const page = await PublicMenuPage(props('es'));
+    expect(page.props.children.props.menu).toMatchObject(look);
   });
 });

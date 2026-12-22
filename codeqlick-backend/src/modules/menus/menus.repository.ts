@@ -117,9 +117,9 @@ export class MenusRepository {
     return this.prisma.menu.findUnique({ where: { id }, select: { suspendedAt: true } });
   }
 
-  /** The stored content, for the sweep of photos; null once the menu is gone. */
-  findContent(id: string): Promise<Pick<Menu, 'content'> | null> {
-    return this.prisma.menu.findUnique({ where: { id }, select: { content: true } });
+  /** What refers to the menu's files, for the sweep; null once the menu is gone. */
+  findImageRefs(id: string): Promise<Pick<Menu, 'content' | 'logo'> | null> {
+    return this.prisma.menu.findUnique({ where: { id }, select: { content: true, logo: true } });
   }
 
   findBySlug(slug: string): Promise<Menu | null> {

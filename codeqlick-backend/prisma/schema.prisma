@@ -2849,6 +2849,10 @@ model Menu {
   address         String       @default("") @db.VarChar(160)
   openingNote     String       @default("") @map("opening_note") @db.VarChar(300)
   note            String       @default("") @db.VarChar(300)
+  /// The logo's file name in the menu's photo folder (architecture 4.20, 3b); null without one.
+  logo            String?      @db.VarChar(41)
+  /// Lowercase #rrggbb, readable on white; null keeps the default colours.
+  accentColor     String?      @map("accent_color") @db.VarChar(7)
   /// Categories and items (MenuContent), validated as a whole.
   content         Json
   /// +1 on every change; guards against two tabs overwriting each other.

@@ -199,6 +199,44 @@
   outline-offset: 2px;
 }
 
+/* The logo's thumbnail: on white, as the page shows it, framed so a missing one still shows. */
+.logoThumb {
+  flex: none;
+  width: 160px;
+  height: 64px;
+  max-width: 100%;
+  object-fit: contain;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+/* The colour picker beside its #rrggbb field. */
+.colourRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.colourPicker {
+  flex: none;
+  width: 48px;
+  height: 44px;
+  /* In line with the field, under its label. */
+  margin-top: 1.625rem;
+  padding: var(--space-1);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  cursor: pointer;
+}
+
+.colourPicker:focus-visible {
+  outline: 2px solid var(--color-fuchsia);
+  outline-offset: 2px;
+}
+
 /* The live preview: the page's own component, framed like a phone-width page. */
 .preview {
   display: grid;

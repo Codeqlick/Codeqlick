@@ -6311,7 +6311,9 @@
         "englishTexts": "Remove the English texts of this menu before changing its language to English.",
         "linkedEnglish": "A menu shown on a website must be in Spanish, like the website.",
         "photoAgain": "Upload this photo again.",
-        "photoLimit": "This menu has more photos than allowed. Remove some and save again."
+        "photoLimit": "This menu has more photos than allowed. Remove some and save again.",
+        "logoAgain": "Upload this logo again.",
+        "darkerColour": "Choose a darker colour: it must be readable on white."
       },
       "qrTitle": "QR code and poster",
       "qrBody": "The QR carries your short link. Download it or print the A5 poster for your tables or your shop window.",
@@ -6369,6 +6371,33 @@
         "rateLimited": "Too many photos in a short time. Try again in a while.",
         "notFound": "This menu no longer exists.",
         "failed": "We couldn't upload the photo. Try again in a moment."
+      },
+      "appearance": {
+        "title": "Appearance",
+        "lead": "Your logo and one colour, shown on the menu page and the poster. Both are optional.",
+        "colour": "Accent colour (#rrggbb)",
+        "colourHint": "For example #a80f5e. It colours the headings and links of the page and the heading of the poster. Leave it empty for the default colour.",
+        "picker": "Pick the colour",
+        "useDefault": "Use the default colour",
+        "colourFormat": "Write the colour as # and six digits or letters from a to f, for example #a80f5e.",
+        "contrastOk": "Contrast with white: {ratio}:1.",
+        "contrastLow": "Contrast with white: {ratio}:1. It needs at least 4.5:1."
+      },
+      "logo": {
+        "add": "Add logo",
+        "change": "Change logo",
+        "remove": "Remove logo",
+        "alt": "Your logo",
+        "hint": "PNG, JPEG or WebP. It is shown on white.",
+        "uploading": "Uploading the logo…",
+        "added": "Logo added. Save to publish it.",
+        "removed": "Logo removed. Save to publish the change.",
+        "notImage": "Only PNG, JPEG or WebP images.",
+        "tooBig": "The logo is too large.",
+        "storedLimit": "Too many images uploaded without saving. The unused ones are deleted within two days; try again then.",
+        "rateLimited": "Too many uploads in a short time. Try again in a while.",
+        "notFound": "This menu no longer exists.",
+        "failed": "We couldn't upload the logo. Try again in a moment."
       }
     }
   }

@@ -16,6 +16,7 @@ import {
   reportMenu,
   setMenuItemFlags,
   updateMenuSettings,
+  uploadMenuLogo,
   uploadMenuPhoto,
   type MenuTermsInput,
 } from '@/lib/api/menus';
@@ -26,6 +27,7 @@ import {
   issueKind,
   mapIssuePaths,
   MENU_REPORT_REASONS,
+  type MenuAppearance,
   type MenuContent,
   type MenuReportReason,
   type MenuSettings,
@@ -39,6 +41,8 @@ export type SaveMenuInput = {
   revision: number;
   settings: MenuSettings;
   content: MenuContent;
+  /** The logo and accent colour that changed (null removes one); only an existing menu has them. */
+  appearance?: Partial<MenuAppearance>;
   /** What changed since it was loaded: only that is sent. */
   changed: { settings: boolean; content: boolean };
   /** The terms box (decision 149): ticked, and the version the person was shown. */
@@ -138,6 +142,14 @@ function settingsBody(settings: MenuSettings): MenuSettings {
   };
 }
 
+/** Only what the editor says changed: a missing field leaves the menu's as it is. */
+function appearanceBody(changed: Partial<MenuAppearance> = {}): Partial<MenuAppearance> {
+  const body: Partial<MenuAppearance> = {};
+  if (changed.logo !== undefined) body.logo = changed.logo;
+  if (changed.accentColor !== undefined) body.accentColor = changed.accentColor;
+  return body;
+}
+
 /**
  * Creates a menu (then opens it) or saves the changes of one: a single `PATCH` with the settings,
  * the content when it changed and the revision the editor loaded, written together by the API.
@@ -151,6 +163,8 @@ export async function saveMenuAction(
   const t: EditorT = (key) => translate(key as never);
   const settings = settingsBody(input.settings);
   const content = contentForApi(input.content, settings.kind);
+  const appearance = appearanceBody(input.appearance);
+  const restyled = Object.keys(appearance).length > 0;
   // The terms go only when ticked, with the version the person saw (the API checks it).
   const terms: MenuTermsInput = input.terms?.accepted
     ? { acceptTerms: true, termsVersion: input.terms.version }
@@ -167,11 +181,12 @@ export async function saveMenuAction(
     // One call: settings and content are written together, in one transaction. A failure
     // writes nothing, so the revision the editor holds stays the right one.
     const menu: MenuView =
-      input.pauseOnly && !terms.acceptTerms
+      input.pauseOnly && !terms.acceptTerms && !restyled
         ? await updateMenuSettings(input.id, { revision: input.revision, enabled: false })
-        : input.changed.settings || input.changed.content || terms.acceptTerms
+        : input.changed.settings || input.changed.content || restyled || terms.acceptTerms
           ? await updateMenuSettings(input.id, {
               ...settings,
+              ...appearance,
               revision: input.revision,
               ...(input.changed.content ? { content } : {}),
               ...terms,
@@ -210,38 +225,63 @@ export async function checkSlugAction(
 }
 
 export type UploadMenuPhotoResult = { ok: true; photo: string } | { ok: false; message: string };
+export type UploadMenuLogoResult = { ok: true; logo: string } | { ok: false; message: string };
+
+/** Why the API refused an image, as the key of its message (the same ones for photos and logo). */
+function uploadProblem(error: unknown) {
+  const status = isApiError(error) ? error.status : 0;
+  if (status === 400) return 'notImage';
+  if (status === 413) return 'tooBig';
+  if (status === 404) return 'notFound';
+  if (status === 429) return 'rateLimited';
+  if (isApiError(error) && error.code === 'MENU_PHOTO_LIMIT') return 'storedLimit';
+  return 'failed';
+}
 
 /**
- * Sends the photo of an item as soon as it is picked. Nothing is published and nothing is
- * revalidated: the menu changes when it is saved. Every failure is an answer (never a redirect),
- * so what was typed in the editor stays.
+ * Sends an image as soon as it is picked. Nothing is published and nothing is revalidated: the
+ * menu changes when it is saved. Every failure is an answer (never a redirect), so what was typed
+ * in the editor stays.
  */
+async function sendImage<T>(
+  locale: string,
+  namespace: 'Menu.editor.photo' | 'Menu.editor.logo',
+  formData: FormData,
+  send: (file: File) => Promise<T>,
+): Promise<({ ok: true } & T) | { ok: false; message: string }> {
+  const t = await getTranslations({ locale: localeOrDefault(locale), namespace });
+  const file = formData.get('file');
+  if (!(file instanceof File) || file.size === 0) return { ok: false, message: t('notImage') };
+  if (file.size > MAX_IMAGE_BYTES) return { ok: false, message: t('tooBig') };
+  try {
+    return { ok: true, ...(await send(file)) };
+  } catch (error) {
+    return { ok: false, message: t(uploadProblem(error)) };
+  }
+}
+
+/** The photo of an item. */
 export async function uploadMenuPhotoAction(
   locale: string,
   menuId: string,
   formData: FormData,
 ): Promise<UploadMenuPhotoResult> {
-  const t = await getTranslations({
-    locale: localeOrDefault(locale),
-    namespace: 'Menu.editor.photo',
-  });
-  const file = formData.get('file');
-  if (!(file instanceof File) || file.size === 0) return { ok: false, message: t('notImage') };
-  if (file.size > MAX_IMAGE_BYTES) return { ok: false, message: t('tooBig') };
-  try {
+  return sendImage(locale, 'Menu.editor.photo', formData, async (file) => {
     const { photo } = await uploadMenuPhoto(menuId, file);
-    return { ok: true, photo };
-  } catch (error) {
-    const status = isApiError(error) ? error.status : 0;
-    if (status === 400) return { ok: false, message: t('notImage') };
-    if (status === 413) return { ok: false, message: t('tooBig') };
-    if (status === 404) return { ok: false, message: t('notFound') };
-    if (status === 429) return { ok: false, message: t('rateLimited') };
-    if (isApiError(error) && error.code === 'MENU_PHOTO_LIMIT') {
-      return { ok: false, message: t('storedLimit') };
-    }
-    return { ok: false, message: t('failed') };
-  }
+    return { photo };
+  });
+}
+
+/** The menu's logo (architecture 4.20, 3b). */
+export async function uploadMenuLogoAction(
+  locale: string,
+  menuId: string,
+  formData: FormData,
+): Promise<UploadMenuLogoResult> {
+  return sendImage(locale, 'Menu.editor.logo', formData, async (file) => {
+    const { logo } = await uploadMenuLogo(menuId, file);
+    return { logo };
+  });
 }
 
 /** Pauses a menu or puts it online again (the revision is read first: the list has none). */

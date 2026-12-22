@@ -16,10 +16,12 @@ import type { Menu, Prisma } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { RateWindow } from '../cloud/cloud-deploy-hooks.js';
 import { MailService } from '../mail/mail.service.js';
+import { accentProblem } from './menu-accent.js';
 import {
   contentPhotos,
   defaultContent,
   hasEnglish,
+  menuImages,
   parseContent,
   photoIssues,
   publicContent,
@@ -38,10 +40,16 @@ import {
   SLUG_CHANGES_MAX,
   SLUG_CHANGES_WINDOW_DAYS,
   SLUG_REDIRECT_DAYS,
+  menuFolderLimit,
   menuLimits,
   type MenuPlanLimits,
 } from './menu-limits.js';
-import { MENU_FOLDER, MenuPhotoStorage, processMenuPhoto } from './menu-photo.storage.js';
+import {
+  MENU_FOLDER,
+  MenuPhotoStorage,
+  processMenuLogo,
+  processMenuPhoto,
+} from './menu-photo.storage.js';
 import { menuQrSvg } from './menu-qr.js';
 import { slugProblem, type SlugProblem } from './menu-slug.js';
 import { textProblem } from './menu-text.js';
@@ -97,6 +105,10 @@ export interface MenuView {
   address: string;
   openingNote: string;
   note: string;
+  /** The logo's file name (3b), served like a photo. */
+  logo: string | null;
+  /** `#rrggbb`; null keeps the default colours. */
+  accentColor: string | null;
   enabled: boolean;
   indexable: boolean;
   suspended: boolean;
@@ -119,7 +131,7 @@ export interface MenuView {
 
 /** What anyone with the link sees. */
 export interface PublicMenu {
-  /** For the addresses of the items' photos. */
+  /** For the addresses of the items' photos and of the logo. */
   id: string;
   slug: string;
   kind: 'MENU' | 'CATALOGUE';
@@ -131,6 +143,8 @@ export interface PublicMenu {
   address: string;
   openingNote: string;
   note: string;
+  logo: string | null;
+  accentColor: string | null;
   content: MenuContent;
   indexable: boolean;
   /** "Made with Codeqlick" (free menus). */
@@ -302,6 +316,7 @@ export class MenusService {
     const errors = this.textIssues(input);
     const { revision, slug, content: contentInput, acceptTerms, termsVersion, ...fields } = input;
     if (!foreign) errors.push(...termsIssues({ acceptTerms, termsVersion }));
+    errors.push(...(await this.appearanceIssues(menu.id, input)));
     const move: { claim?: string; leave?: { slug: string; expiresAt: Date } } = {};
     if (slug !== undefined && slug !== menu.slug) {
       if (suspended) throw new ForbiddenException('This menu is suspended: its link cannot change');
@@ -339,6 +354,7 @@ export class MenusService {
       : this.termsDecision(menu, { acceptTerms, termsVersion }, onlyPause, now);
 
     const data: Prisma.MenuUncheckedUpdateManyInput = { ...fields, ...acceptance };
+    if (fields.accentColor) data.accentColor = fields.accentColor.toLowerCase();
     if (content) data.content = content as unknown as Prisma.InputJsonValue;
     if (slug !== undefined && slug !== menu.slug) {
       if (await this.slugTaken(slug, menu.ownerId, menu.id, now)) {
@@ -381,7 +397,7 @@ export class MenusService {
       throw error;
     }
     if (!updated) throw staleRevision();
-    if (content) await this.removeReplacedPhotos(menu, content);
+    await this.removeReplacedImages(menu, updated);
     await this.logTeamEdit(user, menu, foreign, 'settings');
     return this.view(updated, now, user);
   }
@@ -416,7 +432,7 @@ export class MenusService {
       { at: new Date(now.getTime() + SITE_BUILD_DELAY_MS) },
     );
     if (!updated) throw staleRevision();
-    await this.removeReplacedPhotos(menu, parsed.content);
+    await this.removeReplacedImages(menu, updated);
     await this.logTeamEdit(user, menu, foreign, 'content');
     return this.view(updated, now, user);
   }
@@ -524,7 +540,7 @@ export class MenusService {
     }
   }
 
-  // ---- Photos -----------------------------------------------------------------------------------
+  // ---- Photos and logo --------------------------------------------------------------------------
 
   /**
    * Stores a photo for one of the menu's items (whoever may edit the menu). Nothing in the menu
@@ -535,19 +551,37 @@ export class MenusService {
     id: string,
     data: Buffer | undefined,
   ): Promise<{ photo: string }> {
+    return { photo: await this.upload(user, id, data, processMenuPhoto) };
+  }
+
+  /** Stores a logo (3b) the same way: it shows once a save names it. */
+  async uploadLogo(
+    user: AuthUser,
+    id: string,
+    data: Buffer | undefined,
+  ): Promise<{ logo: string }> {
+    return { logo: await this.upload(user, id, data, processMenuLogo) };
+  }
+
+  private async upload(
+    user: AuthUser,
+    id: string,
+    data: Buffer | undefined,
+    process: (input: Buffer) => Promise<Buffer | undefined>,
+  ): Promise<string> {
     const { menu } = await this.access(user, id);
     if (!data || data.length === 0) {
       throw new BadRequestException('Send the image in a multipart field called "file"');
     }
-    // Twice the limit, so photos can be replaced before saving. Checked before the work of
-    // processing and again as the file is written.
-    const max = menuLimits({ id: menu.ownerId }).photos * 2;
+    // Photos and logo share the folder's limit. Checked before the work of processing and again
+    // as the file is written.
+    const max = menuFolderLimit(menuLimits({ id: menu.ownerId }));
     if ((await this.photos.list(menu.id)).length >= max) throw tooManyPhotos();
-    const image = await processMenuPhoto(data);
-    if (!image) throw new BadRequestException('Only PNG, JPEG and WebP photos are accepted');
-    const photo = await this.photos.write(menu.id, image, max);
-    if (!photo) throw tooManyPhotos();
-    return { photo };
+    const image = await process(data);
+    if (!image) throw new BadRequestException('Only PNG, JPEG and WebP images are accepted');
+    const name = await this.photos.write(menu.id, image, max);
+    if (!name) throw tooManyPhotos();
+    return name;
   }
 
   /**
@@ -647,17 +681,40 @@ export class MenusService {
   }
 
   /**
-   * After a successful save: the files the previous content referred to and the saved one does
-   * not are deleted. The save already happened, so a failure is logged and left to the daily job.
+   * The checks of a save's logo and accent colour (3b). A logo is the name of a file in **this**
+   * menu's folder, so a path or another menu's file is refused like any missing one.
    */
-  private async removeReplacedPhotos(previous: Menu, saved: MenuContent): Promise<void> {
-    const kept = new Set(contentPhotos(saved));
-    for (const file of contentPhotos(readContent(previous.content))) {
+  private async appearanceIssues(
+    menuId: string,
+    { logo, accentColor }: Pick<UpdateMenuInput, 'logo' | 'accentColor'>,
+  ): Promise<ContentIssue[]> {
+    const errors: ContentIssue[] = [];
+    if (typeof logo === 'string') {
+      const stored = await this.photos.list(menuId);
+      if (!stored.some((file) => file.name === logo)) {
+        errors.push({ path: 'logo', message: 'Upload this logo again' });
+      }
+    }
+    if (typeof accentColor === 'string') {
+      const problem = accentProblem(accentColor);
+      if (problem) errors.push({ path: 'accentColor', message: problem });
+    }
+    return errors;
+  }
+
+  /**
+   * After a successful save: the files (photos and logo together) the menu referred to before and
+   * no longer does are deleted. The save already happened, so a failure is logged and left to the
+   * daily job.
+   */
+  private async removeReplacedImages(previous: Menu, saved: Menu): Promise<void> {
+    const kept = new Set(menuImages(saved));
+    for (const file of menuImages(previous)) {
       if (kept.has(file)) continue;
       try {
         await this.photos.remove(previous.id, file);
       } catch (error) {
-        this.logger.error(`Menu photo not deleted: ${String(error)}`);
+        this.logger.error(`Menu image not deleted: ${String(error)}`);
       }
     }
   }
@@ -759,6 +816,8 @@ export class MenusService {
       address: menu.address,
       openingNote: menu.openingNote,
       note: menu.note,
+      logo: menu.logo,
+      accentColor: menu.accentColor,
       enabled: menu.enabled,
       indexable: menu.indexable,
       suspended: menu.suspendedAt !== null,
@@ -814,6 +873,8 @@ export class MenusService {
       address: menu.address,
       openingNote: pick('openingNote'),
       note: pick('note'),
+      logo: menu.logo,
+      accentColor: menu.accentColor,
       content: resolve ? resolveEnglish(visible) : withoutEnglish(visible),
       indexable: menu.indexable,
       showBadge: menuLimits({ id: menu.ownerId }).showBadge,

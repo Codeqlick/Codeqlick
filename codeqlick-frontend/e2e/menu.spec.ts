@@ -4,9 +4,9 @@ import { testPng } from './images';
 
 /*
  * Menu on its own host (menu.localhost): the owner signs in and creates a menu with an item and
- * its allergens, edits the item, adds its photo and marks it sold out; a visitor opens the short
- * link, sees the page (allergens in words, the price for the language), sends a report and meets the neutral 404
- * of a link that doesn't exist.
+ * its allergens, edits the item, adds its photo, a logo and an accent colour and marks it sold
+ * out; a visitor opens the short link, sees the page (allergens in words, the price for the
+ * language), sends a report and meets the neutral 404 of a link that doesn't exist.
  */
 /** The box every new menu needs (decision 149): its label, the same for owners asked on a save. */
 const TERMS = 'Acepto las condiciones de Menu';
@@ -105,6 +105,16 @@ test('an owner publishes a menu and a visitor reads it, reports it and meets the
     await expect(host.getByText('Foto añadida. Guarda para publicarla.')).toBeVisible();
     await expect(host.getByRole('img', { name: 'Foto de Croquetas caseras' })).toBeVisible();
     await expect(host.getByText('1 de 20 fotos')).toBeVisible();
+
+    // A logo and an accent colour, published by the same "Guardar".
+    await host.getByLabel('Añadir logotipo').setInputFiles({
+      name: 'logo.png',
+      mimeType: 'image/png',
+      buffer: testPng(2, 600, 200),
+    });
+    await expect(host.getByText('Logotipo añadido. Guarda para publicarlo.')).toBeVisible();
+    await host.getByLabel('Color de acento (#rrggbb)').fill('#0a6b4f');
+    await expect(host.getByText(/Contraste con el blanco/)).toBeVisible();
     await host.getByRole('button', { name: 'Guardar' }).click();
     await expect(host.getByText('Guardado. La página está al día.')).toBeVisible();
 
@@ -133,6 +143,29 @@ test('an owner publishes a menu and a visitor reads it, reports it and meets the
     await expect
       .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBeGreaterThan(0);
+
+    // The logo above the name, really loading, and the colour on the category's name.
+    const logo = visitor.locator('article header img');
+    await expect(logo).toHaveAttribute('src', new RegExp(`^/menu-photo/${menuId}/[^/]+\\.webp$`));
+    await expect
+      .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(visitor.getByRole('heading', { level: 2, name: 'Entrantes' })).toHaveCSS(
+      'color',
+      'rgb(10, 107, 79)',
+    );
+
+    // The poster: the same logo, its heading in the colour.
+    await host.goto(`/es/cartel/${menuId}`);
+    const poster = host.getByRole('article', { name: 'Cartel' });
+    await expect(poster.locator('img')).toHaveAttribute(
+      'src',
+      (await logo.getAttribute('src')) ?? '',
+    );
+    await expect(poster.getByText('Escanea para ver la carta')).toHaveCSS(
+      'color',
+      'rgb(10, 107, 79)',
+    );
 
     // The quick availability page: one tap and the page says "Agotado".
     await host.goto(`/es/disponibilidad/${menuId}`);

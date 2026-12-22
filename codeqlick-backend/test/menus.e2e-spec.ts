@@ -204,6 +204,8 @@ describe('Menu (e2e)', () => {
       address: '',
       openingNote: '',
       note: '',
+      logo: null,
+      accentColor: null,
       indexable: true,
       showBadge: true,
       hasEnglish: false,

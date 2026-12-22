@@ -55,6 +55,8 @@ describe('Menu photos in the service (architecture 4.20, 3a)', () => {
       address: '',
       openingNote: '',
       note: '',
+      logo: null,
+      accentColor: null,
       content: contentWith(),
       revision: 3,
       enabled: true,
@@ -98,7 +100,7 @@ describe('Menu photos in the service (architecture 4.20, 3a)', () => {
     repo = {
       findById: vi.fn().mockImplementation(async () => stored),
       findSuspension: vi.fn().mockImplementation(async (id) => (id === MENU ? stored : null)),
-      findContent: vi.fn().mockImplementation(async (id) => (id === MENU ? stored : null)),
+      findImageRefs: vi.fn().mockImplementation(async (id) => (id === MENU ? stored : null)),
       findBySlug: vi.fn().mockResolvedValue(null),
       findRedirect: vi.fn().mockResolvedValue(null),
       activeRedirects: vi.fn().mockResolvedValue([]),
@@ -140,14 +142,20 @@ describe('Menu photos in the service (architecture 4.20, 3a)', () => {
       expect(await files()).toEqual([]);
     });
 
-    it('refuses the 41st file of a folder', async () => {
-      for (let i = 0; i < 40; i += 1) await put(MENU);
-      const error = await service.uploadPhoto(owner, MENU, png).catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(ConflictException);
-      expect((error as ConflictException).getResponse()).toMatchObject({
-        code: 'MENU_PHOTO_LIMIT',
-      });
-      expect(await files()).toHaveLength(40);
+    it('refuses the 43rd file of a folder, a photo or a logo', async () => {
+      for (let i = 0; i < 41; i += 1) await put(MENU);
+      await service.uploadLogo(owner, MENU, png);
+      for (const upload of [
+        service.uploadPhoto(owner, MENU, png),
+        service.uploadLogo(owner, MENU, png),
+      ]) {
+        const error = await upload.catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(ConflictException);
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: 'MENU_PHOTO_LIMIT',
+        });
+      }
+      expect(await files()).toHaveLength(42);
     });
   });
 
@@ -266,6 +274,132 @@ describe('Menu photos in the service (architecture 4.20, 3a)', () => {
     });
   });
 
+  describe('logo and accent colour (3b)', () => {
+    const patch = (input: Record<string, unknown>, revision = stored.revision) =>
+      service.update(owner, MENU, { revision, ...input }, NOW);
+
+    it("stores an uploaded logo in the menu's folder and changes nothing else", async () => {
+      const { logo } = await service.uploadLogo(owner, MENU, png);
+      expect(await files()).toEqual([logo]);
+      expect(repo.update).not.toHaveBeenCalled();
+      await expect(service.uploadLogo(stranger, MENU, png)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(await files()).toEqual([logo]);
+    });
+
+    it("saves only a file of this menu's folder as the logo", async () => {
+      const theirs = await put(OTHER);
+      for (const logo of [theirs, photo(), `../${OTHER}/${theirs}`, `${OTHER}/${theirs}`, '']) {
+        const body = await issues(patch({ logo }));
+        expect(body.errors).toEqual([{ path: 'logo', message: 'Upload this logo again' }]);
+      }
+      expect(repo.update).not.toHaveBeenCalled();
+      expect(await files(OTHER)).toEqual([theirs]);
+      const logo = await put(MENU);
+      expect((await patch({ logo })).logo).toBe(logo);
+    });
+
+    it('stores the colour in lowercase, refuses a weak one and null removes it', async () => {
+      expect((await patch({ accentColor: '#D9177E' })).accentColor).toBe('#d9177e');
+      for (const accentColor of ['#777777', 'red', '#fff', '#000000;', 'url(x)']) {
+        const body = await issues(patch({ accentColor }));
+        expect(body.errors.map((e) => e.path)).toEqual(['accentColor']);
+      }
+      expect(stored.accentColor).toBe('#d9177e');
+      // A field that is not sent stays.
+      expect((await patch({ title: 'Otra' })).accentColor).toBe('#d9177e');
+      expect((await patch({ accentColor: null })).accentColor).toBeNull();
+    });
+
+    it('answers both errors with the rest of the fields', async () => {
+      const body = await issues(patch({ title: 'www.x.es', logo: photo(), accentColor: 'red' }));
+      expect(body.errors.map((e) => e.path).toSorted()).toEqual(['accentColor', 'logo', 'title']);
+    });
+
+    it('asks for the terms like any save, a removal next to a pause included', async () => {
+      stored = menu({ termsVersion: null, logo: null });
+      for (const input of [{ accentColor: '#000000' }, { enabled: false, logo: null }]) {
+        await expect(patch(input)).rejects.toBeInstanceOf(ConflictException);
+      }
+      expect(repo.update).not.toHaveBeenCalled();
+    });
+
+    it('deletes a replaced or removed logo after the save', async () => {
+      const first = await put(MENU);
+      const unsaved = await put(MENU);
+      await patch({ logo: first });
+      const next = await put(MENU);
+      await patch({ logo: next });
+      expect(await files()).toEqual([next, unsaved].toSorted());
+      // A save that does not name the logo keeps it.
+      await patch({ title: 'Otra' });
+      await save(contentWith(), stored.revision);
+      expect(await files()).toEqual([next, unsaved].toSorted());
+      await patch({ logo: null });
+      expect(await files()).toEqual([unsaved]);
+    });
+
+    it('deletes nothing after a stale or failed save', async () => {
+      const logo = await put(MENU);
+      stored = menu({ logo });
+      await expect(patch({ logo: null }, 2)).rejects.toBeInstanceOf(ConflictException);
+      repo.update!.mockResolvedValueOnce(null);
+      await expect(patch({ logo: null })).rejects.toBeInstanceOf(ConflictException);
+      await issues(patch({ logo: null, accentColor: 'red' }));
+      expect(await files()).toEqual([logo]);
+    });
+
+    it('keeps a file that the logo and an item share while one of them uses it', async () => {
+      const shared = await put(MENU);
+      stored = menu({ logo: shared, content: contentWith(shared) as never });
+      await patch({ logo: null });
+      expect(await files()).toEqual([shared]);
+      await patch({ logo: shared });
+      await patch({ content: contentWith(undefined) });
+      expect(await files()).toEqual([shared]);
+      await patch({ logo: null });
+      expect(await files()).toEqual([]);
+    });
+
+    it('moves a file from an item to the logo in one save without deleting it', async () => {
+      const file = await put(MENU);
+      stored = menu({ content: contentWith(file) as never });
+      await patch({ logo: file, content: contentWith(undefined) });
+      expect(await files()).toEqual([file]);
+    });
+
+    it('does not count the logo as one of the 20 photos', async () => {
+      const names: string[] = [];
+      for (let i = 0; i < 20; i += 1) names.push(await put(MENU));
+      const logo = await put(MENU);
+      const view = await patch({ logo, content: contentWith(...names) });
+      expect(view.logo).toBe(logo);
+    });
+
+    it('is kept by the daily job, which removes an unsaved one after a day', async () => {
+      const logo = await put(MENU, photo(), 100);
+      await put(MENU, photo(), 25);
+      stored = menu({ logo });
+      const job = new MenusMaintenanceService(repo as never, {} as never, storage);
+      expect(await job.run(NOW)).toEqual({ reports: 0, redirects: 0, photos: 1 });
+      expect(await files()).toEqual([logo]);
+    });
+
+    it('is public with the colour, null without them', async () => {
+      repo.findBySlug!.mockImplementation(async () => stored);
+      const look = async () => {
+        const found = await service.publicLookup('bar-pepe', undefined, NOW);
+        expect(found.found).toBe('menu');
+        return found.found === 'menu' ? found.menu : undefined;
+      };
+      expect(await look()).toMatchObject({ logo: null, accentColor: null });
+      const logo = photo();
+      stored = menu({ logo, accentColor: '#000000' });
+      expect(await look()).toMatchObject({ logo, accentColor: '#000000' });
+    });
+  });
+
   describe('serving', () => {
     const read = async (menuId: string, file: string) => {
       const found = await service.photo(menuId, file);
@@ -308,7 +442,7 @@ describe('Menu photos in the service (architecture 4.20, 3a)', () => {
 
     it('deletes nothing when the menu cannot be read', async () => {
       const name = await put(MENU, photo(), 100);
-      repo.findContent!.mockRejectedValue(new Error('database down'));
+      repo.findImageRefs!.mockRejectedValue(new Error('database down'));
       const job = new MenusMaintenanceService(repo as never, {} as never, storage);
       expect(await job.run(NOW)).toEqual({ reports: 0, redirects: 0, photos: 0 });
       expect(await files()).toEqual([name]);

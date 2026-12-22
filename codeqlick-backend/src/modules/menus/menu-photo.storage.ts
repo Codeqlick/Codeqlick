@@ -12,6 +12,8 @@ import { PHOTO_FILE } from './menu-content.js';
 export const MENU_FOLDER = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** Longest side of a stored photo, in pixels. */
 export const PHOTO_SIDE = 800;
+/** Longest side of a stored logo, in pixels. */
+export const LOGO_SIDE = 400;
 /** Images larger than this many pixels are refused before decoding (decompression bombs). */
 const MAX_INPUT_PIXELS = 50_000_000;
 
@@ -20,14 +22,26 @@ const MAX_INPUT_PIXELS = 50_000_000;
  * enlarged, proportions kept) and saved as WebP, which drops every metadata field. Undefined for
  * anything that isn't a PNG, JPEG or WebP.
  */
-export async function processMenuPhoto(input: Buffer): Promise<Buffer | undefined> {
+export function processMenuPhoto(input: Buffer): Promise<Buffer | undefined> {
+  return toWebp(input, PHOTO_SIDE, 80);
+}
+
+/**
+ * A menu's logo as stored (3b): as a photo, but at most 400 px and at quality 90. Transparency is
+ * kept.
+ */
+export function processMenuLogo(input: Buffer): Promise<Buffer | undefined> {
+  return toWebp(input, LOGO_SIDE, 90);
+}
+
+async function toWebp(input: Buffer, side: number, quality: number): Promise<Buffer | undefined> {
   const type = detectImageType(input);
   if (type !== 'png' && type !== 'jpg' && type !== 'webp') return undefined;
   try {
     return await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS })
       .rotate()
-      .resize(PHOTO_SIDE, PHOTO_SIDE, { fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 80 })
+      .resize(side, side, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality })
       .toBuffer();
   } catch {
     return undefined;
@@ -35,8 +49,8 @@ export async function processMenuPhoto(input: Buffer): Promise<Buffer | undefine
 }
 
 /**
- * The photos of menu items on disk (architecture 4.20, 3a): `UPLOADS_DIR/menus/<menuId>/<uuid>.webp`,
- * apart from the media library. The folder says which menu owns a file, so there is no table.
+ * The images of menus on disk (architecture 4.20), the items' photos (3a) and the logo (3b):
+ * `UPLOADS_DIR/menus/<menuId>/<uuid>.webp`, apart from the media library. The folder says which menu owns a file, so there is no table.
  * Every path is built from a menu id and a file name that match their patterns, nothing else.
  */
 @Injectable()

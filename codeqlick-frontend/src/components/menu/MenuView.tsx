@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
   allergenText,
   formatMenuPrice,
+  menuAccent,
   menuLocale,
   menuPhotoPath,
   visibleCategories,
@@ -28,6 +29,9 @@ export type MenuViewData = {
   openingNote: string;
   note: string;
   showBadge: boolean;
+  /** The logo's file name and the accent colour (architecture 4.20, 3b). */
+  logo?: string | null;
+  accentColor?: string | null;
   content: { categories: MenuCategory[] };
 };
 
@@ -48,7 +52,8 @@ type MenuViewProps = {
  * A menu page's content (architecture 4.20): the public page and the editor's preview render
  * this same component, so what the owner sees is what the page shows. Pure: no hooks, no client
  * code. An item's photo is a plain `<img>` inside a link to the photo itself (no `next/image`,
- * no JavaScript). Hidden items and empty categories are left out here too.
+ * no JavaScript). Hidden items and empty categories are left out here too. The accent colour
+ * reaches the CSS only as a checked `#rrggbb` in `--menu-accent`; without one the defaults apply.
  */
 export function MenuView({ menu, labels, uiLocale, badgeHref, preview, footer }: MenuViewProps) {
   const textsLanguage = menu.textsLanguage ?? menu.language;
@@ -62,10 +67,22 @@ export function MenuView({ menu, labels, uiLocale, badgeHref, preview, footer }:
   const Top = preview ? 'h2' : 'h1';
   const Section = preview ? 'h3' : 'h2';
   const isMenu = menu.kind === 'MENU';
+  const logo = menuPhotoPath(menu.id, menu.logo);
+  const accent = menuAccent(menu.accentColor);
 
   return (
-    <article className={styles.menu} lang={lang}>
+    <article
+      className={styles.menu}
+      lang={lang}
+      data-accent={accent ? '' : undefined}
+      style={accent ? ({ '--menu-accent': accent } as CSSProperties) : undefined}
+    >
       <header className={styles.header}>
+        {logo ? (
+          // No alt text: the business name is written right under it.
+          // oxlint-disable-next-line nextjs/no-img-element
+          <img src={logo} alt="" width={240} height={96} decoding="async" className={styles.logo} />
+        ) : null}
         <Top className={styles.business} lang={ownLang}>
           {menu.businessName}
         </Top>

@@ -5,7 +5,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { AppConfigService } from '../../config/app-config.service.js';
-import { contentPhotos, readContent } from './menu-content.js';
+import { menuImages } from './menu-content.js';
 import { REPORT_RETENTION_MONTHS } from './menu-limits.js';
 import { MenuPhotoStorage } from './menu-photo.storage.js';
 import { MenusRepository } from './menus.repository.js';
@@ -75,22 +75,22 @@ export class MenusMaintenanceService implements OnApplicationBootstrap, OnApplic
   }
 
   /**
-   * Removes the folders of menus that no longer exist (deleted accounts) and the files no content
-   * refers to that are older than a day. Returns how many files went.
+   * Removes the folders of menus that no longer exist (deleted accounts) and the files no menu
+   * refers to (as a photo or as its logo) that are older than a day. Returns how many files went.
    */
   private async sweepPhotos(now: Date): Promise<number> {
     let removed = 0;
     for (const menuId of await this.photos.folders()) {
       try {
-        // The files first and the content after, so a save made in between is seen.
+        // The files first and the menu after, so a save made in between is seen.
         const files = await this.photos.list(menuId);
-        const menu = await this.repository.findContent(menuId);
+        const menu = await this.repository.findImageRefs(menuId);
         if (!menu) {
           await this.photos.removeMenu(menuId);
           removed += files.length;
           continue;
         }
-        const used = new Set(contentPhotos(readContent(menu.content)));
+        const used = new Set(menuImages(menu));
         for (const file of files) {
           if (used.has(file.name)) continue;
           if (now.getTime() - file.modifiedAt.getTime() < UNUSED_PHOTO_MS) continue;

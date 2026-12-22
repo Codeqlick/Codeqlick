@@ -8,7 +8,7 @@ export interface MenuPlanLimits {
   menus: number;
   categories: number;
   itemsPerCategory: number;
-  /** Items with a photo (hidden ones count); a menu's folder holds twice as many files. */
+  /** Items with a photo (hidden ones count); the logo does not (see `menuFolderLimit`). */
   photos: number;
   /** "Made with Codeqlick" on the public page and the poster. */
   showBadge: boolean;
@@ -28,6 +28,14 @@ const FREE_LIMITS: MenuPlanLimits = {
  */
 export function menuLimits(_user: { id: string }): MenuPlanLimits {
   return FREE_LIMITS;
+}
+
+/**
+ * The files a menu's folder holds: the photos and the logo, twice over, so they can be replaced
+ * before saving.
+ */
+export function menuFolderLimit(limits: Pick<MenuPlanLimits, 'photos'>): number {
+  return (limits.photos + 1) * 2;
 }
 
 /** The whole content as JSON, in bytes. */

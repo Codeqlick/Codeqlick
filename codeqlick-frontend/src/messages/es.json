@@ -6311,7 +6311,9 @@
         "englishTexts": "Quita los textos en inglés de esta carta antes de cambiar su idioma a inglés.",
         "linkedEnglish": "Una carta que se muestra en una web debe estar en español, como la web.",
         "photoAgain": "Vuelve a subir esta foto.",
-        "photoLimit": "Esta carta tiene más fotos de las permitidas. Quita alguna y guarda otra vez."
+        "photoLimit": "Esta carta tiene más fotos de las permitidas. Quita alguna y guarda otra vez.",
+        "logoAgain": "Vuelve a subir este logotipo.",
+        "darkerColour": "Elige un color más oscuro: tiene que leerse sobre blanco."
       },
       "qrTitle": "Código QR y cartel",
       "qrBody": "El QR lleva tu enlace corto. Descárgalo o imprime el cartel A5 para tus mesas o tu escaparate.",
@@ -6369,6 +6371,33 @@
         "rateLimited": "Demasiadas fotos en poco tiempo. Inténtalo dentro de un rato.",
         "notFound": "Esta carta ya no existe.",
         "failed": "No hemos podido subir la foto. Inténtalo de nuevo en un momento."
+      },
+      "appearance": {
+        "title": "Apariencia",
+        "lead": "Tu logotipo y un color, en la página de la carta y en el cartel. Ambos son opcionales.",
+        "colour": "Color de acento (#rrggbb)",
+        "colourHint": "Por ejemplo, #a80f5e. Colorea los títulos y enlaces de la página y el encabezado del cartel. Déjalo vacío para usar el color por defecto.",
+        "picker": "Elegir el color",
+        "useDefault": "Usar el color por defecto",
+        "colourFormat": "Escribe el color como # y seis cifras o letras de la a a la f; por ejemplo, #a80f5e.",
+        "contrastOk": "Contraste con el blanco: {ratio}:1.",
+        "contrastLow": "Contraste con el blanco: {ratio}:1. Necesita al menos 4,5:1."
+      },
+      "logo": {
+        "add": "Añadir logotipo",
+        "change": "Cambiar logotipo",
+        "remove": "Quitar logotipo",
+        "alt": "Tu logotipo",
+        "hint": "PNG, JPEG o WebP. Se muestra sobre blanco.",
+        "uploading": "Subiendo el logotipo…",
+        "added": "Logotipo añadido. Guarda para publicarlo.",
+        "removed": "Logotipo quitado. Guarda para publicar el cambio.",
+        "notImage": "Solo imágenes PNG, JPEG o WebP.",
+        "tooBig": "El logotipo es demasiado grande.",
+        "storedLimit": "Hay demasiadas imágenes subidas sin guardar. Las que no se usan se borran en un plazo de dos días; vuelve a intentarlo entonces.",
+        "rateLimited": "Demasiadas subidas en poco tiempo. Inténtalo dentro de un rato.",
+        "notFound": "Esta carta ya no existe.",
+        "failed": "No hemos podido subir el logotipo. Inténtalo de nuevo en un momento."
       }
     }
   }

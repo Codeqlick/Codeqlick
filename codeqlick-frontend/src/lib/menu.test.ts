@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import en from '../messages/en.json';
 import es from '../messages/es.json';
 import {
+  accentProblem,
   allergenText,
   buildMenuLabels,
+  menuAccent,
   contentForApi,
   menuPhotoPath,
   photoCount,
@@ -524,5 +526,29 @@ describe('photos of menu items (architecture 4.20, 3a)', () => {
   it('names what the API refused about photos', () => {
     expect(issueKind('Upload this photo again')).toBe('photoAgain');
     expect(issueKind('At most 20 photos per menu')).toBe('photoLimit');
+  });
+});
+
+describe('a menu’s accent colour (architecture 4.20, 3b)', () => {
+  it('takes exactly # and six digits for the page’s CSS, in lowercase', () => {
+    expect(menuAccent('#D9177E')).toBe('#d9177e');
+    for (const bad of ['red', '#fff', '#d9177e;', ' #d9177e', 'url(x)', 'rgb(0,0,0)', '', null]) {
+      expect(menuAccent(bad)).toBeNull();
+    }
+  });
+
+  it('asks for 4.5:1 against white, without rounding (the API’s values)', () => {
+    expect(accentProblem('#d9177e')).toBeNull();
+    expect(accentProblem('#767676')).toBeNull();
+    for (const light of ['#777777', '#ffffff']) {
+      expect(accentProblem(light)).toMatchObject({ kind: 'contrast' });
+    }
+    expect(accentProblem('#fff')).toEqual({ kind: 'format' });
+    expect(accentProblem('red')).toEqual({ kind: 'format' });
+  });
+
+  it('names what the API refused about the logo and the colour', () => {
+    expect(issueKind('Upload this logo again')).toBe('logoAgain');
+    expect(issueKind('Choose a darker colour: it must be readable on white')).toBe('darkerColour');
   });
 });
