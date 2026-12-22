@@ -139,6 +139,7 @@ describe('A managed website taken down while it is being built', () => {
       {} as never,
       {} as never,
       builder as never,
+      { beforeProjectDeletion: vi.fn(), afterProjectDeletion: vi.fn() } as never,
     );
     const preparing = deferred<null>();
     forms.get.mockReturnValueOnce(preparing.promise);

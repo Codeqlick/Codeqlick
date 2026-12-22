@@ -7,6 +7,7 @@ import {
   type StripeEvent,
   type StripeSubscription,
 } from '../managed-sites/stripe.client.js';
+import { endedByDeletion, subscriptionEnded } from '../managed-sites/stripe-end.js';
 import { CLOUD_PLAN_KIND, subscriptionState } from './cloud-billing.js';
 import { CloudBillingRepository } from './cloud-billing.repository.js';
 import type { CloudCtx } from './cloud-caller.js';
@@ -179,7 +180,10 @@ export class CloudBillingService {
       (metadata.cloudTeamId ? await this.billing.team(metadata.cloudTeamId) : null) ??
       (await this.billing.teamByCustomer(customer));
     if (!team) {
-      this.logger.error(`Subscription ${subscription.id} names no Cloud team`);
+      const unknown = `Subscription ${subscription.id} names no Cloud team`;
+      // Expected after a deletion, which cancels before the team goes.
+      if (subscriptionEnded(subscription.status)) this.logger.warn(unknown);
+      else this.logger.error(unknown);
       return;
     }
     // A newer subscription replaces an older one; an older one's events don't touch a newer.
@@ -200,6 +204,8 @@ export class CloudBillingService {
         to: state.plan,
         status: state.subscriptionStatus,
       });
+      // The team is being deleted: its owners chose that.
+      if (endedByDeletion(subscription)) return;
       await this.tellOwners(team.id, team.slug, team.name, state.plan === 'PRO' ? 'pro' : 'free');
     }
   }

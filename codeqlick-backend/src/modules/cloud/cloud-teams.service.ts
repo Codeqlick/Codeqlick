@@ -22,6 +22,7 @@ import {
   type CloudRoleName,
 } from './cloud-caller.js';
 import { eventsCsv, eventsFilter } from './cloud-events.js';
+import { CloudPlanEndService } from './cloud-plan-end.service.js';
 import {
   CLOUD_PLANS,
   CLOUD_TERMS_VERSION,
@@ -137,6 +138,7 @@ export class CloudTeamsService {
     private readonly mail: MailService,
     private readonly config: AppConfigService,
     private readonly emailPreferences: EmailPreferencesService,
+    private readonly planEnd: CloudPlanEndService,
   ) {}
 
   /**
@@ -339,8 +341,23 @@ export class CloudTeamsService {
   /** Deletes the team with everything in it: its sites go offline at once. */
   async deleteTeam(ctx: CloudCtx, slug: string): Promise<void> {
     const membership = await this.access(ctx, slug, 'OWNER');
-    await this.removeTeamFiles(membership.teamId);
-    await this.repository.deleteTeam(membership.teamId);
+    // Its PRO is cancelled first: when that fails, nothing goes offline or gets deleted.
+    await this.planEnd.beforeTeamDeletion(membership.teamId);
+    await this.removeWithFiles(membership.teamId);
+  }
+
+  private async removeWithFiles(teamId: string): Promise<void> {
+    await this.removeTeamFiles(teamId);
+    const deleted = await this.repository.deleteTeam(teamId);
+    await this.planEnd.afterTeamDeletion(deleted?.stripeCustomerId);
+  }
+
+  /**
+   * Before an account is deleted: cancels the PRO of every team left with no owner (decision
+   * 165). Throws 503, so nothing is deleted, when that can't be done.
+   */
+  async cancelPlansForDeletion(userId: string): Promise<void> {
+    await this.planEnd.beforeAccountDeletion(userId);
   }
 
   /** Takes every project of a team offline and deletes its files (before deleting its rows). */
@@ -646,10 +663,9 @@ export class CloudTeamsService {
    */
   async beforeAccountDeletion(userId: string): Promise<void> {
     const alone = await this.assertAccountDeletable(userId);
-    for (const teamId of alone) {
-      await this.removeTeamFiles(teamId);
-      await this.repository.deleteTeam(teamId);
-    }
+    // Every plan first, so a failure leaves every team as it was.
+    await this.cancelPlansForDeletion(userId);
+    for (const teamId of alone) await this.removeWithFiles(teamId);
   }
 }
 

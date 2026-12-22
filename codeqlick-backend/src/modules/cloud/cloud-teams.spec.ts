@@ -3,6 +3,7 @@ import type { AppConfigService } from '../../config/app-config.service.js';
 import type { EmailPreferencesService } from '../auth/email-preferences.service.js';
 import type { MailService } from '../mail/mail.service.js';
 import type { CloudCtx, CloudRoleName } from './cloud-caller.js';
+import type { CloudPlanEndService } from './cloud-plan-end.service.js';
 import { CloudTeamsService } from './cloud-teams.service.js';
 import type { CloudUsageService } from './cloud-usage.service.js';
 import type { CloudRepository } from './cloud.repository.js';
@@ -71,6 +72,7 @@ function service(row: ReturnType<typeof membership> | null) {
     {} as MailService,
     {} as AppConfigService,
     {} as EmailPreferencesService,
+    {} as CloudPlanEndService,
   );
   return { svc, repository };
 }

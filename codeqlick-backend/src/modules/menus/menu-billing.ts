@@ -11,7 +11,7 @@ export const MENU_PLAN_KIND = 'menu-plan';
  * Left on a subscription cancelled because its account was deleted (Stripe's
  * `cancellation_details.comment`): the webhook sends nothing about its end.
  */
-export const MENU_DELETION_COMMENT = 'codeqlick:account-deleted';
+export { ACCOUNT_DELETED as MENU_DELETION_COMMENT } from '../managed-sites/stripe-end.js';
 
 /** Stripe statuses that keep the account paid (`past_due`: Stripe is retrying the charge). */
 export const MENU_PAID_STATUSES = ['active', 'trialing', 'past_due'];
@@ -21,10 +21,7 @@ export function menuPlanOf(status: string | null | undefined): MenuPlan {
   return status && MENU_PAID_STATUSES.includes(status) ? 'PAID' : 'FREE';
 }
 
-/** A subscription that is over for good: there is nothing to cancel. */
-export function subscriptionEnded(status: string | null): boolean {
-  return status === 'canceled' || status === 'incomplete_expired';
-}
+export { subscriptionEnded } from '../managed-sites/stripe-end.js';
 
 /** The stored fields of an account's plan from Stripe's subscription. */
 export function menuSubscriptionState(subscription: {

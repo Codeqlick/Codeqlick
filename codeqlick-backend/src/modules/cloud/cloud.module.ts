@@ -16,6 +16,7 @@ import { CloudBillingController } from './cloud-billing.controller.js';
 import { CloudBillingRepository } from './cloud-billing.repository.js';
 import { CloudBillingService } from './cloud-billing.service.js';
 import { CloudDiskService } from './cloud-disk.service.js';
+import { CloudPlanEndService } from './cloud-plan-end.service.js';
 import { CloudDatabasesController } from './cloud-databases.controller.js';
 import { CloudDatabasesRepository } from './cloud-databases.repository.js';
 import { CloudDatabasesService } from './cloud-databases.service.js';
@@ -173,6 +174,7 @@ import { CloudTransferService } from './cloud-transfer.service.js';
     CloudKvService,
     CloudBillingRepository,
     CloudBillingService,
+    CloudPlanEndService,
     CloudDiskService,
     CloudPgClient,
     CloudDatabasesRepository,

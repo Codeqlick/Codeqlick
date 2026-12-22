@@ -110,7 +110,7 @@ import {
   parseCorsForm,
   type CorsRuleInput,
 } from '@/lib/cloud';
-import { isApiError } from '@/lib/api/errors';
+import { isApiError, isApiUnavailableAnswer } from '@/lib/api/errors';
 import { detectQuery } from '@/lib/cloud-detect';
 import { parseNoticeWindow, parseUpdateState } from '@/lib/cloud-notices';
 import { formBoolean, formString, formValues, type FormState, initialFormState } from '@/lib/forms';
@@ -237,6 +237,11 @@ export async function deleteTeamAction(
   try {
     await deleteCloudTeam(team);
   } catch (error) {
+    // The team's PRO couldn't be cancelled, so nothing was deleted.
+    if (isApiUnavailableAnswer(error)) {
+      const t = await getTranslations({ locale: lang, namespace: 'Cloud.team' });
+      return { status: 'error', message: t('deletePlanFailed') };
+    }
     return failure(lang, error);
   }
   refresh(lang);

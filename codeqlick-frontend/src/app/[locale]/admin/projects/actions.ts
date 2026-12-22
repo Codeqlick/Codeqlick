@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
-import { isApiError } from '@/lib/api/errors';
+import { isApiError, isApiUnavailableAnswer } from '@/lib/api/errors';
 import { failedState, invalidState, savedState, unconfirmedDelete } from '@/lib/actions';
 import {
   adminAddUpdateComment,
@@ -231,6 +231,11 @@ export async function deleteProjectAction(
   try {
     await adminDeleteProject(id);
   } catch (error) {
+    // The maintenance plan couldn't be cancelled, so nothing was deleted.
+    if (isApiUnavailableAnswer(error)) {
+      const t = await getTranslations({ locale, namespace: 'Admin.projects' });
+      return { status: 'error', message: t('deletePlanFailed') };
+    }
     return failedState(error, locale, formData);
   }
 

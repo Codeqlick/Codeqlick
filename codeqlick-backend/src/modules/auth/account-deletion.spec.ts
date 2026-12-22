@@ -26,6 +26,7 @@ describe('account deletion with a paid plan', () => {
   const cloud = {
     assertAccountDeletable: step('cloud check'),
     beforeAccountDeletion: step('cloud teams'),
+    cancelPlansForDeletion: step('cancel cloud plans'),
   };
   const activity = { record: step('log') };
 
@@ -63,6 +64,7 @@ describe('account deletion with a paid plan', () => {
       activity as never,
       {} as never,
       menuPlan as never,
+      cloud as never,
     );
     return () =>
       service.delete({ id: 'a1', email: 'a@x.test', name: 'Admin', role: 'ADMIN' }, 'u1');
@@ -73,7 +75,7 @@ describe('account deletion with a paid plan', () => {
     expect(calls).toEqual(['cloud check', 'cancel plan', 'cloud teams', 'log', 'delete']);
     calls.length = 0;
     await byAdmin()();
-    expect(calls).toEqual(['cancel plan', 'delete', 'log']);
+    expect(calls).toEqual(['cancel plan', 'cancel cloud plans', 'delete', 'log']);
   });
 
   it('deletes nothing when the plan can not be cancelled', async () => {
@@ -84,6 +86,12 @@ describe('account deletion with a paid plan', () => {
       expect(calls).not.toContain('delete');
       expect(calls).not.toContain('cloud teams');
     }
+  });
+
+  it('an admin deletes nothing when a Cloud plan can not be cancelled', async () => {
+    cloud.cancelPlansForDeletion.mockRejectedValueOnce(new ServiceUnavailableException());
+    await expect(byAdmin()()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(calls).not.toContain('delete');
   });
 
   it("does not touch the plan when Cloud's last owner is refused", async () => {

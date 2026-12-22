@@ -29,6 +29,7 @@ import {
   SiteMaintenanceRepository,
   type MaintenanceProject,
 } from './site-maintenance.repository.js';
+import { endedByDeletion, subscriptionEnded } from './stripe-end.js';
 import { StripeClient, type StripeEvent, type StripeSubscription } from './stripe.client.js';
 
 export interface MaintenancePrice {
@@ -328,7 +329,10 @@ export class SiteMaintenanceService {
       (metadata.projectId ? await this.repository.project(metadata.projectId) : null) ??
       (await this.repository.projectByCustomer(customer));
     if (!project) {
-      this.logger.error(`Maintenance subscription ${subscription.id} names no project`);
+      const unknown = `Maintenance subscription ${subscription.id} names no project`;
+      // Expected after a deletion, which cancels before the project goes.
+      if (subscriptionEnded(subscription.status)) this.logger.warn(unknown);
+      else this.logger.error(unknown);
       return;
     }
     const state = maintenanceState(subscription);
@@ -359,6 +363,8 @@ export class SiteMaintenanceService {
         },
       );
     }
+    // The project is being deleted: the email would link to a page that is going.
+    if (endedByDeletion(subscription)) return;
     if (isOn && !wasOn) await this.tell(updated, 'active');
     else if (wasOn && state.maintenanceStatus === 'CANCELED') await this.tell(updated, 'ended');
   }

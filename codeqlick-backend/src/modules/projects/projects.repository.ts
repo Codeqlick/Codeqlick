@@ -211,8 +211,12 @@ export class ProjectsRepository {
     return site?.slug ?? null;
   }
 
-  async delete(id: string): Promise<void> {
-    await this.prisma.clientProject.delete({ where: { id } });
+  /** The deleted row, for its maintenance plan's Stripe customer. */
+  delete(id: string): Promise<{ maintenanceCustomerId: string | null }> {
+    return this.prisma.clientProject.delete({
+      where: { id },
+      select: { maintenanceCustomerId: true },
+    });
   }
 
   /** Invoices are kept: a project that has any can't be deleted. */
