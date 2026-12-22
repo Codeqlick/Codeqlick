@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import type { Interval, Weekday } from '@/lib/booking';
 import { apiFetch } from './client';
 import { isApiError } from './errors';
@@ -114,16 +115,17 @@ export function cancelCitasAppointment(id: string) {
 }
 
 /** The booking page behind a link with its free times, or null when there is none. */
-export async function getPublicCitasPage(slug: string): Promise<PublicCitasPage | null> {
+export const getPublicCitasPage = cache(async (slug: string): Promise<PublicCitasPage | null> => {
   try {
     return await apiFetch<PublicCitasPage>(`/citas/p/${encodeURIComponent(slug)}`, {
       cache: 'no-store',
+      forwardClientIp: true,
     });
   } catch (error) {
     if (isApiError(error) && (error.status === 404 || error.status === 400)) return null;
     throw error;
   }
-}
+});
 
 export function bookCitasAppointment(
   slug: string,

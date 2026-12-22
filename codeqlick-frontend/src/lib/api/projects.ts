@@ -2,7 +2,7 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { ACCESS_COOKIE } from '@/lib/auth/constants';
 import { env } from '@/lib/env';
-import { apiFetch } from './client';
+import { apiFetch, visitorHeaders } from './client';
 import type {
   ClientProject,
   MilestoneInput,
@@ -268,7 +268,11 @@ export async function adminUploadProjectFile(
   if (!authorization) return undefined;
   return fetch(`${env.API_URL}/admin/projects/${encodeURIComponent(id)}/files`, {
     method: 'POST',
-    headers: { Authorization: authorization, 'Content-Type': contentType },
+    headers: {
+      ...(await visitorHeaders()),
+      Authorization: authorization,
+      'Content-Type': contentType,
+    },
     body,
     // Required by Node's fetch for a streamed request body.
     duplex: 'half',
@@ -287,6 +291,6 @@ export async function downloadProjectFile(
   if (!authorization) return undefined;
   return fetch(
     `${env.API_URL}/portal/projects/${encodeURIComponent(id)}/files/${encodeURIComponent(fileId)}`,
-    { headers: { Authorization: authorization }, cache: 'no-store' },
+    { headers: { ...(await visitorHeaders()), Authorization: authorization }, cache: 'no-store' },
   );
 }

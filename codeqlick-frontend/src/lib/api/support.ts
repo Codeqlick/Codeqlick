@@ -1,6 +1,6 @@
 import 'server-only';
 import { env } from '@/lib/env';
-import { apiFetch } from './client';
+import { apiFetch, visitorHeaders } from './client';
 import { authHeader } from './projects';
 import type {
   Paginated,
@@ -107,7 +107,11 @@ export async function uploadTicketFile(
   if (!authorization) return undefined;
   return fetch(`${env.API_URL}${path('portal', id)}/files`, {
     method: 'POST',
-    headers: { Authorization: authorization, 'Content-Type': contentType },
+    headers: {
+      ...(await visitorHeaders()),
+      Authorization: authorization,
+      'Content-Type': contentType,
+    },
     body,
     // Required by Node's fetch for a streamed request body.
     duplex: 'half',
@@ -125,7 +129,7 @@ export async function downloadTicketFile(
   const authorization = await authHeader();
   if (!authorization) return undefined;
   return fetch(`${env.API_URL}${path('portal', id)}/files/${encodeURIComponent(fileId)}`, {
-    headers: { Authorization: authorization },
+    headers: { ...(await visitorHeaders()), Authorization: authorization },
     cache: 'no-store',
   });
 }

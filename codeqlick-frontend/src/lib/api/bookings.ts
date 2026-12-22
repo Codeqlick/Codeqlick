@@ -5,7 +5,10 @@ import { apiFetch } from './client';
 /** Free slots, or null while the page isn't published (or the API is down). Never cached. */
 export async function getBookingSlots(): Promise<BookingSlots | null> {
   try {
-    return await apiFetch<BookingSlots>('/bookings/slots', { cache: 'no-store' });
+    return await apiFetch<BookingSlots>('/bookings/slots', {
+      cache: 'no-store',
+      forwardClientIp: true,
+    });
   } catch {
     return null;
   }
@@ -22,11 +25,16 @@ export function createBooking(input: {
   return apiFetch<{ id: string; startsAt: string; meetingUrl: string }>('/bookings', {
     method: 'POST',
     body: input,
+    forwardClientIp: true,
   });
 }
 
 export function cancelBooking(token: string) {
-  return apiFetch<{ startsAt: string }>('/bookings/cancel', { method: 'POST', body: { token } });
+  return apiFetch<{ startsAt: string }>('/bookings/cancel', {
+    method: 'POST',
+    body: { token },
+    forwardClientIp: true,
+  });
 }
 
 export function adminListBookings(scope: 'upcoming' | 'past') {

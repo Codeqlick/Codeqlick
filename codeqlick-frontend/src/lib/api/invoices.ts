@@ -1,6 +1,6 @@
 import 'server-only';
 import { env } from '@/lib/env';
-import { apiFetch } from './client';
+import { apiFetch, visitorHeaders } from './client';
 import { authHeader } from './projects';
 
 export type InvoiceStatus = 'PAID' | 'DUE' | 'OVERDUE';
@@ -33,7 +33,7 @@ export async function downloadInvoice(id: string): Promise<Response | undefined>
   const authorization = await authHeader();
   if (!authorization) return undefined;
   return fetch(`${env.API_URL}/portal/invoices/${encodeURIComponent(id)}/file`, {
-    headers: { Authorization: authorization },
+    headers: { ...(await visitorHeaders()), Authorization: authorization },
     cache: 'no-store',
   });
 }
@@ -64,6 +64,7 @@ export async function adminUploadInvoice(
   return fetch(`${env.API_URL}/admin/projects/${encodeURIComponent(projectId)}/invoices`, {
     method: 'POST',
     headers: {
+      ...(await visitorHeaders()),
       Authorization: authorization,
       'Content-Type': contentType,
       Accept: 'application/json, application/problem+json',
