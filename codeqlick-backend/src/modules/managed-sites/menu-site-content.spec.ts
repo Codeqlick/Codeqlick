@@ -212,6 +212,7 @@ describe('ManagedSitesService.composeContent (architecture 4.20, what a build ge
       {} as never,
       {} as never,
       {} as never,
+      { beforeSiteDeletion: vi.fn() } as never,
     );
 
   it('takes the menu only from the linked menu, ignoring the content menu and its English', async () => {

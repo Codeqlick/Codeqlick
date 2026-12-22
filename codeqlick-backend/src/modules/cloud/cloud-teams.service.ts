@@ -357,7 +357,14 @@ export class CloudTeamsService {
    * 165). Throws 503, so nothing is deleted, when that can't be done.
    */
   async cancelPlansForDeletion(userId: string): Promise<void> {
-    await this.planEnd.beforeAccountDeletion(userId);
+    for (const teamId of await this.planEnd.beforeAccountDeletion(userId)) {
+      // A team that stays shows why it is back on FREE.
+      await this.recordSystem(teamId, 'Stripe', 'plan.changed', 'FREE', {
+        from: 'PRO',
+        to: 'FREE',
+        status: 'canceled',
+      });
+    }
   }
 
   /** Takes every project of a team offline and deletes its files (before deleting its rows). */

@@ -2963,7 +2963,9 @@
         "notFound": "Esa carta no es del cliente, o el proyecto no tiene web."
       },
       "unlinkedPending": "La web se está reconstruyendo sin /carta (o la última construcción falló y se reintenta)."
-    }
+    },
+    "deletePaying": "El cliente está pagando el plan de mantenimiento, así que la web se queda. Cancela antes el plan en Stripe.",
+    "deletePlanFailed": "No hemos podido comprobar el plan de mantenimiento en Stripe, así que no se ha borrado nada. Inténtalo más tarde."
   },
   "PortalSite": {
     "title": "Tu web",

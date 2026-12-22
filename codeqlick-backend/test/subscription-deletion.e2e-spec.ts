@@ -179,6 +179,30 @@ describe('deleting what a subscription pays for (e2e)', () => {
     expect(cancelled).toEqual([`${sub('bar')} codeqlick:project-deleted`]);
   });
 
+  it('refuses to delete only the website while the client pays the plan', async () => {
+    cancelled.length = 0;
+    const project = await prisma.clientProject.create({
+      data: {
+        clientId: users.partner!,
+        name: `Web ${tag}`,
+        maintenanceStatus: 'ACTIVE',
+        maintenanceSubscriptionStatus: 'active',
+        maintenanceSubscriptionId: sub('web'),
+        maintenanceCustomerId: paid('web'),
+        site: { create: { slug: `web-${tag}`, preset: 'peluqueria', content: {} } },
+      },
+    });
+    const auth = await login('admin');
+    const refused = await request(server())
+      .delete(`/v1/admin/projects/${project.id}/site`)
+      .set(auth)
+      .set(from())
+      .expect(409);
+    expect(refused.body.detail).toContain('maintenance plan');
+    expect(await prisma.managedSite.count({ where: { projectId: project.id } })).toBe(1);
+    expect(cancelled).toEqual([]);
+  });
+
   it('an admin deleting an account cancels the teams left without an owner', async () => {
     cancelled.length = 0;
     const own = await team('own', [['company', 'OWNER']]);
@@ -202,7 +226,7 @@ describe('deleting what a subscription pays for (e2e)', () => {
 
     stripeDown = false;
     await remove().expect(204);
-    expect(cancelled.sort()).toEqual(
+    expect(cancelled.toSorted()).toEqual(
       ['orphan', 'own', 'theirs'].map((name) => `${sub(name)} codeqlick:account-deleted`),
     );
     for (const id of [own, theirs, orphaned]) {

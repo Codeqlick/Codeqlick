@@ -109,6 +109,7 @@ describe('A managed website taken down while it is being built', () => {
       {} as never,
       {} as never,
       {} as never,
+      { beforeSiteDeletion: vi.fn() } as never,
     );
   });
 

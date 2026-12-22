@@ -37,9 +37,11 @@ export class CloudPlanEndService {
 
   /**
    * Before an account is deleted: ends the PRO of every team that would be left with no owner,
-   * and puts it on FREE at once (a team deleted right after loses the row anyway). Throws 503.
+   * and puts it on FREE at once (a team deleted right after loses the row anyway). Returns the
+   * teams whose PRO ended. Throws 503.
    */
-  async beforeAccountDeletion(userId: string): Promise<void> {
+  async beforeAccountDeletion(userId: string): Promise<string[]> {
+    const ended: string[] = [];
     for (const team of await this.billing.teamsLeftWithoutOwner(userId)) {
       const cancelled = await endBeforeDeletion(
         this.stripe,
@@ -54,6 +56,8 @@ export class CloudPlanEndService {
         cancelAtPeriodEnd: false,
         subscriptionAmountCents: null,
       });
+      ended.push(team.id);
     }
+    return ended;
   }
 }

@@ -31,15 +31,14 @@ export function cancelFailed(): ServiceUnavailableException {
 }
 
 /**
- * Closes a customer's open Checkout pages, then cancels at once, without refund or proration,
- * every subscription not yet ended. True when it cancelled any. Throws when Stripe fails.
+ * Closes a customer's open Checkout pages, so none can be paid any more, and returns its
+ * subscriptions not yet ended. Throws when Stripe fails.
  */
-export async function cancelCustomer(
+export async function closeCheckouts(
   stripe: StripeClient,
   customer: string,
-  comment: string,
   logger: Logger,
-): Promise<boolean> {
+): Promise<Array<{ id: string; status: string }>> {
   // What Stripe lists for a stored customer; nothing when it no longer has that customer.
   const listed = async <T>(list: Promise<T[]>): Promise<T[]> => {
     try {
@@ -52,9 +51,22 @@ export async function cancelCustomer(
   };
   // Pages first: one paid after the subscriptions were listed would charge for what is gone.
   for (const id of await listed(stripe.openCheckouts(customer))) await stripe.expireCheckout(id);
-  const open = (await listed(stripe.subscriptions(customer))).filter(
+  return (await listed(stripe.subscriptions(customer))).filter(
     (subscription) => !subscriptionEnded(subscription.status),
   );
+}
+
+/**
+ * As `closeCheckouts`, and cancels at once, without refund or proration, what is not ended. True
+ * when it cancelled any.
+ */
+export async function cancelCustomer(
+  stripe: StripeClient,
+  customer: string,
+  comment: string,
+  logger: Logger,
+): Promise<boolean> {
+  const open = await closeCheckouts(stripe, customer, logger);
   for (const subscription of open) await stripe.cancelSubscription(subscription.id, comment);
   return open.length > 0;
 }

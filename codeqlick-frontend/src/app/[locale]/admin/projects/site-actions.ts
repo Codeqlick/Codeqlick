@@ -20,7 +20,7 @@ import {
   adminUpdateSite,
 } from '@/lib/api/managed-sites';
 import { SITE_PRESETS } from '@/lib/api/types';
-import { isApiError } from '@/lib/api/errors';
+import { isApiError, isApiUnavailableAnswer } from '@/lib/api/errors';
 import { formObject, formText, formValues, type FormState } from '@/lib/forms';
 
 const optionalDomain = z
@@ -291,6 +291,12 @@ export async function deleteSiteAction(
   try {
     await adminDeleteSite(projectId);
   } catch (error) {
+    // Refused while the client pays the maintenance plan, or Stripe couldn't be asked.
+    const paying = isApiError(error) && error.status === 409;
+    if (paying || isApiUnavailableAnswer(error)) {
+      const t = await getTranslations({ locale, namespace: 'ManagedSite' });
+      return { status: 'error', message: t(paying ? 'deletePaying' : 'deletePlanFailed') };
+    }
     return failedState(error, locale, formData);
   }
   revalidateSite(locale);

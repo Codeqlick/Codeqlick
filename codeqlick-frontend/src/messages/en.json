@@ -2963,7 +2963,9 @@
         "notFound": "That menu is not one of the client's, or the project has no website."
       },
       "unlinkedPending": "The site is being rebuilt without /carta (or the last build failed and is retried)."
-    }
+    },
+    "deletePaying": "The client is paying the maintenance plan, so the website stays. Cancel the plan in Stripe first.",
+    "deletePlanFailed": "We couldn't check the maintenance plan with Stripe, so nothing was deleted. Try again later."
   },
   "PortalSite": {
     "title": "Your website",
