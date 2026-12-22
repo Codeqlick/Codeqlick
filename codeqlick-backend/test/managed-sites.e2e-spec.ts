@@ -192,4 +192,33 @@ describe('Managed sites (e2e)', () => {
     const list = await request(server).get('/v1/admin/sites').set(auth).expect(200);
     expect(list.body.some((item: { slug: string }) => item.slug === slug)).toBe(true);
   });
+
+  it('saves nothing of a build whose site is deleted while it runs', async () => {
+    const server = app.getHttpServer();
+    const login = await request(server).post('/v1/auth/login').send(admin).expect(200);
+    const auth = { Authorization: `Bearer ${login.body.accessToken as string}` };
+    const site = `/v1/admin/projects/${ids.project}/site`;
+    const builder = app.get(SiteBuilderClient);
+    const remove = vi.spyOn(builder, 'remove').mockResolvedValue(undefined);
+    vi.spyOn(builder, 'removeDraft').mockResolvedValue(undefined);
+    let finish: () => void = () => undefined;
+    const running = new Promise<void>((resolve) => (finish = resolve));
+    vi.mocked(builder.build).mockImplementationOnce(async (input) => {
+      builds.push(input);
+      await running;
+      return { ok: true, release: 'late', ms: 10 };
+    });
+    const before = builds.length;
+    const rebuild = request(server)
+      .post(`${site}/build`)
+      .set(auth)
+      .then((response) => response);
+    await vi.waitFor(() => expect(builds.length).toBe(before + 1));
+    await request(server).delete(site).set(auth).expect(204);
+    finish();
+    expect((await rebuild).status).toBe(404);
+    // The takedown, and again because this build still answered as published.
+    expect(remove).toHaveBeenCalledTimes(2);
+    expect(await prisma.managedSite.count({ where: { projectId: ids.project } })).toBe(0);
+  });
 });

@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  NotFoundException,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
@@ -80,6 +81,8 @@ export class MenuSiteBuildService implements OnApplicationBootstrap, OnApplicati
           await this.sites.buildHolding(due.projectId, { lease, seq });
           built += 1;
         } catch (error) {
+          // Taken down since it was claimed: nothing to build and nothing wrong.
+          if (error instanceof NotFoundException) continue;
           // The lease stays: the site is due again when it ends.
           this.logger.error(`Menu build of ${due.projectId} failed: ${String(error)}`);
         }
