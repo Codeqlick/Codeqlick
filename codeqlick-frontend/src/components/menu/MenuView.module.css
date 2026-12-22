@@ -1,4 +1,7 @@
-/* A menu page's content (public page and editor preview): light brand look, fuchsia as accent. */
+/*
+ * A menu page's content (public page and editor preview): light brand look, fuchsia as accent. A
+ * menu with a colour of its own sets --menu-accent and data-accent; its text is only on white.
+ */
 
 .menu {
   display: grid;
@@ -16,6 +19,16 @@
   gap: var(--space-2);
 }
 
+/* A fixed box, so nothing moves when the image arrives. */
+.logo {
+  display: block;
+  width: 240px;
+  height: 96px;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: left center;
+}
+
 .business {
   font-family: var(--font-family-display);
   font-size: var(--text-h1);
@@ -29,7 +42,7 @@
   font-size: var(--text-sm);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--color-fuchsia-dark);
+  color: var(--menu-accent, var(--color-fuchsia-dark));
 }
 
 .intro {
@@ -48,7 +61,7 @@
 }
 
 .facts a {
-  color: var(--color-fuchsia-dark);
+  color: var(--menu-accent, var(--color-fuchsia-dark));
 }
 
 .jump ul {
@@ -77,10 +90,16 @@
   color: var(--color-fuchsia-dark);
 }
 
+.menu[data-accent] .jump a:hover {
+  background: var(--color-white);
+  border-color: var(--menu-accent);
+  color: var(--menu-accent);
+}
+
 .jump a:focus-visible,
 .facts a:focus-visible,
 .badge a:focus-visible {
-  outline: 2px solid var(--color-fuchsia);
+  outline: 2px solid var(--menu-accent, var(--color-fuchsia));
   outline-offset: 2px;
 }
 
@@ -95,7 +114,8 @@
   font-size: var(--text-h2);
   margin: 0;
   padding-bottom: var(--space-2);
-  border-bottom: 2px solid var(--color-fuchsia);
+  border-bottom: 2px solid var(--menu-accent, var(--color-fuchsia));
+  color: var(--menu-accent, var(--color-ink));
 }
 
 .items {
@@ -134,7 +154,7 @@
 }
 
 .photo:focus-visible {
-  outline: 2px solid var(--color-fuchsia);
+  outline: 2px solid var(--menu-accent, var(--color-fuchsia));
   outline-offset: 2px;
 }
 
@@ -218,6 +238,12 @@
 
 .badge a {
   color: var(--color-slate);
+}
+
+/* The blush boxes are the brand's: neutral next to a colour of the menu's own. */
+.menu[data-accent] .note,
+.menu[data-accent] .photo img {
+  background: var(--color-surface-app);
 }
 
 @media print {

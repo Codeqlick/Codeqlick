@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PHOTO_FILE } from './menu-content.js';
-import { MenuPhotoStorage, processMenuPhoto } from './menu-photo.storage.js';
+import { MenuPhotoStorage, processMenuLogo, processMenuPhoto } from './menu-photo.storage.js';
 
 const image = (width: number, height: number) =>
   sharp({ create: { width, height, channels: 3, background: { r: 200, g: 20, b: 100 } } });
@@ -57,6 +57,54 @@ describe('processMenuPhoto (architecture 4.20, 3a)', () => {
     const bomb = await image(8000, 7000).png({ compressionLevel: 9 }).toBuffer();
     expect(await processMenuPhoto(bomb)).toBeUndefined();
   }, 60_000);
+});
+
+describe('processMenuLogo (architecture 4.20, 3b)', () => {
+  it('re-encodes PNG, JPEG and WebP as WebP, at most 400 px on the longest side', async () => {
+    for (const format of ['png', 'jpeg', 'webp'] as const) {
+      const out = await processMenuLogo(await image(2000, 1000).toFormat(format).toBuffer());
+      const meta = await sharp(out!).metadata();
+      expect([meta.format, meta.width, meta.height]).toEqual(['webp', 400, 200]);
+    }
+    const tall = await processMenuLogo(await image(300, 900).png().toBuffer());
+    expect(await sharp(tall!).metadata()).toMatchObject({ width: 133, height: 400 });
+  });
+
+  it('never enlarges a small logo', async () => {
+    const out = await processMenuLogo(await image(120, 40).png().toBuffer());
+    expect(await sharp(out!).metadata()).toMatchObject({ width: 120, height: 40 });
+  });
+
+  it('keeps transparency', async () => {
+    const input = await sharp({
+      create: { width: 800, height: 800, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+    })
+      .png()
+      .toBuffer();
+    const out = (await processMenuLogo(input))!;
+    expect((await sharp(out).metadata()).hasAlpha).toBe(true);
+    const { data } = await sharp(out).raw().toBuffer({ resolveWithObject: true });
+    expect(data[3]).toBe(0);
+  });
+
+  it('drops every metadata field', async () => {
+    const input = await image(600, 300)
+      .jpeg()
+      .withExif({ IFD0: { Copyright: 'secret-place' } })
+      .toBuffer();
+    const out = (await processMenuLogo(input))!;
+    const meta = await sharp(out).metadata();
+    expect([meta.exif, meta.xmp, meta.icc]).toEqual([undefined, undefined, undefined]);
+    expect(out.includes('secret-place')).toBe(false);
+  });
+
+  it('refuses SVG, GIF and what is not an image', async () => {
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>');
+    const gif = await image(10, 10).gif().toBuffer();
+    for (const input of [svg, gif, Buffer.from('hello')]) {
+      expect(await processMenuLogo(input)).toBeUndefined();
+    }
+  });
 });
 
 describe('MenuPhotoStorage', () => {

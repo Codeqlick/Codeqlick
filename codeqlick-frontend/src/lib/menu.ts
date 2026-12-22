@@ -2,6 +2,7 @@
  * Menu (menu.codeqlick.com, architecture 4.20): the shapes of the API and the pure helpers the
  * public page, the editor and the actions share. No `server-only`: Client Components use it too.
  */
+import { contrast } from './contrast';
 
 export const MENU_ALLERGENS = [
   'gluten',
@@ -98,6 +99,9 @@ export type PublicMenu = {
   hasEnglish: boolean;
   /** The language the returned texts are in (the menu's, or English when asked and available). */
   textsLanguage: MenuLanguage;
+  /** The logo's file name and the accent colour (architecture 4.20, 3b); null without one. */
+  logo: string | null;
+  accentColor: string | null;
   /** Set while the menu is shown live inside a published website: its `canonical` goes there. */
   site: { origin: string; english: boolean } | null;
   content: MenuContent;
@@ -119,26 +123,33 @@ export type MenuSettings = {
   indexable: boolean;
 };
 
-export type MenuView = MenuSettings & {
-  id: string;
-  url: string;
-  suspended: boolean;
-  suspendedReason: string | null;
-  revision: number;
-  content: MenuContent;
-  /** How many items may have a photo: the menu owner's limit (architecture 4.20, 3a). */
-  photoLimit: number;
-  redirects: { slug: string; expiresAt: string }[];
-  /** The website that shows it on `/carta` (architecture 4.20, part 2b). */
-  site: MenuSite | null;
-  /** The caller owns the menu (a member or the team editing a linked menu does not). */
-  owned?: boolean;
-  /** The terms' current version (decision 149) and whether this menu has it accepted. */
-  termsVersion: string;
-  termsAccepted: boolean;
-  createdAt: string;
-  updatedAt: string;
-};
+/**
+ * A menu's logo (a file name of its own folder) and accent colour (architecture 4.20, 3b). Only
+ * `PATCH` takes them, so they are not part of `MenuSettings`, which a new menu sends.
+ */
+export type MenuAppearance = { logo: string | null; accentColor: string | null };
+
+export type MenuView = MenuSettings &
+  MenuAppearance & {
+    id: string;
+    url: string;
+    suspended: boolean;
+    suspendedReason: string | null;
+    revision: number;
+    content: MenuContent;
+    /** How many items may have a photo: the menu owner's limit (architecture 4.20, 3a). */
+    photoLimit: number;
+    redirects: { slug: string; expiresAt: string }[];
+    /** The website that shows it on `/carta` (architecture 4.20, part 2b). */
+    site: MenuSite | null;
+    /** The caller owns the menu (a member or the team editing a linked menu does not). */
+    owned?: boolean;
+    /** The terms' current version (decision 149) and whether this menu has it accepted. */
+    termsVersion: string;
+    termsAccepted: boolean;
+    createdAt: string;
+    updatedAt: string;
+  };
 
 /** The website that shows a menu: its state, for "Your website updates in a minute or two". */
 export type MenuSite = {
@@ -185,6 +196,31 @@ export function menuPhotoPath(
   return menuId && file && MENU_ID.test(menuId) && MENU_PHOTO_FILE.test(file)
     ? `/menu-photo/${menuId}/${file}`
     : null;
+}
+
+/** What the accent replaces until one is chosen: the brand's fuchsia. */
+export const MENU_DEFAULT_ACCENT = '#d9177e';
+
+const ACCENT = /^#[0-9a-fA-F]{6}$/;
+
+/**
+ * The accent as it may be written into the page's CSS: `#rrggbb` in lowercase, or null for
+ * anything else. Only the format: the API is the authority on the contrast.
+ */
+export function menuAccent(color: string | null | undefined): string | null {
+  return color && ACCENT.test(color) ? color.toLowerCase() : null;
+}
+
+/** The least contrast an accent needs against white, the page's background (WCAG AA for text). */
+export const MENU_ACCENT_CONTRAST = 4.5;
+
+/** Why a colour cannot be the accent, or null when it can (the same rule as the API's). */
+export function accentProblem(
+  color: string,
+): { kind: 'format' } | { kind: 'contrast'; ratio: number } | null {
+  const ratio = contrast(color, '#ffffff');
+  if (ratio === null) return { kind: 'format' };
+  return ratio < MENU_ACCENT_CONTRAST ? { kind: 'contrast', ratio } : null;
 }
 
 /** How many items have a photo, hidden ones included (what the limit counts). */
@@ -314,6 +350,8 @@ export function mapIssuePaths(issues: readonly FieldIssue[]): Record<string, str
 }
 
 export type IssueKind =
+  | 'logoAgain'
+  | 'darkerColour'
   | 'photoAgain'
   | 'photoLimit'
   | 'linkedEnglish'
@@ -332,6 +370,8 @@ export type IssueKind =
  */
 export function issueKind(message: string): IssueKind {
   // Before the general rules: "At most 20 photos per menu" is not a text that is too long.
+  if (/upload this logo/i.test(message)) return 'logoAgain';
+  if (/darker colou?r/i.test(message)) return 'darkerColour';
   if (/upload this photo/i.test(message)) return 'photoAgain';
   if (/at most \d+ photos/i.test(message)) return 'photoLimit';
   if (/shown on a website/i.test(message)) return 'linkedEnglish';

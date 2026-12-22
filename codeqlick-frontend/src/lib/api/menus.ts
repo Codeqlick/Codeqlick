@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { env } from '@/lib/env';
 import { ACCESS_COOKIE } from '@/lib/auth/constants';
 import type {
+  MenuAppearance,
   MenuContent,
   MenuLimits,
   MenuReportReason,
@@ -22,7 +23,8 @@ import type { Paginated } from './types';
 
 /** Accepting the terms of Menu (decision 149): the version shown to the person goes with it. */
 export type MenuTermsInput = { acceptTerms?: true; termsVersion?: string };
-export type MenuSettingsInput = Partial<MenuSettings> & { content?: MenuContent } & MenuTermsInput;
+export type MenuSettingsInput = Partial<MenuSettings> &
+  Partial<MenuAppearance> & { content?: MenuContent } & MenuTermsInput;
 export type MenuCreateInput = MenuSettings & { content?: MenuContent } & MenuTermsInput;
 
 export async function listMenus(): Promise<{
@@ -66,6 +68,19 @@ export function uploadMenuPhoto(id: string, file: File) {
   const body = new FormData();
   body.set('file', file, 'photo.jpg');
   return apiFetch<{ photo: string }>(`/menus/${encodeURIComponent(id)}/photos`, {
+    method: 'POST',
+    body,
+    auth: 'required',
+    forwardClientIp: true,
+    signal: AbortSignal.timeout(30_000),
+  });
+}
+
+/** Sends the menu's logo, a PNG (architecture 4.20, 3b): stored only, like a photo. */
+export function uploadMenuLogo(id: string, file: File) {
+  const body = new FormData();
+  body.set('file', file, 'logo.png');
+  return apiFetch<{ logo: string }>(`/menus/${encodeURIComponent(id)}/logo`, {
     method: 'POST',
     body,
     auth: 'required',

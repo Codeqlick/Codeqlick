@@ -8,15 +8,19 @@ import { MenuEditor } from './MenuEditor';
 
 const save = vi.hoisted(() => vi.fn());
 const upload = vi.hoisted(() => vi.fn());
+const uploadLogo = vi.hoisted(() => vi.fn());
 const compress = vi.hoisted(() => vi.fn(async (file: File) => file));
-vi.mock('@/lib/compress-photo', () => ({ compressPhoto: compress }));
+const shrinkLogo = vi.hoisted(() => vi.fn(async (file: File) => file));
+vi.mock('@/lib/compress-photo', () => ({ compressPhoto: compress, compressLogo: shrinkLogo }));
 vi.mock('../../../actions', () => ({
+  uploadMenuLogoAction: uploadLogo,
   uploadMenuPhotoAction: upload,
   saveMenuAction: save,
   checkSlugAction: vi.fn(async () => null),
 }));
 // The key stands for the text: the tests check which words show, not their wording.
 vi.mock('next-intl', () => ({
+  useLocale: () => 'es',
   useTranslations: () =>
     Object.assign(
       (key: string, values?: object) => (values ? `${key} ${JSON.stringify(values)}` : key),
@@ -44,6 +48,8 @@ beforeEach(() => {
   root = createRoot(container);
   save.mockReset();
   upload.mockReset();
+  uploadLogo.mockReset();
+  compress.mockClear();
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -133,6 +139,8 @@ describe('the items’ photos (architecture 4.20, 3a)', () => {
     revision: 1,
     content: { categories: [{ name: 'Entrantes', items }] },
     photoLimit: 20,
+    logo: null,
+    accentColor: null,
     redirects: [],
     site: null,
     termsVersion: '2026-11-29',
@@ -156,7 +164,10 @@ describe('the items’ photos (architecture 4.20, 3a)', () => {
       ),
     );
 
-  const inputs = () => [...container.querySelectorAll<HTMLInputElement>('input[type="file"]')];
+  /** The items' file inputs (the logo's is apart). */
+  const inputs = () => [
+    ...container.querySelectorAll<HTMLInputElement>('input[type="file"][id^="item-"]'),
+  ];
   const label = (input: HTMLInputElement) =>
     container.querySelector(`label[for="${input.id}"]`)?.textContent;
   const button = (text: string) =>
@@ -270,5 +281,149 @@ describe('the items’ photos (architecture 4.20, 3a)', () => {
     act(() => container.querySelector<HTMLButtonElement>('[role="tab"][lang="en"]')?.click());
     expect(inputs()).toHaveLength(0);
     expect(count()).toBeUndefined();
+  });
+
+  describe('the logo and the accent colour (architecture 4.20, 3b)', () => {
+    const logo = 'cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee.webp';
+    const logoInput = () => container.querySelector<HTMLInputElement>('#menu-logo');
+    const colourField = () => container.querySelector<HTMLInputElement>('#menu-accent');
+    const article = () => container.querySelector<HTMLElement>('[data-panel="preview"] article');
+    const accent = () => article()?.style.getPropertyValue('--menu-accent');
+    const card = () =>
+      container.querySelector('[aria-labelledby="menu-appearance"]')?.textContent ?? '';
+    const sent = () => save.mock.calls[0]?.[1].appearance;
+    const removeLogo = () =>
+      [...container.querySelectorAll<HTMLButtonElement>('#menu-logo ~ button')].find(
+        (b) => b.textContent === 'remove',
+      );
+    const type = (value: string) => act(() => fill('menu-accent', value));
+
+    it('is only on an existing menu, in the Spanish mode', () => {
+      newMenu();
+      expect(logoInput()).toBeNull();
+      expect(colourField()).toBeNull();
+      open(stored([{ name: 'Pan' }]));
+      expect(logoInput()?.accept).toBe('image/jpeg,image/png,image/webp');
+      expect(label(logoInput()!)).toBe('add');
+      act(() => container.querySelector<HTMLButtonElement>('[role="tab"][lang="en"]')?.click());
+      expect(logoInput()).toBeNull();
+      expect(colourField()).toBeNull();
+    });
+
+    it('sends a picked logo at once, shows it in the preview and saves its name', async () => {
+      uploadLogo.mockResolvedValue({ ok: true, logo });
+      save.mockResolvedValue({
+        ok: true,
+        menu: stored([{ name: 'Pan' }], { revision: 2, logo }),
+      });
+      open(stored([{ name: 'Pan' }]));
+      await pick(logoInput()!);
+      expect(shrinkLogo).toHaveBeenCalled();
+      expect(compress).not.toHaveBeenCalled();
+      expect(uploadLogo).toHaveBeenCalledWith('es', menuId, expect.any(FormData));
+      const src = `/menu-photo/${menuId}/${logo}`;
+      expect(thumbs()[0]?.getAttribute('src')).toBe(src);
+      expect(article()?.querySelector('header img')?.getAttribute('src')).toBe(src);
+      expect(card()).toContain('added');
+      expect(label(logoInput()!)).toBe('change');
+      expect(save).not.toHaveBeenCalled();
+
+      await submit();
+      expect(sent()).toEqual({ logo });
+      expect(save.mock.calls[0]?.[1].pauseOnly).toBe(false);
+    });
+
+    it('removes the logo with null and keeps the keyboard on the control', async () => {
+      save.mockResolvedValue({ ok: true, menu: stored([{ name: 'Pan' }], { revision: 2 }) });
+      open(stored([{ name: 'Pan' }], { logo }));
+      act(() => removeLogo()?.click());
+      expect(thumbs()).toHaveLength(0);
+      expect(card()).toContain('removed');
+      expect(document.activeElement).toBe(logoInput());
+      await submit();
+      expect(sent()).toEqual({ logo: null });
+    });
+
+    it('waits for the upload before saving, and says why one failed', async () => {
+      let answer: (value: unknown) => void = () => undefined;
+      uploadLogo.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      open(stored([{ name: 'Pan' }]));
+      await pick(logoInput()!);
+      const submitButton = container.querySelector<HTMLButtonElement>('button[type="submit"]');
+      expect(submitButton?.disabled).toBe(true);
+      expect(logoInput()?.getAttribute('aria-disabled')).toBe('true');
+      await act(async () => answer({ ok: false, message: 'storedLimit' }));
+      expect(submitButton?.disabled).toBe(false);
+      expect(card()).toContain('storedLimit');
+      expect(thumbs()).toHaveLength(0);
+    });
+
+    it('previews and saves a readable colour, in lowercase', async () => {
+      save.mockResolvedValue({
+        ok: true,
+        menu: stored([{ name: 'Pan' }], { revision: 2, accentColor: '#0a6b4f' }),
+      });
+      open(stored([{ name: 'Pan' }]));
+      expect(accent()).toBeFalsy();
+      type('#0A6B4F');
+      expect(accent()).toBe('#0a6b4f');
+      expect(container.querySelector<HTMLInputElement>('input[type="color"]')?.value).toBe(
+        '#0a6b4f',
+      );
+      expect(card()).toContain('contrastOk');
+      await submit();
+      expect(sent()).toEqual({ accentColor: '#0a6b4f' });
+    });
+
+    it('says why a light colour fails, with its ratio, and does not save it', async () => {
+      open(stored([{ name: 'Pan' }]));
+      type('#777777');
+      expect(accent()).toBeFalsy();
+      expect(colourField()?.getAttribute('aria-invalid')).toBe('true');
+      expect(card()).toContain('darkerColour');
+      expect(card()).toContain('contrastLow {"ratio":"4,47"}');
+      await submit();
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it('does not call a half-typed colour wrong until the field is left or saved', async () => {
+      open(stored([{ name: 'Pan' }]));
+      type('#0a6');
+      expect(colourField()?.getAttribute('aria-invalid')).toBeNull();
+      await submit();
+      expect(save).not.toHaveBeenCalled();
+      expect(colourField()?.getAttribute('aria-invalid')).toBe('true');
+      type('red');
+      expect(card()).toContain('colourFormat');
+    });
+
+    it('goes back to the default colour with null', async () => {
+      save.mockResolvedValue({ ok: true, menu: stored([{ name: 'Pan' }], { revision: 2 }) });
+      open(stored([{ name: 'Pan' }], { accentColor: '#0a6b4f' }));
+      expect(accent()).toBe('#0a6b4f');
+      act(() => button('useDefault')?.click());
+      expect(colourField()?.value).toBe('');
+      expect(accent()).toBeFalsy();
+      expect(button('useDefault')).toBeUndefined();
+      expect(document.activeElement).toBe(colourField());
+      await submit();
+      expect(sent()).toEqual({ accentColor: null });
+    });
+
+    it('sends neither when another thing changed, and shows what the save refused', async () => {
+      save.mockResolvedValue({
+        ok: false,
+        reason: 'invalid',
+        errors: { logo: 'logoAgain' },
+      });
+      open(stored([{ name: 'Pan' }], { logo, accentColor: '#0a6b4f' }));
+      fill('menu-name', 'Bar Alba II');
+      await submit();
+      expect(sent()).toBeUndefined();
+      expect(logoInput()?.getAttribute('aria-invalid')).toBe('true');
+      expect(card()).toContain('logoAgain');
+      act(() => removeLogo()?.click());
+      expect(card()).not.toContain('logoAgain');
+    });
   });
 });

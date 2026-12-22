@@ -4,6 +4,7 @@ import type { MenuSettings } from '@/lib/menu';
 import {
   saveMenuAction,
   toggleMenuAction,
+  uploadMenuLogoAction,
   uploadMenuPhotoAction,
   type SaveMenuInput,
 } from './actions';
@@ -14,6 +15,7 @@ const api = vi.hoisted(() => ({
   get: vi.fn(),
   list: vi.fn(),
   upload: vi.fn(),
+  uploadLogo: vi.fn(),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 vi.mock('next/navigation', () => ({
@@ -35,6 +37,7 @@ vi.mock('@/lib/api/menus', () => ({
   reportMenu: vi.fn(),
   setMenuItemFlags: vi.fn(),
   uploadMenuPhoto: api.upload,
+  uploadMenuLogo: api.uploadLogo,
 }));
 
 const settings: MenuSettings = {
@@ -256,6 +259,64 @@ describe('uploadMenuPhotoAction (architecture 4.20, 3a)', () => {
     await expect(uploadMenuPhotoAction('es', 'm1', photo())).resolves.toEqual({
       ok: false,
       message,
+    });
+  });
+});
+
+describe('the logo and accent colour (architecture 4.20, 3b)', () => {
+  const unchanged = { settings: false, content: false };
+
+  it('sends what changed with the save, null included, and nothing else of it', async () => {
+    api.update.mockResolvedValue(saved);
+    await saveMenuAction(
+      'es',
+      input({ id: 'm1', revision: 1, changed: unchanged, appearance: { logo: null } }),
+    );
+    expect(api.update).toHaveBeenCalledWith('m1', expect.objectContaining({ logo: null }));
+    expect(api.update.mock.calls[0]?.[1]).not.toHaveProperty('accentColor');
+    expect(api.get).not.toHaveBeenCalled();
+  });
+
+  it('is never sent as a pause alone', async () => {
+    api.update.mockResolvedValue(saved);
+    await saveMenuAction(
+      'es',
+      input({ id: 'm1', pauseOnly: true, appearance: { accentColor: '#0a6b4f' } }),
+    );
+    expect(api.update.mock.calls[0]?.[1]).toMatchObject({
+      accentColor: '#0a6b4f',
+      slug: 'bar-alba',
+    });
+  });
+
+  it('is not sent when creating a menu', async () => {
+    api.create.mockResolvedValue(saved);
+    await expect(
+      saveMenuAction('es', input({ appearance: { accentColor: '#0a6b4f' } })),
+    ).rejects.toThrow('redirect:');
+    expect(api.create.mock.calls[0]?.[0]).not.toHaveProperty('accentColor');
+  });
+
+  const png = () => {
+    const form = new FormData();
+    form.set('file', new File(['x'], 'logo.png', { type: 'image/png' }));
+    return form;
+  };
+
+  it('answers with the stored logo’s name', async () => {
+    api.uploadLogo.mockResolvedValue({ logo: 'a.webp' });
+    await expect(uploadMenuLogoAction('es', 'm1', png())).resolves.toEqual({
+      ok: true,
+      logo: 'a.webp',
+    });
+    expect(api.uploadLogo).toHaveBeenCalledWith('m1', expect.any(File));
+  });
+
+  it('says what a refusal means, without redirecting', async () => {
+    api.uploadLogo.mockRejectedValue(new ApiError(409, { title: 'x', code: 'MENU_PHOTO_LIMIT' }));
+    await expect(uploadMenuLogoAction('es', 'm1', png())).resolves.toEqual({
+      ok: false,
+      message: 'storedLimit',
     });
   });
 });

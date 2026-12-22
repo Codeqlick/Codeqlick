@@ -195,13 +195,15 @@ export class AccountService {
       exportedAt: new Date().toISOString(),
       by: 'Codeqlick',
       ...data,
-      // Each menu with the addresses of its items' photos (architecture 4.20, 3a).
-      menus: data.menus.map(({ id, ...menu }) => ({
-        ...menu,
-        photoUrls: contentPhotos(readContent(menu.content)).map(
-          (file) => `${this.config.siteUrl}/menu-photo/${id}/${file}`,
-        ),
-      })),
+      // Each menu with the addresses of its items' photos and of its logo (architecture 4.20).
+      menus: data.menus.map(({ id, logo, ...menu }) => {
+        const url = (file: string) => `${this.config.siteUrl}/menu-photo/${id}/${file}`;
+        return {
+          ...menu,
+          logoUrl: logo ? url(logo) : null,
+          photoUrls: contentPhotos(readContent(menu.content)).map(url),
+        };
+      }),
     };
   }
 

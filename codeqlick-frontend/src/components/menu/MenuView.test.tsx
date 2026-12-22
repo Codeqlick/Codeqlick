@@ -74,3 +74,34 @@ describe('an item’s photo on the menu page (architecture 4.20, 3a)', () => {
     expect(html).toMatch(/<li [^>]*data-sold-out=""[^>]*data-photo=""/);
   });
 });
+
+describe('a menu’s logo and accent colour (architecture 4.20, 3b)', () => {
+  it('puts the logo above the business name: decorative, sized, not lazy, not a link', () => {
+    const html = render(menu([{ name: 'Pan' }], { logo: file }));
+    const header = /<header[^>]*>(.*?)<\/header>/.exec(html)?.[1] ?? '';
+    const img = /^<img ([^>]*)\/><h1/.exec(header)?.[1] ?? '';
+    expect(img).toContain(`src="${src}"`);
+    expect(img).toContain('alt=""');
+    expect(img).toContain('width="240"');
+    expect(img).toContain('height="96"');
+    expect(img).toContain('decoding="async"');
+    expect(img).not.toContain('loading=');
+    expect(header).not.toContain('<a ');
+  });
+
+  it('sets the colour as a custom property only when it is a #rrggbb', () => {
+    const html = render(menu([{ name: 'Pan' }], { accentColor: '#0A6B4F' }));
+    expect(html).toContain('data-accent=""');
+    expect(html).toContain('style="--menu-accent:#0a6b4f"');
+    for (const accentColor of [null, 'red', '#fff', '#0a6b4f;color:red', 'url(x)']) {
+      expect(render(menu([{ name: 'Pan' }], { accentColor }))).not.toMatch(/style=|data-accent/);
+    }
+  });
+
+  it('looks as before without them, and shows no logo that is not a file of the menu', () => {
+    expect(render(menu([{ name: 'Pan' }], { logo: null, accentColor: null }))).toBe(
+      render(menu([{ name: 'Pan' }])),
+    );
+    expect(render(menu([{ name: 'Pan' }], { logo: '../x.webp' }))).not.toContain('<img');
+  });
+});

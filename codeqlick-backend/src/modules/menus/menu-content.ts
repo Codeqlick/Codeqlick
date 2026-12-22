@@ -269,6 +269,12 @@ export function contentPhotos(content: MenuContent): string[] {
   return [...new Set(files)];
 }
 
+/** The files of the menu's folder a stored menu refers to: its items' photos and its logo. */
+export function menuImages(menu: { content: unknown; logo: string | null }): string[] {
+  const photos = contentPhotos(readContent(menu.content));
+  return menu.logo ? [...new Set([...photos, menu.logo])] : photos;
+}
+
 /**
  * The checks of a content's photos that need the menu (architecture 4.20, 3a): every file is one
  * of **this** menu's (`stored`, its folder), so a name from another menu is refused like any other

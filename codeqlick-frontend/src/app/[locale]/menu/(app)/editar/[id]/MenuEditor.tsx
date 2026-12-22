@@ -8,8 +8,9 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Checkbox, Input, Select, Textarea } from '@/components/ui/Field';
 import { TabList } from '@/components/ui/TabList';
-import { compressPhoto } from '@/lib/compress-photo';
+import { compressLogo, compressPhoto } from '@/lib/compress-photo';
 import {
+  accentProblem,
   buildMenuLabels,
   contentForApi,
   contentIssueCount,
@@ -20,6 +21,7 @@ import {
   languageOfLocale,
   MENU_ALLERGENS,
   MENU_CURRENCIES,
+  menuAccent,
   menuPhotoPath,
   missingEnglishCount,
   modeOfErrors,
@@ -31,6 +33,7 @@ import {
   termsBlockEmptySave,
   withoutEnglish,
   type MenuAllergen,
+  type MenuAppearance,
   type MenuCategory,
   type MenuContent,
   type MenuItem,
@@ -42,10 +45,13 @@ import {
 import {
   checkSlugAction,
   saveMenuAction,
+  uploadMenuLogoAction,
   uploadMenuPhotoAction,
   type SaveMenuResult,
+  type UploadMenuLogoResult,
   type UploadMenuPhotoResult,
 } from '../../../actions';
+import { Appearance } from './Appearance';
 import { ItemPhoto, type PhotoState } from './ItemPhoto';
 import styles from './editor.module.css';
 
@@ -175,7 +181,14 @@ export function MenuEditor({
     settings: JSON.stringify(menu ? settingsOf(menu) : null),
     content: JSON.stringify(menu ? contentForApi(menu.content, menu.kind) : null),
     slug: menu?.slug ?? '',
+    logo: menu?.logo ?? null,
+    accentColor: menu?.accentColor ?? null,
   }));
+  // The logo and the accent colour (architecture 4.20, 3b): the colour as typed, empty for the
+  // default one.
+  const [logo, setLogo] = useState<string | null>(menu?.logo ?? null);
+  const [colour, setColour] = useState(menu?.accentColor ?? '');
+  const [logoState, setLogoState] = useState<PhotoState>();
   const [errors, setErrors] = useState<Record<string, string>>(() =>
     terms.ask && terms.resume && menu
       ? { terms: t('terms.resume') }
@@ -208,7 +221,14 @@ export function MenuEditor({
   const settingsDirty = isNew || JSON.stringify(settings) !== saved.settings;
   const contentDirty =
     isNew || JSON.stringify(contentForApi(current, settings.kind)) !== saved.content;
-  const dirty = settingsDirty || contentDirty;
+  const accentColor = colour.trim() ? colour.trim().toLowerCase() : null;
+  // Only what changed is sent; null takes it off.
+  const appearance: Partial<MenuAppearance> = {
+    ...(logo !== saved.logo ? { logo } : {}),
+    ...(accentColor !== saved.accentColor ? { accentColor } : {}),
+  };
+  const restyled = Object.keys(appearance).length > 0;
+  const dirty = settingsDirty || contentDirty || restyled;
   // Only a menu in Spanish has English twins; the toggle is hidden on one in English.
   const hasTwinTexts = settings.language === 'ES';
   const en = hasTwinTexts && mode === 'en';
@@ -225,7 +245,8 @@ export function MenuEditor({
   );
   const atPhotoLimit = photos + adding >= photoLimit;
   // Saving waits for them: a save made meanwhile would leave the new photo out.
-  const uploading = Object.values(photoStates).some((state) => state.busy);
+  const uploading =
+    Boolean(logoState?.busy) || Object.values(photoStates).some((state) => state.busy);
 
   // Unsaved changes warn before leaving.
   useEffect(() => {
@@ -348,6 +369,53 @@ export function MenuEditor({
     setPhotoState(uid, { note: 'removed' });
   };
 
+  const clearError = (path: string) => {
+    setErrors(({ [path]: _gone, ...rest }) => rest);
+    setNotice(null);
+  };
+
+  /** A picked logo is shrunk in the browser (as a PNG) and sent at once; "Save" publishes it. */
+  const pickLogo = async (file: File) => {
+    if (!menu) return;
+    setLogoState({ busy: true });
+    setNotice(null);
+    let small: File;
+    try {
+      small = await compressLogo(file);
+    } catch {
+      setLogoState({ error: t('logo.notImage') });
+      return;
+    }
+    let result: UploadMenuLogoResult;
+    try {
+      const form = new FormData();
+      form.set('file', small);
+      result = await uploadMenuLogoAction(locale, menu.id, form);
+    } catch (error) {
+      unstable_rethrow(error);
+      setLogoState({ error: t('logo.failed') });
+      return;
+    }
+    if (!result.ok) {
+      setLogoState({ error: result.message });
+      return;
+    }
+    setLogo(result.logo);
+    clearError('logo');
+    setLogoState({ note: 'added' });
+  };
+
+  const removeLogo = () => {
+    setLogo(null);
+    clearError('logo');
+    setLogoState({ note: 'removed' });
+  };
+
+  const changeColour = (value: string) => {
+    setColour(value);
+    clearError('accentColor');
+  };
+
   const editTexts = (patch: Partial<MenuTextsTwin>) => {
     setTwin((value) => ({ ...value, ...patch }));
     setNotice(null);
@@ -373,13 +441,19 @@ export function MenuEditor({
     const clientErrors: Record<string, string> = {};
     if (!settings.businessName.trim()) clientErrors.businessName = t('issues.required');
     if (slug.length < 3) clientErrors.slug = t('issues.invalid');
+    const colourProblem = appearance.accentColor ? accentProblem(appearance.accentColor) : null;
+    if (colourProblem) {
+      clientErrors.accentColor = t(
+        colourProblem.kind === 'contrast' ? 'issues.darkerColour' : 'appearance.colourFormat',
+      );
+    }
     // A new menu needs the box ticked; an existing one lets the API say (pausing never asks).
     if (isNew && !accepted) clientErrors.terms = t('terms.required');
     if (Object.keys(clientErrors).length > 0) {
       setErrors(clientErrors);
       setNotice('invalid');
       setMode('original');
-      if (clientErrors.terms && !clientErrors.businessName && !clientErrors.slug) focusTerms();
+      if (Object.keys(clientErrors).join() === 'terms') focusTerms();
       return;
     }
     // Nothing to save and the box unticked: "Saved" would be a lie, the terms are what is missing.
@@ -399,9 +473,10 @@ export function MenuEditor({
           revision,
           settings,
           content: contentForApi(current, settings.kind),
+          appearance: restyled ? appearance : undefined,
           changed: { settings: settingsDirty, content: contentDirty },
           terms: askTerms ? { accepted, version: termsVersion } : undefined,
-          pauseOnly: !isNew && isPauseOnly(saved.settings, settings, contentDirty),
+          pauseOnly: !isNew && !restyled && isPauseOnly(saved.settings, settings, contentDirty),
         });
       } catch (error) {
         // A redirect of the action (the account's session ended...) is Next's to follow.
@@ -416,12 +491,17 @@ export function MenuEditor({
         setCategories(withUids(next.content));
         // The saved rows have new ids.
         setPhotoStates({});
+        setLogoState(undefined);
+        setLogo(next.logo ?? null);
+        setColour(next.accentColor ?? '');
         setTwin(next.content.en ?? {});
         setRevision(next.revision);
         setSaved({
           settings: JSON.stringify(settingsOf(next)),
           content: JSON.stringify(contentForApi(next.content, next.kind)),
           slug: next.slug,
+          logo: next.logo ?? null,
+          accentColor: next.accentColor ?? null,
         });
         setNotice('saved');
         setAccepted(false);
@@ -458,6 +538,9 @@ export function MenuEditor({
     id: menu?.id,
     textsLanguage: en ? ('EN' as const) : settings.language,
     showBadge: limits.showBadge,
+    logo,
+    // The preview keeps the default colour until the typed one can be read on white.
+    accentColor: accentColor && !accentProblem(accentColor) ? menuAccent(accentColor) : null,
     content: resolved?.content ?? plain(categories),
   };
   const fullLink = `${origin.replace(/\/$/, '')}/${slug || '…'}`;
@@ -768,6 +851,21 @@ export function MenuEditor({
                 />
               </section>
             )}
+
+            {/* A menu that isn't created yet has nowhere to keep a logo. */}
+            {!en && menu ? (
+              <Appearance
+                logoSrc={menuPhotoPath(menu.id, logo)}
+                logoState={logoState}
+                colour={colour}
+                saving={pending}
+                logoError={errors.logo}
+                colourError={errors.accentColor}
+                onPickLogo={(file) => void pickLogo(file)}
+                onRemoveLogo={removeLogo}
+                onColour={changeColour}
+              />
+            ) : null}
 
             {en ? null : (
               <section className={styles.card} aria-labelledby="menu-visibility">

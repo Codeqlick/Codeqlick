@@ -19,7 +19,8 @@
 }
 
 .report a:focus-visible {
-  outline: 2px solid var(--color-fuchsia);
+  /* The report link sits inside the menu's article: its accent applies when there is one. */
+  outline: 2px solid var(--menu-accent, var(--color-fuchsia));
   outline-offset: 2px;
 }
 
@@ -102,6 +103,40 @@
   font-size: 9mm;
   line-height: 1.1;
   font-weight: 700;
+}
+
+.sheet[data-accent] .kicker {
+  color: var(--menu-accent);
+}
+
+/* The logo's box: at most 20 mm tall and 80 mm wide. */
+.posterLogo {
+  flex: none;
+  width: 80mm;
+  height: 20mm;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+/*
+ * With a logo the gaps tighten, so the sheet stays one A5 page: also with a heading on two lines
+ * and an 80-character business name (the QR stays above 80 mm).
+ */
+.sheet[data-logo] {
+  gap: 4mm;
+  padding-block: 9mm;
+}
+
+.sheet[data-logo] .business,
+.sheet[data-logo] .shortLink,
+.sheet[data-logo] .made {
+  line-height: 1.25;
+}
+
+.sheet[data-logo] .qr {
+  flex: none;
+  width: 84mm;
+  height: 84mm;
 }
 
 .business {

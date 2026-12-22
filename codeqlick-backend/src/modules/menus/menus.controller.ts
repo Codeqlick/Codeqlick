@@ -162,6 +162,26 @@ export class MenusController {
     return this.menus.uploadPhoto(user, params.id, file?.buffer);
   }
 
+  /** The menu's logo: its name goes in the menu's `logo` on the next save. */
+  @Post(':id/logo')
+  @Throttle({ default: { limit: 60, ttl: 3_600_000 } })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { file: { type: 'string', format: 'binary' } },
+      required: ['file'],
+    },
+  })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES, files: 1 } }))
+  uploadLogo(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+    @UploadedFile() file: { buffer: Buffer } | undefined,
+  ): Promise<{ logo: string }> {
+    return this.menus.uploadLogo(user, params.id, file?.buffer);
+  }
+
   @Get(':id/qr.svg')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Header('Content-Type', 'image/svg+xml; charset=utf-8')
@@ -208,7 +228,7 @@ export class MenusPublicController {
   }
 
   /**
-   * A photo of a menu's item. Cached for five minutes only, so a suspension or a removal is not
+   * A photo of a menu's item, or the menu's logo. Cached for five minutes only, so a suspension or a removal is not
    * held by caches.
    */
   @Get('photos/:menuId/:file')
