@@ -80,6 +80,13 @@ describe('account deletion with a paid plan', () => {
     expect(calls).toEqual(['cancel plan', 'cancel cloud plans', 'delete', 'log']);
   });
 
+  it('writes to nobody about plans when someone deletes their own account', async () => {
+    await self()();
+    // Nothing to hear the cancellations with: deleting yourself refunds and tells nothing.
+    expect(menuPlan.cancelForDeletion).toHaveBeenLastCalledWith('u1');
+    expect(cloud.beforeAccountDeletion).toHaveBeenLastCalledWith('u1');
+  });
+
   it('tells each payer as their plan is cancelled, even if a later one fails', async () => {
     const payer = { name: 'Ana', email: 'ana@x.test', locale: 'ES' };
     menuPlan.cancelForDeletion.mockImplementationOnce((async (
