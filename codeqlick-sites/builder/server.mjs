@@ -249,9 +249,12 @@ async function build({ slug, preset, domains, content }, asked) {
     throw new BuildError(SITE_REMOVED);
   }
 
-  const release = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+  // To the millisecond: two builds in one second would share a folder, and what the second one no
+  // longer has would stay published.
+  const release = new Date().toISOString().replace(/\D/g, '');
   const root = join(SITES, slug);
   await mkdir(join(root, 'releases'), { recursive: true });
+  await rm(join(root, 'releases', release), { recursive: true, force: true });
   await cp(dist, join(root, 'releases', release), { recursive: true });
   // Swap `current` in one step: Nginx serves either the old release or the new one.
   await rm(join(root, 'current.new'), { force: true });

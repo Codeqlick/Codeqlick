@@ -2701,7 +2701,7 @@ to `POST /v1/forms/:key` (a project's `SiteForm`).
   domains, content }` writes the content to a work folder, copies its images (`media/<name>` from
   the API's uploads, mounted read-only; other names from the preset; `menu-photos/…`, the Menu app's
   item photos, section 4.20), runs `astro build`, copies
-  the result to `releases/<timestamp>`, swaps `current` (a relative link), keeps 5 releases and
+  the result to `releases/<timestamp>` (UTC, to the millisecond: two builds never share a folder), swaps `current` (a relative link), keeps 5 releases and
   writes `domains` (and drops a `remove` mark). One build at a time; answers `{ ok, release, ms }`, or `422 { ok: false, error }`
   with the end of the build log. `GET /presets` returns the demos' content.
 - **Domains:** `deploy/sites/sync-sites.sh` (the deploy user's cron, every minute) runs
