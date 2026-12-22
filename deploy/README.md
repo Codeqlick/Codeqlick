@@ -1026,6 +1026,23 @@ the one manual step, in **live mode** of Codeqlick's account:
    `customer.subscription.created`, `customer.subscription.updated`,
    `customer.subscription.deleted` and `invoice.payment_failed` (check they are all ticked).
 4. `STRIPE_MAINTENANCE_PRICE_ID=price_…` in `/srv/codeqlick/.env`, then recreate the API.
+### Menu's paid plan (Stripe, planned)
+
+The paid plan of Menu (architecture 4.20, 3e: 5 € a month + VAT, per account) is **not built yet**.
+From the release that adds it, it can't be bought until `STRIPE_MENU_PRICE_ID` is set (with the
+keys above). Before that release, check in Admin -> Menus that no menu uses the link `plan`, which
+becomes the app's own page. To switch the plan on, in **live mode** of Codeqlick's account:
+
+1. Product catalogue -> Add product **"Codeqlick Menu"** with a **recurring monthly** price of
+   **5,00 EUR**, tax behaviour **exclusive** (the API adds the "IVA" tax rate). Copy the price's
+   id (`price_…`).
+2. Customer portal: the one already set up (card, invoices, cancel at the end of the period). Don't
+   allow switching to other products.
+3. Webhook: no new endpoint or events. Check that the existing one still sends
+   `checkout.session.completed`, `customer.subscription.created`,
+   `customer.subscription.updated`, `customer.subscription.deleted` and `invoice.payment_failed`.
+4. `STRIPE_MENU_PRICE_ID=price_…` in `/srv/codeqlick/.env`, then recreate the API.
+
 ### Codeqlick Cloud's databases (cloud-pg)
 
 Managed PostgreSQL for projects (architecture 4.13 "Databases", decision 47) runs, for now, on
