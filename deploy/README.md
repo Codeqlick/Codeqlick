@@ -376,11 +376,20 @@ docker compose -f docker-compose.prod.yml start api web
 
 Images and project files uploaded from the admin panel live in the `codeqlick-prod_uploads-data`
 volume (project files in its `project-files/` folder). The same service copies new ones to
-`backups/uploads/` on every run. That folder only grows: a file deleted from the admin panel stays
-there. To restore them all:
+`backups/uploads/` on every run. A file deleted from the admin panel stays there. Menu photos and
+logos don't: once one is deleted on the site, the next run moves it to
+`backups/uploads-deleted/menus/` and removes it 30 days later (the privacy policy says so). To
+restore them all:
 
 ```bash
 docker compose -f docker-compose.prod.yml cp backups/uploads/. api:/app/uploads/
+```
+
+After restoring a database dump, menu photos deleted since that dump are in
+`backups/uploads-deleted/`; copy them back the same way:
+
+```bash
+docker compose -f docker-compose.prod.yml cp backups/uploads-deleted/. api:/app/uploads/
 ```
 
 `docker compose -f docker-compose.prod.yml down -v` deletes the volumes and with them the database and the uploaded images.

@@ -11,7 +11,7 @@ describe('the maintenance plan in the legal texts (decision 110)', () => {
     expect(getOutline(terms.markdown).map((entry) => entry.id)).toContain(
       MAINTENANCE_TERMS_ANCHOR[locale],
     );
-    expect(terms.updated).toContain(locale === 'es' ? '29 de noviembre' : '29 November');
+    expect(terms.updated).toContain(locale === 'es' ? '22 de diciembre' : '22 December');
     expect(terms.markdown).toContain('19 €');
     expect(terms.markdown).toContain(locale === 'es' ? '3 cambios' : '3 small changes');
   });

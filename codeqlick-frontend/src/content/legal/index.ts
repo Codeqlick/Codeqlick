@@ -21,11 +21,11 @@ export type LegalPage = 'legal' | 'privacy' | 'terms';
 const UPDATED = { es: '28 de octubre de 2026', en: '28 October 2026' } as const;
 /**
  * The privacy policy changed later (newsletter; status page subscribers, decision 105; Codeqlick as
- * the controller of its own status page's subscribers).
+ * the controller of its own status page's subscribers; Menu, its photos and their backups).
  */
-const PRIVACY_UPDATED = { es: '17 de diciembre de 2026', en: '17 December 2026' } as const;
+const PRIVACY_UPDATED = { es: '22 de diciembre de 2026', en: '22 December 2026' } as const;
 /** The terms of sale changed later (the maintenance plan, decision 110; the Menu section). */
-const TERMS_UPDATED = { es: '29 de noviembre de 2026', en: '29 November 2026' } as const;
+const TERMS_UPDATED = { es: '22 de diciembre de 2026', en: '22 December 2026' } as const;
 
 export function ownerLines(owner: LegalOwner, locale: SiteLocale): string {
   const es = locale === 'es';
@@ -130,6 +130,17 @@ Los equipos que usan Codeqlick Cloud pueden publicar una página de estado (en c
 
 Para ejercer tus derechos sobre estos datos, dirígete al equipo de la página; también puedes escribirnos a [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}) y le ayudaremos a atenderte. Si es la página de la propia plataforma, escríbenos directamente.
 
+## Menu: cartas y catálogos
+
+Si publicas una carta o un catálogo en Menu (menu.codeqlick.com):
+
+- **Qué guardamos:** lo que escribes en él (el nombre y la dirección del negocio, el horario y sus platos o productos), las fotos y el logo que subes, y la versión de las condiciones que aceptaste y cuándo. Las fotos se guardan sin sus metadatos, como la ubicación.
+- **Quién lo ve:** es público. Está en su página, en los buscadores si no la ocultas y, si la carta está enlazada a tu web básica, en esa web.
+- **Para qué y base legal:** publicar tu carta, que es el servicio que pides (artículo 6.1.b del RGPD).
+- **Cuánto tiempo:** hasta que lo borres, o borres tu cuenta. Una foto o un logo que borras deja de publicarse y desaparece de nuestras copias de seguridad en un máximo de 35 días; el resto de lo borrado sale de las copias de la base de datos en un máximo de 16 días.
+
+La página de una carta no usa cookies ni analítica. Si denuncias una, guardamos el motivo, lo que escribas y tu correo, si lo das, durante 12 meses. Si sales en una foto y quieres que se quite, escríbenos o usa el enlace para denunciar de esa página.
+
 ## Cuánto tiempo los guardamos
 
 Los mensajes del formulario, mientras sean necesarios para atender tu solicitud o hasta que nos pidas que los borremos. Los datos de clientes, mientras dure la relación y, después, durante los plazos que exija la ley. Las compras y sus facturas, seis años, como exige la normativa mercantil y fiscal. Los datos del boletín, mientras estés suscrito; si te das de baja, solo conservamos tu dirección y la fecha de la baja, para respetarla, durante 12 meses y luego las borramos. Las suscripciones sin confirmar se borran a los nueve días, aproximadamente, y si nos lo pides las borramos al momento. Las copias de seguridad se eliminan automáticamente a los 14 días.
@@ -183,6 +194,17 @@ Teams using Codeqlick Cloud can publish a status page (on cloud.codeqlick.com) a
 - **Unsubscribing:** whenever you like, with the link in every email (one click).
 
 To exercise your rights over these data, contact the page's team; you can also write to us at [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}) and we will help it answer you. For the platform's own page, write to us directly.
+
+## Menu: menus and catalogues
+
+If you publish a menu or catalogue on Menu (menu.codeqlick.com):
+
+- **What we keep:** what you write in it (the business's name and address, opening hours and its dishes or products), the photos and logo you upload, and the version of the terms you accepted and when. Photos are stored without their metadata, such as location.
+- **Who sees it:** it is public. It is on its page, in search engines unless you hide it and, if the menu is linked to your basic website, on that website.
+- **Why and legal basis:** to publish your menu, which is the service you ask for (article 6.1.b GDPR).
+- **How long:** until you delete it, or delete your account. A photo or logo you delete stops being published and disappears from our backup copies within 35 days; anything else you delete leaves the database backups within 16 days.
+
+A menu's page uses no cookies or analytics. If you report one, we keep the reason, what you write and your email, if you give it, for 12 months. If you appear in a photo and want it removed, write to us or use the report link on that page.
 
 ## How long we keep it
 
@@ -266,6 +288,8 @@ Quien publica una carta o un catálogo en Menu (menu.codeqlick.com) es responsab
 
 Antes de consumir un producto, las personas con alergias o intolerancias deben confirmar la información con el establecimiento.
 
+Las fotos y el logo que subas deben ser tuyos o tener permiso para usarlos. Si en una foto se reconoce a una persona, necesitas su permiso para publicarla y, si es menor de edad, el de su padre, madre o tutor.
+
 ## Legislación aplicable
 
 Estas condiciones se rigen por la legislación española. Si tienes cualquier duda o reclamación, escríbenos a [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}).`;
@@ -320,6 +344,8 @@ It is optional: what buying your website includes doesn't change or expire if yo
 Whoever publishes a menu or catalogue on Menu (menu.codeqlick.com) is responsible for its content, including the prices and the allergen information, and for keeping it correct and up to date. Codeqlick doesn't verify that information. If we detect misuse or unlawful content, or a third party reports it, we may suspend the page.
 
 Before consuming a product, people with allergies or intolerances should confirm the information with the establishment.
+
+The photos and logo you upload must be yours, or you must have permission to use them. If a person can be recognised in a photo, you need their permission to publish it and, for a child, that of a parent or guardian.
 
 ## Governing law
 

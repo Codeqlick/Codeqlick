@@ -76,4 +76,4 @@ export type MenuAllergen = (typeof ALLERGENS)[number];
  * The current version of the terms of Menu (a date; architecture 4.20, decision 149). Changing it
  * asks every owner to accept again on their next editor save.
  */
-export const MENU_TERMS_VERSION = '2026-11-29';
+export const MENU_TERMS_VERSION = '2026-12-22';
