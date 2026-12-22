@@ -2153,6 +2153,7 @@ interface MaintenanceView {
   periodEnd: string | null; // next renewal, or the end when cancelAtPeriodEnd
   cancelAtPeriodEnd: boolean;
   canManage: boolean; // has a Stripe customer: "Gestionar el plan"
+  unpaid: boolean; // off, with a subscription not over at Stripe (unpaid, paused): managed there
   allowance: { limit: number; used: number; month: string }; // month: yyyy-mm, Madrid
   invoices: Array<{
     id: string;

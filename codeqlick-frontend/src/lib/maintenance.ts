@@ -66,6 +66,7 @@ export type MaintenanceListItem = {
   since: string | null;
   periodEnd: string | null;
   cancelAtPeriodEnd: boolean;
+  unpaid: boolean;
 };
 
 export type MaintenanceList = {
@@ -90,7 +91,7 @@ export type MaintenanceState =
   'none' | 'pending' | 'active' | 'ending' | 'pastDue' | 'unpaid' | 'ended' | 'included';
 
 export function maintenanceState(
-  view: Pick<MaintenanceView, 'status' | 'included' | 'cancelAtPeriodEnd'> & { unpaid?: boolean },
+  view: Pick<MaintenanceView, 'status' | 'included' | 'cancelAtPeriodEnd' | 'unpaid'>,
 ): MaintenanceState {
   if (view.included) return 'included';
   switch (view.status) {

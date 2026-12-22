@@ -91,7 +91,12 @@ export interface MaintenanceListItem {
   since: string | null;
   periodEnd: string | null;
   cancelAtPeriodEnd: boolean;
+  unpaid: boolean;
 }
+
+/** Off, with a subscription Stripe doesn't consider over. */
+const isUnpaid = (project: { maintenanceSubscriptionStatus: string | null }) =>
+  ['unpaid', 'paused'].includes(project.maintenanceSubscriptionStatus ?? '');
 
 const PRICE_CACHE_MS = 3_600_000;
 /** Statuses that keep a newer subscription from being replaced by an older one's events. */
@@ -276,6 +281,7 @@ export class SiteMaintenanceService {
       since: (row.maintenanceSince ?? row.maintenanceIncludedAt)?.toISOString() ?? null,
       periodEnd: row.maintenancePeriodEnd?.toISOString() ?? null,
       cancelAtPeriodEnd: row.maintenanceCancelAtPeriodEnd,
+      unpaid: isUnpaid(row),
     }));
     const paidCount = items.filter((item) => LIVE.has(item.status)).length;
     const price = await this.price();
@@ -448,7 +454,7 @@ export class SiteMaintenanceService {
       periodEnd: project.maintenancePeriodEnd?.toISOString() ?? null,
       cancelAtPeriodEnd: project.maintenanceCancelAtPeriodEnd,
       canManage: project.maintenanceCustomerId !== null && this.stripe.enabled,
-      unpaid: ['unpaid', 'paused'].includes(project.maintenanceSubscriptionStatus ?? ''),
+      unpaid: isUnpaid(project),
       allowance: { limit: MAINTENANCE_ALLOWANCE, used, month: month.key },
       invoices,
     };

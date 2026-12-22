@@ -31,9 +31,9 @@ vi.mock('@/components/ui/SubmitButton', () => ({
 
 const limits = new Proxy({}, { get: () => 1 });
 
-async function render(plan: 'FREE' | 'PRO', status: string | null) {
+async function render(plan: 'FREE' | 'PRO', status: string | null, available = true) {
   api.billing.mockResolvedValue({
-    available: true,
+    available,
     plan,
     price: { amount: 900, currency: 'eur', interval: 'month', vatPercent: 21 },
     subscription: status ? { status, currentPeriodEnd: null, cancelAtPeriodEnd: false } : null,
@@ -49,13 +49,18 @@ async function render(plan: 'FREE' | 'PRO', status: string | null) {
 }
 
 /** What the page's button asks for: Stripe's portal or a new Checkout. */
-const button = async (plan: 'FREE' | 'PRO', status: string | null) =>
-  /name="kind" value="(\w+)"/.exec(await render(plan, status))?.[1];
+const button = async (plan: 'FREE' | 'PRO', status: string | null, available = true) =>
+  /name="kind" value="(\w+)"/.exec(await render(plan, status, available))?.[1];
 
 describe('Cloud’s plan page button (architecture 4.13)', () => {
   it('opens Stripe’s portal while the subscription isn’t over', async () => {
     expect(await button('PRO', 'active')).toBe('portal');
     expect(await button('FREE', 'unpaid')).toBe('portal');
+  });
+
+  it('keeps the portal for who pays once PRO is off sale', async () => {
+    expect(await button('PRO', 'active', false)).toBe('portal');
+    expect(await button('FREE', null, false)).toBeUndefined();
   });
 
   it('links the plan’s terms only where it can be taken', async () => {
