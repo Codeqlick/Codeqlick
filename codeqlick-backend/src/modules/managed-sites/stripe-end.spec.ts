@@ -105,6 +105,7 @@ describe('ending subscriptions on deletion', () => {
     expect(endedByDeletion(by(TEAM_DELETED))).toBe(true);
     expect(endedByDeletion(by('codeqlick:project-deleted'))).toBe(true);
     expect(endedByDeletion(by('codeqlick:account-deleted'))).toBe(true);
+    expect(endedByDeletion(by('codeqlick:site-deleted'))).toBe(true);
     expect(endedByDeletion(by('too expensive'))).toBe(false);
     expect(endedByDeletion({})).toBe(false);
   });

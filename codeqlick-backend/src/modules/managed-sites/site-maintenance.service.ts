@@ -363,7 +363,7 @@ export class SiteMaintenanceService {
         },
       );
     }
-    // The project is being deleted: the email would link to a page that is going.
+    // The project or its website is being deleted: the email would link to a page that is going.
     if (endedByDeletion(subscription)) return;
     if (isOn && !wasOn) await this.tell(updated, 'active');
     else if (wasOn && state.maintenanceStatus === 'CANCELED') await this.tell(updated, 'ended');

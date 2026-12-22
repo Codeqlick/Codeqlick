@@ -204,6 +204,9 @@ describe('deleting what a subscription pays for (e2e)', () => {
     stripeDown = true;
     await remove().expect(503);
     expect(await sites()).toBe(1);
+    expect(
+      await prisma.clientProject.findUniqueOrThrow({ where: { id: project.id } }),
+    ).toMatchObject({ maintenanceStatus: 'ACTIVE' });
 
     stripeDown = false;
     await remove().expect(204);

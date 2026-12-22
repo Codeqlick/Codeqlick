@@ -3,8 +3,8 @@ import type { StripeClient } from './stripe.client.js';
 
 /**
  * Ending what Stripe charges for something that is being deleted (architecture 4.13 "Plans and
- * billing", decision 165): a Cloud team, a project with a maintenance plan or an account. Each has
- * a Stripe customer of its own, so everything that customer has ends.
+ * billing", decision 165): a Cloud team, a project with a maintenance plan or its website, or an
+ * account. Each has a Stripe customer of its own, so everything that customer has ends.
  */
 
 /** Why a subscription ended, kept on it at Stripe: what it paid for was deleted. */

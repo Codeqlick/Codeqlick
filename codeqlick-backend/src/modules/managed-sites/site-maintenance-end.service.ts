@@ -8,7 +8,7 @@ import {
 } from './stripe-end.js';
 import { StripeClient } from './stripe.client.js';
 
-/** A project's maintenance plan ends with the project (decision 165). */
+/** A project's maintenance plan ends with the project or its website (decision 165). */
 @Injectable()
 export class SiteMaintenanceEndService {
   private readonly logger = new Logger(SiteMaintenanceEndService.name);
