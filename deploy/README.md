@@ -362,8 +362,17 @@ deleted row, not against losing the server. Copy them somewhere else regularly, 
 your own machine:
 
 ```bash
-rsync -a cqadmin@<server>:/srv/codeqlick/backups/ ~/codeqlick-backups/
+rsync -a --exclude 'uploads/menus/' --exclude 'uploads-deleted/' \
+  cqadmin@<server>:/srv/codeqlick/backups/ ~/codeqlick-backups/ &&
+  find ~/codeqlick-backups -maxdepth 1 -name 'codeqlick-*.dump' -mtime +14 -delete &&
+  rsync -a --delete cqadmin@<server>:/srv/codeqlick/backups/uploads/menus/ \
+    ~/codeqlick-backups/uploads/menus/
 ```
+
+Run it once a day (cron, for example): your copy has to keep the privacy policy's limits too: dumps older than 16 days go (only after a
+successful copy, so losing the server deletes nothing), and menu photos follow the server's, so a
+deleted one leaves your copy as well. The price: a server that lost its uploads takes the menu photos
+of your copy with it, so check the server before copying after an incident.
 
 Restore a dump (it replaces the current data):
 
@@ -376,11 +385,23 @@ docker compose -f docker-compose.prod.yml start api web
 
 Images and project files uploaded from the admin panel live in the `codeqlick-prod_uploads-data`
 volume (project files in its `project-files/` folder). The same service copies new ones to
-`backups/uploads/` on every run. That folder only grows: a file deleted from the admin panel stays
-there. To restore them all:
+`backups/uploads/` on every run. A file deleted from the admin panel stays there. Menu photos and
+logos don't: once one is deleted on the site, the next run moves it to
+`backups/uploads-deleted/menus/` and removes it 30 days later (the privacy policy says so). To
+restore them all:
 
 ```bash
 docker compose -f docker-compose.prod.yml cp backups/uploads/. api:/app/uploads/
+```
+
+The service expires nothing while the uploads are not the volume it copied from (it logs "uploads
+volume replaced" and the monitor alerts): after restoring a lost volume, remove `backups/uploads-volume-id`.
+
+After restoring a database dump, menu photos deleted since that dump are in
+`backups/uploads-deleted/`; copy them back the same way:
+
+```bash
+docker compose -f docker-compose.prod.yml cp backups/uploads-deleted/. api:/app/uploads/
 ```
 
 `docker compose -f docker-compose.prod.yml down -v` deletes the volumes and with them the database and the uploaded images.

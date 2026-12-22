@@ -37,8 +37,13 @@ services:
       PGUSER: codeqlick
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: codeqlick
+      # The privacy policy states how long copies last (16 days for dumps, 35 for deleted menu
+      # photos): raising either of these two breaks it.
       BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      # How long a deleted menu photo or logo stays in the copy. Fixed here, not in .env: the
+      # privacy policy states it.
+      MENU_DELETED_KEEP_DAYS: "30"
     volumes:
       - ./deploy/backup/backup.sh:/usr/local/bin/backup.sh:ro
       - ${BACKUP_DIR:-./backups}:/backups

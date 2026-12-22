@@ -4,7 +4,8 @@
 #   */5 * * * * /srv/codeqlick/deploy/monitor/monitor.sh
 #
 # Checks the public site and API (through Nginx and TLS), every service's Docker health (the
-# `backup` service is unhealthy when there is no dump from the last two days), free disk space and
+# `backup` service is unhealthy when there is no dump from the last two days), that deleted menu
+# photos are still expiring from the backups, free disk space and
 # memory (client projects share this server: a warning here means it is time for a bigger plan)
 # and how long the TLS certificates have left. Client sites themselves are watched by the API
 # (Admin → Monitoring). When the result changes it emails ALERT_TO
@@ -103,6 +104,12 @@ for service in $SERVICES; do
   health="$($COMPOSE ps --format '{{.Health}}' "$service" 2>/dev/null)"
   [ "$health" = "healthy" ] || fail "service $service is ${health:-not running}"
 done
+
+# Left by the backup service while deleted menu photos can't expire from its copy (the privacy
+# policy promises they do).
+backup_dir="$(setting BACKUP_DIR)"
+[ ! -e "${backup_dir:-./backups}/expiry-blocked" ] ||
+  fail "backup: deleted menu photos are not expiring (deploy/README.md, Backups)"
 
 used="$(df -P / | awk 'NR == 2 { gsub("%", "", $5); print $5 }')"
 [ "${used:-0}" -lt "$DISK_LIMIT" ] || fail "disk / is ${used}% full (time to clean up or move to a bigger server)"

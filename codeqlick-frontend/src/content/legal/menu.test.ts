@@ -15,6 +15,8 @@ const TEXTS = {
       'no verifica',
       'suspender',
       'confirmar la información con el establecimiento',
+      'permiso para publicarla',
+      'padre, madre o tutor',
     ],
   },
   en: {
@@ -26,6 +28,8 @@ const TEXTS = {
       "doesn't verify",
       'suspend',
       'confirm the information with the establishment',
+      'permission to publish it',
+      'parent or guardian',
     ],
   },
 } as const;
@@ -42,5 +46,16 @@ describe('the Menu section of the terms (architecture 4.20)', () => {
   it.each(['en', 'es'] as const)('the terms have the section the checkbox links (%s)', (locale) => {
     const { markdown } = legalDocument('terms', OWNER, locale);
     expect(getOutline(markdown).map((entry) => entry.id)).toContain(MENU_TERMS_ANCHOR[locale]);
+  });
+});
+
+describe('Menu in the privacy policy (architecture 4.20)', () => {
+  it.each([
+    ['es', '## Menu: cartas y catálogos', ['fotos', 'metadatos', 'público', '35 días', '16 días']],
+    ['en', '## Menu: menus and catalogues', ['photos', 'metadata', 'public', '35 days', '16 days']],
+  ] as const)('says what is kept, who sees it and for how long (%s)', (locale, heading, parts) => {
+    const [, after = ''] = legalDocument('privacy', OWNER, locale).markdown.split(heading);
+    const text = after.split('\n## ')[0];
+    for (const part of parts) expect(text).toContain(part);
   });
 });

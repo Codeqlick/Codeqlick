@@ -35,7 +35,7 @@ describe('status page subscribers in the legal texts (decision 105)', () => {
       expect(policy.markdown).toContain(
         locale === 'es' ? 'escríbenos directamente' : 'write to us directly',
       );
-      expect(policy.updated).toContain(locale === 'es' ? '17 de diciembre' : '17 December');
+      expect(policy.updated).toContain(locale === 'es' ? '22 de diciembre' : '22 December');
     },
   );
 

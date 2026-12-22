@@ -1,9 +1,10 @@
 // Builds the first preset through a running builder:
-//   node smoke-test.mjs <url> <token> <uploads dir>
-import { mkdir, writeFile } from 'node:fs/promises';
+//   node smoke-test.mjs <url> <token> <uploads dir> <sites dir> <drafts dir>
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const [base, token, uploads] = process.argv.slice(2);
+const [base, token, uploads, sites, drafts] = process.argv.slice(2);
 const auth = { Authorization: `Bearer ${token}` };
 const { presets } = await (await fetch(`${base}/presets`, { headers: auth })).json();
 const content = { ...presets[0].content, url: 'https://ci-demo.demo.codeqlick.com' };
@@ -110,6 +111,44 @@ if (!served.ok || served.headers.get('content-type') !== 'image/webp') {
 await fetch(`${base}/drafts/ci-demo-photo`, { method: 'DELETE', headers: auth });
 console.log('menu photo ok');
 
+// Old releases are kept, except by a site that has shown menu photos.
+const releasesOf = async (slug, contents) => {
+  for (const next of contents) {
+    const published = await fetch(`${base}/build`, {
+      method: 'POST',
+      headers: { ...auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug,
+        preset: presets[0].key,
+        domains: [`${slug}.demo.codeqlick.com`],
+        content: next,
+      }),
+    });
+    if (!published.ok) {
+      console.error('Build failed', await published.text());
+      process.exit(1);
+    }
+    // Releases are named by the second.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+  }
+  return (await readdir(join(sites, slug, 'releases'))).length;
+};
+const photoless = withPhoto(undefined);
+delete photoless.menu.categories[0].items[0].photo;
+const photoed = withPhoto(`menu-photos/${menuId}/${photo}`);
+for (const [slug, contents, expected] of [
+  ['ci-releases', [photoless, photoless], 2],
+  ['ci-releases', [photoed], 1],
+  ['ci-releases', [photoless], 1],
+]) {
+  const count = await releasesOf(slug, contents);
+  if (count !== expected) {
+    console.error(`${slug} kept ${count} releases, not ${expected}`);
+    process.exit(1);
+  }
+}
+console.log('releases ok');
+
 // A draft's preview: built under its base path and served by the builder.
 const draft = await fetch(`${base}/drafts`, {
   method: 'POST',
@@ -136,5 +175,13 @@ if (
 }
 const outside = await fetch(`${base}/drafts/ci-demo/..%2F..%2Fpackage.json`, { headers: auth });
 if (outside.status !== 404) process.exit(1);
+// A preview past its time is gone: it holds copies of the site's photos.
+const past = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+await utimes(join(drafts, 'ci-demo'), past, past);
+const late = await fetch(`${base}/drafts/ci-demo/`, { headers: auth });
+if (late.status !== 404 || existsSync(join(drafts, 'ci-demo'))) {
+  console.error('An old draft preview was still there', late.status);
+  process.exit(1);
+}
 await fetch(`${base}/drafts/ci-demo`, { method: 'DELETE', headers: auth });
 console.log('draft ok');

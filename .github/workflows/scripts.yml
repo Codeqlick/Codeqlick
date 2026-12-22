@@ -39,6 +39,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Backup copy (what stays and what expires)
+        run: sh deploy/backup/test-backup.sh
+
       - name: List the scripts
         run: |
           set -euo pipefail
