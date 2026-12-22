@@ -307,10 +307,16 @@ How it is wired:
 - To revoke it, delete that line from `authorized_keys`. To rotate it, generate a new key and
   replace both the line and the `DEPLOY_SSH_KEY` secret.
 - Settings from GitHub: the workflow also sends the Actions secrets `TURNSTILE_SITE_KEY` and
-  `TURNSTILE_SECRET_KEY` on the release's standard input, and `deploy/ci-deploy.sh` writes them to
+  `TURNSTILE_SECRET_KEY` and the Actions variables `STRIPE_MAINTENANCE_PRICE_ID` and
+  `STRIPE_MENU_PRICE_ID` (ids, not secrets) on the release's standard input, and `deploy/ci-deploy.sh` writes them to
   `.env` (only those names, only plain values, empty ones ignored) before releasing, once it holds
   the release lock, so the write never races a rotation of cloud-pg's password. Changing them in
-  GitHub and running the workflow is enough; nothing is typed on the server.
+  GitHub and running the workflow is enough; nothing is typed on the server. An empty value changes
+  nothing. To take a plan off sale, delete its Actions variable first (the next release would write
+  it back), then empty the line in `.env` and run `./deploy/deploy.sh --no-pull`; or archive its
+  price in Stripe, which can take an hour to show (the API caches the price).
+  A name new to `ci-deploy.sh` is written from the second release on: the first one still runs the
+  version already on the server.
 
 ### Turnstile (anti-bot on sign-up and sign-in)
 
@@ -323,8 +329,8 @@ Cloudflare Turnstile is free and needs no Cloudflare DNS (architecture 4.3, deci
 3. Run Actions → Deploy → Run workflow. The release writes both to `.env`; `/login` and
    `/register` show the widget and the API checks every token.
 
-To turn it off, empty both lines of `.env` (as the deploy user) and release with
-`./deploy/deploy.sh --no-pull`, then delete the two secrets.
+To turn it off, delete the two secrets first (the next release would write them back), then empty
+both lines of `.env` (as the deploy user) and release with `./deploy/deploy.sh --no-pull`.
 
 ## Operations
 
@@ -1025,7 +1031,8 @@ the one manual step, in **live mode** of Codeqlick's account:
 3. Webhook: no new events. The endpoint already sends `checkout.session.completed`,
    `customer.subscription.created`, `customer.subscription.updated`,
    `customer.subscription.deleted` and `invoice.payment_failed` (check they are all ticked).
-4. `STRIPE_MAINTENANCE_PRICE_ID=price_…` in `/srv/codeqlick/.env`, then recreate the API.
+4. In GitHub → Settings → Secrets and variables → Actions → Variables, set
+   `STRIPE_MAINTENANCE_PRICE_ID` to `price_…` and run Actions → Deploy: the release writes it to `.env`.
 
 ### Menu's paid plan (Stripe)
 
@@ -1042,7 +1049,8 @@ page. To switch the plan on, in **live mode** of Codeqlick's account:
 3. Webhook: no new endpoint or events. Check that the existing one still sends
    `checkout.session.completed`, `customer.subscription.created`,
    `customer.subscription.updated`, `customer.subscription.deleted` and `invoice.payment_failed`.
-4. `STRIPE_MENU_PRICE_ID=price_…` in `/srv/codeqlick/.env`, then recreate the API.
+4. In GitHub → Settings → Secrets and variables → Actions → Variables, set
+   `STRIPE_MENU_PRICE_ID` to `price_…` and run Actions → Deploy: the release writes it to `.env`.
 5. Billing -> Subscriptions settings: after all retries of a failed payment fail, Stripe must cancel
    the subscription or mark it unpaid, not leave it past due (the terms say the plan ends). The
    setting is shared with Cloud PRO and the maintenance plan.
