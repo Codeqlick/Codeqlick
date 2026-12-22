@@ -1,3 +1,4 @@
+import { Logger, NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MenuSiteBuildService } from './menu-site-build.service.js';
 
@@ -105,6 +106,21 @@ describe('MenuSiteBuildService (architecture 4.20, the debounced job)', () => {
     sites.buildHolding.mockRejectedValueOnce(new Error('boom'));
     expect(await job().tick(NOW)).toBe(1);
     expect(sites.buildHolding).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips quietly a site taken down since it was claimed, and builds the next one', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    repository.dueMenuBuilds!.mockResolvedValue([dueRow('a'), dueRow('b')]);
+    sites.buildHolding.mockRejectedValueOnce(new NotFoundException('The website was taken down'));
+    expect(await job().tick(NOW)).toBe(1);
+    expect(sites.buildHolding).toHaveBeenCalledTimes(2);
+    expect(logged).not.toHaveBeenCalled();
+
+    // Any other failure is still logged.
+    sites.buildHolding.mockRejectedValueOnce(new Error('boom'));
+    await job().tick(NOW);
+    expect(logged).toHaveBeenCalledTimes(1);
+    logged.mockRestore();
   });
 
   it('never throws and does nothing while the previous tick is still running', async () => {

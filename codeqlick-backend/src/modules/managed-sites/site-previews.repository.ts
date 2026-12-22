@@ -83,6 +83,27 @@ export class SitePreviewsRepository {
   }
 
   /**
+   * Records how a preview's build ended, unless it was taken down or moved to another address
+   * meanwhile; false then.
+   */
+  async finishBuild(
+    leadId: string,
+    slug: string,
+    data: Prisma.LeadUpdateManyMutationInput,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.lead.updateMany({
+      where: {
+        id: leadId,
+        previewSlug: slug,
+        // `not` alone would also leave out a null status.
+        OR: [{ previewStatus: null }, { previewStatus: { not: 'REMOVED' } }],
+      },
+      data,
+    });
+    return count > 0;
+  }
+
+  /**
    * Leads to ask about their preview: READY since before `builtBefore`, nobody has answered them
    * (still NEW), not converted and not asked yet.
    */

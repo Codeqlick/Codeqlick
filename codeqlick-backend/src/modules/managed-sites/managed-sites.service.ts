@@ -505,13 +505,24 @@ export class ManagedSitesService {
     // Taken before the site is read: `menuBuiltAt` then never claims a build that started after a
     // link for one that read the site before it.
     const startedAt = new Date();
+    const mark = this.builder.takedowns.mark();
     const site = await this.findSite(projectId);
+    // A site taken down while this runs is neither sent to the builder (which would publish it
+    // again) nor saved. The builder drops the builds it already had when the removal arrived.
+    const assertStillUp = () => {
+      if (this.builder.takedowns.since(site.slug, mark)) {
+        throw new NotFoundException('The website was taken down');
+      }
+    };
     await this.repository.update(site.id, { status: 'BUILDING' });
     const form = await this.forms.get(projectId);
     const websiteId = await this.analyticsOf(site);
     // The posts it shows are those published and not expired from this moment on.
     const news = await this.newsToBuild(site, startedAt, englishOn(site.content));
     const { content: siteContent, menuIncluded } = await this.composeContent(site, site.content);
+    await this.builder.takedowns.settled(site.slug);
+    // Nothing is awaited between this and the request to the builder.
+    assertStillUp();
     const result = await this.builder.build({
       slug: site.slug,
       preset: site.preset,
@@ -525,6 +536,12 @@ export class ManagedSitesService {
         ...(websiteId ? { analytics: { websiteId, scriptUrl: this.config.umamiScriptUrl } } : {}),
       },
     });
+    await this.builder.takedowns.settled(site.slug);
+    // The removal may have reached the builder before this build did: ask again (idempotent).
+    if (result.ok && this.builder.takedowns.since(site.slug, mark)) {
+      await this.builder.remove(site.slug).catch(() => undefined);
+    }
+    assertStillUp();
     const row = await this.repository.update(
       site.id,
       result.ok
@@ -549,9 +566,11 @@ export class ManagedSitesService {
   async remove(actor: AuthUser, projectId: string): Promise<void> {
     const project = await this.findProject(projectId);
     const site = await this.findSite(projectId);
-    await this.builder.remove(site.slug);
-    await this.builder.removeDraft(site.slug);
-    await this.repository.remove(site.id, projectId);
+    await this.builder.takedowns.takeDown(site.slug, async () => {
+      await this.builder.remove(site.slug);
+      await this.builder.removeDraft(site.slug);
+      await this.repository.remove(site.id, projectId);
+    });
     await this.activity.record(actor, {
       action: 'project.site_deleted',
       targetId: projectId,

@@ -27,6 +27,7 @@ describe('transactional emails of a lead (decision 156)', () => {
   it('the preview-ready email has no unsubscribe link, no header, and is sent to opted-out leads', async () => {
     const repository = {
       update: vi.fn(async () => undefined),
+      finishBuild: vi.fn(async () => true),
       optedOutEmails: vi.fn(async () => new Set(['marta@example.com'])),
     };
     const builder = {

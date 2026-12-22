@@ -7,7 +7,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
-import { Role } from '../src/generated/prisma/client.js';
+import { Role, type SitePreviewStatus } from '../src/generated/prisma/client.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { SiteBuilderClient } from '../src/modules/managed-sites/site-builder.client.js';
@@ -15,6 +15,7 @@ import {
   DAILY_PREVIEWS,
   SitePreviewsService,
 } from '../src/modules/managed-sites/site-previews.service.js';
+import { SitePreviewsRepository } from '../src/modules/managed-sites/site-previews.repository.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 // Its own file, so its own app: login is limited to 5 per minute and per IP.
@@ -260,5 +261,74 @@ describe('Instant previews of website requests (e2e)', () => {
       where: { email: client.email, previewStatus: { in: ['BUILDING', 'READY', 'FAILED'] } },
     });
     expect(left).toBe(0);
+  });
+
+  it('records how a build ended only on a preview still up at that address', async () => {
+    const repository = app.get(SitePreviewsRepository);
+    const make = (name: string, previewStatus: SitePreviewStatus | null) =>
+      prisma.lead.create({
+        data: {
+          name: 'Finish',
+          email: client.email,
+          message: 'x',
+          previewSlug: `fin-${tag}-${name}`,
+          previewStatus,
+        },
+      });
+    const statusOf = async (id: string) =>
+      (await prisma.lead.findUniqueOrThrow({ where: { id } })).previewStatus;
+    const ready = { previewStatus: 'READY' as const, previewBuiltAt: new Date() };
+
+    const removed = await make('removed', 'REMOVED');
+    expect(await repository.finishBuild(removed.id, removed.previewSlug!, ready)).toBe(false);
+    expect(
+      await repository.finishBuild(removed.id, removed.previewSlug!, { previewStatus: 'FAILED' }),
+    ).toBe(false);
+    expect(await statusOf(removed.id)).toBe('REMOVED');
+
+    for (const [name, before] of [
+      ['building', 'BUILDING'],
+      ['none', null],
+    ] as const) {
+      const lead = await make(name, before);
+      expect(await repository.finishBuild(lead.id, lead.previewSlug!, ready)).toBe(true);
+      expect(await statusOf(lead.id)).toBe('READY');
+    }
+
+    // Moved to another address meanwhile: the old build says nothing about the new one.
+    const moved = await make('moved', 'BUILDING');
+    expect(await repository.finishBuild(moved.id, `fin-${tag}-old`, ready)).toBe(false);
+    expect(await statusOf(moved.id)).toBe('BUILDING');
+    await prisma.lead.deleteMany({ where: { previewSlug: { startsWith: `fin-${tag}-` } } });
+  });
+
+  it('keeps a preview removed during its build removed, and emails nobody', async () => {
+    const server = app.getHttpServer();
+    // The earlier tests used up today's previews.
+    await prisma.lead.deleteMany({ where: { email: client.email } });
+    let finish: () => void = () => undefined;
+    const running = new Promise<void>((resolve) => (finish = resolve));
+    vi.mocked(app.get(SiteBuilderClient).build).mockImplementationOnce(async (input) => {
+      builds.push(input);
+      await running;
+      return { ok: true, release: 'late', ms: 10 };
+    });
+    const before = { builds: builds.length, sent: sent.length };
+    const created = await request(server)
+      .post('/v1/site-requests')
+      .set('X-Forwarded-For', '203.0.113.10')
+      .send(requestBody('Bar Fugaz'))
+      .expect(201);
+    await vi.waitFor(() => expect(builds.length).toBe(before.builds + 1));
+    await app.get(SitePreviewsService).remove(created.body.id as string);
+    finish();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(await prisma.lead.findUniqueOrThrow({ where: { id: created.body.id } })).toMatchObject({
+      previewStatus: 'REMOVED',
+      previewBuiltAt: null,
+    });
+    expect(
+      sent.slice(before.sent).some((message) => message.subject.startsWith('La vista previa')),
+    ).toBe(false);
   });
 });

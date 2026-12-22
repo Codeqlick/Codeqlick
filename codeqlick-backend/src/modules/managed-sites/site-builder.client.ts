@@ -1,11 +1,14 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { AppConfigService } from '../../config/app-config.service.js';
+import { SiteTakedowns } from './site-takedowns.js';
 
 export type BuildResult = { ok: true; release: string; ms: number } | { ok: false; error: string };
 
 /** HTTP client of site-builder (codeqlick-sites/builder), inside the Docker network. */
 @Injectable()
 export class SiteBuilderClient {
+  readonly takedowns = new SiteTakedowns();
+
   constructor(private readonly config: AppConfigService) {}
 
   private target() {
@@ -30,7 +33,7 @@ export class SiteBuilderClient {
     return ((await response.json()) as { presets: [] }).presets;
   }
 
-  /** Marks a site for removal (only request previews); the host unpublishes it. */
+  /** Marks a site for removal (a preview or a managed site); the host unpublishes it. */
   async remove(slug: string): Promise<void> {
     const { url, token } = this.target();
     const response = await fetch(`${url}/sites/${encodeURIComponent(slug)}`, {
