@@ -33,6 +33,7 @@ describe('the state of Menu’s plan (architecture 4.20, 3e)', () => {
     ['pastDue', view({ plan: 'PAID', subscription: sub('past_due') })],
     ['failed', view({ subscription: sub('unpaid') })],
     ['failed', view({ subscription: sub('incomplete') })],
+    ['failed', view({ subscription: sub('paused') })],
   ] as const)('is %s', (state, plan) => {
     expect(menuPlanState(plan)).toBe(state);
   });
@@ -56,11 +57,17 @@ describe('the state of Menu’s plan (architecture 4.20, 3e)', () => {
     });
     expect(menuPlanButtons(paid)).toEqual({ upgrade: false, manage: true });
     expect(menuPlanButtons({ ...paid, canManage: false }).manage).toBe(false);
-    expect(menuPlanButtons(view({ subscription: sub('unpaid'), canManage: true }))).toEqual({
-      upgrade: true,
-      manage: true,
-    });
   });
+
+  it.each(['unpaid', 'incomplete', 'paused'])(
+    'sends an account with a %s subscription to manage it, not to a second one',
+    (status) => {
+      expect(menuPlanButtons(view({ subscription: sub(status), canManage: true }))).toEqual({
+        upgrade: false,
+        manage: true,
+      });
+    },
+  );
 
   it('does not offer a second subscription just after paying', () => {
     expect(menuPlanButtons(view(), { justPaid: true }).upgrade).toBe(false);

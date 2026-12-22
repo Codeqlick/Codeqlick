@@ -17,13 +17,19 @@ export function menuPlanState({ plan, subscription }: MenuPlanView): MenuPlanSta
     if (status === 'past_due') return 'pastDue';
     return subscription?.cancelAtPeriodEnd ? 'ending' : 'renewing';
   }
-  return status === 'unpaid' || status === 'incomplete' ? 'failed' : 'free';
+  return hasOpenSubscription(subscription) ? 'failed' : 'free';
+}
+
+/** A subscription Stripe hasn't ended: the API refuses to open a second one. */
+function hasOpenSubscription(subscription: MenuPlanView['subscription']): boolean {
+  return !!subscription && !['canceled', 'incomplete_expired'].includes(subscription.status);
 }
 
 /**
  * The buttons of the plan page. "Upgrade" for a free account while the plan can be bought;
- * "Manage the plan" for a paid one, or one with a payment to sort out. Just back from paying
- * (`justPaid`), a still free account is not offered a second subscription.
+ * "Manage the plan" for a paid one, or one with a payment to sort out (which gets no "Upgrade":
+ * its subscription is still open). Just back from paying (`justPaid`), a still free account is not
+ * offered a second subscription.
  */
 export function menuPlanButtons(
   view: MenuPlanView,
@@ -31,7 +37,7 @@ export function menuPlanButtons(
 ): { upgrade: boolean; manage: boolean } {
   const state = menuPlanState(view);
   return {
-    upgrade: view.plan === 'FREE' && view.available && !justPaid,
+    upgrade: view.plan === 'FREE' && view.available && !justPaid && state === 'free',
     manage: view.canManage && (view.plan === 'PAID' || state === 'failed'),
   };
 }
