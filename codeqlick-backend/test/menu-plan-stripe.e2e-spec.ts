@@ -216,6 +216,9 @@ describe("Menu's paid plan through Stripe (e2e)", () => {
     expect(sent.map((m) => m.subject)[0]).toBe('No hemos podido cobrar tu plan de Menu');
 
     sent.length = 0;
+    // Closed before paying; the deletion closes what is open then.
+    expect(expired).toEqual(['cs_left_open']);
+    expired.length = 0;
     await request(server())
       .delete('/v1/auth/me')
       .set(auth)
