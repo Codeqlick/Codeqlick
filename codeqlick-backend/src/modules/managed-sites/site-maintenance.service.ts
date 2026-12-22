@@ -29,7 +29,7 @@ import {
   SiteMaintenanceRepository,
   type MaintenanceProject,
 } from './site-maintenance.repository.js';
-import { endedByDeletion, subscriptionEnded } from './stripe-end.js';
+import { alreadySubscribed, endedByDeletion, subscriptionEnded } from './stripe-end.js';
 import { StripeClient, type StripeEvent, type StripeSubscription } from './stripe.client.js';
 
 export interface MaintenancePrice {
@@ -58,6 +58,8 @@ export interface MaintenanceView {
   periodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   canManage: boolean;
+  /** The plan is off but its subscription isn't over: paid or cancelled in Stripe's portal. */
+  unpaid: boolean;
   allowance: { limit: number; used: number; month: string };
   invoices: Array<{
     id: string;
@@ -89,7 +91,12 @@ export interface MaintenanceListItem {
   since: string | null;
   periodEnd: string | null;
   cancelAtPeriodEnd: boolean;
+  unpaid: boolean;
 }
+
+/** Off, with a subscription Stripe doesn't consider over. */
+const isUnpaid = (project: { maintenanceSubscriptionStatus: string | null }) =>
+  ['unpaid', 'paused'].includes(project.maintenanceSubscriptionStatus ?? '');
 
 const PRICE_CACHE_MS = 3_600_000;
 /** Statuses that keep a newer subscription from being replaced by an older one's events. */
@@ -158,7 +165,9 @@ export class SiteMaintenanceService {
     const project = await this.findOwn(caller, projectId);
     if (caller.role !== 'CLIENT') throw new ForbiddenException('The client takes the plan');
     const priceId = this.config.maintenancePriceId;
-    if (!priceId) throw new NotFoundException('The maintenance plan is not available');
+    if (!priceId || !(await this.price())) {
+      throw new NotFoundException('The maintenance plan is not available');
+    }
     if (maintenanceOn(project.maintenanceStatus, project.maintenanceIncludedReason)) {
       throw new ConflictException('The maintenance plan is already on');
     }
@@ -171,6 +180,10 @@ export class SiteMaintenanceService {
         metadata,
       });
       await this.repository.update(project.id, { maintenanceCustomerId: customer });
+    }
+    // An earlier page is closed, and one paid whose webhook hasn't arrived isn't paid twice.
+    if (await alreadySubscribed(this.stripe, customer, this.logger)) {
+      throw new ConflictException('The maintenance plan is already on');
     }
     const vat = this.config.siteVatPercent;
     const taxRates = vat > 0 ? [await this.stripe.taxRate(vat)] : [];
@@ -268,6 +281,7 @@ export class SiteMaintenanceService {
       since: (row.maintenanceSince ?? row.maintenanceIncludedAt)?.toISOString() ?? null,
       periodEnd: row.maintenancePeriodEnd?.toISOString() ?? null,
       cancelAtPeriodEnd: row.maintenanceCancelAtPeriodEnd,
+      unpaid: isUnpaid(row),
     }));
     const paidCount = items.filter((item) => LIVE.has(item.status)).length;
     const price = await this.price();
@@ -440,6 +454,7 @@ export class SiteMaintenanceService {
       periodEnd: project.maintenancePeriodEnd?.toISOString() ?? null,
       cancelAtPeriodEnd: project.maintenanceCancelAtPeriodEnd,
       canManage: project.maintenanceCustomerId !== null && this.stripe.enabled,
+      unpaid: isUnpaid(project),
       allowance: { limit: MAINTENANCE_ALLOWANCE, used, month: month.key },
       invoices,
     };

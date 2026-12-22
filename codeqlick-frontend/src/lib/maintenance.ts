@@ -41,6 +41,8 @@ export type MaintenanceView = {
   periodEnd: string | null;
   cancelAtPeriodEnd: boolean;
   canManage: boolean;
+  /** Off, with a subscription not over: paid or cancelled in Stripe's portal. */
+  unpaid: boolean;
   allowance: { limit: number; used: number; month: string };
   invoices: MaintenanceInvoice[];
 };
@@ -64,6 +66,7 @@ export type MaintenanceListItem = {
   since: string | null;
   periodEnd: string | null;
   cancelAtPeriodEnd: boolean;
+  unpaid: boolean;
 };
 
 export type MaintenanceList = {
@@ -85,10 +88,10 @@ export const MAINTENANCE_FEATURES = [
 
 /** The state the card shows, one sentence each. */
 export type MaintenanceState =
-  'none' | 'pending' | 'active' | 'ending' | 'pastDue' | 'ended' | 'included';
+  'none' | 'pending' | 'active' | 'ending' | 'pastDue' | 'unpaid' | 'ended' | 'included';
 
 export function maintenanceState(
-  view: Pick<MaintenanceView, 'status' | 'included' | 'cancelAtPeriodEnd'>,
+  view: Pick<MaintenanceView, 'status' | 'included' | 'cancelAtPeriodEnd' | 'unpaid'>,
 ): MaintenanceState {
   if (view.included) return 'included';
   switch (view.status) {
@@ -99,7 +102,7 @@ export function maintenanceState(
     case 'PENDING':
       return 'pending';
     case 'CANCELED':
-      return 'ended';
+      return view.unpaid ? 'unpaid' : 'ended';
     default:
       return 'none';
   }
@@ -112,6 +115,7 @@ export const MAINTENANCE_TONES = {
   active: 'success',
   ending: 'warning',
   pastDue: 'danger',
+  unpaid: 'danger',
   ended: 'neutral',
   included: 'success',
 } as const satisfies Record<MaintenanceState, string>;
@@ -126,10 +130,10 @@ export function showMaintenanceCard(
 
 /** Which button the card offers: take the plan, manage it in Stripe, or none. */
 export function maintenanceAction(
-  view: Pick<MaintenanceView, 'available' | 'on' | 'included' | 'canManage'>,
+  view: Pick<MaintenanceView, 'available' | 'on' | 'included' | 'canManage' | 'unpaid'>,
 ): 'checkout' | 'portal' | null {
   if (view.included) return null;
-  if (view.on) return view.canManage ? 'portal' : null;
+  if (view.on || view.unpaid) return view.canManage ? 'portal' : null;
   return view.available ? 'checkout' : null;
 }
 

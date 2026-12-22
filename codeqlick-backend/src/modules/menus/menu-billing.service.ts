@@ -12,7 +12,7 @@ import {
   type StripeSubscription,
 } from '../managed-sites/stripe.client.js';
 import type { Payer } from '../managed-sites/plan-ended-emails.js';
-import { cancelCustomer, cancelFailed } from '../managed-sites/stripe-end.js';
+import { cancelCustomer, cancelFailed, closeCheckouts } from '../managed-sites/stripe-end.js';
 import {
   menuPlanOwnerEmail,
   menuPlanRefundEmail,
@@ -133,9 +133,8 @@ export class MenuBillingService {
       // Two requests at once: the one stored first is the account's.
       customer = (await this.repository.createIfMissing(user.id, created)).stripeCustomerId;
     }
-    // Stripe is asked too: a paid page whose webhook hasn't arrived must not be paid twice.
-    const subscriptions = await this.stripe.subscriptions(customer);
-    if (subscriptions.some(({ status }) => !subscriptionEnded(status))) throw planOn();
+    // An earlier page is closed, and one paid whose webhook hasn't arrived isn't paid twice.
+    if ((await closeCheckouts(this.stripe, customer, this.logger)).length > 0) throw planOn();
     const vat = this.config.siteVatPercent;
     const taxRates = vat > 0 ? [await this.stripe.taxRate(vat)] : [];
     const back = this.planUrl(locale);

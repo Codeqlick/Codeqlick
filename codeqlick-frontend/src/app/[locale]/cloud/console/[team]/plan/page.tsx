@@ -111,7 +111,7 @@ export default async function CloudPlanPage({ params, searchParams }: PageProps)
               : ''}
           </p>
         ) : null}
-        {!billing.available ? (
+        {!billing.available && !manage ? (
           <p className={styles.muted}>{t('plan.unavailable')}</p>
         ) : owner ? (
           <form action={billingAction} className={appUi.actions}>

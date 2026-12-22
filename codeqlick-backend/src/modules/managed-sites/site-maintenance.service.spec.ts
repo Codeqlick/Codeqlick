@@ -78,6 +78,10 @@ describe('SiteMaintenanceService', () => {
     taxRate: vi.fn(() => Promise.resolve('txr_iva21')),
     createCheckout: vi.fn(() => Promise.resolve({ id: 'cs_1', url: 'https://checkout/1' })),
     portal: vi.fn(() => Promise.resolve('https://portal/1')),
+    openCheckouts: vi.fn(() => Promise.resolve([] as string[])),
+    expireCheckout: vi.fn(() => Promise.resolve()),
+    cancelSubscription: vi.fn(() => Promise.resolve()),
+    subscriptions: vi.fn(() => Promise.resolve([] as Array<{ id: string; status: string }>)),
     invoices: vi.fn(() =>
       Promise.resolve([
         {
@@ -188,6 +192,36 @@ describe('SiteMaintenanceService', () => {
     row = projectRow({ maintenanceStatus: 'ACTIVE' });
     await expect(service.checkout(client, PROJECT, 'es')).rejects.toThrow(/already on/);
     row = projectRow({ maintenanceIncludedReason: 'Gratis' });
+    await expect(service.checkout(client, PROJECT, 'es')).rejects.toThrow(/already on/);
+  });
+
+  it('closes an earlier page, and refuses one already paid at Stripe', async () => {
+    row = projectRow({ maintenanceCustomerId: 'cus_1' });
+    stripe.createCheckout.mockClear();
+    stripe.openCheckouts.mockResolvedValueOnce(['cs_old']);
+    stripe.subscriptions.mockResolvedValueOnce([{ id: 'sub_old', status: 'canceled' }]);
+    await service.checkout(client, PROJECT, 'es');
+    expect(stripe.expireCheckout).toHaveBeenCalledWith('cs_old');
+    expect(stripe.createCheckout).toHaveBeenCalledTimes(1);
+
+    stripe.subscriptions.mockResolvedValueOnce([{ id: 'sub_1', status: 'active' }]);
+    await expect(service.checkout(client, PROJECT, 'es')).rejects.toThrow(/already on/);
+    expect(stripe.createCheckout).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a failed first payment be tried again, and sends an unpaid plan to the portal', async () => {
+    row = projectRow({ maintenanceCustomerId: 'cus_1' });
+    stripe.subscriptions.mockResolvedValueOnce([{ id: 'sub_1', status: 'incomplete' }]);
+    await service.checkout(client, PROJECT, 'es');
+    expect(stripe.cancelSubscription).toHaveBeenCalledWith('sub_1', 'codeqlick:payment-restarted');
+
+    row = projectRow({
+      maintenanceCustomerId: 'cus_1',
+      maintenanceStatus: 'CANCELED',
+      maintenanceSubscriptionStatus: 'unpaid',
+    });
+    expect(await service.view(client, PROJECT)).toMatchObject({ unpaid: true, canManage: true });
+    stripe.subscriptions.mockResolvedValueOnce([{ id: 'sub_1', status: 'unpaid' }]);
     await expect(service.checkout(client, PROJECT, 'es')).rejects.toThrow(/already on/);
   });
 

@@ -5841,6 +5841,7 @@
       "activeNoDate": "Activo.",
       "ending": "Cancelado: sigue activo hasta el {date}.",
       "pastDue": "No hemos podido cobrar el último mes. Stripe lo reintentará; revisa tu tarjeta en «Gestionar el plan».",
+      "unpaid": "El plan está parado porque no se pudo cobrar. Actualiza el pago o cancélalo en «Gestionar el plan».",
       "ended": "El plan terminó. Puedes volver a contratarlo cuando quieras.",
       "included": "Incluido por Codeqlick, sin coste para ti."
     },
@@ -5850,6 +5851,7 @@
       "active": "Activo",
       "ending": "Termina pronto",
       "pastDue": "Pago fallido",
+      "unpaid": "Impagado",
       "ended": "Terminado",
       "included": "Incluido"
     },

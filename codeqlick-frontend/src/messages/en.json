@@ -5841,6 +5841,7 @@
       "activeNoDate": "Active.",
       "ending": "Cancelled: it stays active until {date}.",
       "pastDue": "We couldn’t charge last month. Stripe will retry; check your card in “Manage the plan”.",
+      "unpaid": "The plan is stopped because it couldn’t be charged. Update the payment or cancel it in “Manage the plan”.",
       "ended": "The plan ended. You can take it again whenever you like.",
       "included": "Included by Codeqlick, at no cost to you."
     },
@@ -5850,6 +5851,7 @@
       "active": "Active",
       "ending": "Ending soon",
       "pastDue": "Payment failed",
+      "unpaid": "Unpaid",
       "ended": "Ended",
       "included": "Included"
     },

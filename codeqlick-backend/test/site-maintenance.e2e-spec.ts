@@ -72,6 +72,8 @@ describe('Maintenance plan of managed sites (e2e)', () => {
       checkouts.push(params);
       return Promise.resolve({ id: `cs_${tag}`, url: 'https://checkout.stripe.com/maintenance' });
     });
+    vi.spyOn(stripe, 'openCheckouts').mockResolvedValue([]);
+    vi.spyOn(stripe, 'subscriptions').mockResolvedValue([]);
     vi.spyOn(stripe, 'portal').mockResolvedValue('https://billing.stripe.com/maintenance');
     vi.spyOn(stripe, 'invoices').mockResolvedValue([
       {
