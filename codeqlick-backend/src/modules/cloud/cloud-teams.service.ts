@@ -627,16 +627,25 @@ export class CloudTeamsService {
   }
 
   /**
-   * Before an account is deleted (architecture 4.13, Privacy): refused while it is the last
-   * owner of a team with other members; its teams with nobody else are deleted with it.
+   * Cloud's refusal of an account deletion, on its own so that it comes before anything is
+   * cancelled or deleted; returns the teams that would be deleted with the account.
    */
-  async beforeAccountDeletion(userId: string): Promise<void> {
+  async assertAccountDeletable(userId: string): Promise<string[]> {
     const { alone, lastOwner } = await this.repository.soleTeams(userId);
     if (lastOwner.length > 0) {
       throw new BadRequestException(
         `Transfer the ownership of your Codeqlick Cloud teams first: ${lastOwner.join(', ')}`,
       );
     }
+    return alone;
+  }
+
+  /**
+   * Before an account is deleted (architecture 4.13, Privacy): refused while it is the last
+   * owner of a team with other members; its teams with nobody else are deleted with it.
+   */
+  async beforeAccountDeletion(userId: string): Promise<void> {
+    const alone = await this.assertAccountDeletable(userId);
     for (const teamId of alone) {
       await this.removeTeamFiles(teamId);
       await this.repository.deleteTeam(teamId);

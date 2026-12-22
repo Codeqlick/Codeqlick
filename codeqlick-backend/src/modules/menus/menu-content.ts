@@ -305,6 +305,14 @@ export function contentPhotos(content: MenuContent): string[] {
   return [...new Set(files)];
 }
 
+/** How many items have a photo, hidden ones included: what the photo limit counts. */
+export function photoCount(content: MenuContent): number {
+  return content.categories.reduce(
+    (total, category) => total + category.items.filter((item) => item.photo).length,
+    0,
+  );
+}
+
 /** The files of the menu's folder a stored menu refers to: its items' photos and its logo. */
 export function menuImages(menu: { content: unknown; logo: string | null }): string[] {
   const photos = contentPhotos(readContent(menu.content));
@@ -314,12 +322,15 @@ export function menuImages(menu: { content: unknown; logo: string | null }): str
 /**
  * The checks of a content's photos that need the menu (architecture 4.20, 3a): every file is one
  * of **this** menu's (`stored`, its folder), so a name from another menu is refused like any other
- * missing one, and at most `max` items have a photo, hidden ones included.
+ * missing one, and at most `max` items have a photo, hidden ones included. A menu already over
+ * the limit (`before`, the items with a photo in the stored content) can still be saved as long as
+ * it does not add any (3e: the owner lost the paid plan).
  */
 export function photoIssues(
   content: MenuContent,
   stored: ReadonlySet<string>,
   max: number,
+  before = 0,
 ): ContentIssue[] {
   const errors: ContentIssue[] = [];
   let used = 0;
@@ -332,7 +343,9 @@ export function photoIssues(
       }
     }),
   );
-  if (used > max) errors.push({ path: 'content', message: `At most ${max} photos per menu` });
+  if (used > max && used > before) {
+    errors.push({ path: 'content', message: `At most ${max} photos per menu` });
+  }
   return errors;
 }
 

@@ -105,6 +105,7 @@ describe('Menu photos in the service (architecture 4.20, 3a)', () => {
       findRedirect: vi.fn().mockResolvedValue(null),
       activeRedirects: vi.fn().mockResolvedValue([]),
       linkedSite: vi.fn().mockResolvedValue(null),
+      subscriptionStatus: vi.fn().mockResolvedValue(null),
       createWithinLimit: vi.fn(),
       delete: vi.fn().mockResolvedValue(null),
       purgeReportsBefore: vi.fn().mockResolvedValue(0),

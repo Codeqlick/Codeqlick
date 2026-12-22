@@ -17,18 +17,21 @@ const ACCOUNT_PAGES = [
 
 /**
  * Menu's own routes, which are not public pages (architecture 4.20): the editor, the poster, the
- * availability list and the report form, short and with the route's name, in both languages.
+ * availability list, the plan page and the report form, short and with the route's name, in both
+ * languages.
  */
 const MENU_APP_PAGES = [
   '/editar/',
   '/cartel/',
   '/disponibilidad/',
   '/reportar$',
+  '/plan$',
   '/qr/',
   '/*/editar/',
   '/*/cartel/',
   '/*/disponibilidad/',
   '/*/reportar$',
+  '/*/plan$',
   '/*/qr/',
   '/*/menu/',
   ...ACCOUNT_PAGES,

@@ -142,6 +142,7 @@ model User {
   meetingRooms             MeetingRoom[]
   bookingPages             BookingPage[]
   menus                    Menu[]
+  menuSubscription         MenuSubscription?
   appointments             Appointment[]
   cloudMemberships         CloudMember[]
   cloudInvitesSent         CloudInvite[]
@@ -2880,6 +2881,28 @@ model Menu {
 
   @@index([ownerId, createdAt])
   @@map("menus")
+}
+
+/// An account's Menu paid plan (architecture 4.20, 3e): its Stripe customer and subscription.
+model MenuSubscription {
+  userId               String    @id @map("user_id") @db.Uuid
+  stripeCustomerId     String    @unique @map("stripe_customer_id") @db.VarChar(100)
+  stripeSubscriptionId String?   @unique @map("stripe_subscription_id") @db.VarChar(100)
+  /// Stripe's word for the subscription; null until there is one. Paid while active, trialing
+  /// or past_due.
+  status               String?   @db.VarChar(30)
+  currentPeriodEnd     DateTime? @map("current_period_end") @db.Timestamptz(3)
+  cancelAtPeriodEnd    Boolean   @default(false) @map("cancel_at_period_end")
+  /// A month's bill before VAT, for the admin overview's MRR.
+  amountCents          Int?      @map("amount_cents")
+  /// When the plan last turned on.
+  since                DateTime? @db.Timestamptz(3)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("menu_subscriptions")
 }
 
 /// An old slug of a menu, redirecting to the current one until `expiresAt` (180 days).

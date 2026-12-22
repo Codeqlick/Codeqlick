@@ -222,3 +222,46 @@
   opacity: 0.6;
   cursor: progress;
 }
+
+/* The plan page: the two plans side by side. It scrolls on its own if a narrow phone needs it. */
+.compareWrap {
+  overflow-x: auto;
+}
+
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--color-white);
+}
+
+.compare caption {
+  text-align: left;
+  font-family: var(--font-family-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  padding-bottom: var(--space-3);
+}
+
+.compare th,
+.compare td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.compare td {
+  font-variant-numeric: tabular-nums;
+}
+
+.compareNote {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--color-slate);
+}
+
+/* The line that offers the paid plan on the app's home. */
+.offer {
+  margin: 0 0 var(--space-4);
+  color: var(--color-slate);
+}

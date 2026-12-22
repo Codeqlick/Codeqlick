@@ -118,6 +118,11 @@ export class AppConfigService {
     return this.stripe ? this.get('STRIPE_MAINTENANCE_PRICE_ID') || undefined : undefined;
   }
 
+  /** The Stripe price of Menu's paid plan; undefined while it can't be bought. */
+  get menuPriceId(): string | undefined {
+    return this.stripe ? this.get('STRIPE_MENU_PRICE_ID') || undefined : undefined;
+  }
+
   /** Price of a website bought online, before VAT. */
   get sitePriceCents(): number {
     return this.get('SITE_PRICE_CENTS');

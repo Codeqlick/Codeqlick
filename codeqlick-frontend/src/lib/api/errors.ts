@@ -43,6 +43,14 @@ export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
 
+/**
+ * The API answered `503` itself: it couldn't do something it depends on (deleting an account
+ * when its paid plan can't be cancelled). Not the `503` of an API that couldn't be reached.
+ */
+export function isApiUnavailableAnswer(error: unknown): boolean {
+  return isApiError(error) && error.status === 503 && !error.detail?.startsWith('API unreachable');
+}
+
 export function isNotFound(error: unknown): boolean {
   return isApiError(error) && error.status === 404;
 }

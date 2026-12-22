@@ -17,7 +17,7 @@ import { textProblem, visibleText } from './menu-text.js';
 import { createMenuSchema, updateMenuSchema } from './menus.schemas.js';
 import { reportsCutoff } from './menus-maintenance.service.js';
 
-const limits = menuLimits({ id: 'u' });
+const limits = menuLimits('FREE');
 const parse = (input: unknown, kind: 'MENU' | 'CATALOGUE' = 'MENU') =>
   parseContent(input, { kind, limits, language: 'ES' });
 const items = (count: number) =>
@@ -393,7 +393,7 @@ describe('requests', () => {
 
 describe('free plan limits and retention', () => {
   it('gives everyone the free limits (the owner’s decision)', () => {
-    expect(menuLimits({ id: 'any' })).toEqual({
+    expect(menuLimits('FREE')).toEqual({
       menus: 1,
       categories: 20,
       itemsPerCategory: 60,

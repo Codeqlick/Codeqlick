@@ -99,7 +99,9 @@ export async function ActivityList({
     <ul className={styles.files}>
       {entries.map((entry) => {
         const href = targetHref(entry);
-        const label = entry.target.label ?? '';
+        // The plan cancelled by deleting an account is logged without the name it had.
+        const label =
+          entry.target.label ?? (entry.action === 'menu.plan_changed' ? t('deletedAccount') : '');
         const target = (chunks: ReactNode) =>
           href ? (
             <Link href={href} className={styles.activityTarget}>
@@ -116,6 +118,7 @@ export async function ActivityList({
               target,
               scope: String(entry.details?.scope ?? 'other'),
               reason: String(entry.details?.reason ?? 'manual'),
+              to: String(entry.details?.to ?? 'other'),
             })
           : t('actions.unknown', { action: entry.action });
         const notes = detailNotes(entry);

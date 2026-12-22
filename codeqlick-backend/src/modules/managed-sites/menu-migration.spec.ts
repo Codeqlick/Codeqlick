@@ -20,7 +20,7 @@ const menu = {
 const refusedWith = (result: ReturnType<typeof planMenuMigration>) =>
   result.ok ? [] : result.issues;
 const plan = (content: object, draftContent: unknown = null) =>
-  planMenuMigration({ content: { business, ...content }, draftContent }, 'c1');
+  planMenuMigration({ content: { business, ...content }, draftContent });
 
 describe('planMenuMigration (architecture 4.20, migration)', () => {
   it('maps the menu and its English twins by position, ignoring those beyond the list', () => {
@@ -128,10 +128,10 @@ describe('planMenuMigration (architecture 4.20, migration)', () => {
   });
 
   it('refuses a business name the app cannot hold', () => {
-    const result = planMenuMigration(
-      { content: { business: { name: 'B'.repeat(81) }, menu }, draftContent: null },
-      'c1',
-    );
+    const result = planMenuMigration({
+      content: { business: { name: 'B'.repeat(81) }, menu },
+      draftContent: null,
+    });
     expect(result.ok).toBe(false);
   });
 

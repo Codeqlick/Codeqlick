@@ -14,6 +14,12 @@ export const MAINTENANCE_TERMS_ANCHOR = {
   en: 'maintenance-plan',
 } as const;
 
+/** The terms of sale's section on Menu's paid plan (architecture 4.20, 3e). */
+export const MENU_PLAN_TERMS_ANCHOR = {
+  es: 'plan-de-pago-de-menu',
+  en: 'menu-paid-plan',
+} as const;
+
 /** The terms' section "Menu (menus and catalogues)", which whoever creates a menu accepts (decision 149). */
 export const MENU_TERMS_ANCHOR = {
   es: 'menu-cartas-y-catalogos',

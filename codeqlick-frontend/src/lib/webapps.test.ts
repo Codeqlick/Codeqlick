@@ -131,7 +131,15 @@ describe('Menu short link (architecture 4.20)', () => {
     for (const path of ['/en', '/es', '/login', '/register', '/blog', '/menu', '/citas']) {
       expect(menuShortLink(path), path).toBeNull();
     }
-    for (const path of ['/editar', '/cartel', '/reportar', '/disponibilidad', '/qr', '/nueva']) {
+    for (const path of [
+      '/editar',
+      '/cartel',
+      '/reportar',
+      '/disponibilidad',
+      '/qr',
+      '/nueva',
+      '/plan',
+    ]) {
       expect(menuShortLink(path), path).toBeNull();
     }
     // Longer paths, dashes at the ends, capitals and short names are no slugs.
@@ -161,6 +169,18 @@ describe('Menu short link (architecture 4.20)', () => {
     expect(routeWebapp('/es/menu/editar/x', host, 'https:')).toEqual({
       action: 'redirect',
       to: '/es/editar/x',
+    });
+  });
+
+  it('serves the plan page at /plan, never as a menu’s short link (3e)', () => {
+    expect(routeWebapp('/es/plan', host, 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/menu/plan',
+    });
+    expect(routeWebapp('/plan', host, 'https:')).toEqual({ action: 'pass' });
+    expect(routeWebapp('/es/menu/plan', 'codeqlick.com', 'https:')).toEqual({
+      action: 'redirect',
+      to: 'https://menu.codeqlick.com/es/plan',
     });
   });
 });

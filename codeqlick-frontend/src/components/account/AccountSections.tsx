@@ -243,6 +243,7 @@ export async function DeleteSection({ locale, user }: SectionProps) {
       ) : (
         <ActionForm action={deleteAccountAction.bind(null, locale)} className={styles.form}>
           <p className={styles.muted}>{t('deleteBody')}</p>
+          <p className={styles.muted}>{t('deleteMenuPlan')}</p>
           <FormInput
             name="password"
             type="password"

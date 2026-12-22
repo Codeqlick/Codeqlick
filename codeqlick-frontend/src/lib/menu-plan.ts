@@ -1,0 +1,37 @@
+/** Pure helpers of Menu's plan page (architecture 4.20, 3e). */
+import type { MenuPlanView } from './menu';
+
+/**
+ * What the plan page says about the account:
+ * - `free`: the free plan;
+ * - `renewing`: paid, with a next renewal;
+ * - `ending`: paid and cancelled, on until the end date;
+ * - `pastDue`: paid while Stripe retries a failed charge;
+ * - `failed`: a payment didn't go through and the account is free.
+ */
+export type MenuPlanState = 'free' | 'renewing' | 'ending' | 'pastDue' | 'failed';
+
+export function menuPlanState({ plan, subscription }: MenuPlanView): MenuPlanState {
+  const status = subscription?.status;
+  if (plan === 'PAID') {
+    if (status === 'past_due') return 'pastDue';
+    return subscription?.cancelAtPeriodEnd ? 'ending' : 'renewing';
+  }
+  return status === 'unpaid' || status === 'incomplete' ? 'failed' : 'free';
+}
+
+/**
+ * The buttons of the plan page. "Upgrade" for a free account while the plan can be bought;
+ * "Manage the plan" for a paid one, or one with a payment to sort out. Just back from paying
+ * (`justPaid`), a still free account is not offered a second subscription.
+ */
+export function menuPlanButtons(
+  view: MenuPlanView,
+  { justPaid = false }: { justPaid?: boolean } = {},
+): { upgrade: boolean; manage: boolean } {
+  const state = menuPlanState(view);
+  return {
+    upgrade: view.plan === 'FREE' && view.available && !justPaid,
+    manage: view.canManage && (view.plan === 'PAID' || state === 'failed'),
+  };
+}

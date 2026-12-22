@@ -16,7 +16,7 @@ import {
   updateMe,
   type UsernameCheck,
 } from '@/lib/api/auth';
-import { isApiError, isDisposableEmailError } from '@/lib/api/errors';
+import { isApiError, isApiUnavailableAnswer, isDisposableEmailError } from '@/lib/api/errors';
 import { formString, type FormState } from '@/lib/forms';
 import { isValidUsername, normalizeUsername, usernameReason } from '@/lib/username';
 import { clearAuthCookies } from './session';
@@ -212,6 +212,8 @@ export async function deleteAccountAction(
       if (error.status === 409) return { status: 'error', message: t('deleteHasProjects') };
       if (error.status === 403) return { status: 'error', message: t('deleteAdmin') };
       if (error.status === 429) return { status: 'error', message: t('rateLimited') };
+      // Menu's paid plan couldn't be cancelled, so nothing was deleted (architecture 4.20, 3e).
+      if (isApiUnavailableAnswer(error)) return { status: 'error', message: t('deletePlanFailed') };
     }
     return { status: 'error', message: tc('genericError') };
   }

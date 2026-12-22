@@ -76,6 +76,7 @@ describe('who edits a linked menu (architecture 4.20, part 2b)', () => {
     repo = {
       findById: vi.fn().mockResolvedValue(menu()),
       linkedSite: vi.fn().mockResolvedValue(linked),
+      subscriptionStatus: vi.fn().mockResolvedValue(null),
       activeRedirects: vi.fn().mockResolvedValue([]),
       findBySlug: vi.fn().mockResolvedValue(null),
       findRedirect: vi.fn().mockResolvedValue(null),

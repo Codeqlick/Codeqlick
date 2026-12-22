@@ -14,6 +14,7 @@ import type { Prisma, User } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
 import type { SignupReason } from '../auth/auth-emails.js';
 import { AuthService } from '../auth/auth.service.js';
+import { MenuBillingService } from '../menus/menu-billing.service.js';
 import { PasswordBreachService } from '../auth/password-breach.service.js';
 import { PasswordService } from '../auth/password.service.js';
 import type { Webapp } from '../../common/webapps.js';
@@ -83,6 +84,7 @@ export class UsersService {
     private readonly auth: AuthService,
     private readonly activity: ActivityService,
     private readonly breaches: PasswordBreachService,
+    private readonly menuPlan: MenuBillingService,
   ) {}
 
   async list(query: ListUsersQuery): Promise<Paginated<AdminUser>> {
@@ -234,6 +236,8 @@ export class UsersService {
     if (owns.projects > 0) {
       throw new ConflictException('This account still owns projects: delete them first');
     }
+    // Menu's paid plan is cancelled first; a failure answers 503 and nothing is deleted.
+    await this.menuPlan.cancelForDeletion(id);
     await this.repository.delete(id);
     await this.activity.record(actor, {
       action: 'user.deleted',

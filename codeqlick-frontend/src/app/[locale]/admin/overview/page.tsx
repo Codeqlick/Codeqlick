@@ -163,6 +163,11 @@ export default async function AdminOverviewPage({ params }: PageProps) {
                     <td>{money(revenue.cloudPro.mrrCents)}</td>
                   </tr>
                   <tr>
+                    <th scope="row">{t('revenue.menu')}</th>
+                    <td>{revenue.menu.active}</td>
+                    <td>{money(revenue.menu.mrrCents)}</td>
+                  </tr>
+                  <tr>
                     <th scope="row">{t('revenue.maintenance')}</th>
                     <td>{revenue.maintenance.paid}</td>
                     <td>{money(revenue.maintenance.mrrCents)}</td>
@@ -174,7 +179,9 @@ export default async function AdminOverviewPage({ params }: PageProps) {
                   </tr>
                   <tr>
                     <th scope="row">{t('revenue.total')}</th>
-                    <td>{revenue.cloudPro.active + revenue.maintenance.paid}</td>
+                    <td>
+                      {revenue.cloudPro.active + revenue.menu.active + revenue.maintenance.paid}
+                    </td>
                     <td>
                       <strong>{money(revenue.mrrCents)}</strong>
                     </td>

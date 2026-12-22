@@ -42,6 +42,8 @@ export type AdminOverview = {
     currency: 'eur';
     mrrCents: number;
     cloudPro: { active: number; mrrCents: number; unpriced: number };
+    /** Menu's paid plan (architecture 4.20, 3e). */
+    menu: { active: number; mrrCents: number; unpriced: number };
     maintenance: { paid: number; included: number; mrrCents: number; unpriced: number };
   };
   activity: { supportOpen: number; newsletterActive: number };
@@ -83,5 +85,5 @@ export function diskUsedPercent(disk: { totalBytes: number; freeBytes: number })
 
 /** Subscriptions whose monthly amount isn't known yet (left out of the MRR). */
 export function unpricedSubscriptions(revenue: AdminOverview['revenue']): number {
-  return revenue.cloudPro.unpriced + revenue.maintenance.unpriced;
+  return revenue.cloudPro.unpriced + revenue.menu.unpriced + revenue.maintenance.unpriced;
 }

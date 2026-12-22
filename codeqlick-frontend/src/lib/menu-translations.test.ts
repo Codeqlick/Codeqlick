@@ -251,7 +251,13 @@ describe('?lang=', () => {
   it('knows a menu’s public page from the app’s own', () => {
     expect(isMenuPagePath('/en/menu/bar-alba')).toBe(true);
     expect(isMenuPagePath('/es/menu/reportar-x')).toBe(true);
-    for (const path of ['/en/menu', '/en/menu/reportar', '/en/menu/editar/1', '/en/blog/x']) {
+    for (const path of [
+      '/en/menu',
+      '/en/menu/reportar',
+      '/en/menu/plan',
+      '/en/menu/editar/1',
+      '/en/blog/x',
+    ]) {
       expect(isMenuPagePath(path), path).toBe(false);
     }
   });

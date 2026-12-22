@@ -14,6 +14,7 @@ import { SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { CloudBillingService } from '../cloud/cloud-billing.service.js';
+import { MenuBillingService } from '../menus/menu-billing.service.js';
 import { SiteMaintenanceService } from './site-maintenance.service.js';
 import { SitePurchasesService } from './site-purchases.service.js';
 import type { StripeEvent } from './stripe.client.js';
@@ -26,10 +27,11 @@ interface StripeHandler {
 
 /**
  * Stripe's webhook, signed with STRIPE_WEBHOOK_SECRET: websites bought online (architecture 8.2,
- * decision 20), Cloud's PRO subscriptions (4.13 "Plans and billing", decision 46) and the
- * managed sites' maintenance plan (8.2, decision 110). Each event goes to the first handler that
- * claims it; the maintenance plan comes first because Cloud billing claims every subscription
- * event and checks their metadata later. What nobody claims is a purchase's.
+ * decision 20), Cloud's PRO subscriptions (4.13 "Plans and billing", decision 46), the managed
+ * sites' maintenance plan (8.2, decision 110) and Menu's paid plan (4.20, 3e). Each event goes to
+ * the first handler that claims it; the maintenance plan and Menu's come before Cloud billing,
+ * which claims every subscription event and checks their metadata later. What nobody claims is a
+ * purchase's.
  */
 @ApiExcludeController()
 @Controller('payments')
@@ -38,10 +40,11 @@ export class StripeWebhookController {
     private readonly purchases: SitePurchasesService,
     private readonly billing: CloudBillingService,
     private readonly maintenance: SiteMaintenanceService,
+    private readonly menuPlan: MenuBillingService,
   ) {}
 
   private get handlers(): StripeHandler[] {
-    return [this.maintenance, this.billing];
+    return [this.maintenance, this.menuPlan, this.billing];
   }
 
   @Public()

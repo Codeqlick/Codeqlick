@@ -167,6 +167,8 @@ export const envSchema = z.object({
   STRIPE_CLOUD_PRO_PRICE_ID: optionalString,
   /** The managed sites' maintenance plan: a recurring monthly price in Stripe (decision 110). */
   STRIPE_MAINTENANCE_PRICE_ID: optionalString,
+  /** Menu's paid plan: a recurring monthly price in Stripe (architecture 4.20, 3e). */
+  STRIPE_MENU_PRICE_ID: optionalString,
   /** Price of a basic website bought online, in euro cents before VAT. */
   SITE_PRICE_CENTS: z.coerce.number().int().min(100).max(1_000_000).default(20000),
   /** VAT added to it, in percent (Spain's general rate). */

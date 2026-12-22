@@ -152,6 +152,7 @@ export const ACTIVITY_ACTIONS = [
   'menu.unsuspend',
   'menu.team_edit',
   'menu.report_close',
+  'menu.plan_changed',
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 

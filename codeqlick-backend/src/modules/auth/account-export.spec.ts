@@ -44,6 +44,7 @@ describe('account export: menus (architecture 4.20)', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
     const internals = service as unknown as { activeUser: (id: string) => Promise<unknown> };
     vi.spyOn(internals, 'activeUser').mockResolvedValue({ id: 'u1', role: 'CLIENT' });

@@ -134,6 +134,21 @@ export class StripeClient {
     return this.stripe().subscriptions.retrieve(id);
   }
 
+  /** Every subscription of a customer, ended ones included (Menu's plan, on account deletion). */
+  async subscriptions(customer: string): Promise<Array<{ id: string; status: string }>> {
+    const found: Array<{ id: string; status: string }> = [];
+    const list = this.stripe().subscriptions.list({ customer, status: 'all', limit: 100 });
+    for await (const subscription of list) {
+      found.push({ id: subscription.id, status: subscription.status });
+    }
+    return found;
+  }
+
+  /** Ends a subscription at once, with no last invoice and no proration. */
+  async cancelSubscription(id: string): Promise<void> {
+    await this.stripe().subscriptions.cancel(id, { invoice_now: false, prorate: false });
+  }
+
   /** The webhook's event, once its signature is checked; throws when it doesn't match. */
   event(payload: Buffer, signature: string): StripeEvent {
     const { webhookSecret } = this.settings();

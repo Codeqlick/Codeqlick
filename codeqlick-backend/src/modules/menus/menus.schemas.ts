@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { localeSchema } from '../../common/schemas/common.schemas.js';
 import { openingHoursInput } from './menu-hours.js';
 import { CURRENCIES } from './menu-limits.js';
 
@@ -76,6 +77,10 @@ export const updateMenuSchema = z
   .extend({ revision, content: z.unknown().optional(), ...appearance, ...hours, ...terms })
   .strict();
 export type UpdateMenuInput = z.infer<typeof updateMenuSchema>;
+
+/** The language of the pages Stripe returns to (3e). */
+export const planLinkSchema = z.object({ locale: localeSchema.default('es') }).strict();
+export type PlanLinkInput = z.infer<typeof planLinkSchema>;
 
 export const putContentSchema = z.object({ revision, content: z.unknown(), ...terms }).strict();
 export type PutContentInput = z.infer<typeof putContentSchema>;

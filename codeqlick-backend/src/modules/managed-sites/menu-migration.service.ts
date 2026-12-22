@@ -106,7 +106,7 @@ export class MenuMigrationService implements OnApplicationBootstrap, OnApplicati
       if (!site || site.menuMigratedAt || site.menuId || !site.menuEnabled || old === undefined) {
         return { result: 'SKIPPED', issues: [] };
       }
-      const plan = planMenuMigration(site, site.project.client.id);
+      const plan = planMenuMigration(site);
       if (!plan.ok) return this.needsAttention(site, plan.issues);
       const moved = await this.move(site, plan, now);
       if (moved !== 'STALE') return moved;

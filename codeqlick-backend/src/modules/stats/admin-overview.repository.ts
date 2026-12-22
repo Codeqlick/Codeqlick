@@ -22,6 +22,9 @@ export interface OverviewTotalsRow {
   cloudProActive: number;
   cloudProMrr: number;
   cloudProUnpriced: number;
+  menuPaidActive: number;
+  menuPaidMrr: number;
+  menuPaidUnpriced: number;
   maintenancePaid: number;
   maintenanceIncluded: number;
   maintenanceMrr: number;
@@ -109,6 +112,10 @@ export class AdminOverviewRepository {
           SELECT subscription_amount_cents AS amount FROM cloud_teams
           WHERE subscription_status IN ('active', 'trialing', 'past_due')
         ),
+        menu_paid AS (
+          SELECT amount_cents AS amount FROM menu_subscriptions
+          WHERE status IN ('active', 'trialing', 'past_due')
+        ),
         maintenance AS (
           SELECT maintenance_amount_cents AS amount FROM client_projects
           WHERE maintenance_status IN ('ACTIVE', 'PAST_DUE')
@@ -138,6 +145,9 @@ export class AdminOverviewRepository {
           (SELECT count(*) FROM pro)::int AS "cloudProActive",
           (SELECT coalesce(sum(amount), 0) FROM pro)::float8 AS "cloudProMrr",
           (SELECT count(*) FROM pro WHERE amount IS NULL)::int AS "cloudProUnpriced",
+          (SELECT count(*) FROM menu_paid)::int AS "menuPaidActive",
+          (SELECT coalesce(sum(amount), 0) FROM menu_paid)::float8 AS "menuPaidMrr",
+          (SELECT count(*) FROM menu_paid WHERE amount IS NULL)::int AS "menuPaidUnpriced",
           (SELECT count(*) FROM maintenance)::int AS "maintenancePaid",
           (SELECT count(*) FROM client_projects
             WHERE maintenance_included_reason IS NOT NULL)::int AS "maintenanceIncluded",

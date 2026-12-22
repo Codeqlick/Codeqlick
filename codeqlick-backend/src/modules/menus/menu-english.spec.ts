@@ -11,7 +11,7 @@ import {
 } from './menu-content.js';
 import { menuLimits } from './menu-limits.js';
 
-const limits = menuLimits({ id: 'u' });
+const limits = menuLimits('FREE');
 const parse = (input: unknown, kind: 'MENU' | 'CATALOGUE' = 'MENU', language: 'EN' | 'ES' = 'ES') =>
   parseContent(input, { kind, limits, language });
 

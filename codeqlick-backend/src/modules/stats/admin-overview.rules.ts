@@ -35,9 +35,10 @@ export interface AdminOverview {
   people: { accounts: number; apps: AppCounts };
   revenue: {
     currency: 'eur';
-    /** Cloud PRO's and the maintenance plans', a month before VAT. */
+    /** Cloud PRO's, Menu's paid plan's and the maintenance plans', a month before VAT. */
     mrrCents: number;
     cloudPro: { active: number; mrrCents: number; unpriced: number };
+    menu: { active: number; mrrCents: number; unpriced: number };
     maintenance: { paid: number; included: number; mrrCents: number; unpriced: number };
   };
   activity: { supportOpen: number; newsletterActive: number };
@@ -113,6 +114,7 @@ export function buildOverview(input: {
   }
 
   const cloudProMrr = Math.round(t.cloudProMrr);
+  const menuMrr = Math.round(t.menuPaidMrr);
   const maintenanceMrr = Math.round(t.maintenanceMrr);
   return {
     generatedAt: input.now.toISOString(),
@@ -129,8 +131,9 @@ export function buildOverview(input: {
     },
     revenue: {
       currency: 'eur',
-      mrrCents: cloudProMrr + maintenanceMrr,
+      mrrCents: cloudProMrr + menuMrr + maintenanceMrr,
       cloudPro: { active: t.cloudProActive, mrrCents: cloudProMrr, unpriced: t.cloudProUnpriced },
+      menu: { active: t.menuPaidActive, mrrCents: menuMrr, unpriced: t.menuPaidUnpriced },
       maintenance: {
         paid: t.maintenancePaid,
         included: t.maintenanceIncluded,

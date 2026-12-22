@@ -70,7 +70,7 @@ import {
   type PublicMenu,
   type SitemapEntry,
 } from './menus.service.js';
-import type { MenuPlanLimits } from './menu-limits.js';
+import type { MenuPlan, MenuPlanLimits } from './menu-limits.js';
 
 /** A signed-in person's menus (architecture 4.20). */
 @ApiTags('menus')
@@ -81,7 +81,9 @@ export class MenusController {
   constructor(private readonly menus: MenusService) {}
 
   @Get()
-  list(@CurrentUser() user: AuthUser): Promise<{ items: MenuSummary[]; limits: MenuPlanLimits }> {
+  list(
+    @CurrentUser() user: AuthUser,
+  ): Promise<{ items: MenuSummary[]; plan: MenuPlan; limits: MenuPlanLimits }> {
     return this.menus.list(user);
   }
 
