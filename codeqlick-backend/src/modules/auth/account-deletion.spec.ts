@@ -29,6 +29,7 @@ describe('account deletion with a paid plan', () => {
     cancelPlansForDeletion: step('cancel cloud plans'),
   };
   const activity = { record: step('log') };
+  const notices = { tell: vi.fn() };
 
   beforeEach(() => {
     calls.length = 0;
@@ -65,6 +66,7 @@ describe('account deletion with a paid plan', () => {
       {} as never,
       menuPlan as never,
       cloud as never,
+      notices as never,
     );
     return () =>
       service.delete({ id: 'a1', email: 'a@x.test', name: 'Admin', role: 'ADMIN' }, 'u1');
@@ -76,6 +78,31 @@ describe('account deletion with a paid plan', () => {
     calls.length = 0;
     await byAdmin()();
     expect(calls).toEqual(['cancel plan', 'cancel cloud plans', 'delete', 'log']);
+  });
+
+  it('writes to nobody about plans when someone deletes their own account', async () => {
+    await self()();
+    // Nothing to hear the cancellations with: deleting yourself refunds and tells nothing.
+    expect(menuPlan.cancelForDeletion).toHaveBeenLastCalledWith('u1');
+    expect(cloud.beforeAccountDeletion).toHaveBeenLastCalledWith('u1');
+  });
+
+  it('tells each payer as their plan is cancelled, even if a later one fails', async () => {
+    const payer = { name: 'Ana', email: 'ana@x.test', locale: 'ES' };
+    menuPlan.cancelForDeletion.mockImplementationOnce((async (
+      _id: string,
+      onCancelled: (who: unknown, subscription: string) => void,
+    ) => {
+      onCancelled(payer, 'sub_menu');
+    }) as never);
+    cloud.cancelPlansForDeletion.mockRejectedValueOnce(new ServiceUnavailableException());
+    await expect(byAdmin()()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    // The company's person who paid is told, not the account being deleted.
+    expect(notices.tell).toHaveBeenCalledOnce();
+    expect(notices.tell.mock.lastCall?.[0]).toMatchObject({
+      subscriptions: ['sub_menu'],
+      payer: 'ana@x.test',
+    });
   });
 
   it('deletes nothing when the plan can not be cancelled', async () => {

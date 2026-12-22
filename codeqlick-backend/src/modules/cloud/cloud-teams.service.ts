@@ -22,7 +22,7 @@ import {
   type CloudRoleName,
 } from './cloud-caller.js';
 import { eventsCsv, eventsFilter } from './cloud-events.js';
-import { CloudPlanEndService } from './cloud-plan-end.service.js';
+import { CloudPlanEndService, type OnPlanCancelled } from './cloud-plan-end.service.js';
 import {
   CLOUD_PLANS,
   CLOUD_TERMS_VERSION,
@@ -356,8 +356,8 @@ export class CloudTeamsService {
    * Before an account is deleted: cancels the PRO of every team left with no owner (decision
    * 165). Throws 503, so nothing is deleted, when that can't be done.
    */
-  async cancelPlansForDeletion(userId: string): Promise<void> {
-    for (const teamId of await this.planEnd.beforeAccountDeletion(userId)) {
+  async cancelPlansForDeletion(userId: string, onCancelled?: OnPlanCancelled): Promise<void> {
+    for (const teamId of await this.planEnd.beforeAccountDeletion(userId, onCancelled)) {
       // A team that stays shows why it is back on FREE.
       await this.recordSystem(teamId, 'Stripe', 'plan.changed', 'FREE', {
         from: 'PRO',

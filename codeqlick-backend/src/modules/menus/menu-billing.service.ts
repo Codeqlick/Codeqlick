@@ -11,6 +11,7 @@ import {
   type StripeEvent,
   type StripeSubscription,
 } from '../managed-sites/stripe.client.js';
+import type { Payer } from '../managed-sites/plan-ended-emails.js';
 import { cancelCustomer, cancelFailed } from '../managed-sites/stripe-end.js';
 import {
   menuPlanOwnerEmail,
@@ -174,7 +175,10 @@ export class MenuBillingService {
    * refund or proration, every subscription not yet ended of every account the deletion removes.
    * Throws 503, so nothing is deleted, when that can't be done.
    */
-  async cancelForDeletion(userId: string): Promise<void> {
+  async cancelForDeletion(
+    userId: string,
+    onCancelled?: (payer: Payer, subscription: string) => void,
+  ): Promise<void> {
     const rows = await this.repository.removedWith(userId);
     if (rows.length === 0) return;
     if (!this.stripe.enabled) {
@@ -183,16 +187,27 @@ export class MenuBillingService {
       throw cancelFailed();
     }
     try {
-      for (const row of rows) await this.cancelAll(row);
+      for (const row of rows) {
+        await this.cancelAll(row, (subscription) => onCancelled?.(row.user, subscription));
+      }
     } catch (error) {
       this.logger.error(`Account ${userId}: the Menu plan wasn't cancelled: ${String(error)}`);
       throw cancelFailed();
     }
   }
 
-  private async cancelAll(row: MenuSubscription): Promise<void> {
-    const customer = row.stripeCustomerId;
-    if (!(await cancelCustomer(this.stripe, customer, MENU_DELETION_COMMENT, this.logger))) return;
+  private async cancelAll(
+    row: MenuSubscription,
+    onCancelled: (subscription: string) => void,
+  ): Promise<void> {
+    const cancelled = await cancelCustomer(
+      this.stripe,
+      row.stripeCustomerId,
+      MENU_DELETION_COMMENT,
+      this.logger,
+      onCancelled,
+    );
+    if (!cancelled) return;
     await this.repository.change(row.userId, () => ({
       status: 'canceled',
       cancelAtPeriodEnd: false,

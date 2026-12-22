@@ -52,6 +52,17 @@ describe('ending subscriptions on deletion', () => {
     expect(stripe.openCheckouts).toHaveBeenCalledWith('cus_1');
   });
 
+  it('reports each cancellation as it happens, before a later one fails', async () => {
+    const heard: string[] = [];
+    stripe.cancelSubscription
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('down'));
+    await expect(
+      endBeforeDeletion(client, paid, TEAM_DELETED, logger, (id) => heard.push(id)),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(heard).toEqual(['sub_live']);
+  });
+
   it('says when there was nothing to cancel', async () => {
     stripe.subscriptions.mockResolvedValueOnce([{ id: 'sub_old', status: 'canceled' }]);
     await expect(cancelCustomer(client, 'cus_1', TEAM_DELETED, logger)).resolves.toBe(false);

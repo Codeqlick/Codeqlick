@@ -15,6 +15,8 @@ import { ActivityService } from '../activity/activity.service.js';
 import type { SignupReason } from '../auth/auth-emails.js';
 import { AuthService } from '../auth/auth.service.js';
 import { CloudTeamsService } from '../cloud/cloud-teams.service.js';
+import type { Payer, PlanName } from '../managed-sites/plan-ended-emails.js';
+import { PlanEndedNoticeService } from '../managed-sites/plan-ended-notice.service.js';
 import { MenuBillingService } from '../menus/menu-billing.service.js';
 import { PasswordBreachService } from '../auth/password-breach.service.js';
 import { PasswordService } from '../auth/password.service.js';
@@ -87,6 +89,7 @@ export class UsersService {
     private readonly breaches: PasswordBreachService,
     private readonly menuPlan: MenuBillingService,
     private readonly cloud: CloudTeamsService,
+    private readonly notices: PlanEndedNoticeService,
   ) {}
 
   async list(query: ListUsersQuery): Promise<Paginated<AdminUser>> {
@@ -240,14 +243,39 @@ export class UsersService {
     }
     // Paid plans are cancelled first (Menu's, and the PRO of teams left with no owner); a failure
     // answers 503 and nothing is deleted.
-    await this.menuPlan.cancelForDeletion(id);
-    await this.cloud.cancelPlansForDeletion(id);
+    // Whoever paid each one is told as it is cancelled, the company's people included.
+    await this.menuPlan.cancelForDeletion(id, (payer, subscription) =>
+      this.tellEnded(
+        [payer],
+        { es: 'el plan de pago de Menu', en: 'the Menu paid plan' },
+        subscription,
+      ),
+    );
+    await this.cloud.cancelPlansForDeletion(id, (team, owners, subscription) =>
+      this.tellEnded(
+        owners,
+        { es: `el plan PRO de ${team}`, en: `the PRO plan of ${team}` },
+        subscription,
+      ),
+    );
     await this.repository.delete(id);
     await this.activity.record(actor, {
       action: 'user.deleted',
       targetId: id,
       targetLabel: user.email,
       details: { ...owns, projects: undefined, role: user.role },
+    });
+  }
+
+  /** Not awaited: a slow mail server must not hold up the deletion. `tell` never throws. */
+  private tellEnded(payers: Payer[], plan: PlanName, subscription: string): void {
+    void this.notices.tell({
+      subscriptions: [subscription],
+      plan,
+      thing: 'account',
+      payer: payers.map((payer) => payer.email).join(', '),
+      people: async () =>
+        payers.map(({ name, email, locale }) => ({ name, email, locale: toApiLocale(locale) })),
     });
   }
 

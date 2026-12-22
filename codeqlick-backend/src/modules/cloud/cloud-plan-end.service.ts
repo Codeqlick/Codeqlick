@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { Payer } from '../managed-sites/plan-ended-emails.js';
 import {
   ACCOUNT_DELETED,
   endAfterDeletion,
@@ -7,6 +8,9 @@ import {
 } from '../managed-sites/stripe-end.js';
 import { StripeClient } from '../managed-sites/stripe.client.js';
 import { CloudBillingRepository } from './cloud-billing.repository.js';
+
+/** Hears of a team's PRO cancelled with an account: its name and the owners who paid. */
+export type OnPlanCancelled = (team: string, owners: Payer[], subscription: string) => void;
 
 /** A team's PRO ends with the team, or with its last owner (decision 165). */
 @Injectable()
@@ -40,7 +44,7 @@ export class CloudPlanEndService {
    * and puts it on FREE at once (a team deleted right after loses the row anyway). Returns the
    * teams whose PRO ended. Throws 503.
    */
-  async beforeAccountDeletion(userId: string): Promise<string[]> {
+  async beforeAccountDeletion(userId: string, onCancelled?: OnPlanCancelled): Promise<string[]> {
     const ended: string[] = [];
     for (const team of await this.billing.teamsLeftWithoutOwner(userId)) {
       const cancelled = await endBeforeDeletion(
@@ -48,6 +52,12 @@ export class CloudPlanEndService {
         { customer: team.stripeCustomerId, status: team.subscriptionStatus },
         ACCOUNT_DELETED,
         this.logger,
+        (subscription) =>
+          onCancelled?.(
+            team.name,
+            team.members.map((member) => member.user),
+            subscription,
+          ),
       );
       if (!cancelled) continue;
       await this.billing.update(team.id, {

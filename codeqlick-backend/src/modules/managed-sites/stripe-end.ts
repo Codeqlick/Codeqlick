@@ -59,16 +59,20 @@ export async function closeCheckouts(
 
 /**
  * As `closeCheckouts`, and cancels at once, without refund or proration, what is not ended. True
- * when it cancelled any.
+ * when it cancelled any. `onCancelled` hears of each as it happens, so a later failure loses none.
  */
 export async function cancelCustomer(
   stripe: StripeClient,
   customer: string,
   comment: string,
   logger: Logger,
+  onCancelled?: (subscription: string) => void,
 ): Promise<boolean> {
   const open = await closeCheckouts(stripe, customer, logger);
-  for (const subscription of open) await stripe.cancelSubscription(subscription.id, comment);
+  for (const subscription of open) {
+    await stripe.cancelSubscription(subscription.id, comment);
+    onCancelled?.(subscription.id);
+  }
   return open.length > 0;
 }
 
@@ -81,6 +85,7 @@ export async function endBeforeDeletion(
   paid: { customer: string | null; status: string | null },
   comment: string,
   logger: Logger,
+  onCancelled?: (subscription: string) => void,
 ): Promise<boolean> {
   const { customer, status } = paid;
   if (!customer) return false;
@@ -90,7 +95,7 @@ export async function endBeforeDeletion(
     throw cancelFailed();
   }
   try {
-    return await cancelCustomer(stripe, customer, comment, logger);
+    return await cancelCustomer(stripe, customer, comment, logger, onCancelled);
   } catch (error) {
     logger.error(`Customer ${customer}: the subscription wasn't cancelled: ${String(error)}`);
     throw cancelFailed();
