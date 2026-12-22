@@ -34,7 +34,7 @@ export function menuPlanOwnerEmail(input: {
       intro: es
         ? [
             'Gracias. El plan de pago de Menu ya está activo en tu cuenta.',
-            `Puedes tener hasta ${PAID.menus} cartas, con ${PAID.photos} fotos en cada una, y tus páginas y carteles ya no llevan «Made with Codeqlick». La página pública puede tardar unos minutos en actualizarse.`,
+            `Puedes tener hasta ${PAID.menus} cartas, con ${PAID.photos} fotos en cada una, y tus páginas y carteles ya no llevan «Hecho con Codeqlick». La página pública puede tardar unos minutos en actualizarse.`,
           ]
         : [
             'Thank you. The Menu paid plan is now active on your account.',
@@ -68,7 +68,7 @@ export function menuPlanOwnerEmail(input: {
       intro: es
         ? [
             'El plan de pago de Menu de tu cuenta ha terminado y ya no se cobrará.',
-            `Tus cartas siguen en línea y no se borra nada. Vuelve «Made with Codeqlick» y se aplican los límites gratuitos: puedes seguir editando todas tus cartas y fotos, pero no crear una carta nueva si ya tienes ${FREE.menus} ni añadir fotos a una carta que ya tenga ${FREE.photos}.`,
+            `Tus cartas siguen en línea y no se borra nada. Vuelve «Hecho con Codeqlick» y se aplican los límites gratuitos: puedes seguir editando todas tus cartas y fotos, pero no crear una carta nueva si ya tienes ${FREE.menus} ni añadir fotos a una carta que ya tenga ${FREE.photos}.`,
           ]
         : [
             "The Menu paid plan of your account has ended and won't be charged again.",

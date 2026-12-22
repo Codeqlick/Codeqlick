@@ -2105,7 +2105,7 @@ interface AdminOverview {
   people: { accounts: number; apps: AppCounts };
   revenue: {
     currency: 'eur';
-    mrrCents: number; // cloudPro + maintenance (+ menu, planned), before VAT
+    mrrCents: number; // cloudPro + maintenance (+ menu), before VAT
     cloudPro: { active: number; mrrCents: number; unpriced: number };
     menu: { active: number; mrrCents: number; unpriced: number }; // 4.20 3e
     maintenance: { paid: number; included: number; mrrCents: number; unpriced: number };
