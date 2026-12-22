@@ -1253,7 +1253,7 @@
       "updatePosted": "Novedad publicada.",
       "noUpdates": "Todavía no se ha publicado ninguna novedad.",
       "deleteTitle": "Eliminar este proyecto",
-      "deleteBody": "El proyecto, sus novedades y sus archivos se retirarán del portal de clientes. Si se está pagando su plan de mantenimiento, se cancela al momento, sin reembolso, y el cliente no recibe ningún correo.",
+      "deleteBody": "El proyecto, sus novedades y sus archivos se retirarán del portal de clientes. Si se está pagando su plan de mantenimiento, se cancela al momento. El cliente recibe un correo y a ti te llega el importe que devolver en Stripe.",
       "filesTitle": "Archivos",
       "filesLead": "Entregables y documentos para el cliente. Solo el cliente de este proyecto y los administradores pueden descargarlos.",
       "chooseFile": "Elige un archivo",
@@ -1446,7 +1446,7 @@
       "personAddedNoEmail": "Persona añadida, pero el correo de invitación no ha salido. Envíalo desde su ficha.",
       "deleteTitle": "Eliminar el usuario",
       "deleteBlocked": "{count, plural, one {Tiene un proyecto} other {Tiene # proyectos}}. Bórralos antes desde Proyectos para poder eliminar la cuenta.",
-      "deleteBody": "Se borran la cuenta y lo que depende de ella: sus sesiones{members, plural, =0 {} one {, la persona de su empresa} other {, las # personas de su empresa}}{proposals, plural, =0 {} one {, su propuesta} other {, sus # propuestas}}{tickets, plural, =0 {} one {, su solicitud de soporte} other {, sus # solicitudes de soporte}}. Sus comentarios, archivos y horas se quedan sin autor. El plan de pago de Menu, si lo tiene, se cancela en el momento, sin reembolso. También el PRO de Cloud de los equipos que se queden sin propietario.",
+      "deleteBody": "Se borran la cuenta y lo que depende de ella: sus sesiones{members, plural, =0 {} one {, la persona de su empresa} other {, las # personas de su empresa}}{proposals, plural, =0 {} one {, su propuesta} other {, sus # propuestas}}{tickets, plural, =0 {} one {, su solicitud de soporte} other {, sus # solicitudes de soporte}}. Sus comentarios, archivos y horas se quedan sin autor. El plan de pago de Menu, si lo tiene, se cancela en el momento, igual que el PRO de Cloud de los equipos que se queden sin propietario. La persona recibe un correo y a ti te llega el importe que devolver en Stripe.",
       "deleteHasProjects": "Esta cuenta tiene proyectos: bórralos antes.",
       "deletePlanFailed": "No hemos podido cancelar un plan de pago de esta cuenta, así que no se ha borrado nada. Inténtalo más tarde.",
       "kind": "Tipo",
@@ -2912,7 +2912,7 @@
       "OTHER": "Correo en otro proveedor"
     },
     "deleteTitle": "Dar de baja la web",
-    "deleteBody": "La web deja de estar publicada en su dirección y su dominio, se apaga su monitor y se borran su contenido y sus versiones. Las fotos siguen en la biblioteca de medios y los registros DNS del dominio no se tocan. Si el cliente está pagando el plan de mantenimiento, se cancela al momento, sin reembolso, y no recibe ningún correo.",
+    "deleteBody": "La web deja de estar publicada en su dirección y su dominio, se apaga su monitor y se borran su contenido y sus versiones. Las fotos siguen en la biblioteca de medios y los registros DNS del dominio no se tocan. Si el cliente está pagando el plan de mantenimiento, se cancela al momento. El cliente recibe un correo y a ti te llega el importe que devolver en Stripe.",
     "deleteButton": "Dar de baja la web",
     "deleted": "Web dada de baja. Dejará de verse en un minuto.",
     "menu": {

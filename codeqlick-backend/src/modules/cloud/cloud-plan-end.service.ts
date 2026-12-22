@@ -8,6 +8,13 @@ import {
 import { StripeClient } from '../managed-sites/stripe.client.js';
 import { CloudBillingRepository } from './cloud-billing.repository.js';
 
+/** A team whose PRO ended with an account. */
+export interface EndedPlan {
+  teamId: string;
+  team: string;
+  subscriptions: string[];
+}
+
 /** A team's PRO ends with the team, or with its last owner (decision 165). */
 @Injectable()
 export class CloudPlanEndService {
@@ -40,8 +47,8 @@ export class CloudPlanEndService {
    * and puts it on FREE at once (a team deleted right after loses the row anyway). Returns the
    * teams whose PRO ended. Throws 503.
    */
-  async beforeAccountDeletion(userId: string): Promise<string[]> {
-    const ended: string[] = [];
+  async beforeAccountDeletion(userId: string): Promise<EndedPlan[]> {
+    const ended: EndedPlan[] = [];
     for (const team of await this.billing.teamsLeftWithoutOwner(userId)) {
       const cancelled = await endBeforeDeletion(
         this.stripe,
@@ -49,14 +56,14 @@ export class CloudPlanEndService {
         ACCOUNT_DELETED,
         this.logger,
       );
-      if (!cancelled) continue;
+      if (cancelled.length === 0) continue;
       await this.billing.update(team.id, {
         plan: 'FREE',
         subscriptionStatus: 'canceled',
         cancelAtPeriodEnd: false,
         subscriptionAmountCents: null,
       });
-      ended.push(team.id);
+      ended.push({ teamId: team.id, team: team.name, subscriptions: cancelled });
     }
     return ended;
   }

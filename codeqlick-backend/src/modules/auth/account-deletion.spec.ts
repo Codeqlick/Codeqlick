@@ -22,11 +22,20 @@ describe('account deletion with a paid plan', () => {
     registeredAt: null,
     createdAt: new Date(),
   };
-  const menuPlan = { cancelForDeletion: step('cancel plan') };
+  /** A step that says which subscriptions it cancelled. */
+  const ending = <T>(name: string, ended: T[]) =>
+    vi.fn(async () => {
+      calls.push(name);
+      return ended;
+    });
+  const notices = { tell: vi.fn() };
+  const menuPlan = { cancelForDeletion: ending('cancel plan', ['sub_menu']) };
   const cloud = {
     assertAccountDeletable: step('cloud check'),
     beforeAccountDeletion: step('cloud teams'),
-    cancelPlansForDeletion: step('cancel cloud plans'),
+    cancelPlansForDeletion: ending('cancel cloud plans', [
+      { teamId: 't1', team: 'Solo', subscriptions: ['sub_pro'] },
+    ]),
   };
   const activity = { record: step('log') };
 
@@ -65,6 +74,7 @@ describe('account deletion with a paid plan', () => {
       {} as never,
       menuPlan as never,
       cloud as never,
+      notices as never,
     );
     return () =>
       service.delete({ id: 'a1', email: 'a@x.test', name: 'Admin', role: 'ADMIN' }, 'u1');
@@ -76,6 +86,23 @@ describe('account deletion with a paid plan', () => {
     calls.length = 0;
     await byAdmin()();
     expect(calls).toEqual(['cancel plan', 'cancel cloud plans', 'delete', 'log']);
+  });
+
+  it('tells the payer only when an admin deletes, even if a later plan fails', async () => {
+    notices.tell.mockClear();
+    await self()();
+    expect(notices.tell).not.toHaveBeenCalled();
+
+    await byAdmin()();
+    expect(notices.tell.mock.calls.map(([told]) => told.subscriptions)).toEqual([
+      ['sub_menu'],
+      ['sub_pro'],
+    ]);
+
+    notices.tell.mockClear();
+    cloud.cancelPlansForDeletion.mockRejectedValueOnce(new ServiceUnavailableException());
+    await expect(byAdmin()()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(notices.tell).toHaveBeenCalledTimes(1);
   });
 
   it('deletes nothing when the plan can not be cancelled', async () => {

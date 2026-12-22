@@ -1,5 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { SiteMaintenanceRepository } from './site-maintenance.repository.js';
+import { AccountsService } from '../accounts/accounts.service.js';
+import type { DeletedThing } from './plan-ended-emails.js';
+import { PlanEndedNoticeService } from './plan-ended-notice.service.js';
+import {
+  SiteMaintenanceRepository,
+  type MaintenanceProject,
+} from './site-maintenance.repository.js';
 import {
   endAfterDeletion,
   endBeforeDeletion,
@@ -16,18 +22,21 @@ export class SiteMaintenanceEndService {
   constructor(
     private readonly repository: SiteMaintenanceRepository,
     private readonly stripe: StripeClient,
+    private readonly notices: PlanEndedNoticeService,
+    private readonly accounts: AccountsService,
   ) {}
 
   /** Throws 503, so the project stays, when the plan can't be cancelled. */
   async beforeProjectDeletion(projectId: string): Promise<void> {
     const project = await this.repository.project(projectId);
     if (!project) return;
-    await endBeforeDeletion(
+    const cancelled = await endBeforeDeletion(
       this.stripe,
       { customer: project.maintenanceCustomerId, status: project.maintenanceSubscriptionStatus },
       PROJECT_DELETED,
       this.logger,
     );
+    await this.tell(project, cancelled, 'project');
   }
 
   /**
@@ -39,14 +48,19 @@ export class SiteMaintenanceEndService {
     const project = await this.repository.project(projectId);
     if (!project) return null;
     const { maintenanceCustomerId: customer, maintenanceSubscriptionStatus: status } = project;
-    if (!(await endBeforeDeletion(this.stripe, { customer, status }, SITE_DELETED, this.logger))) {
-      return null;
-    }
+    const cancelled = await endBeforeDeletion(
+      this.stripe,
+      { customer, status },
+      SITE_DELETED,
+      this.logger,
+    );
+    if (cancelled.length === 0) return null;
     await this.repository.update(projectId, {
       maintenanceStatus: 'CANCELED',
       maintenanceSubscriptionStatus: 'canceled',
       maintenanceCancelAtPeriodEnd: false,
     });
+    await this.tell(project, cancelled, 'site');
     return customer;
   }
 
@@ -58,5 +72,22 @@ export class SiteMaintenanceEndService {
   /** `customer` is the deleted row's. */
   async afterProjectDeletion(customer: string | null | undefined): Promise<void> {
     await endAfterDeletion(this.stripe, customer, PROJECT_DELETED, this.logger);
+  }
+
+  private tell(
+    project: MaintenanceProject,
+    subscriptions: string[],
+    thing: DeletedThing,
+  ): Promise<void> {
+    return this.notices.tell({
+      subscriptions,
+      thing,
+      plan: {
+        es: `el plan de mantenimiento de ${project.name}`,
+        en: `the maintenance plan of ${project.name}`,
+      },
+      payer: project.client.name,
+      people: () => this.accounts.people(project.client.id),
+    });
   }
 }

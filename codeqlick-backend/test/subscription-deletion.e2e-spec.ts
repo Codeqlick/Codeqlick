@@ -9,7 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { CLOUD_TERMS_VERSION } from '../src/modules/cloud/cloud-plans.js';
-import { MailService } from '../src/modules/mail/mail.service.js';
+import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { SiteBuilderClient } from '../src/modules/managed-sites/site-builder.client.js';
 import { StripeClient } from '../src/modules/managed-sites/stripe.client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -33,6 +33,10 @@ describe('deleting what a subscription pays for (e2e)', () => {
   /** Each customer's live subscription, and every cancellation as `subscription comment`. */
   const live = new Map<string, string>();
   const cancelled: string[] = [];
+  const sent: MailMessage[] = [];
+  /** Who was written to about a plan ended by the team, and with what subject. */
+  const told = () =>
+    sent.filter((m) => /plan/i.test(m.subject)).map((m) => `${m.to}: ${m.subject}`);
   const expired: string[] = [];
   const users: Record<string, string> = {};
 
@@ -104,7 +108,11 @@ describe('deleting what a subscription pays for (e2e)', () => {
       for (const [key, value] of live) if (value === id) live.delete(key);
       return Promise.resolve();
     });
-    vi.spyOn(app.get(MailService), 'send').mockResolvedValue(undefined);
+    vi.spyOn(app.get(MailService), 'send').mockImplementation((message) => {
+      sent.push(message);
+      return Promise.resolve();
+    });
+    vi.spyOn(stripe, 'unused').mockResolvedValue({ amountCents: 1150, currency: 'eur' });
     const builder = app.get(SiteBuilderClient);
     vi.spyOn(builder, 'remove').mockResolvedValue(undefined);
     vi.spyOn(builder, 'removeDraft').mockResolvedValue(undefined);
@@ -154,6 +162,7 @@ describe('deleting what a subscription pays for (e2e)', () => {
     await remove().expect(204);
     expect(await teamRow(id)).toBeNull();
     expect(cancelled).toEqual([`${sub('solo')} codeqlick:team-deleted`]);
+    expect(told()).toEqual([]);
     expect(expired).toContain(`cs_${customer('solo')}`);
   });
 
@@ -181,10 +190,15 @@ describe('deleting what a subscription pays for (e2e)', () => {
     await remove().expect(204);
     expect(await prisma.clientProject.count({ where: { id: project.id } })).toBe(0);
     expect(cancelled).toEqual([`${sub('bar')} codeqlick:project-deleted`]);
+    expect(told()).toEqual([
+      expect.stringMatching(/: Refund €11\.50: the maintenance plan of Bar /),
+      expect.stringContaining(`${mail('partner')}: `),
+    ]);
   });
 
   it('cancels the plan when only the website is deleted, and keeps the project', async () => {
     cancelled.length = 0;
+    sent.length = 0;
     const project = await prisma.clientProject.create({
       data: {
         clientId: users.partner!,
@@ -212,6 +226,7 @@ describe('deleting what a subscription pays for (e2e)', () => {
     await remove().expect(204);
     expect(await sites()).toBe(0);
     expect(cancelled).toEqual([`${sub('web')} codeqlick:site-deleted`]);
+    expect(told()).toHaveLength(2);
     expect(
       await prisma.clientProject.findUniqueOrThrow({ where: { id: project.id } }),
     ).toMatchObject({ maintenanceStatus: 'CANCELED', maintenanceSubscriptionStatus: 'canceled' });

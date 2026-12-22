@@ -553,7 +553,7 @@ describe('MenuBillingService (architecture 4.20, 3e)', () => {
       const missing = Object.assign(new Error('No such customer'), { code: 'resource_missing' });
       stripe.openCheckouts.mockRejectedValueOnce(missing);
       stripe.subscriptions.mockRejectedValueOnce(missing);
-      await expect(service.cancelForDeletion(USER)).resolves.toBeUndefined();
+      await expect(service.cancelForDeletion(USER)).resolves.toEqual([]);
       expect(stripe.cancelSubscription).not.toHaveBeenCalled();
     });
 
@@ -583,7 +583,7 @@ describe('MenuBillingService (architecture 4.20, 3e)', () => {
       async (status) => {
         stripeOn = false;
         rows.set(USER, stored({ status }));
-        await expect(service.cancelForDeletion(USER)).resolves.toBeUndefined();
+        await expect(service.cancelForDeletion(USER)).resolves.toEqual([]);
       },
     );
   });

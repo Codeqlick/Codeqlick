@@ -134,6 +134,26 @@ export class StripeClient {
     return this.stripe().subscriptions.retrieve(id);
   }
 
+  /**
+   * What is left unused of the month a subscription paid last: its latest invoice's paid amount
+   * (VAT included) by the share of the current period still to run.
+   */
+  async unused(id: string, now: Date): Promise<{ amountCents: number; currency: string }> {
+    const subscription = await this.stripe().subscriptions.retrieve(id, {
+      expand: ['latest_invoice'],
+    });
+    const invoice = subscription.latest_invoice;
+    const period = subscription.items.data[0];
+    if (!period) throw new Error(`Subscription ${id} has no period`);
+    const paid = invoice && typeof invoice !== 'string' ? invoice.amount_paid : 0;
+    const length = period.current_period_end - period.current_period_start;
+    const left = length > 0 ? (period.current_period_end - now.getTime() / 1000) / length : 0;
+    return {
+      amountCents: Math.round(paid * Math.min(1, Math.max(0, left))),
+      currency: subscription.currency,
+    };
+  }
+
   /** Every subscription of a customer, ended ones included (Menu's plan, on account deletion). */
   async subscriptions(customer: string): Promise<Array<{ id: string; status: string }>> {
     const found: Array<{ id: string; status: string }> = [];

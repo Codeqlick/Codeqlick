@@ -1253,7 +1253,7 @@
       "updatePosted": "Update posted.",
       "noUpdates": "No updates posted yet.",
       "deleteTitle": "Delete this project",
-      "deleteBody": "The project, its updates and its files will be removed from the client portal. If its maintenance plan is being paid, it is cancelled at once, without a refund, and the client gets no email.",
+      "deleteBody": "The project, its updates and its files will be removed from the client portal. If its maintenance plan is being paid, it is cancelled at once. The client gets an email, and you get the amount to refund in Stripe.",
       "filesTitle": "Files",
       "filesLead": "Deliverables and documents for the client. Only the client of this project and admins can download them.",
       "chooseFile": "Choose a file",
@@ -1446,7 +1446,7 @@
       "personAddedNoEmail": "Person added, but the invitation email didn't go out. Send it from their page.",
       "deleteTitle": "Delete the user",
       "deleteBlocked": "{count, plural, one {It has a project} other {It has # projects}}. Delete them from Projects first to delete the account.",
-      "deleteBody": "The account and what hangs from it are deleted: its sessions{members, plural, =0 {} one {, the person of its company} other {, the # people of its company}}{proposals, plural, =0 {} one {, its proposal} other {, its # proposals}}{tickets, plural, =0 {} one {, its support request} other {, its # support requests}}. Its comments, files and hours stay without author. Menu's paid plan, if any, is cancelled at once, without a refund. So is Cloud PRO of the teams left without an owner.",
+      "deleteBody": "The account and what hangs from it are deleted: its sessions{members, plural, =0 {} one {, the person of its company} other {, the # people of its company}}{proposals, plural, =0 {} one {, its proposal} other {, its # proposals}}{tickets, plural, =0 {} one {, its support request} other {, its # support requests}}. Its comments, files and hours stay without author. Menu's paid plan, if any, is cancelled at once, and so is Cloud PRO of the teams left without an owner. The person gets an email, and you get the amount to refund in Stripe.",
       "deleteHasProjects": "This account has projects: delete them first.",
       "deletePlanFailed": "We couldn't cancel a paid plan of this account, so nothing was deleted. Try again later.",
       "kind": "Type",
@@ -2912,7 +2912,7 @@
       "OTHER": "Email elsewhere"
     },
     "deleteTitle": "Take the website down",
-    "deleteBody": "The website stops being published at its address and domain, its monitor is turned off and its content and versions are deleted. Its photos stay in the media library and the domain’s DNS records are left as they are. If the client is paying the maintenance plan, it is cancelled at once, without a refund, and they get no email.",
+    "deleteBody": "The website stops being published at its address and domain, its monitor is turned off and its content and versions are deleted. Its photos stay in the media library and the domain’s DNS records are left as they are. If the client is paying the maintenance plan, it is cancelled at once. The client gets an email, and you get the amount to refund in Stripe.",
     "deleteButton": "Take the website down",
     "deleted": "Website taken down. It will be gone within a minute.",
     "menu": {

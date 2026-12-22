@@ -43,7 +43,10 @@ describe('ending subscriptions on deletion', () => {
   });
 
   it('closes the open pages first, then cancels what has not ended', async () => {
-    await expect(endBeforeDeletion(client, paid, TEAM_DELETED, logger)).resolves.toBe(true);
+    await expect(endBeforeDeletion(client, paid, TEAM_DELETED, logger)).resolves.toEqual([
+      'sub_live',
+      'sub_unpaid',
+    ]);
     expect(calls).toEqual([
       'expire cs_1',
       `cancel sub_live ${TEAM_DELETED}`,
@@ -54,13 +57,13 @@ describe('ending subscriptions on deletion', () => {
 
   it('says when there was nothing to cancel', async () => {
     stripe.subscriptions.mockResolvedValueOnce([{ id: 'sub_old', status: 'canceled' }]);
-    await expect(cancelCustomer(client, 'cus_1', TEAM_DELETED, logger)).resolves.toBe(false);
+    await expect(cancelCustomer(client, 'cus_1', TEAM_DELETED, logger)).resolves.toEqual([]);
     expect(stripe.cancelSubscription).not.toHaveBeenCalled();
   });
 
   it('calls nothing without a customer', async () => {
     const none = { customer: null, status: null };
-    await expect(endBeforeDeletion(client, none, TEAM_DELETED, logger)).resolves.toBe(false);
+    await expect(endBeforeDeletion(client, none, TEAM_DELETED, logger)).resolves.toEqual([]);
     await endAfterDeletion(client, null, TEAM_DELETED, logger);
     expect(stripe.openCheckouts).not.toHaveBeenCalled();
   });
@@ -69,7 +72,7 @@ describe('ending subscriptions on deletion', () => {
     const gone = Object.assign(new Error('gone'), { code: 'resource_missing' });
     stripe.openCheckouts.mockRejectedValueOnce(gone);
     stripe.subscriptions.mockRejectedValueOnce(gone);
-    await expect(endBeforeDeletion(client, paid, TEAM_DELETED, logger)).resolves.toBe(false);
+    await expect(endBeforeDeletion(client, paid, TEAM_DELETED, logger)).resolves.toEqual([]);
   });
 
   it('refuses the deletion when Stripe fails', async () => {
@@ -87,7 +90,7 @@ describe('ending subscriptions on deletion', () => {
     for (const status of [null, 'canceled', 'incomplete_expired']) {
       await expect(
         endBeforeDeletion(client, { customer: 'cus_1', status }, TEAM_DELETED, logger),
-      ).resolves.toBe(false);
+      ).resolves.toEqual([]);
     }
     expect(stripe.openCheckouts).not.toHaveBeenCalled();
   });

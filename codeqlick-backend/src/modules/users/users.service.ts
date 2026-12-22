@@ -15,6 +15,7 @@ import { ActivityService } from '../activity/activity.service.js';
 import type { SignupReason } from '../auth/auth-emails.js';
 import { AuthService } from '../auth/auth.service.js';
 import { CloudTeamsService } from '../cloud/cloud-teams.service.js';
+import { PlanEndedNoticeService } from '../managed-sites/plan-ended-notice.service.js';
 import { MenuBillingService } from '../menus/menu-billing.service.js';
 import { PasswordBreachService } from '../auth/password-breach.service.js';
 import { PasswordService } from '../auth/password.service.js';
@@ -87,6 +88,7 @@ export class UsersService {
     private readonly breaches: PasswordBreachService,
     private readonly menuPlan: MenuBillingService,
     private readonly cloud: CloudTeamsService,
+    private readonly notices: PlanEndedNoticeService,
   ) {}
 
   async list(query: ListUsersQuery): Promise<Paginated<AdminUser>> {
@@ -240,8 +242,26 @@ export class UsersService {
     }
     // Paid plans are cancelled first (Menu's, and the PRO of teams left with no owner); a failure
     // answers 503 and nothing is deleted.
-    await this.menuPlan.cancelForDeletion(id);
-    await this.cloud.cancelPlansForDeletion(id);
+    // Each is told as soon as it is cancelled: a later failure can't lose the refund.
+    const payer = {
+      payer: user.email,
+      thing: 'account' as const,
+      people: async () => [
+        { name: user.name, email: user.email, locale: toApiLocale(user.locale) },
+      ],
+    };
+    await this.notices.tell({
+      ...payer,
+      subscriptions: await this.menuPlan.cancelForDeletion(id),
+      plan: { es: 'el plan de pago de Menu', en: 'the Menu paid plan' },
+    });
+    for (const ended of await this.cloud.cancelPlansForDeletion(id)) {
+      await this.notices.tell({
+        ...payer,
+        subscriptions: ended.subscriptions,
+        plan: { es: `el plan PRO de ${ended.team}`, en: `the PRO plan of ${ended.team}` },
+      });
+    }
     await this.repository.delete(id);
     await this.activity.record(actor, {
       action: 'user.deleted',

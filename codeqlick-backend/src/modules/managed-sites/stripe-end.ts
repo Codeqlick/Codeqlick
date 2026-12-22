@@ -58,18 +58,18 @@ export async function closeCheckouts(
 }
 
 /**
- * As `closeCheckouts`, and cancels at once, without refund or proration, what is not ended. True
- * when it cancelled any.
+ * As `closeCheckouts`, and cancels at once, without proration, what is not ended. Returns the
+ * ids it cancelled.
  */
 export async function cancelCustomer(
   stripe: StripeClient,
   customer: string,
   comment: string,
   logger: Logger,
-): Promise<boolean> {
+): Promise<string[]> {
   const open = await closeCheckouts(stripe, customer, logger);
   for (const subscription of open) await stripe.cancelSubscription(subscription.id, comment);
-  return open.length > 0;
+  return open.map((subscription) => subscription.id);
 }
 
 /**
@@ -81,11 +81,11 @@ export async function endBeforeDeletion(
   paid: { customer: string | null; status: string | null },
   comment: string,
   logger: Logger,
-): Promise<boolean> {
+): Promise<string[]> {
   const { customer, status } = paid;
-  if (!customer) return false;
+  if (!customer) return [];
   if (!stripe.enabled) {
-    if (status === null || subscriptionEnded(status)) return false;
+    if (status === null || subscriptionEnded(status)) return [];
     logger.error(`Customer ${customer} has a subscription and Stripe is off: nothing deleted`);
     throw cancelFailed();
   }
