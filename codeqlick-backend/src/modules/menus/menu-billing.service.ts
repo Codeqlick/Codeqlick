@@ -11,6 +11,7 @@ import {
   type StripeEvent,
   type StripeSubscription,
 } from '../managed-sites/stripe.client.js';
+import { cancelCustomer, cancelFailed } from '../managed-sites/stripe-end.js';
 import {
   menuPlanOwnerEmail,
   menuPlanRefundEmail,
@@ -191,31 +192,11 @@ export class MenuBillingService {
 
   private async cancelAll(row: MenuSubscription): Promise<void> {
     const customer = row.stripeCustomerId;
-    // Pages first: one paid after the subscriptions were listed would charge a deleted account.
-    for (const id of await this.ofCustomer(customer, this.stripe.openCheckouts(customer))) {
-      await this.stripe.expireCheckout(id);
-    }
-    const listed = await this.ofCustomer(customer, this.stripe.subscriptions(customer));
-    const open = listed.filter((subscription) => !subscriptionEnded(subscription.status));
-    if (open.length === 0) return;
-    for (const subscription of open) {
-      await this.stripe.cancelSubscription(subscription.id, MENU_DELETION_COMMENT);
-    }
+    if (!(await cancelCustomer(this.stripe, customer, MENU_DELETION_COMMENT, this.logger))) return;
     await this.repository.change(row.userId, () => ({
       status: 'canceled',
       cancelAtPeriodEnd: false,
     }));
-  }
-
-  /** What Stripe lists for a stored customer; nothing when it no longer has that customer. */
-  private async ofCustomer<T>(customer: string, list: Promise<T[]>): Promise<T[]> {
-    try {
-      return await list;
-    } catch (error) {
-      if ((error as { code?: unknown }).code !== 'resource_missing') throw error;
-      this.logger.warn(`Stripe has no customer ${customer}: nothing to cancel`);
-      return [];
-    }
   }
 
   // ── Stripe's webhook ───────────────────────────────────────────────────────────────────────
@@ -394,8 +375,4 @@ function planOn(): ConflictException {
     message: 'You already have the paid plan',
     code: 'MENU_PLAN_ON',
   });
-}
-
-function cancelFailed(): ServiceUnavailableException {
-  return new ServiceUnavailableException("We couldn't cancel your paid plan. Try again later");
 }

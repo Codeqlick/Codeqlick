@@ -31,6 +31,7 @@ import {
   type UpdateWithAuthor,
 } from './projects.repository.js';
 import { SiteBuilderClient } from '../managed-sites/site-builder.client.js';
+import { SiteMaintenanceEndService } from '../managed-sites/site-maintenance-end.service.js';
 import { AccountsService, type AccountPerson } from '../accounts/accounts.service.js';
 import { ReviewsService } from '../reviews/reviews.service.js';
 import { ActivityService, type ActivityActor } from '../activity/activity.service.js';
@@ -270,6 +271,7 @@ export class ProjectsService {
     private readonly mail: MailService,
     private readonly config: AppConfigService,
     private readonly builder: SiteBuilderClient,
+    private readonly maintenance: SiteMaintenanceEndService,
   ) {}
 
   // ---- Portal (CLIENT, or ADMIN) ------------------------------------------------------
@@ -389,17 +391,24 @@ export class ProjectsService {
     if ((await this.repository.invoiceCount(id)) > 0) {
       throw new ConflictException('This project has invoices, which must be kept');
     }
+    // Its maintenance plan is cancelled first; a failure answers 503 and nothing is deleted.
+    await this.maintenance.beforeProjectDeletion(id);
+    let customer: string | null | undefined;
+    const remove = async () => {
+      customer = (await this.repository.delete(id))?.maintenanceCustomerId;
+    };
     // Its managed site is taken down first (architecture 8.2): the row goes with the project.
     const slug = await this.repository.siteSlugOf(id);
     if (slug) {
       await this.builder.takedowns.takeDown(slug, async () => {
         await this.builder.remove(slug);
         await this.builder.removeDraft(slug);
-        await this.repository.delete(id);
+        await remove();
       });
     } else {
-      await this.repository.delete(id);
+      await remove();
     }
+    await this.maintenance.afterProjectDeletion(customer);
     // The rows went with the project (cascade); the content goes once they are gone.
     await Promise.all(project.files.map((file) => this.storage.remove(file.id)));
     await this.activity.record(actor, {

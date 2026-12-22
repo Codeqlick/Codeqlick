@@ -152,8 +152,9 @@ export class CloudRepository {
     return this.prisma.cloudTeam.update({ where: { id }, data });
   }
 
-  async deleteTeam(id: string): Promise<void> {
-    await this.prisma.cloudTeam.delete({ where: { id } });
+  /** The deleted row, for its Stripe customer. */
+  deleteTeam(id: string): Promise<{ stripeCustomerId: string | null }> {
+    return this.prisma.cloudTeam.delete({ where: { id }, select: { stripeCustomerId: true } });
   }
 
   members(teamId: string): Promise<MemberRow[]> {

@@ -36,6 +36,7 @@ import {
   PortalMaintenanceController,
   SiteMaintenanceOfferController,
 } from './site-maintenance.controller.js';
+import { SiteMaintenanceEndService } from './site-maintenance-end.service.js';
 import { SiteMaintenanceRepository } from './site-maintenance.repository.js';
 import { SiteMaintenanceService } from './site-maintenance.service.js';
 import { SiteEditorService } from './site-editor.service.js';
@@ -93,6 +94,7 @@ import { StripeWebhookController } from './stripe-webhook.controller.js';
     SitePurchasesRepository,
     SiteMaintenanceService,
     SiteMaintenanceRepository,
+    SiteMaintenanceEndService,
     MenuSiteBuildService,
     MenuMigrationService,
   ],

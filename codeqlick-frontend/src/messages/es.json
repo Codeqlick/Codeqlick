@@ -643,7 +643,7 @@
     "yourDataBody": "Descarga en un archivo (JSON) todo lo que guardamos de ti: tu cuenta, tus sesiones, tus proyectos, propuestas y peticiones.",
     "download": "Descargar mis datos",
     "deleteTitle": "Eliminar cuenta",
-    "deleteBody": "Se borrará tu cuenta y lo que cuelga de ella (peticiones, propuestas…). No se puede deshacer. Te llegará un correo de confirmación.",
+    "deleteBody": "Se borrará tu cuenta y lo que cuelga de ella (peticiones, propuestas…). No se puede deshacer. Te llegará un correo de confirmación. Si con tu cuenta se borra un equipo de Cloud en PRO, su suscripción se cancela al momento, sin reembolso.",
     "deleteMenuPlan": "Si tienes el plan de pago de Menu, se cancela en el momento, sin reembolso.",
     "deletePlanFailed": "No hemos podido cancelar tu plan de pago, así que no se ha borrado nada. Inténtalo más tarde.",
     "deleteConfirm": "Entiendo que no se puede deshacer",
@@ -1253,7 +1253,7 @@
       "updatePosted": "Novedad publicada.",
       "noUpdates": "Todavía no se ha publicado ninguna novedad.",
       "deleteTitle": "Eliminar este proyecto",
-      "deleteBody": "El proyecto, sus novedades y sus archivos se retirarán del portal de clientes.",
+      "deleteBody": "El proyecto, sus novedades y sus archivos se retirarán del portal de clientes. Si se está pagando su plan de mantenimiento, se cancela al momento, sin reembolso, y el cliente no recibe ningún correo.",
       "filesTitle": "Archivos",
       "filesLead": "Entregables y documentos para el cliente. Solo el cliente de este proyecto y los administradores pueden descargarlos.",
       "chooseFile": "Elige un archivo",
@@ -1320,7 +1320,8 @@
       "draftPublished": "Borrador publicado.",
       "draftsPageTitle": "Borradores por revisar",
       "draftsEmptyTitle": "No hay borradores pendientes",
-      "draftsEmptyBody": "Cuando llegue un resumen del trabajo hecho en un proyecto, aparecerá aquí para que lo revises."
+      "draftsEmptyBody": "Cuando llegue un resumen del trabajo hecho en un proyecto, aparecerá aquí para que lo revises.",
+      "deletePlanFailed": "No hemos podido cancelar el plan de mantenimiento del proyecto, así que no se ha borrado nada. Inténtalo más tarde."
     },
     "media": {
       "choose": "Elige una imagen",
@@ -1445,9 +1446,9 @@
       "personAddedNoEmail": "Persona añadida, pero el correo de invitación no ha salido. Envíalo desde su ficha.",
       "deleteTitle": "Eliminar el usuario",
       "deleteBlocked": "{count, plural, one {Tiene un proyecto} other {Tiene # proyectos}}. Bórralos antes desde Proyectos para poder eliminar la cuenta.",
-      "deleteBody": "Se borran la cuenta y lo que depende de ella: sus sesiones{members, plural, =0 {} one {, la persona de su empresa} other {, las # personas de su empresa}}{proposals, plural, =0 {} one {, su propuesta} other {, sus # propuestas}}{tickets, plural, =0 {} one {, su solicitud de soporte} other {, sus # solicitudes de soporte}}. Sus comentarios, archivos y horas se quedan sin autor. El plan de pago de Menu, si lo tiene, se cancela en el momento, sin reembolso.",
+      "deleteBody": "Se borran la cuenta y lo que depende de ella: sus sesiones{members, plural, =0 {} one {, la persona de su empresa} other {, las # personas de su empresa}}{proposals, plural, =0 {} one {, su propuesta} other {, sus # propuestas}}{tickets, plural, =0 {} one {, su solicitud de soporte} other {, sus # solicitudes de soporte}}. Sus comentarios, archivos y horas se quedan sin autor. El plan de pago de Menu, si lo tiene, se cancela en el momento, sin reembolso. También el PRO de Cloud de los equipos que se queden sin propietario.",
       "deleteHasProjects": "Esta cuenta tiene proyectos: bórralos antes.",
-      "deletePlanFailed": "No hemos podido cancelar el plan de pago de Menu de la cuenta, así que no se ha borrado nada. Inténtalo más tarde.",
+      "deletePlanFailed": "No hemos podido cancelar un plan de pago de esta cuenta, así que no se ha borrado nada. Inténtalo más tarde.",
       "kind": "Tipo",
       "kindsLabel": "Tipos de cuenta",
       "allAccounts": "Todas",
@@ -2911,7 +2912,7 @@
       "OTHER": "Correo en otro proveedor"
     },
     "deleteTitle": "Dar de baja la web",
-    "deleteBody": "La web deja de estar publicada en su dirección y su dominio, se apaga su monitor y se borran su contenido y sus versiones. Las fotos siguen en la biblioteca de medios y los registros DNS del dominio no se tocan.",
+    "deleteBody": "La web deja de estar publicada en su dirección y su dominio, se apaga su monitor y se borran su contenido y sus versiones. Las fotos siguen en la biblioteca de medios y los registros DNS del dominio no se tocan. Si el cliente está pagando el plan de mantenimiento, se cancela al momento, sin reembolso, y no recibe ningún correo.",
     "deleteButton": "Dar de baja la web",
     "deleted": "Web dada de baja. Dejará de verse en un minuto.",
     "menu": {
@@ -2962,7 +2963,8 @@
         "notFound": "Esa carta no es del cliente, o el proyecto no tiene web."
       },
       "unlinkedPending": "La web se está reconstruyendo sin /carta (o la última construcción falló y se reintenta)."
-    }
+    },
+    "deletePlanFailed": "No hemos podido cancelar el plan de mantenimiento, así que no se ha borrado nada. Inténtalo más tarde."
   },
   "PortalSite": {
     "title": "Tu web",
@@ -4431,7 +4433,9 @@
         "item": "{label}: {used} de {limit} ({percent} %)",
         "link": "Ver el uso"
       },
-      "surfaceDomains": "Dominios vigilados"
+      "surfaceDomains": "Dominios vigilados",
+      "deletePlanNote": "El equipo está en PRO: su suscripción se cancela al momento, sin reembolso.",
+      "deletePlanFailed": "No hemos podido cancelar la suscripción del equipo, así que no se ha borrado nada. Inténtalo más tarde."
     },
     "project": {
       "tabs": {

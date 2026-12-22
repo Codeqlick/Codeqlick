@@ -16,6 +16,7 @@ import { menuShown } from '../menus/menu-link.js';
 import { DomainsService } from '../domains/domains.service.js';
 import { SiteFormsService } from '../site-forms/site-forms.service.js';
 import { UmamiClient } from '../stats/umami.client.js';
+import { SiteMaintenanceEndService } from './site-maintenance-end.service.js';
 import { ManagedSitesRepository, type SiteRow } from './managed-sites.repository.js';
 import {
   englishOn,
@@ -126,6 +127,7 @@ export class ManagedSitesService {
     private readonly umami: UmamiClient,
     private readonly domains: DomainsService,
     private readonly news: SiteNewsRepository,
+    private readonly maintenance: SiteMaintenanceEndService,
   ) {}
 
   async list(): Promise<SiteView[]> {
@@ -566,11 +568,14 @@ export class ManagedSitesService {
   async remove(actor: AuthUser, projectId: string): Promise<void> {
     const project = await this.findProject(projectId);
     const site = await this.findSite(projectId);
+    // Its maintenance plan is cancelled first; a failure answers 503 and nothing is deleted.
+    const customer = await this.maintenance.beforeSiteDeletion(projectId);
     await this.builder.takedowns.takeDown(site.slug, async () => {
       await this.builder.remove(site.slug);
       await this.builder.removeDraft(site.slug);
       await this.repository.remove(site.id, projectId);
     });
+    await this.maintenance.afterSiteDeletion(customer);
     await this.activity.record(actor, {
       action: 'project.site_deleted',
       targetId: projectId,

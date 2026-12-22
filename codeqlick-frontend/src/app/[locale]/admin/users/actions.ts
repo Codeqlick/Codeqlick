@@ -182,7 +182,7 @@ export async function deleteUserAction(
       const t = await getTranslations({ locale, namespace: 'Admin.users' });
       return { status: 'error', message: t('deleteHasProjects') };
     }
-    // Menu's paid plan couldn't be cancelled, so nothing was deleted (architecture 4.20, 3e).
+    // A paid plan couldn't be cancelled, so nothing was deleted (architecture 4.13).
     if (isApiUnavailableAnswer(error)) {
       const t = await getTranslations({ locale, namespace: 'Admin.users' });
       return { status: 'error', message: t('deletePlanFailed') };

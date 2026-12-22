@@ -8,12 +8,15 @@ import { ProjectFilesStorage } from './project-files.storage.js';
 import { DraftsController } from './drafts.controller.js';
 import { ReleasesController } from './releases.controller.js';
 import { SiteBuilderModule } from '../managed-sites/site-builder.module.js';
+import { SiteMaintenanceEndService } from '../managed-sites/site-maintenance-end.service.js';
+import { SiteMaintenanceRepository } from '../managed-sites/site-maintenance.repository.js';
+import { StripeModule } from '../managed-sites/stripe.module.js';
 import { ProjectsRepository } from './projects.repository.js';
 import { WeeklyDigestService } from './weekly-digest.service.js';
 import { ProjectsService } from './projects.service.js';
 
 @Module({
-  imports: [AccountsModule, ReviewsModule, SiteBuilderModule],
+  imports: [AccountsModule, ReviewsModule, SiteBuilderModule, StripeModule],
   controllers: [
     PortalProjectsController,
     PortalTodoController,
@@ -21,7 +24,14 @@ import { ProjectsService } from './projects.service.js';
     ReleasesController,
     DraftsController,
   ],
-  providers: [ProjectsService, ProjectsRepository, ProjectFilesStorage, WeeklyDigestService],
+  providers: [
+    ProjectsService,
+    ProjectsRepository,
+    ProjectFilesStorage,
+    WeeklyDigestService,
+    SiteMaintenanceEndService,
+    SiteMaintenanceRepository,
+  ],
   exports: [ProjectsService],
 })
 export class ProjectsModule {}

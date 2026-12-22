@@ -15,6 +15,29 @@ export class CloudBillingRepository {
     return this.prisma.cloudTeam.findUnique({ where: { stripeCustomerId: customer } });
   }
 
+  /**
+   * Teams with a Stripe customer that lose every owner with this account: its company's people are
+   * deleted with it.
+   */
+  teamsLeftWithoutOwner(userId: string): Promise<CloudTeam[]> {
+    return this.prisma.cloudTeam.findMany({
+      where: {
+        stripeCustomerId: { not: null },
+        members: {
+          some: { role: 'OWNER', user: { OR: [{ id: userId }, { memberOfId: userId }] } },
+          // No owner who stays.
+          none: {
+            role: 'OWNER',
+            user: {
+              id: { not: userId },
+              OR: [{ memberOfId: null }, { memberOfId: { not: userId } }],
+            },
+          },
+        },
+      },
+    });
+  }
+
   update(id: string, data: Prisma.CloudTeamUpdateInput): Promise<CloudTeam> {
     return this.prisma.cloudTeam.update({ where: { id }, data });
   }

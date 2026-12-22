@@ -226,6 +226,7 @@ export default async function CloudTeamPage({ params }: PageProps) {
             {t('team.deleteTitle')}
           </h2>
           <p className={styles.muted}>{t('team.deleteBody')}</p>
+          {team.plan === 'PRO' ? <p className={styles.muted}>{t('team.deletePlanNote')}</p> : null}
           <ActionForm
             action={deleteTeamAction.bind(null, locale, team.slug)}
             className={styles.form}

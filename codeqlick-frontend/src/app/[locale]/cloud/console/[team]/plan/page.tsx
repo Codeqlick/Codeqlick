@@ -70,6 +70,10 @@ export default async function CloudPlanPage({ params, searchParams }: PageProps)
       }).format(billing.price.amount / 100)
     : null;
   const sub = billing.subscription;
+  // Also a team back on FREE with a subscription not over (unpaid): paid or cancelled in Stripe.
+  const manage =
+    billing.plan === 'PRO' ||
+    (sub !== null && !['canceled', 'incomplete', 'incomplete_expired'].includes(sub.status));
 
   return (
     <div className={styles.landing}>
@@ -111,7 +115,7 @@ export default async function CloudPlanPage({ params, searchParams }: PageProps)
           <form action={billingAction} className={appUi.actions}>
             <input type="hidden" name="locale" value={locale} />
             <input type="hidden" name="team" value={team.slug} />
-            {billing.plan === 'FREE' ? (
+            {!manage ? (
               <>
                 <input type="hidden" name="kind" value="checkout" />
                 <SubmitButton pendingLabel={t('plan.opening')}>{t('plan.upgrade')}</SubmitButton>

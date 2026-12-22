@@ -20,7 +20,7 @@ import {
   adminUpdateSite,
 } from '@/lib/api/managed-sites';
 import { SITE_PRESETS } from '@/lib/api/types';
-import { isApiError } from '@/lib/api/errors';
+import { isApiError, isApiUnavailableAnswer } from '@/lib/api/errors';
 import { formObject, formText, formValues, type FormState } from '@/lib/forms';
 
 const optionalDomain = z
@@ -291,6 +291,15 @@ export async function deleteSiteAction(
   try {
     await adminDeleteSite(projectId);
   } catch (error) {
+    // The builder answers 503 too: only the plan's is told apart, by its words.
+    if (
+      isApiUnavailableAnswer(error) &&
+      isApiError(error) &&
+      error.detail?.startsWith("We couldn't cancel")
+    ) {
+      const t = await getTranslations({ locale, namespace: 'ManagedSite' });
+      return { status: 'error', message: t('deletePlanFailed') };
+    }
     return failedState(error, locale, formData);
   }
   revalidateSite(locale);
