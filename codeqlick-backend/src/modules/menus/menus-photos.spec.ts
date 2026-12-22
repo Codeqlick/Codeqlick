@@ -145,11 +145,12 @@ describe('Menu photos in the service (architecture 4.20, 3a)', () => {
     it('refuses the 43rd file of a folder, a photo or a logo', async () => {
       for (let i = 0; i < 41; i += 1) await put(MENU);
       await service.uploadLogo(owner, MENU, png);
+      // One at a time: an upload started before the other is awaited can reject unhandled.
       for (const upload of [
-        service.uploadPhoto(owner, MENU, png),
-        service.uploadLogo(owner, MENU, png),
+        () => service.uploadPhoto(owner, MENU, png),
+        () => service.uploadLogo(owner, MENU, png),
       ]) {
-        const error = await upload.catch((e: unknown) => e);
+        const error = await upload().catch((e: unknown) => e);
         expect(error).toBeInstanceOf(ConflictException);
         expect((error as ConflictException).getResponse()).toMatchObject({
           code: 'MENU_PHOTO_LIMIT',
