@@ -128,8 +128,6 @@ const releasesOf = async (slug, contents) => {
       console.error('Build failed', await published.text());
       process.exit(1);
     }
-    // Releases are named by the second.
-    await new Promise((resolve) => setTimeout(resolve, 1100));
   }
   return (await readdir(join(sites, slug, 'releases'))).length;
 };
