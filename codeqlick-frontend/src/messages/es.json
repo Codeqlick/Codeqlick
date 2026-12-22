@@ -5417,6 +5417,7 @@
       "upgrade": "Pasar a PRO",
       "manage": "Gestionar la suscripción",
       "opening": "Abriendo Stripe…",
+      "terms": "Se cobra cada mes hasta que lo cancelas. Al suscribirte nos pides que empecemos a prestarlo enseguida: <link>condiciones del plan PRO</link>.",
       "ownersOnly": "Solo los propietarios del equipo gestionan el plan.",
       "unavailable": "Los planes de pago aún no están disponibles.",
       "downgrade": "Volver al plan gratuito no borra nada: lo que pase de los límites gratuitos sigue funcionando, pero no se puede añadir más.",

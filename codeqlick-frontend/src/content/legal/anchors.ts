@@ -25,3 +25,9 @@ export const MENU_TERMS_ANCHOR = {
   es: 'menu-cartas-y-catalogos',
   en: 'menu-menus-and-catalogues',
 } as const;
+
+/** The Cloud terms' section on the PRO plan (architecture 4.13). */
+export const CLOUD_PRO_TERMS_ANCHOR = {
+  es: 'plan-pro',
+  en: 'pro-plan',
+} as const;

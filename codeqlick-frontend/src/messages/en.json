@@ -5417,6 +5417,7 @@
       "upgrade": "Upgrade to PRO",
       "manage": "Manage the subscription",
       "opening": "Opening Stripe…",
+      "terms": "Charged every month until you cancel. By subscribing you ask us to start providing it at once: <link>PRO plan terms</link>.",
       "ownersOnly": "Only the team's owners manage the plan.",
       "unavailable": "Paid plans aren't available yet.",
       "downgrade": "Going back to free deletes nothing: what is over the free limits keeps working, but nothing more can be added.",
