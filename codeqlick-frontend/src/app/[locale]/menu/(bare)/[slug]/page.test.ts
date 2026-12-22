@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublicMenu } from '@/lib/menu';
 
@@ -40,6 +41,7 @@ const base = {
   hasEnglish: true,
   textsLanguage: 'ES',
   site: null,
+  openingHours: null,
   content: { categories: [] },
 } as unknown as PublicMenu;
 
@@ -107,7 +109,34 @@ describe('the public menu page’s look (architecture 4.20, 3b)', () => {
   it('hands the logo and the accent colour to the page’s view', async () => {
     const look = { logo: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.webp', accentColor: '#0a6b4f' };
     show(look);
-    const page = await PublicMenuPage(props('es'));
-    expect(page.props.children.props.menu).toMatchObject(look);
+    const [, view] = (await PublicMenuPage(props('es'))).props.children;
+    expect(view.props.menu).toMatchObject(look);
+  });
+});
+
+describe('the public menu page’s schema.org markup (architecture 4.20, 3c)', () => {
+  /** The `<script>` the page writes, as HTML; empty when it writes none. */
+  async function script(menu: Partial<PublicMenu>) {
+    show(menu);
+    const [markup] = (await PublicMenuPage(props('es'))).props.children;
+    return markup ? renderToStaticMarkup(markup) : '';
+  }
+
+  it('writes it with the page’s canonical', async () => {
+    const html = await script({});
+    expect(html).toMatch(/^<script type="application\/ld\+json">/);
+    const data = JSON.parse(html.replace(/^<script[^>]*>|<\/script>$/g, ''));
+    expect(data).toMatchObject({ '@type': 'Restaurant', url: 'https://menu.example/es/bar-alba' });
+  });
+
+  it('writes none for a menu hidden from search engines or shown inside a website', async () => {
+    expect(await script({ indexable: false })).toBe('');
+    expect(await script({ site })).toBe('');
+  });
+
+  it('keeps a `</script>` in a name from closing the tag', async () => {
+    const html = await script({ businessName: '</script><img src=x>' });
+    expect(html.match(/<\/script>/g)).toHaveLength(1);
+    expect(html).toContain('\\u003c/script>\\u003cimg');
   });
 });

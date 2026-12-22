@@ -206,6 +206,7 @@ describe('Menu (e2e)', () => {
       note: '',
       logo: null,
       accentColor: null,
+      openingHours: null,
       indexable: true,
       showBadge: true,
       hasEnglish: false,

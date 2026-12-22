@@ -18,7 +18,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
@@ -190,6 +190,18 @@ export class MenusController {
     @Param({ schema: idParamSchema }) params: IdParam,
   ): Promise<string> {
     return this.menus.qr(user, params.id);
+  }
+
+  /** The QR to download as an image, with the authorization and limit of the SVG. */
+  @Get(':id/qr.png')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ApiProduces('image/png')
+  async qrPng(
+    @CurrentUser() user: AuthUser,
+    @Param({ schema: idParamSchema }) params: IdParam,
+  ): Promise<StreamableFile> {
+    const png = await this.menus.qrPng(user, params.id);
+    return new StreamableFile(png, { type: 'image/png', length: png.length });
   }
 
   /** Deletes the menu: its content and redirects go at once and its link is free. */

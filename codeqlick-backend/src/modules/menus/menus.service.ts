@@ -12,7 +12,7 @@ import {
 import type { ReadStream } from 'node:fs';
 import { accountOf, type AuthUser } from '../../common/types/auth-user.js';
 import { AppConfigService } from '../../config/app-config.service.js';
-import type { Menu, Prisma } from '../../generated/prisma/client.js';
+import { Prisma, type Menu } from '../../generated/prisma/client.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { RateWindow } from '../cloud/cloud-deploy-hooks.js';
 import { MailService } from '../mail/mail.service.js';
@@ -33,6 +33,12 @@ import {
   type ContentIssue,
   type MenuContent,
 } from './menu-content.js';
+import {
+  normalizeOpeningHours,
+  openingHoursIssues,
+  readOpeningHours,
+  type OpeningHours,
+} from './menu-hours.js';
 import { linkLive, siteAddress, siteHasEnglish, type LinkedSite } from './menu-link.js';
 import {
   DEFAULT_CURRENCY,
@@ -50,7 +56,7 @@ import {
   processMenuLogo,
   processMenuPhoto,
 } from './menu-photo.storage.js';
-import { menuQrSvg } from './menu-qr.js';
+import { menuQrPng, menuQrSvg } from './menu-qr.js';
 import { slugProblem, type SlugProblem } from './menu-slug.js';
 import { textProblem } from './menu-text.js';
 import { menuReportEmail } from './menus-emails.js';
@@ -109,6 +115,8 @@ export interface MenuView {
   logo: string | null;
   /** `#rrggbb`; null keeps the default colours. */
   accentColor: string | null;
+  /** The weekly opening hours (3c); null shows none. */
+  openingHours: OpeningHours | null;
   enabled: boolean;
   indexable: boolean;
   suspended: boolean;
@@ -145,6 +153,7 @@ export interface PublicMenu {
   note: string;
   logo: string | null;
   accentColor: string | null;
+  openingHours: OpeningHours | null;
   content: MenuContent;
   indexable: boolean;
   /** "Made with Codeqlick" (free menus). */
@@ -317,6 +326,7 @@ export class MenusService {
     const { revision, slug, content: contentInput, acceptTerms, termsVersion, ...fields } = input;
     if (!foreign) errors.push(...termsIssues({ acceptTerms, termsVersion }));
     errors.push(...(await this.appearanceIssues(menu.id, input)));
+    if (input.openingHours) errors.push(...openingHoursIssues(input.openingHours));
     const move: { claim?: string; leave?: { slug: string; expiresAt: Date } } = {};
     if (slug !== undefined && slug !== menu.slug) {
       if (suspended) throw new ForbiddenException('This menu is suspended: its link cannot change');
@@ -353,7 +363,12 @@ export class MenusService {
       ? null
       : this.termsDecision(menu, { acceptTerms, termsVersion }, onlyPause, now);
 
-    const data: Prisma.MenuUncheckedUpdateManyInput = { ...fields, ...acceptance };
+    const { openingHours, ...columns } = fields;
+    const data: Prisma.MenuUncheckedUpdateManyInput = { ...columns, ...acceptance };
+    if (openingHours !== undefined) {
+      // Seven closed days are no hours.
+      data.openingHours = (openingHours && normalizeOpeningHours(openingHours)) ?? Prisma.DbNull;
+    }
     if (fields.accentColor) data.accentColor = fields.accentColor.toLowerCase();
     if (content) data.content = content as unknown as Prisma.InputJsonValue;
     if (slug !== undefined && slug !== menu.slug) {
@@ -511,6 +526,12 @@ export class MenusService {
       return { available: false, reason: 'taken' };
     }
     return { available: true };
+  }
+
+  /** The same QR as `qr`, as a PNG (3c). */
+  async qrPng(user: AuthUser, id: string): Promise<Buffer> {
+    const { menu } = await this.access(user, id);
+    return menuQrPng(this.link(menu.slug));
   }
 
   async qr(user: AuthUser, id: string): Promise<string> {
@@ -818,6 +839,7 @@ export class MenusService {
       note: menu.note,
       logo: menu.logo,
       accentColor: menu.accentColor,
+      openingHours: readOpeningHours(menu.openingHours),
       enabled: menu.enabled,
       indexable: menu.indexable,
       suspended: menu.suspendedAt !== null,
@@ -875,6 +897,7 @@ export class MenusService {
       note: pick('note'),
       logo: menu.logo,
       accentColor: menu.accentColor,
+      openingHours: readOpeningHours(menu.openingHours),
       content: resolve ? resolveEnglish(visible) : withoutEnglish(visible),
       indexable: menu.indexable,
       showBadge: menuLimits({ id: menu.ownerId }).showBadge,

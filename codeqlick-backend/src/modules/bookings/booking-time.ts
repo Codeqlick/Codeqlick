@@ -7,6 +7,8 @@ export const TIME_ZONE = 'Europe/Madrid';
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
 export type Interval = { start: string; end: string };
+/** A wall-clock time, `00:00` to `23:59`. */
+export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 

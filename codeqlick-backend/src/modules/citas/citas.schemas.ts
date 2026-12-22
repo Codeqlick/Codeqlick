@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { localeSchema } from '../../common/schemas/common.schemas.js';
 import { COMMON_RESERVED_SLUGS } from '../../common/reserved-slugs.js';
-import { isTimeZone, WEEKDAYS, type Interval, type Weekday } from '../bookings/booking-time.js';
+import {
+  isTimeZone,
+  TIME_PATTERN,
+  WEEKDAYS,
+  type Interval,
+  type Weekday,
+} from '../bookings/booking-time.js';
 
 /** Booking pages an account can have. */
 export const CITAS_MAX_PAGES = 10;
@@ -20,7 +26,7 @@ export const RESERVED_SLUGS: string[] = [
   ...COMMON_RESERVED_SLUGS,
 ];
 
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM');
+const time = z.string().regex(TIME_PATTERN, 'HH:MM');
 const interval = z
   .object({ start: time, end: time })
   .strict()

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { menuQrSvg } from './menu-qr.js';
+import sharp from 'sharp';
+import { menuQrPng, menuQrSvg } from './menu-qr.js';
 
 describe('menuQrSvg', () => {
   it('draws an SVG with a title, crisp edges and no XML declaration', async () => {
@@ -26,5 +27,18 @@ describe('menuQrSvg', () => {
     const svg = await menuQrSvg('https://evil.test/"><script>', 'Menu');
     expect(svg).not.toContain('evil.test');
     expect(svg).not.toContain('<script');
+  });
+});
+
+describe('menuQrPng', () => {
+  it('draws a PNG of 2048 px, black on white, with the quiet zone', async () => {
+    const png = await menuQrPng('https://menu.codeqlick.com/es/bar');
+    expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const { data, info } = await sharp(png).greyscale().raw().toBuffer({ resolveWithObject: true });
+    expect(info.width).toBe(info.height);
+    expect([2047, 2048]).toContain(info.width);
+    expect([...new Set(data)].toSorted((a, b) => a - b)).toEqual([0, 255]);
+    // 4 modules of quiet zone around at most 57 modules (version 10): well over 100 px.
+    expect(data.subarray(0, info.width * 100).every((value) => value === 255)).toBe(true);
   });
 });

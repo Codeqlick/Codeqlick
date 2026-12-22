@@ -174,6 +174,14 @@ export default async function MenuEditorPage({ params, searchParams }: PageProps
                   >
                     {t('downloadQr')}
                   </Button>
+                  <Button
+                    href={`/${locale}/menu/qr/${menu.id}?format=png&download=1`}
+                    external
+                    variant="outline"
+                    size="sm"
+                  >
+                    {t('downloadPng')}
+                  </Button>
                   <Button href={`/menu/cartel/${menu.id}`} size="sm">
                     {t('posterLink')}
                   </Button>

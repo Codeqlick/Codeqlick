@@ -37,8 +37,17 @@ export function intervalsToText(intervals: Interval[]): string {
   return intervals.map((interval) => `${interval.start}-${interval.end}`).join(', ');
 }
 
-/** Null when a part can't be read (the form then says which day). */
-export function textToIntervals(text: string): Interval[] | null {
+const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Null when a part can't be read (the form then says which day). A range ends after it starts;
+ * with `overnight` (a menu's opening hours, architecture 4.20, 3c) an earlier end means it closes
+ * after midnight, both times are real ones (no 24:00) and only equal times are refused.
+ */
+export function textToIntervals(
+  text: string,
+  { overnight = false }: { overnight?: boolean } = {},
+): Interval[] | null {
   const parts = text
     .split(',')
     .map((part) => part.trim())
@@ -50,7 +59,10 @@ export function textToIntervals(text: string): Interval[] | null {
     const pad = (hour: string, minute: string) => `${hour.padStart(2, '0')}:${minute}`;
     const start = pad(match[1]!, match[2]!);
     const end = pad(match[3]!, match[4]!);
-    if (end <= start || end > '24:00') return null;
+    const bad = overnight
+      ? end === start || !TIME.test(start) || !TIME.test(end)
+      : end <= start || end > '24:00';
+    if (bad) return null;
     intervals.push({ start, end });
   }
   return intervals;

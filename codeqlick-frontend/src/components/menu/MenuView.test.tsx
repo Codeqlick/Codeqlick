@@ -14,6 +14,17 @@ const labels = {
   allergenNote: 'Ask us',
   madeWith: 'Made with Codeqlick',
   allergens: {},
+  hours: 'Horario',
+  closed: 'Cerrado',
+  days: {
+    mon: 'Lunes',
+    tue: 'Martes',
+    wed: 'Miércoles',
+    thu: 'Jueves',
+    fri: 'Viernes',
+    sat: 'Sábado',
+    sun: 'Domingo',
+  },
 } as unknown as MenuLabels;
 
 const menu = (items: MenuItem[], extra: Partial<MenuViewData> = {}): MenuViewData => ({
@@ -103,5 +114,51 @@ describe('a menu’s logo and accent colour (architecture 4.20, 3b)', () => {
       render(menu([{ name: 'Pan' }])),
     );
     expect(render(menu([{ name: 'Pan' }], { logo: '../x.webp' }))).not.toContain('<img');
+  });
+});
+
+describe('a menu’s opening hours (architecture 4.20, 3c)', () => {
+  const week = [
+    { start: '13:00', end: '16:00' },
+    { start: '20:00', end: '23:30' },
+  ];
+  const openingHours = {
+    mon: week,
+    tue: week,
+    wed: week,
+    thu: week,
+    fri: week,
+    sat: [{ start: '20:00', end: '02:00' }],
+    sun: [],
+  };
+
+  it('lists them after the address and before the note, grouping days', () => {
+    const html = render(
+      menu([{ name: 'Pan' }], {
+        address: 'Calle Mayor 1',
+        openingNote: 'Festivos no',
+        openingHours,
+      }),
+    );
+    const header = /<header[^>]*>(.*?)<\/header>/.exec(html)?.[1] ?? '';
+    const rows = [...header.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)].map(
+      ([, days, hours]) => `${days} ${hours}`,
+    );
+    expect(rows).toEqual([
+      'Lunes-Viernes 13:00-16:00, 20:00-23:30',
+      'Sábado 20:00-02:00',
+      'Domingo Cerrado',
+    ]);
+    const at = (text: string) => header.indexOf(text);
+    expect(at('Calle Mayor 1')).toBeLessThan(at('Horario'));
+    expect(at('</dl>')).toBeLessThan(at('Festivos no'));
+  });
+
+  it('shows the list alone, and nothing for a menu without hours', () => {
+    expect(render(menu([{ name: 'Pan' }], { openingHours }))).toContain('<dl>');
+    for (const none of [null, undefined]) {
+      const html = render(menu([{ name: 'Pan' }], { openingHours: none }));
+      expect(html).not.toMatch(/<dl>|Horario/);
+    }
   });
 });

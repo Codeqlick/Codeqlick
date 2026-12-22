@@ -1,13 +1,16 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { intervalsToText } from '@/lib/booking';
 import {
   allergenText,
   formatMenuPrice,
+  groupHours,
   menuAccent,
   menuLocale,
   menuPhotoPath,
   visibleCategories,
   type MenuCategory,
   type MenuCurrency,
+  type MenuHours,
   type MenuKind,
   type MenuLabels,
   type MenuLanguage,
@@ -32,6 +35,8 @@ export type MenuViewData = {
   /** The logo's file name and the accent colour (architecture 4.20, 3b). */
   logo?: string | null;
   accentColor?: string | null;
+  /** The weekly hours (3c); the opening note is shown after them. */
+  openingHours?: MenuHours | null;
   content: { categories: MenuCategory[] };
 };
 
@@ -88,7 +93,7 @@ export function MenuView({ menu, labels, uiLocale, badgeHref, preview, footer }:
         </Top>
         <p className={styles.title}>{menu.title}</p>
         {menu.intro ? <p className={styles.intro}>{menu.intro}</p> : null}
-        {menu.address || menu.openingNote ? (
+        {menu.address || menu.openingHours || menu.openingNote ? (
           <ul className={styles.facts}>
             {menu.address ? (
               <li>
@@ -99,6 +104,23 @@ export function MenuView({ menu, labels, uiLocale, badgeHref, preview, footer }:
                 >
                   {menu.address}
                 </a>
+              </li>
+            ) : null}
+            {menu.openingHours ? (
+              <li className={styles.hours} lang={ui}>
+                <p>{labels.hours}</p>
+                <dl>
+                  {groupHours(menu.openingHours).map(({ from, to, intervals }) => (
+                    <div key={from}>
+                      <dt>
+                        {from === to
+                          ? labels.days[from]
+                          : `${labels.days[from]}-${labels.days[to]}`}
+                      </dt>
+                      <dd>{intervals.length ? intervalsToText(intervals) : labels.closed}</dd>
+                    </div>
+                  ))}
+                </dl>
               </li>
             ) : null}
             {menu.openingNote ? <li>{menu.openingNote}</li> : null}

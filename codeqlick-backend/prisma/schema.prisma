@@ -2853,6 +2853,8 @@ model Menu {
   logo            String?      @db.VarChar(41)
   /// Lowercase #rrggbb, readable on white; null keeps the default colours.
   accentColor     String?      @map("accent_color") @db.VarChar(7)
+  /// Weekly opening hours (architecture 4.20, 3c; see menu-hours.ts); null shows none.
+  openingHours    Json?        @map("opening_hours")
   /// Categories and items (MenuContent), validated as a whole.
   content         Json
   /// +1 on every change; guards against two tabs overwriting each other.

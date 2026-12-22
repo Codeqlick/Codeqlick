@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthUser } from '../../common/types/auth-user.js';
-import type { Menu } from '../../generated/prisma/client.js';
+import { Prisma, type Menu } from '../../generated/prisma/client.js';
 import { MENU_TERMS_VERSION } from './menu-limits.js';
 import { MenusAdminService } from './menus-admin.service.js';
 import { MenusService } from './menus.service.js';
@@ -451,6 +451,62 @@ describe('MenusService (architecture 4.20)', () => {
       await expect(
         service.update(owner, 'm1', { revision: 3, note: 'https://x.com' }, NOW),
       ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    });
+  });
+
+  describe('opening hours (3c)', () => {
+    const closed = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] };
+    const hours = { ...closed, fri: [{ start: '20:00', end: '02:00' }] };
+    const patch = (input: Record<string, unknown>) =>
+      service.update(owner, 'm1', { revision: 3, ...input }, NOW);
+    const written = () => repo.update!.mock.calls[0]![2];
+
+    it('stores them with the save and shows them in the view', async () => {
+      expect((await patch({ openingHours: hours })).openingHours).toEqual(hours);
+      expect(written()).toEqual({ openingHours: hours });
+    });
+
+    it('stores null for null and for seven closed days, and leaves them when missing', async () => {
+      for (const openingHours of [null, closed]) {
+        repo.update!.mockClear();
+        await patch({ openingHours });
+        expect(written()).toEqual({ openingHours: Prisma.DbNull });
+      }
+      repo.update!.mockClear();
+      await patch({ title: 'Otra' });
+      expect(written()).not.toHaveProperty('openingHours');
+    });
+
+    it('refuses bad hours with 422 on the day, and writes nothing', async () => {
+      const bad = { ...closed, mon: [{ start: '13:00', end: '13:00' }] };
+      const error = await patch({ openingHours: bad }).catch((e: unknown) => e);
+      expect((error as UnprocessableEntityException).getResponse()).toMatchObject({
+        errors: [
+          {
+            path: 'openingHours.mon',
+            message: 'A time range cannot start and end at the same time',
+          },
+        ],
+      });
+      expect(repo.update).not.toHaveBeenCalled();
+    });
+
+    it('is not part of a pause that skips the terms', async () => {
+      repo.findById!.mockResolvedValue(menu({ termsVersion: null }));
+      await expect(patch({ enabled: false, openingHours: null })).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+
+    it('gives them to the public page, and null for a stored value that is not valid', async () => {
+      const lookup = async (openingHours: unknown) => {
+        repo.findBySlug!.mockResolvedValue(menu({ openingHours: openingHours as never }));
+        const found = await service.publicLookup('bar-pepe', undefined, NOW);
+        return found.found === 'menu' ? found.menu.openingHours : undefined;
+      };
+      expect(await lookup(hours)).toEqual(hours);
+      expect(await lookup(null)).toBeNull();
+      expect(await lookup({ mon: 'siempre' })).toBeNull();
     });
   });
 

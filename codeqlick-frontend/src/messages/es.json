@@ -6128,7 +6128,8 @@
       "deleteYes": "Sí, eliminarla",
       "deleting": "Eliminando…",
       "shownOn": "Se muestra en la web {name}.",
-      "deleteLinked": "Esta carta se muestra en tu web {name}: al borrarla, /carta desaparece de ella."
+      "deleteLinked": "Esta carta se muestra en tu web {name}: al borrarla, /carta desaparece de ella.",
+      "downloadPng": "Descargar PNG"
     },
     "allergens": {
       "gluten": "Gluten",
@@ -6156,7 +6157,9 @@
       "metaDescription": "Carta de {name}.",
       "unavailableTitle": "Esta carta no está disponible",
       "unavailableBody": "Puede que el enlace sea incorrecto o que la página no esté en línea ahora mismo.",
-      "unavailableLink": "Crea tu propia carta con Codeqlick"
+      "unavailableLink": "Crea tu propia carta con Codeqlick",
+      "hours": "Horario",
+      "closed": "Cerrado"
     },
     "poster": {
       "title": "Cartel",
@@ -6241,8 +6244,8 @@
       "optional": "opcional",
       "address": "Dirección",
       "addressHint": "Enlaza a un mapa. Sin enlaces en los textos, por favor.",
-      "openingNote": "Horario",
-      "openingNoteHint": "Texto libre, por ejemplo \"Lun-Sáb 13:00-16:00 y 20:00-23:30\".",
+      "openingNote": "Nota del horario",
+      "openingNoteHint": "Texto libre para lo que un horario semanal no dice, por ejemplo \"Cocina hasta las 23:00. Festivos cerrado\".",
       "note": "Nota final",
       "noteHint": "Se muestra al final de la página, por ejemplo \"IVA incluido\".",
       "visibilityTitle": "Visibilidad",
@@ -6313,7 +6316,8 @@
         "photoAgain": "Vuelve a subir esta foto.",
         "photoLimit": "Esta carta tiene más fotos de las permitidas. Quita alguna y guarda otra vez.",
         "logoAgain": "Vuelve a subir este logotipo.",
-        "darkerColour": "Elige un color más oscuro: tiene que leerse sobre blanco."
+        "darkerColour": "Elige un color más oscuro: tiene que leerse sobre blanco.",
+        "hours": "Revisa este horario: como mucho dos tramos, que no se pisen y con horas de apertura y cierre distintas."
       },
       "qrTitle": "Código QR y cartel",
       "qrBody": "El QR lleva tu enlace corto. Descárgalo o imprime el cartel A5 para tus mesas o tu escaparate.",
@@ -6398,7 +6402,26 @@
         "rateLimited": "Demasiadas subidas en poco tiempo. Inténtalo dentro de un rato.",
         "notFound": "Esta carta ya no existe.",
         "failed": "No hemos podido subir el logotipo. Inténtalo de nuevo en un momento."
+      },
+      "downloadPng": "Descargar PNG",
+      "hours": {
+        "title": "Horario",
+        "lead": "Escribe cada día así: 13:00-16:00, 20:00-23:30 (como mucho dos tramos). Deja vacío el día que cierras; con los siete vacíos no se muestra horario. Un tramo que acaba antes de empezar, como 20:00-02:00, cierra pasada la medianoche.",
+        "linked": "Tu web muestra su propio horario, no este.",
+        "closed": "Cerrado",
+        "format": "Escribe los tramos como 13:00-16:00, 20:00-23:30, con horas de apertura y cierre distintas (la medianoche es 00:00).",
+        "tooMany": "Como mucho dos tramos al día.",
+        "overlap": "Los dos tramos se pisan."
       }
+    },
+    "days": {
+      "mon": "Lunes",
+      "tue": "Martes",
+      "wed": "Miércoles",
+      "thu": "Jueves",
+      "fri": "Viernes",
+      "sat": "Sábado",
+      "sun": "Domingo"
     }
   }
 }

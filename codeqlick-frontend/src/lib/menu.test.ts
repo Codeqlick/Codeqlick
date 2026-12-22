@@ -5,6 +5,10 @@ import {
   accentProblem,
   allergenText,
   buildMenuLabels,
+  canonicalHours,
+  groupHours,
+  hoursToText,
+  readHours,
   menuAccent,
   contentForApi,
   menuPhotoPath,
@@ -93,6 +97,7 @@ describe('the words of the page', () => {
       });
       expect(labels.allergenNote.length).toBeGreaterThan(10);
       expect(Object.keys(labels.allergens)).toHaveLength(14);
+      expect(Object.keys(labels.days)).toHaveLength(7);
     }
     expect(es.Menu.view.allergenNote).toBe('Si tienes alguna alergia o intolerancia, pregúntanos.');
   });
@@ -550,5 +555,74 @@ describe('a menu’s accent colour (architecture 4.20, 3b)', () => {
   it('names what the API refused about the logo and the colour', () => {
     expect(issueKind('Upload this logo again')).toBe('logoAgain');
     expect(issueKind('Choose a darker colour: it must be readable on white')).toBe('darkerColour');
+  });
+});
+
+describe('a menu’s opening hours (architecture 4.20, 3c)', () => {
+  const closed = hoursToText(null);
+  const problem = (mon: string) => readHours({ ...closed, mon }).problems.mon;
+
+  it('reads two ranges and one past midnight, with all seven days', () => {
+    const { hours, problems } = readHours({
+      ...closed,
+      mon: '13:00-16:00, 20:00-23:30',
+      fri: '20:00-02:00',
+    });
+    expect(problems).toEqual({});
+    expect(hours?.mon).toEqual([
+      { start: '13:00', end: '16:00' },
+      { start: '20:00', end: '23:30' },
+    ]);
+    expect(hours?.fri).toEqual([{ start: '20:00', end: '02:00' }]);
+    expect(hours?.sun).toEqual([]);
+    expect(Object.keys(hours ?? {})).toEqual(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
+  });
+
+  it('refuses equal times, a third range and an overlap, a range past midnight to its end', () => {
+    expect(problem('13:00-13:00')).toBe('format');
+    expect(problem('mediodía')).toBe('format');
+    expect(problem('09:00-10:00, 11:00-12:00, 13:00-14:00')).toBe('tooMany');
+    expect(problem('13:00-17:00, 16:00-20:00')).toBe('overlap');
+    expect(problem('20:00-02:00, 23:00-23:30')).toBe('overlap');
+    // Touching ranges and the same day's early hours don't overlap.
+    expect(problem('13:00-16:00, 16:00-20:00')).toBeUndefined();
+    expect(problem('20:00-02:00, 01:00-03:00')).toBeUndefined();
+    expect(readHours({ ...closed, mon: '13:00' }).hours).toBeNull();
+  });
+
+  it('is null with seven closed days, and written the same whatever order it came in', () => {
+    expect(readHours(closed)).toEqual({ hours: null, problems: {} });
+    const hours = readHours({ ...closed, sat: '10:00-14:00' }).hours!;
+    const { sat, ...rest } = hours;
+    expect(JSON.stringify(canonicalHours({ sat, ...rest }))).toBe(JSON.stringify(hours));
+  });
+
+  it('groups consecutive days with the same hours', () => {
+    const day = '13:00-16:00';
+    const hours = readHours({
+      mon: day,
+      tue: day,
+      wed: '',
+      thu: day,
+      fri: day,
+      sat: '',
+      sun: '',
+    }).hours!;
+    expect(groupHours(hours).map(({ from, to }) => `${from}-${to}`)).toEqual([
+      'mon-tue',
+      'wed-wed',
+      'thu-fri',
+      'sat-sun',
+    ]);
+  });
+
+  it('gives whatever the API refuses inside a day to that day’s field', () => {
+    expect(
+      mapIssuePaths([
+        { path: 'openingHours.mon.0.end', message: 'a' },
+        { path: 'openingHours.tue', message: 'b' },
+        { path: 'openingHours', message: 'c' },
+      ]),
+    ).toEqual({ 'openingHours.mon': 'a', 'openingHours.tue': 'b', openingHours: 'c' });
   });
 });

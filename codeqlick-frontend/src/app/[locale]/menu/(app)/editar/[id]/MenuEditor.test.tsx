@@ -141,6 +141,7 @@ describe('the items’ photos (architecture 4.20, 3a)', () => {
     photoLimit: 20,
     logo: null,
     accentColor: null,
+    openingHours: null,
     redirects: [],
     site: null,
     termsVersion: '2026-11-29',
@@ -424,6 +425,96 @@ describe('the items’ photos (architecture 4.20, 3a)', () => {
       expect(card()).toContain('logoAgain');
       act(() => removeLogo()?.click());
       expect(card()).not.toContain('logoAgain');
+    });
+  });
+
+  describe('the opening hours (architecture 4.20, 3c)', () => {
+    const none = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] };
+    const lunch = { start: '13:00', end: '16:00' };
+    const night = { start: '20:00', end: '02:00' };
+    const field = (day: string) => container.querySelector<HTMLInputElement>(`#menu-hours-${day}`);
+    const card = () => container.querySelector('[aria-labelledby="menu-hours"]')?.textContent ?? '';
+    const preview = () => container.querySelector('[data-panel="preview"] dl')?.textContent ?? null;
+    const type = (day: string, value: string) => act(() => fill(`menu-hours-${day}`, value));
+    const sent = () => save.mock.calls[0]?.[1];
+
+    it('is not there before the menu is created', () => {
+      newMenu();
+      expect(field('mon')).toBeNull();
+    });
+
+    it('has one field a day, in the Spanish mode', () => {
+      open(stored([{ name: 'Pan' }], { openingHours: { ...none, sat: [lunch, night] } }));
+      expect(field('sat')?.value).toBe('13:00-16:00, 20:00-02:00');
+      expect(field('sun')?.value).toBe('');
+      expect(field('mon')?.labels?.[0]?.textContent).toBe('mon');
+      expect(card()).not.toContain('linked');
+      act(() => container.querySelector<HTMLButtonElement>('[role="tab"][lang="en"]')?.click());
+      expect(field('mon')).toBeNull();
+    });
+
+    it('shows what is typed in the preview and saves the seven days', async () => {
+      const openingHours = { ...none, fri: [night] };
+      save.mockResolvedValue({
+        ok: true,
+        menu: stored([{ name: 'Pan' }], { revision: 2, openingHours }),
+      });
+      open(stored([{ name: 'Pan' }]));
+      expect(preview()).toBeNull();
+      type('fri', '20:00-02:00');
+      expect(preview()).toContain('20:00-02:00');
+      // Half-typed: the preview keeps the last hours it could read.
+      type('fri', '20:00-0');
+      expect(preview()).toContain('20:00-02:00');
+      type('fri', '20:00-02:00');
+      await submit();
+      expect(sent().openingHours).toEqual(openingHours);
+      expect(container.textContent).not.toContain('unsaved');
+    });
+
+    it('removes them with null when every day is emptied', async () => {
+      save.mockResolvedValue({ ok: true, menu: stored([{ name: 'Pan' }], { revision: 2 }) });
+      open(stored([{ name: 'Pan' }], { openingHours: { ...none, mon: [lunch] } }));
+      type('mon', '');
+      await submit();
+      expect(sent().openingHours).toBeNull();
+      expect(preview()).toBeNull();
+    });
+
+    it('sends nothing when they are as loaded, whatever order the days came in', async () => {
+      save.mockResolvedValue({ ok: true, menu: stored([{ name: 'Pan' }], { revision: 2 }) });
+      const { mon: _mon, ...rest } = none;
+      open(stored([{ name: 'Pan' }], { openingHours: { ...rest, mon: [lunch] } }));
+      fill('menu-name', 'Bar Alba II');
+      await submit();
+      expect(sent().openingHours).toBeUndefined();
+    });
+
+    it('says what is wrong with a day and does not save it', async () => {
+      open(stored([{ name: 'Pan' }]));
+      type('mon', '13:00-17:00, 16:00-20:00');
+      type('tue', '09:00-10:00, 11:00-12:00, 13:00-14:00');
+      type('wed', '10:00-10:00');
+      await submit();
+      expect(save).not.toHaveBeenCalled();
+      expect(field('mon')?.getAttribute('aria-invalid')).toBe('true');
+      for (const problem of ['hours.overlap', 'hours.tooMany', 'hours.format']) {
+        expect(container.textContent).toContain(problem);
+      }
+    });
+
+    it('shows what the save refused on its day', async () => {
+      save.mockResolvedValue({
+        ok: false,
+        reason: 'invalid',
+        errors: { 'openingHours.mon': 'refused' },
+      });
+      open(stored([{ name: 'Pan' }]));
+      type('mon', '13:00-16:00');
+      await submit();
+      expect(card()).toContain('refused');
+      type('mon', '13:00-15:00');
+      expect(card()).not.toContain('refused');
     });
   });
 });

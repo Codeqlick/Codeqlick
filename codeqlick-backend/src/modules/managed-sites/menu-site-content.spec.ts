@@ -83,6 +83,14 @@ describe('buildMenu (architecture 4.20, what a build gets)', () => {
     expect(built).toEqual(buildMenu(menu(), true));
   });
 
+  it('carries no opening hours: the website has its own (3c)', () => {
+    const week = { mon: [{ start: '07:11', end: '08:22' }] };
+    const openingHours = { ...week, tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] };
+    const built = buildMenu(menu({ openingHours }), true);
+    expect(JSON.stringify(built)).not.toContain('07:11');
+    expect(built).toEqual(buildMenu(menu(), true));
+  });
+
   it('sends only what shows: no hidden item, no emptied category, the template additive fields', () => {
     const built = buildMenu(menu(), false)!;
     expect(built.menu.kind).toBe('MENU');
