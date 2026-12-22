@@ -80,7 +80,8 @@
       "typescript": "$typescript"
     },
     "cross-spawn": "7.1.2",
-    "effect": "3.22.1"
+    "effect": "3.22.1",
+    "mysql2": "3.27.0"
   },
   "allowScripts": {
     "@prisma/engines": true,
