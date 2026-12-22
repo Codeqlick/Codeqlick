@@ -22,9 +22,12 @@ same_uploads_volume() {
     cp "$uploads/.volume-id" "$backups/uploads-volume-id" || return 1
   fi
   if ! cmp -s "$uploads/.volume-id" "$backups/uploads-volume-id"; then
+    # The healthcheck fails while this file exists, so the monitor tells someone.
+    : >"$backups/expiry-blocked"
     echo "uploads volume replaced: nothing expires until uploads-volume-id is removed from the backups (deploy/README.md)" >&2
     return 1
   fi
+  rm -f "$backups/expiry-blocked"
 }
 
 # Menu photos and logos are people's own pictures, so unlike the other uploads a deleted one does

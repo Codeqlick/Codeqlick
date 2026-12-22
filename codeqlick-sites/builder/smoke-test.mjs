@@ -1,9 +1,10 @@
 // Builds the first preset through a running builder:
-//   node smoke-test.mjs <url> <token> <uploads dir> <sites dir>
-import { mkdir, readdir, writeFile } from 'node:fs/promises';
+//   node smoke-test.mjs <url> <token> <uploads dir> <sites dir> <drafts dir>
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const [base, token, uploads, sites] = process.argv.slice(2);
+const [base, token, uploads, sites, drafts] = process.argv.slice(2);
 const auth = { Authorization: `Bearer ${token}` };
 const { presets } = await (await fetch(`${base}/presets`, { headers: auth })).json();
 const content = { ...presets[0].content, url: 'https://ci-demo.demo.codeqlick.com' };
@@ -174,5 +175,13 @@ if (
 }
 const outside = await fetch(`${base}/drafts/ci-demo/..%2F..%2Fpackage.json`, { headers: auth });
 if (outside.status !== 404) process.exit(1);
+// A preview past its time is gone: it holds copies of the site's photos.
+const past = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+await utimes(join(drafts, 'ci-demo'), past, past);
+const late = await fetch(`${base}/drafts/ci-demo/`, { headers: auth });
+if (late.status !== 404 || existsSync(join(drafts, 'ci-demo'))) {
+  console.error('An old draft preview was still there', late.status);
+  process.exit(1);
+}
 await fetch(`${base}/drafts/ci-demo`, { method: 'DELETE', headers: auth });
 console.log('draft ok');

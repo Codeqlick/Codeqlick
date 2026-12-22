@@ -352,7 +352,7 @@ echo "BACKUP_USER=$(id -u):$(id -g)" >> .env
 ```
 
 ```bash
-docker compose -f docker-compose.prod.yml ps backup         # "healthy" = a dump from the last two days exists
+docker compose -f docker-compose.prod.yml ps backup         # "healthy" = a recent dump, and nothing stops the expiry
 docker compose -f docker-compose.prod.yml logs backup       # one line per dump
 docker compose -f docker-compose.prod.yml restart backup    # take a dump now
 ```
@@ -362,11 +362,17 @@ deleted row, not against losing the server. Copy them somewhere else regularly, 
 your own machine:
 
 ```bash
-rsync -a --delete --max-delete=200 cqadmin@<server>:/srv/codeqlick/backups/ ~/codeqlick-backups/
+rsync -a --exclude 'uploads/menus/' --exclude 'uploads-deleted/' \
+  cqadmin@<server>:/srv/codeqlick/backups/ ~/codeqlick-backups/ &&
+  find ~/codeqlick-backups -maxdepth 1 -name 'codeqlick-*.dump' -mtime +15 -delete &&
+  rsync -a --delete cqadmin@<server>:/srv/codeqlick/backups/uploads/menus/ \
+    ~/codeqlick-backups/uploads/menus/
 ```
 
-`--delete` makes your copy drop what the server dropped (old dumps, expired menu photos), which the
-privacy policy promises; `--max-delete` stops it from emptying your copy if the server's is lost.
+Your copy has to keep the privacy policy's limits too: dumps older than 16 days go (only after a
+successful copy, so losing the server deletes nothing), and menu photos follow the server's, so a
+deleted one leaves your copy as well. The price: a server that lost its uploads takes the menu photos
+of your copy with it, so check the server before copying after an incident.
 
 Restore a dump (it replaces the current data):
 
@@ -389,7 +395,7 @@ docker compose -f docker-compose.prod.yml cp backups/uploads/. api:/app/uploads/
 ```
 
 The service expires nothing while the uploads are not the volume it copied from (it logs "uploads
-volume replaced"): after restoring a lost volume, remove `backups/uploads-volume-id`.
+volume replaced" and turns unhealthy): after restoring a lost volume, remove `backups/uploads-volume-id`.
 
 After restoring a database dump, menu photos deleted since that dump are in
 `backups/uploads-deleted/`; copy them back the same way:

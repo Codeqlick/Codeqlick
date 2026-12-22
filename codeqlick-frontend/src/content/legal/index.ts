@@ -137,7 +137,7 @@ Si publicas una carta o un catálogo en Menu (menu.codeqlick.com):
 - **Qué guardamos:** lo que escribes en él (el nombre y la dirección del negocio, el horario y sus platos o productos), las fotos y el logo que subes, y la versión de las condiciones que aceptaste y cuándo. Las fotos se guardan sin sus metadatos, como la ubicación.
 - **Quién lo ve:** es público. Está en su página, en los buscadores si no la ocultas y, si la carta está enlazada a tu web básica, en esa web.
 - **Para qué y base legal:** publicar tu carta, que es el servicio que pides (artículo 6.1.b del RGPD).
-- **Cuánto tiempo:** hasta que lo borres, o borres tu cuenta. Una foto o un logo que borras deja de publicarse y desaparece de nuestras copias de seguridad en un máximo de 35 días; el resto de lo borrado sale de las copias de la base de datos en un máximo de 16 días. Las denuncias conservan además el enlace y el nombre del negocio.
+- **Cuánto tiempo:** hasta que lo borres, o borres tu cuenta. Una foto o un logo que borras deja de publicarse y desaparece de nuestras copias de seguridad en un máximo de 35 días; el resto de lo borrado sale de las copias de seguridad de la base de datos en un máximo de 16 días. Las denuncias conservan además el enlace y el nombre del negocio.
 
 La página de una carta no usa cookies de analítica ni de publicidad; el servidor anota la dirección IP de las visitas en un registro técnico que se borra a los 14 días. Si denuncias una carta, guardamos el motivo, lo que escribas y tu correo, si lo das, durante 12 meses; el aviso nos llega además a nuestro buzón de correo, donde lo conservamos el tiempo necesario para tratarlo. Si sales en una foto y quieres que se quite, escríbenos o usa el enlace para denunciar de esa página.
 

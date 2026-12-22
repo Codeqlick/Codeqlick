@@ -49,7 +49,7 @@ jobs:
           TEMPLATE_DIR=$PWD/web-basica SITES_DIR=$RUNNER_TEMP/sites UPLOADS_DIR=$RUNNER_TEMP/uploads \
             SITE_BUILDER_TOKEN=ci-token node builder/server.mjs &
           sleep 2
-          node builder/smoke-test.mjs http://127.0.0.1:4100 ci-token "$RUNNER_TEMP/uploads" "$RUNNER_TEMP/sites"
+          node builder/smoke-test.mjs http://127.0.0.1:4100 ci-token "$RUNNER_TEMP/uploads" "$RUNNER_TEMP/sites" "$PWD/web-basica/.drafts"
           test -f "$RUNNER_TEMP/sites/ci-demo/current/index.html"
           grep -qx ci-demo.demo.codeqlick.com "$RUNNER_TEMP/sites/ci-demo/domains"
           node builder/english-test.mjs http://127.0.0.1:4100 ci-token "$RUNNER_TEMP/sites"

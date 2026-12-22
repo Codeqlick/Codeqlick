@@ -31,6 +31,11 @@ const DRAFTS = process.env.DRAFTS_DIR ?? join(TEMPLATE, '.drafts');
 const TOKEN = process.env.SITE_BUILDER_TOKEN ?? '';
 const PORT = Number(process.env.PORT ?? 4100);
 const KEEP_RELEASES = 5;
+/**
+ * A draft's preview holds copies of the site's photos, so it doesn't outlive them: after this long
+ * it is deleted, and the editor builds it again when asked.
+ */
+const DRAFT_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const BUILD_TIMEOUT_MS = 180_000;
 export const PRESETS = [
   'peluqueria',
@@ -193,9 +198,26 @@ async function buildDraft({ slug, preset, content, base }, asked) {
   return { ok: true, ms: Date.now() - started };
 }
 
+async function expired(dir) {
+  const info = await stat(dir).catch(() => null);
+  return info !== null && Date.now() - info.mtimeMs > DRAFT_KEEP_MS;
+}
+
+/** Deletes the draft previews past their time, also of sites nobody is editing. */
+async function sweepDrafts() {
+  for (const slug of await readdir(DRAFTS).catch(() => [])) {
+    const dir = join(DRAFTS, slug);
+    if (await expired(dir)) await rm(dir, { recursive: true, force: true });
+  }
+}
+
 /** A file of a draft's preview: `null` when there is none. */
 async function draftFile(slug, path) {
   if (!SLUG.test(slug)) return null;
+  if (await expired(join(DRAFTS, slug))) {
+    await rm(join(DRAFTS, slug), { recursive: true, force: true });
+    return null;
+  }
   const clean = decodeURIComponent(path).replace(/^\/+/, '') || 'index.html';
   if (clean.split('/').some((part) => part === '..' || part.startsWith('.'))) return null;
   const name = /\.[a-z0-9]+$/i.test(clean) ? clean : `${clean}.html`;
@@ -240,8 +262,9 @@ async function build({ slug, preset, domains, content }, asked) {
   const photos = join(root, 'menu-photos');
   if (imagesOf(content).some((image) => MENU_PHOTO.test(image.file))) await writeFile(photos, '');
   const keep = (await stat(photos).catch(() => null)) ? 1 : KEEP_RELEASES;
-  const releases = (await readdir(join(root, 'releases'))).sort();
-  for (const old of releases.slice(0, -keep)) {
+  // The release just made is served: never a candidate, whatever the clock said.
+  const older = (await readdir(join(root, 'releases'))).filter((name) => name !== release).sort();
+  for (const old of older.slice(0, Math.max(0, older.length - (keep - 1)))) {
     await rm(join(root, 'releases', old), { recursive: true, force: true });
   }
   // Read by deploy/sites/sync-sites.sh on the host, which publishes the domains through Nginx.
@@ -357,3 +380,5 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => console.log(`site-builder listening on ${PORT}`));
+void sweepDrafts();
+setInterval(() => void sweepDrafts(), 60 * 60 * 1000).unref();
