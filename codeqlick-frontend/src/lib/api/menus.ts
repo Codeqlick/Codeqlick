@@ -62,11 +62,15 @@ export async function getMenuPlanOffer(plan: MenuPlanName | undefined) {
   return view?.available ? view : null;
 }
 
-/** The plan for the signed-out landing; cached like public content. Null while it isn't sold. */
+/**
+ * The plan for the signed-out landing; cached like public content. Null while it isn't sold, and
+ * when it doesn't answer soon: the landing never waits long for it.
+ */
 export async function getPublicMenuPlan() {
-  const offer = await apiFetch<MenuPlanOffer>('/menus/plan/offer', { revalidate: 300 }).catch(
-    () => null,
-  );
+  const offer = await apiFetch<MenuPlanOffer>('/menus/plan/offer', {
+    revalidate: 300,
+    signal: AbortSignal.timeout(3000),
+  }).catch(() => null);
   return offer?.available ? offer : null;
 }
 

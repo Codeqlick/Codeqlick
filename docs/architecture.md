@@ -1590,7 +1590,7 @@ Categories (20), items per category (60) and everything else are the same.
 - **Web:** the plan page's states; `showBadge` from the menu on the poster and preview; the editor over the limit; the `plan` route and short link; the legal sections and anchors.
 - Lighthouse budgets do not change.
 
-*On the landing* (owner, 2026-12-22): signed out, menu.codeqlick.com compares both plans under the introduction, with the plan page's own table (price before and with VAT, menus, photos, the badge) and a link to the plan's terms. The price and the limits come from `GET /menus/plan/offer` (public, cached 5 minutes by the website); while the plan can't be bought or the API doesn't answer, the section isn't there. Signed in, the home keeps its one-line offer.
+*On the landing* (owner, 2026-12-22): signed out, menu.codeqlick.com compares both plans under the introduction, with the plan page's own table (price before and with VAT, menus, photos, the badge) and a link to the plan's terms. The price and the limits come from `GET /menus/plan/offer` (public, cached 5 minutes by the website); while the plan can't be bought or the API doesn't answer in 3 seconds, the section isn't there (a cached answer may still show meanwhile; Checkout asks again). Signed in, the home keeps its one-line offer.
 
 *Not in 3e:* yearly price, trial, promotion codes, a plan given by the team, invoices listed in the app.
 
