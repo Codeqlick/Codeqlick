@@ -293,7 +293,12 @@ export async function deleteSiteAction(
   } catch (error) {
     // Refused while the client pays the maintenance plan, or Stripe couldn't be asked.
     const paying = isApiError(error) && error.status === 409;
-    if (paying || isApiUnavailableAnswer(error)) {
+    // The builder answers 503 too: only the plan's is told apart, by its words.
+    const stripeDown =
+      isApiUnavailableAnswer(error) &&
+      isApiError(error) &&
+      error.detail?.startsWith("We couldn't cancel");
+    if (paying || stripeDown) {
       const t = await getTranslations({ locale, namespace: 'ManagedSite' });
       return { status: 'error', message: t(paying ? 'deletePaying' : 'deletePlanFailed') };
     }
