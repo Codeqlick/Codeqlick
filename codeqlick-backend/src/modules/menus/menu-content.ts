@@ -8,14 +8,33 @@ import {
 } from './menu-limits.js';
 import { textProblem } from './menu-text.js';
 
-/** English twins (architecture 4.20, part 2a): optional, text by text. */
-export interface MenuItemEnglish {
+/**
+ * The languages a menu can have texts in besides its own (architecture 4.20: `en` in part 2a,
+ * `fr` and `de` in 3d), in the order the page lists them. Each is an optional "twin" of the texts
+ * on the content, on each category and on each item, filled text by text.
+ */
+export const TWIN_CODES = ['en', 'fr', 'de'] as const;
+export type TwinCode = (typeof TWIN_CODES)[number];
+type Twins<T> = Partial<Record<TwinCode, T>>;
+
+export interface ItemTwin {
   name?: string;
   description?: string;
   price?: string;
 }
 
-export interface MenuItem {
+export interface CategoryTwin {
+  name?: string;
+}
+
+export interface TextsTwin {
+  title?: string;
+  intro?: string;
+  openingNote?: string;
+  note?: string;
+}
+
+export interface MenuItem extends Twins<ItemTwin> {
   key: string;
   name: string;
   description?: string;
@@ -25,30 +44,24 @@ export interface MenuItem {
   soldOut?: boolean;
   /** The file name of one of this menu's photos (never a path or an address). */
   photo?: string;
-  en?: MenuItemEnglish;
 }
 
-export interface MenuCategory {
+export interface MenuCategory extends Twins<CategoryTwin> {
   key: string;
   name: string;
-  en?: { name?: string };
   items: MenuItem[];
 }
 
-export interface MenuContentEnglish {
-  title?: string;
-  intro?: string;
-  openingNote?: string;
-  note?: string;
-}
-
-export interface MenuContent {
-  en?: MenuContentEnglish;
+export interface MenuContent extends Twins<TextsTwin> {
   categories: MenuCategory[];
 }
 
 export type MenuKindValue = 'MENU' | 'CATALOGUE';
 export type MenuLanguageValue = 'EN' | 'ES';
+/** A language the public API says a menu is translated into. */
+export type TranslationLanguage = Uppercase<TwinCode>;
+/** The language of the texts of a public answer: the menu's own or a translation. */
+export type TextsLanguage = MenuLanguageValue | TranslationLanguage;
 
 export interface ContentIssue {
   path: string;
@@ -89,7 +102,7 @@ export function plainText(min: number, max: number) {
 const keySchema = z.string().regex(KEY_PATTERN, '8 lowercase letters or digits').optional();
 
 // Twins have the limit of their original (0 allowed: an empty twin is left out).
-const contentEnglishSchema = z
+const textsTwinSchema = z
   .object({
     title: plainText(0, 80).optional(),
     intro: plainText(0, 300).optional(),
@@ -97,8 +110,8 @@ const contentEnglishSchema = z
     note: plainText(0, 300).optional(),
   })
   .strict();
-const categoryEnglishSchema = z.object({ name: plainText(0, 60).optional() }).strict();
-const itemEnglishSchema = z
+const categoryTwinSchema = z.object({ name: plainText(0, 60).optional() }).strict();
+const itemTwinSchema = z
   .object({
     name: plainText(0, 80).optional(),
     description: plainText(0, 200).optional(),
@@ -114,14 +127,38 @@ const PRICE_ONLY = /^\d{1,9}(?:[.,]\d{1,2})?$/;
 export const numberOnly = (price: string | undefined): boolean =>
   PRICE_ONLY.test((price ?? '').trim());
 
+/** The `en`, `fr` and `de` properties of a schema, all with the same shape. */
+function twinShape<S extends z.ZodType>(schema: S) {
+  return { en: schema.optional(), fr: schema.optional(), de: schema.optional() };
+}
+
 /** The twin without its empty texts; undefined when nothing is left. */
-function compactEnglish<T extends object>(twin: T | undefined): T | undefined {
+function compactTwin<T extends object>(twin: T | undefined): T | undefined {
   if (!twin) return undefined;
   const out: Record<string, string> = {};
   for (const [field, text] of Object.entries(twin)) {
     if (typeof text === 'string' && text) out[field] = text;
   }
   return Object.keys(out).length > 0 ? (out as T) : undefined;
+}
+
+/** The twins of `source` that have some text, ready to spread into a content, category or item. */
+function compactTwins<T extends object>(source: Twins<T>): Twins<T> {
+  const out: Twins<T> = {};
+  for (const code of TWIN_CODES) {
+    const twin = compactTwin(source[code]);
+    if (twin) out[code] = twin;
+  }
+  return out;
+}
+
+/** The twins of `source` as they are, to rebuild an object without losing one. */
+function twinsOf<T>(source: Twins<T>): Twins<T> {
+  const out: Twins<T> = {};
+  for (const code of TWIN_CODES) {
+    if (source[code] !== undefined) out[code] = source[code];
+  }
+  return out;
 }
 
 function contentSchema(kind: MenuKindValue, limits: MenuPlanLimits) {
@@ -139,7 +176,7 @@ function contentSchema(kind: MenuKindValue, limits: MenuPlanLimits) {
         .string()
         .refine((file) => file === '' || PHOTO_FILE.test(file), PHOTO_AGAIN)
         .optional(),
-      en: itemEnglishSchema.optional(),
+      ...twinShape(itemTwinSchema),
     })
     .strict()
     .superRefine((value, ctx) => {
@@ -155,13 +192,13 @@ function contentSchema(kind: MenuKindValue, limits: MenuPlanLimits) {
     .object({
       key: keySchema,
       name: plainText(1, 60),
-      en: categoryEnglishSchema.optional(),
+      ...twinShape(categoryTwinSchema),
       items: z.array(item).max(limits.itemsPerCategory),
     })
     .strict();
   return z
     .object({
-      en: contentEnglishSchema.optional(),
+      ...twinShape(textsTwinSchema),
       categories: z.array(category).min(1).max(limits.categories),
     })
     .strict();
@@ -194,7 +231,7 @@ export function parseContent(
   }
   const errors: ContentIssue[] = [];
   if (options.language === 'EN') {
-    // A menu in English has no twins: an `en` anywhere is refused, even an empty one.
+    // A menu in English has no English twins: an `en` anywhere is refused, even an empty one.
     const refuse = (path: string) =>
       errors.push({ path, message: 'A menu in English has no English texts' });
     if (parsed.data.en !== undefined) refuse('content.en');
@@ -223,13 +260,12 @@ export function parseContent(
     used.add(fresh);
     return fresh;
   };
-  const topEnglish = compactEnglish(parsed.data.en);
   const content: MenuContent = {
-    ...(topEnglish ? { en: topEnglish } : {}),
+    ...compactTwins(parsed.data),
     categories: parsed.data.categories.map((category, c) => ({
       key: claim(category.key, `content.categories.${c}.key`),
       name: category.name,
-      ...(compactEnglish(category.en) ? { en: compactEnglish(category.en) } : {}),
+      ...compactTwins(category),
       items: category.items.map((item, i) => {
         const out: MenuItem = {
           key: claim(item.key, `content.categories.${c}.items.${i}.key`),
@@ -242,12 +278,12 @@ export function parseContent(
         if (item.hidden) out.hidden = true;
         if (item.soldOut) out.soldOut = true;
         if (item.photo) out.photo = item.photo;
-        const twin = compactEnglish(item.en);
-        // A number-only price is formatted, not translated: its twin is not stored.
-        if (twin && numberOnly(out.price)) delete twin.price;
-        const kept = compactEnglish(twin);
-        if (kept) out.en = kept;
-        return out;
+        const twins = compactTwins(item);
+        // A number-only price is formatted, not translated: its twins are not stored.
+        if (numberOnly(out.price)) {
+          for (const code of TWIN_CODES) delete twins[code]?.price;
+        }
+        return { ...out, ...compactTwins(twins) };
       }),
     })),
   };
@@ -323,14 +359,14 @@ export function defaultContent(kind: MenuKindValue, language: MenuLanguageValue)
 
 /**
  * What the public page gets: hidden items (with their twins) and the categories left empty by that
- * are dropped. The visible twins stay, for `resolveEnglish` or `withoutEnglish` to take out.
+ * are dropped. The visible twins stay, for `resolveTwin` or `withoutTwins` to take out.
  */
 export function publicContent(content: MenuContent, kind: MenuKindValue): MenuContent {
   const categories = content.categories
     .map((category) => ({
       key: category.key,
       name: category.name,
-      ...(category.en ? { en: category.en } : {}),
+      ...twinsOf(category),
       items: category.items
         .filter((item) => !item.hidden)
         .map(({ hidden: _hidden, allergens, ...item }) => ({
@@ -339,7 +375,7 @@ export function publicContent(content: MenuContent, kind: MenuKindValue): MenuCo
         })),
     }))
     .filter((category) => category.items.length > 0);
-  return { ...(content.en ? { en: content.en } : {}), categories };
+  return { ...twinsOf(content), categories };
 }
 
 function written(twin: object | undefined): boolean {
@@ -349,45 +385,66 @@ function written(twin: object | undefined): boolean {
 }
 
 /**
- * Whether there is English text to show, counted on the public content: a twin of a hidden item
- * (or of a category left empty by hiding) does not count. The sitemap's SQL
+ * Whether there is text in that language to show, counted on the public content: a twin of a
+ * hidden item (or of a category left empty by hiding) does not count. The sitemap's SQL
  * (`MenusRepository.sitemap`) applies the same rule. A twin price on a number-only price is
  * ignored here; the SQL does not test it because normalization never stores one.
  */
-export function hasEnglish(visible: MenuContent): boolean {
+function hasTwin(visible: MenuContent, code: TwinCode): boolean {
   return (
-    written(visible.en) ||
+    written(visible[code]) ||
     visible.categories.some(
       (category) =>
-        written(category.en) ||
+        written(category[code]) ||
         category.items.some((item) =>
-          written(numberOnly(item.price) ? { ...item.en, price: undefined } : item.en),
+          written(numberOnly(item.price) ? { ...item[code], price: undefined } : item[code]),
         ),
     )
+  );
+}
+
+export function hasEnglish(visible: MenuContent): boolean {
+  return hasTwin(visible, 'en');
+}
+
+/** The languages the public page can show besides the menu's own, in the order it lists them. */
+export function translationsOf(
+  visible: MenuContent,
+  language: MenuLanguageValue,
+): TranslationLanguage[] {
+  return TWIN_CODES.filter((code) => code !== language.toLowerCase() && hasTwin(visible, code)).map(
+    (code) => code.toUpperCase() as TranslationLanguage,
   );
 }
 
 const pick = (twin: string | undefined, original: string): string =>
   twin !== undefined && twin.trim() !== '' ? twin : original;
 
+/** A copy without any twin. */
+function stripTwins<T extends object>(source: T): Omit<T, TwinCode> {
+  const { en: _en, fr: _fr, de: _de, ...rest } = source as T & Twins<unknown>;
+  return rest as Omit<T, TwinCode>;
+}
+
 /** The public content with every twin removed: the originals are what is shown. */
-export function withoutEnglish(content: MenuContent): MenuContent {
+export function withoutTwins(content: MenuContent): MenuContent {
   return {
-    categories: content.categories.map(({ en: _en, items, ...category }) => ({
-      ...category,
-      items: items.map(({ en: _itemEn, ...item }) => item),
+    categories: content.categories.map((category) => ({
+      ...stripTwins(category),
+      items: category.items.map((item) => stripTwins(item)),
     })),
   };
 }
 
-/** The public content in English: twin over original, empty falls back; no twin is left in it. */
-export function resolveEnglish(content: MenuContent): MenuContent {
+/** The public content in one language: twin over original, empty falls back; no twin is left in it. */
+export function resolveTwin(content: MenuContent, code: TwinCode): MenuContent {
   return {
-    categories: content.categories.map(({ en, items, ...category }) => ({
-      ...category,
-      name: pick(en?.name, category.name),
-      items: items.map(({ en: twin, ...item }) => {
-        const out: MenuItem = { ...item, name: pick(twin?.name, item.name) };
+    categories: content.categories.map((category) => ({
+      ...stripTwins(category),
+      name: pick(category[code]?.name, category.name),
+      items: category.items.map((item) => {
+        const twin = item[code];
+        const out: MenuItem = { ...stripTwins(item), name: pick(twin?.name, item.name) };
         const description = pick(twin?.description, item.description ?? '');
         if (description) out.description = description;
         const price = numberOnly(item.price)

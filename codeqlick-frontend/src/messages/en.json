@@ -6159,7 +6159,8 @@
       "unavailableBody": "The link may be wrong, or the page is not online right now.",
       "unavailableLink": "Create your own menu with Codeqlick",
       "hours": "Opening hours",
-      "closed": "Closed"
+      "closed": "Closed",
+      "languages": "Languages"
     },
     "poster": {
       "title": "Poster",
@@ -6332,18 +6333,18 @@
       "deleteConfirm": "Delete \"{name}\" for good? This cannot be undone.",
       "deleteYes": "Yes, delete it",
       "deleting": "Deleting…",
-      "english": {
+      "translation": {
         "editing": "Language you are editing",
-        "editingEnglish": "You are editing the English texts: each text shows the original below it. Anything left empty shows in Spanish. The link, currency, allergens and availability are changed in “Español”.",
-        "missing": "{count, plural, one {# text is missing in English: it shows in Spanish.} other {# texts are missing in English: they show in Spanish.}}",
-        "fieldLabel": "{label} (English)",
-        "originalHint": "In Spanish: {text}",
-        "priceHint": "In Spanish: {text}. A price that is only a number is not translated.",
-        "contentLead": "The English text of each category and dish. Anything left empty shows in Spanish.",
-        "remove": "Remove the English texts",
-        "originalEmpty": "The Spanish text is empty: this English text is still published. Clear it to remove it."
+        "editingTranslation": "You are editing the {language, select, en {English} fr {French} other {German}} texts: each text shows the original below it. Anything left empty shows in {original, select, es {Spanish} other {English}}. The link, currency, allergens and availability are changed in “{own}”.",
+        "missing": "{count, plural, one {# text is missing in {language, select, en {English} fr {French} other {German}}: it shows in {original, select, es {Spanish} other {English}}.} other {# texts are missing in {language, select, en {English} fr {French} other {German}}: they show in {original, select, es {Spanish} other {English}}.}}",
+        "fieldLabel": "{label} ({language, select, en {English} fr {French} other {German}})",
+        "originalHint": "In {original, select, es {Spanish} other {English}}: {text}",
+        "priceHint": "In {original, select, es {Spanish} other {English}}: {text}. A price that is only a number is not translated.",
+        "contentLead": "The {language, select, en {English} fr {French} other {German}} text of each category and dish. Anything left empty shows in {original, select, es {Spanish} other {English}}.",
+        "removeEnglish": "Remove the English texts",
+        "originalEmpty": "The {original, select, es {Spanish} other {English}} text is empty: this {language, select, en {English} fr {French} other {German}} text is still published. Clear it to remove it."
       },
-      "languageLinked": "A menu shown on a website must be in Spanish, like the website. English texts are added from the Español / English switch.",
+      "languageLinked": "A menu shown on a website must be in Spanish, like the website. Translations are added from the language switch above.",
       "site": {
         "title": "Shown on your website",
         "body": "This menu is shown on /carta of the website {name}, without the \"Made with Codeqlick\" link. This page, in the Menu app, is the other address of the same menu.",

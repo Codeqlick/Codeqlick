@@ -4,6 +4,7 @@ import {
   allergenText,
   formatMenuPrice,
   groupHours,
+  MENU_LANGUAGE_NAMES,
   menuAccent,
   menuLocale,
   menuPhotoPath,
@@ -14,6 +15,8 @@ import {
   type MenuKind,
   type MenuLabels,
   type MenuLanguage,
+  type MenuPageLang,
+  type MenuTextsLanguage,
 } from '@/lib/menu';
 import styles from './MenuView.module.css';
 
@@ -23,8 +26,8 @@ export type MenuViewData = {
   kind: MenuKind;
   businessName: string;
   language: MenuLanguage;
-  /** The language of the texts shown (English when the English twins are on); default `language`. */
-  textsLanguage?: MenuLanguage;
+  /** The language of the texts shown (a translation when one is on); default `language`. */
+  textsLanguage?: MenuTextsLanguage;
   currency: MenuCurrency;
   title: string;
   intro: string;
@@ -43,8 +46,13 @@ export type MenuViewData = {
 type MenuViewProps = {
   menu: MenuViewData;
   labels: MenuLabels;
-  /** The language of the page's own words (the URL's locale): `lang` is set where it differs. */
+  /**
+   * The language of the page's own words (the URL's locale, or French or German): `lang` is set
+   * where it differs.
+   */
   uiLocale: string;
+  /** The language switcher of the public page (3d): its accessible name and one link each. */
+  languages?: { label: string; links: { lang: MenuPageLang; href: string; current: boolean }[] };
   /** Where "Made with Codeqlick" goes. */
   badgeHref: string;
   /** The editor's preview: one heading level lower (the editor has its own H1) and no id clashes. */
@@ -60,9 +68,17 @@ type MenuViewProps = {
  * no JavaScript). Hidden items and empty categories are left out here too. The accent colour
  * reaches the CSS only as a checked `#rrggbb` in `--menu-accent`; without one the defaults apply.
  */
-export function MenuView({ menu, labels, uiLocale, badgeHref, preview, footer }: MenuViewProps) {
+export function MenuView({
+  menu,
+  labels,
+  uiLocale,
+  languages,
+  badgeHref,
+  preview,
+  footer,
+}: MenuViewProps) {
   const textsLanguage = menu.textsLanguage ?? menu.language;
-  const lang = menuLocale(textsLanguage);
+  const lang = textsLanguage.toLowerCase();
   // The business name and the address are not translated: in their own language when the texts differ.
   const own = menuLocale(menu.language);
   const ownLang = own === lang ? undefined : own;
@@ -83,6 +99,25 @@ export function MenuView({ menu, labels, uiLocale, badgeHref, preview, footer }:
       style={accent ? ({ '--menu-accent': accent } as CSSProperties) : undefined}
     >
       <header className={styles.header}>
+        {/* Plain links: a full load, so `<html lang>` follows. */}
+        {languages && languages.links.length > 0 ? (
+          <nav aria-label={languages.label} lang={ui} className={styles.languages}>
+            <ul>
+              {languages.links.map((link) => (
+                <li key={link.lang}>
+                  <a
+                    href={link.href}
+                    lang={link.lang}
+                    hrefLang={link.lang}
+                    aria-current={link.current ? 'page' : undefined}
+                  >
+                    {MENU_LANGUAGE_NAMES[link.lang]}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
         {logo ? (
           // No alt text: the business name is written right under it.
           // oxlint-disable-next-line nextjs/no-img-element

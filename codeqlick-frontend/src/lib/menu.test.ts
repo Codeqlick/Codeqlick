@@ -16,7 +16,7 @@ import {
   contentIssueCount,
   defaultTitle,
   formatMenuPrice,
-  hasEnglishTexts,
+  hasTwinTexts,
   hasWrittenContent,
   isPauseOnly,
   termsBlockEmptySave,
@@ -25,9 +25,9 @@ import {
   issueMode,
   menuLanguageAddresses,
   menuSeoLinks,
-  missingEnglishCount,
+  missingTwinCount,
   modeOfErrors,
-  resolveEnglish,
+  resolveTwin,
   withoutEnglish,
   isValidMenuSlug,
   issueKind,
@@ -246,11 +246,12 @@ describe('English texts (part 2a)', () => {
 
   it('counts the originals without twin, not empty optionals nor number-only prices', () => {
     // intro, Croquetas description, Pan name, Pan price (text), Agua name.
-    expect(missingEnglishCount(texts, content)).toBe(5);
+    expect(missingTwinCount(texts, content, 'en')).toBe(5);
     expect(
-      missingEnglishCount(
+      missingTwinCount(
         { title: '', intro: '', openingNote: '', note: '' },
         { categories: [{ name: '', items: [{ name: '', price: '12' }] }] },
+        'en',
       ),
     ).toBe(0);
   });
@@ -262,7 +263,7 @@ describe('English texts (part 2a)', () => {
         { name: 'A', en: { name: 'a' }, items: [{ name: 'B', price: '9', en: { name: 'b' } }] },
       ],
     };
-    expect(missingEnglishCount({ ...texts }, done)).toBe(0);
+    expect(missingTwinCount({ ...texts }, done, 'en')).toBe(0);
   });
 
   it('sends only written twins, trimmed, and never an empty en', () => {
@@ -279,9 +280,9 @@ describe('English texts (part 2a)', () => {
   });
 
   it('knows whether there are twins and can remove them explicitly', () => {
-    expect(hasEnglishTexts(content)).toBe(true);
-    expect(hasEnglishTexts(withoutEnglish(content))).toBe(false);
-    expect(hasEnglishTexts({ categories: [{ name: 'A', en: {}, items: [] }] })).toBe(false);
+    expect(hasTwinTexts(content, 'en')).toBe(true);
+    expect(hasTwinTexts(withoutEnglish(content), 'en')).toBe(false);
+    expect(hasTwinTexts({ categories: [{ name: 'A', en: {}, items: [] }] }, 'en')).toBe(false);
   });
 
   it('keeps a twin with its item when the items move', () => {
@@ -291,7 +292,7 @@ describe('English texts (part 2a)', () => {
   });
 
   it('resolves the English page text by text, with the original as fallback', () => {
-    const resolved = resolveEnglish(texts, content);
+    const resolved = resolveTwin(texts, content, 'en');
     expect(resolved.texts.title).toBe('Menu');
     expect(resolved.texts.intro).toBe('Hola');
     expect(resolved.content.categories[0]?.name).toBe('Starters');
@@ -407,7 +408,7 @@ describe('English twins, edge cases', () => {
     };
     expect(contentForApi(content).categories[0]?.items[0]).toEqual({ name: 'B', price: '12' });
     expect(
-      resolveEnglish({ title: '', intro: '', openingNote: '', note: '' }, content).content
+      resolveTwin({ title: '', intro: '', openingNote: '', note: '' }, content, 'en').content
         .categories[0]?.items[0]?.price,
     ).toBe('12');
   });

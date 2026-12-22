@@ -316,14 +316,15 @@ test('an owner adds English texts and the page answers in both languages', async
     );
     await expect(visitor.locator('link[rel="alternate"][hreflang]')).toHaveCount(0);
 
-    // The toggle is a tablist; the missing texts are counted and English fields keep the
-    // original as hint.
-    await expect(host.getByText(/Faltan \d+ textos en inglés/)).toBeVisible();
+    // The toggle is a tablist; a translation nobody has started is not counted in the own tab,
+    // its own tab counts it, and its fields keep the original as hint.
+    await expect(host.getByText(/textos? en inglés: se/)).toHaveCount(0);
     await host.getByRole('tab', { name: 'English' }).click();
     await expect(host.getByRole('tab', { name: 'English' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
+    await expect(host.getByText(/Faltan \d+ textos en inglés/)).toBeVisible();
     await expect(host.getByText('En español: Croquetas')).toBeVisible();
     await host.getByLabel('Título de la página (inglés)').fill(`Menu of ${tag}`);
     await host.getByLabel('Nombre de la categoría (inglés)').fill('Starters');
@@ -365,6 +366,45 @@ test('an owner adds English texts and the page answers in both languages', async
     await expect(host.getByLabel('Nombre (inglés)').first()).toHaveValue('Croquettes');
     await expect(host.getByLabel('Precio (inglés)')).toHaveValue('from 9');
 
+    // French and German: written in their tabs, published by the same "Guardar".
+    await host.getByRole('tab', { name: 'Français' }).click();
+    await host.getByLabel('Nombre de la categoría (francés)').fill('Entrées');
+    await host.getByLabel('Nombre (francés)').first().fill('Croquettes maison');
+    await host.getByRole('tab', { name: 'Deutsch' }).click();
+    await host.getByLabel('Nombre (alemán)').first().fill('Kroketten');
+    await host.getByRole('button', { name: 'Guardar' }).click();
+    await expect(host.getByText('Guardado. La página está al día.')).toBeVisible();
+
+    // The public page switches between them with plain links, and the document says which.
+    await expect(async () => {
+      await visitor.goto(`/en/${slug}?lang=fr`);
+      await expect(visitor.getByText('Croquettes maison')).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    await expect(visitor.locator('html')).toHaveAttribute('lang', 'fr');
+    await expect(visitor.getByText('Entrées')).toBeVisible();
+    await expect(visitor.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      new RegExp(`/en/${slug}\\?lang=fr$`),
+    );
+    const switcher = visitor.getByRole('navigation', { name: 'Langues' });
+    await expect(switcher.getByRole('link')).toHaveText([
+      'Español',
+      'English',
+      'Français',
+      'Deutsch',
+    ]);
+    await switcher.getByRole('link', { name: 'Deutsch' }).click();
+    await expect(visitor).toHaveURL(`${base}/en/${slug}?lang=de`);
+    await expect(visitor.locator('html')).toHaveAttribute('lang', 'de');
+    await expect(visitor.getByText('Kroketten')).toBeVisible();
+    await expect(visitor.getByRole('link', { name: 'Diese Karte melden' })).toBeVisible();
+    // The short link (what the QR carries) still opens the menu's own language, or keeps `lang`.
+    await visitor.goto(`/${slug}`);
+    await expect(visitor).toHaveURL(`${base}/es/${slug}`);
+    await expect(visitor.locator('html')).toHaveAttribute('lang', 'es');
+    await visitor.goto(`/${slug}?lang=fr`);
+    await expect(visitor).toHaveURL(`${base}/en/${slug}?lang=fr`);
+
     // Choosing English for a menu that has English texts: said at the language field, with the
     // explicit way out, and nothing is dropped.
     await host.getByRole('tab', { name: 'Español' }).click();
@@ -372,7 +412,9 @@ test('an owner adds English texts and the page answers in both languages', async
     await expect(
       host.getByText('Quita los textos en inglés de esta carta antes de cambiar su idioma'),
     ).toBeVisible();
-    await expect(host.getByRole('tab', { name: 'English' })).toHaveCount(0);
+    // A menu in English has no Spanish tab; French and German stay.
+    await expect(host.getByRole('tab', { name: 'Español' })).toHaveCount(0);
+    await expect(host.getByRole('tab')).toHaveText(['English', 'Français', 'Deutsch']);
     await host.getByRole('button', { name: 'Guardar' }).click();
     await expect(host.getByText('Algunos campos necesitan tu atención')).toBeVisible();
     await expect(host.getByRole('button', { name: 'Quitar los textos en inglés' })).toBeVisible();

@@ -30,6 +30,29 @@ export type MenuKind = (typeof MENU_KINDS)[number];
 export type MenuLanguage = 'EN' | 'ES';
 export const MENU_LANGUAGES: readonly MenuLanguage[] = ['EN', 'ES'];
 
+/** A translation a menu may carry besides its own texts (architecture 4.20, 2a and 3d). */
+export type MenuTranslation = 'EN' | 'FR' | 'DE';
+/** The language of the texts a page shows: the menu's own or a translation. */
+export type MenuTextsLanguage = MenuLanguage | MenuTranslation;
+/** The languages of a menu's page, as `<html lang>` and `hreflang` write them. */
+export type MenuPageLang = 'es' | 'en' | 'fr' | 'de';
+/** Each language by its own name, in the order the switcher and the editor list them. */
+export const MENU_LANGUAGE_NAMES: Record<MenuPageLang, string> = {
+  es: 'Español',
+  en: 'English',
+  fr: 'Français',
+  de: 'Deutsch',
+};
+
+/** The keys the translations are stored under, next to the originals. */
+export const TWIN_KEYS = ['en', 'fr', 'de'] as const;
+export type TwinKey = (typeof TWIN_KEYS)[number];
+
+/** The translations a menu in `language` can be written in: never its own language. */
+export function twinKeys(language: MenuLanguage): TwinKey[] {
+  return TWIN_KEYS.filter((key) => key !== language.toLowerCase());
+}
+
 export const MENU_CURRENCIES = ['EUR', 'GBP', 'USD', 'CHF', 'MXN', 'COP', 'ARS', 'CLP'] as const;
 export type MenuCurrency = (typeof MENU_CURRENCIES)[number];
 
@@ -48,7 +71,7 @@ export type MenuReportReason = (typeof MENU_REPORT_REASONS)[number];
 export const MENU_SLUG_MIN = 3;
 export const MENU_SLUG_MAX = 40;
 
-/** English twins (architecture 4.20, part 2a): each sits next to the text it translates. */
+/** Twins (architecture 4.20, 2a and 3d): a translation sits next to the text it translates. */
 export type MenuItemTwin = { name?: string; description?: string; price?: string };
 export type MenuCategoryTwin = { name?: string };
 export type MenuTextsTwin = {
@@ -57,6 +80,7 @@ export type MenuTextsTwin = {
   openingNote?: string;
   note?: string;
 };
+type Twins<T> = Partial<Record<TwinKey, T>>;
 
 export type MenuItem = {
   key?: string;
@@ -68,17 +92,15 @@ export type MenuItem = {
   soldOut?: boolean;
   /** The file name of one of this menu's photos (architecture 4.20, 3a); never a path. */
   photo?: string;
-  en?: MenuItemTwin;
-};
+} & Twins<MenuItemTwin>;
 
 export type MenuCategory = {
   key?: string;
   name: string;
   items: MenuItem[];
-  en?: MenuCategoryTwin;
-};
-/** A menu's content as stored. The public page's content never carries `en` (it is resolved). */
-export type MenuContent = { categories: MenuCategory[]; en?: MenuTextsTwin };
+} & Twins<MenuCategoryTwin>;
+/** A menu's content as stored. The public page's content never carries a twin (it is resolved). */
+export type MenuContent = { categories: MenuCategory[] } & Twins<MenuTextsTwin>;
 
 /**
  * A menu's weekly opening hours (architecture 4.20, 3c): all seven days, each with at most two
@@ -104,8 +126,10 @@ export type PublicMenu = {
   showBadge: boolean;
   /** Any English twin is written. */
   hasEnglish: boolean;
-  /** The language the returned texts are in (the menu's, or English when asked and available). */
-  textsLanguage: MenuLanguage;
+  /** The translations with at least one written public text (3d). */
+  translations?: MenuTranslation[];
+  /** The language the returned texts are in (the menu's, or a translation asked and available). */
+  textsLanguage: MenuTextsLanguage;
   /** The logo's file name and the accent colour (architecture 4.20, 3b); null without one. */
   logo: string | null;
   accentColor: string | null;
@@ -247,6 +271,28 @@ export function defaultTitle(kind: MenuKind, language: MenuLanguage): string {
   return language === 'ES' ? 'Carta' : 'Menu';
 }
 
+/** `?lang=` of a menu's page: only exactly `fr` or `de` counts (architecture 4.20, 3d). */
+export function translationParam(value: unknown): 'fr' | 'de' | null {
+  return value === 'fr' || value === 'de' ? value : null;
+}
+
+/** The same from a URL's query, where a repeated `lang` counts for nothing (as on the page). */
+export function translationQuery(query: URLSearchParams): 'fr' | 'de' | null {
+  const values = query.getAll('lang');
+  return values.length === 1 ? translationParam(values[0]) : null;
+}
+
+/**
+ * The request header the proxy sets for a menu's public page in French or German: the root layout
+ * only knows the URL's locale, and `<html lang>` must be the page's language.
+ */
+export const PAGE_LANG_HEADER = 'x-page-lang';
+
+/** Whether a route path is a menu's public page (the report form is not one). */
+export function isMenuPagePath(pathname: string): boolean {
+  return /^\/(?:en|es)\/menu\/(?!reportar\/?$)[^/]+\/?$/.test(pathname);
+}
+
 /** A menu's language as the website's locale (routes and `<html lang>`). */
 export function menuLocale(language: MenuLanguage): 'en' | 'es' {
   return language === 'ES' ? 'es' : 'en';
@@ -259,6 +305,13 @@ export function languageOfLocale(locale: string): MenuLanguage {
 
 const PRICE_ONLY = /^\d{1,9}(?:[.,]\d{1,2})?$/;
 
+const PRICE_LOCALES: Record<MenuTextsLanguage, string> = {
+  ES: 'es-ES',
+  EN: 'en-GB',
+  FR: 'fr-FR',
+  DE: 'de-DE',
+};
+
 /**
  * A price for the page: a price that is only a number (`12`, `12.5`, `12,50`) is written for the
  * menu's language with its currency's symbol; any other text is shown exactly as typed.
@@ -266,14 +319,14 @@ const PRICE_ONLY = /^\d{1,9}(?:[.,]\d{1,2})?$/;
 export function formatMenuPrice(
   price: string | undefined,
   currency: string,
-  language: MenuLanguage,
+  language: MenuTextsLanguage,
 ): string {
   const text = (price ?? '').trim();
   if (!text) return '';
   if (!PRICE_ONLY.test(text)) return text;
   const value = Number(text.replace(',', '.'));
   try {
-    return new Intl.NumberFormat(language === 'ES' ? 'es-ES' : 'en-GB', {
+    return new Intl.NumberFormat(PRICE_LOCALES[language], {
       style: 'currency',
       currency,
       minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
@@ -284,8 +337,9 @@ export function formatMenuPrice(
 }
 
 /**
- * "Contains: gluten, milk": the allergen names in words, in the regulation's order. An empty
- * list gives an empty string: the page never claims "allergen-free".
+ * "Contains: gluten, milk": the allergen names in words, in the regulation's order, lowercased
+ * except in German (they are nouns). An empty list gives an empty string: the page never claims
+ * "allergen-free".
  */
 export function allergenText(
   allergens: readonly string[] | undefined,
@@ -295,7 +349,8 @@ export function allergenText(
 ): string {
   const list = MENU_ALLERGENS.filter((allergen) => allergens?.includes(allergen));
   if (list.length === 0) return '';
-  return `${prefix} ${list.map((allergen) => names[allergen].toLocaleLowerCase(locale)).join(', ')}`;
+  const word = (name: string) => (locale === 'de' ? name : name.toLocaleLowerCase(locale));
+  return `${prefix} ${list.map((allergen) => word(names[allergen])).join(', ')}`;
 }
 
 /** The categories the public page shows: hidden items and then empty categories left out. */
@@ -401,7 +456,7 @@ export function issueKind(message: string): IssueKind {
 /** The keys of the field errors that belong to the content, for "N problems below". */
 export function contentIssueCount(errors: Record<string, string>): number {
   return Object.keys(errors).filter(
-    (path) => path.startsWith('categories') || path === 'en' || path.startsWith('en.'),
+    (path) => path.startsWith('categories') || /^(?:en|fr|de)(?:\.|$)/.test(path),
   ).length;
 }
 
@@ -469,30 +524,38 @@ function cleanTwin<K extends string>(
 const TEXTS_TWIN_KEYS = ['title', 'intro', 'openingNote', 'note'] as const;
 const CATEGORY_TWIN_KEYS = ['name'] as const;
 const ITEM_TWIN_KEYS = ['name', 'description', 'price'] as const;
+const UNPRICED_TWIN_KEYS = ['name', 'description'] as const;
+
+/** The written twins of the content, a category or an item, under their keys. */
+function cleanTwins<K extends string>(
+  source: Twins<Partial<Record<K, string>>>,
+  keys: readonly K[],
+): Twins<Partial<Record<K, string>>> {
+  const out: Twins<Partial<Record<K, string>>> = {};
+  for (const language of TWIN_KEYS) {
+    const twin = cleanTwin(source[language], keys);
+    if (twin) out[language] = twin;
+  }
+  return out;
+}
 
 /**
  * A normalised copy of the editor's content for the API: no client ids, no empty optionals, no
- * allergens on a catalogue, and English twins only where something is written (never an empty
- * `en`, so a menu in English sends none). Twins are never dropped because of the language: the
- * API says so when a menu in English still has them.
+ * allergens on a catalogue, and twins only where something is written (never an empty `en`, `fr`
+ * or `de`). Every translation is carried, edited or not: a save must not drop one. Twins are never
+ * dropped because of the language: the API says so when a menu in English still has `en`.
  */
 export function contentForApi(content: MenuContent, kind: MenuKind = 'MENU'): MenuContent {
-  const textsTwin = cleanTwin(content.en, TEXTS_TWIN_KEYS);
   return {
-    ...(textsTwin ? { en: textsTwin } : {}),
+    ...cleanTwins(content, TEXTS_TWIN_KEYS),
     categories: content.categories.map((category) => {
-      const categoryTwin = cleanTwin(category.en, CATEGORY_TWIN_KEYS);
       return {
         ...(category.key ? { key: category.key } : {}),
         name: category.name.trim(),
-        ...(categoryTwin ? { en: categoryTwin } : {}),
+        ...cleanTwins(category, CATEGORY_TWIN_KEYS),
         items: category.items.map((item) => {
           const description = item.description?.trim();
           const price = item.price?.trim();
-          const twin = cleanTwin(
-            item.en && isNumberPrice(price) ? { ...item.en, price: undefined } : item.en,
-            ITEM_TWIN_KEYS,
-          );
           return {
             ...(item.key ? { key: item.key } : {}),
             name: item.name.trim(),
@@ -504,7 +567,8 @@ export function contentForApi(content: MenuContent, kind: MenuKind = 'MENU'): Me
             ...(item.hidden ? { hidden: true } : {}),
             ...(item.soldOut ? { soldOut: true } : {}),
             ...(item.photo ? { photo: item.photo } : {}),
-            ...(twin ? { en: twin } : {}),
+            // A price that is only a number is formatted, not translated: it has no twin.
+            ...cleanTwins(item, isNumberPrice(price) ? UNPRICED_TWIN_KEYS : ITEM_TWIN_KEYS),
           };
         }),
       };
@@ -512,25 +576,30 @@ export function contentForApi(content: MenuContent, kind: MenuKind = 'MENU'): Me
   };
 }
 
-/** Whether a new menu's content has anything written (an original name or an English twin). */
+/** Whether a new menu's content has anything written (an original name or a twin). */
 export function hasWrittenContent(content: MenuContent): boolean {
   return (
     content.categories.some(
       (category) => category.name || category.items.some((item) => item.name),
-    ) || hasEnglishTexts(content)
+    ) || TWIN_KEYS.some((key) => hasTwinTexts(content, key))
   );
 }
 
-/** Any English twin written in the content (what the API calls `hasEnglish`). */
-export function hasEnglishTexts(content: MenuContent): boolean {
+/** Any twin of one translation written in the content. */
+export function hasTwinTexts(content: MenuContent, key: TwinKey): boolean {
   const clean = contentForApi(content);
-  return Boolean(clean.en) || clean.categories.some((c) => c.en || c.items.some((i) => i.en));
+  return Boolean(clean[key]) || clean.categories.some((c) => c[key] || c.items.some((i) => i[key]));
 }
 
-/** The content without any English twin (the editor's explicit "Remove the English texts"). */
+/**
+ * The content without any English twin (the editor's explicit "Remove the English texts"). French
+ * and German stay.
+ */
 export function withoutEnglish(content: MenuContent): MenuContent {
+  const { en: _texts, categories, ...rest } = content;
   return {
-    categories: content.categories.map(({ en: _en, items, ...category }) => ({
+    ...rest,
+    categories: categories.map(({ en: _en, items, ...category }) => ({
       ...category,
       items: items.map(({ en: _itemEn, ...item }) => item),
     })),
@@ -542,114 +611,150 @@ const present = (text: string | undefined) => (text ?? '').trim().length > 0;
 type MenuTexts = Pick<MenuSettings, 'title' | 'intro' | 'openingNote' | 'note'>;
 
 /**
- * How many translatable texts have no English twin yet: the originals that are written (an empty
- * optional original is not counted) and, for prices, only those that are text ("desde 9"): a
- * price that is only a number is formatted, not translated.
+ * How many translatable texts have no twin in `language` yet: the originals that are written (an
+ * empty optional original is not counted) and, for prices, only those that are text ("desde 9"):
+ * a price that is only a number is formatted, not translated.
  */
-export function missingEnglishCount(texts: MenuTexts, content: MenuContent): number {
+export function missingTwinCount(
+  texts: MenuTexts,
+  content: MenuContent,
+  language: TwinKey,
+): number {
   let missing = 0;
   for (const key of TEXTS_TWIN_KEYS) {
-    if (present(texts[key]) && !present(content.en?.[key])) missing += 1;
+    if (present(texts[key]) && !present(content[language]?.[key])) missing += 1;
   }
   for (const category of content.categories) {
-    if (present(category.name) && !present(category.en?.name)) missing += 1;
+    if (present(category.name) && !present(category[language]?.name)) missing += 1;
     for (const item of category.items) {
-      if (present(item.name) && !present(item.en?.name)) missing += 1;
-      if (present(item.description) && !present(item.en?.description)) missing += 1;
+      const twin = item[language];
+      if (present(item.name) && !present(twin?.name)) missing += 1;
+      if (present(item.description) && !present(twin?.description)) missing += 1;
       const price = item.price?.trim() ?? '';
-      if (price && !isNumberPrice(price) && !present(item.en?.price)) missing += 1;
+      if (price && !isNumberPrice(price) && !present(twin?.price)) missing += 1;
     }
   }
   return missing;
 }
 
-/** The texts and content as the English page shows them: twin over original, empty falls back. */
-export function resolveEnglish<T extends MenuTexts>(
+/** The texts and content as a translated page shows them: twin over original, empty falls back. */
+export function resolveTwin<T extends MenuTexts>(
   texts: T,
   content: MenuContent,
+  language: TwinKey,
 ): { texts: T; content: { categories: MenuCategory[] } } {
   const pick = (original: string, twin: string | undefined) =>
     present(twin) ? (twin ?? '').trim() : original;
   return {
     texts: {
       ...texts,
-      title: pick(texts.title, content.en?.title),
-      intro: pick(texts.intro, content.en?.intro),
-      openingNote: pick(texts.openingNote, content.en?.openingNote),
-      note: pick(texts.note, content.en?.note),
+      title: pick(texts.title, content[language]?.title),
+      intro: pick(texts.intro, content[language]?.intro),
+      openingNote: pick(texts.openingNote, content[language]?.openingNote),
+      note: pick(texts.note, content[language]?.note),
     },
     content: {
-      categories: content.categories.map(({ en, items, ...category }) => ({
+      categories: content.categories.map(({ en, fr, de, items, ...category }) => ({
         ...category,
-        name: pick(category.name, en?.name),
-        items: items.map(({ en: twin, ...item }) => ({
-          ...item,
-          name: pick(item.name, twin?.name),
-          ...(item.description !== undefined || present(twin?.description)
-            ? { description: pick(item.description ?? '', twin?.description) }
-            : {}),
-          ...(item.price !== undefined || present(twin?.price)
-            ? {
-                price: isNumberPrice(item.price) ? item.price : pick(item.price ?? '', twin?.price),
-              }
-            : {}),
-        })),
+        name: pick(category.name, { en, fr, de }[language]?.name),
+        items: items.map(({ en: itemEn, fr: itemFr, de: itemDe, ...item }) => {
+          const twin = { en: itemEn, fr: itemFr, de: itemDe }[language];
+          return {
+            ...item,
+            name: pick(item.name, twin?.name),
+            ...(item.description !== undefined || present(twin?.description)
+              ? { description: pick(item.description ?? '', twin?.description) }
+              : {}),
+            ...(item.price !== undefined || present(twin?.price)
+              ? {
+                  price: isNumberPrice(item.price)
+                    ? item.price
+                    : pick(item.price ?? '', twin?.price),
+                }
+              : {}),
+          };
+        }),
       })),
     },
   };
 }
 
 /** Which editing mode a field error (API path without `content.`) belongs to. */
-export function issueMode(path: string): 'original' | 'en' {
-  return /(^|\.)en(\.|$)/.test(path) ? 'en' : 'original';
+export function issueMode(path: string): 'original' | TwinKey {
+  return (/(?:^|\.)(en|fr|de)(?:\.|$)/.exec(path)?.[1] as TwinKey | undefined) ?? 'original';
 }
 
 /** The mode of the first field error (the API's order), so the editor opens where the fault is. */
-export function modeOfErrors(errors: Record<string, string>): 'original' | 'en' | null {
+export function modeOfErrors(errors: Record<string, string>): 'original' | TwinKey | null {
   const first = Object.keys(errors)[0];
   return first === undefined ? null : issueMode(first);
 }
 
 type MenuAddress = {
   language: MenuLanguage;
-  hasEnglish: boolean;
+  hasEnglish?: boolean;
+  translations?: MenuTranslation[];
   indexable?: boolean;
   /** Shown live inside a website: the page's canonical (architecture 4.20, 2b). */
   site?: { origin: string; english: boolean } | null;
 };
 
-/** The two addresses of a menu that has English (`es` and `en`); none without English. */
+/**
+ * The languages a menu is published in: its own and each translation with a written text, in the
+ * switcher's order; none when it has no translation.
+ */
+export function menuLanguages(menu: MenuAddress): MenuPageLang[] {
+  // An answer cached before `translations` existed still says whether there is English.
+  const translations = menu.translations ?? (menu.hasEnglish ? ['EN' as const] : []);
+  const own = menu.language.toLowerCase();
+  const written = new Set<string>(translations.map((language) => language.toLowerCase()));
+  written.delete(own);
+  if (written.size === 0) return [];
+  written.add(own);
+  return (Object.keys(MENU_LANGUAGE_NAMES) as MenuPageLang[]).filter((lang) => written.has(lang));
+}
+
+/** A language's address: French and German sit under `/en/`, told apart by `?lang=`. */
+export function menuAddress(lang: MenuPageLang, urlOf: (locale: 'es' | 'en') => string): string {
+  return lang === 'fr' || lang === 'de' ? `${urlOf('en')}?lang=${lang}` : urlOf(lang);
+}
+
+/** Every address of a menu with translations, by language; none without one. */
 export function menuLanguageAddresses(
   menu: MenuAddress,
   urlOf: (locale: 'es' | 'en') => string,
 ): Record<string, string> | undefined {
-  return menu.hasEnglish ? { es: urlOf('es'), en: urlOf('en') } : undefined;
+  const languages = menuLanguages(menu);
+  return languages.length > 0
+    ? Object.fromEntries(languages.map((lang) => [lang, menuAddress(lang, urlOf)]))
+    : undefined;
 }
 
 /**
- * Canonical and hreflang of a menu's public page (architecture 4.20, 2a). With English each of
- * the two pages is its own canonical and both name each other (`x-default`: the page in the
- * menu's language); without English there is one address, the page in the menu's language.
+ * Canonical and hreflang of a menu's public page in `lang` (architecture 4.20, 2a and 3d). A page
+ * in a language the menu has is its own canonical and names all of them (`x-default`: the menu's
+ * own); any other points to the page in the menu's language.
  */
 export function menuSeoLinks(
   menu: MenuAddress,
-  locale: 'es' | 'en',
+  lang: MenuPageLang,
   urlOf: (locale: 'es' | 'en') => string,
 ): { canonical: string; languages?: Record<string, string> } {
-  // Shown live inside a website: the website's page is the canonical one, whose own hreflang
-  // covers its languages. A menu hidden from search engines names no website (`noindex`).
+  const written = menuLanguages(menu).includes(lang);
+  // Shown live inside a website: its page is the canonical one, whose own hreflang covers its
+  // languages. It has no French or German, so those texts are their own canonical. A menu hidden
+  // from search engines names no website (`noindex`).
   if (menu.site && menu.indexable !== false) {
-    const english = locale === 'en' && menu.site.english;
+    if (written && (lang === 'fr' || lang === 'de')) return { canonical: menuAddress(lang, urlOf) };
+    const english = lang === 'en' && menu.site.english;
     return { canonical: `${menu.site.origin}${english ? '/en/carta' : '/carta'}` };
   }
-  const languages = menuLanguageAddresses(menu, urlOf);
-  if (!languages) return { canonical: urlOf(menuLocale(menu.language)) };
+  const own = urlOf(menuLocale(menu.language));
+  if (!written) return { canonical: own };
+  const canonical = menuAddress(lang, urlOf);
   // A page hidden from search engines names no alternates.
-  if (menu.indexable === false) return { canonical: urlOf(locale) };
-  return {
-    canonical: urlOf(locale),
-    languages: { ...languages, 'x-default': urlOf(menuLocale(menu.language)) },
-  };
+  if (menu.indexable === false) return { canonical };
+  return { canonical, languages: { ...menuLanguageAddresses(menu, urlOf), 'x-default': own } };
 }
 
 /**

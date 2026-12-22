@@ -5,7 +5,6 @@
 import { WEEKDAYS, type Weekday } from './booking';
 import {
   isNumberPrice,
-  menuLocale,
   menuPhotoPath,
   visibleCategories,
   type MenuHours,
@@ -112,7 +111,7 @@ export function menuJsonLd(
 
   const hasMenu = node('Menu', {
     name: menu.title,
-    inLanguage: menuLocale(menu.textsLanguage),
+    inLanguage: menu.textsLanguage.toLowerCase(),
     hasMenuSection: categories.map((category) =>
       node('MenuSection', {
         name: category.name,

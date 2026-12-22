@@ -17,24 +17,26 @@ import {
   contentForApi,
   contentIssueCount,
   defaultTitle,
-  hasEnglishTexts,
+  hasTwinTexts,
   hoursToText,
   isPauseOnly,
   isNumberPrice,
   languageOfLocale,
   MENU_ALLERGENS,
   MENU_CURRENCIES,
+  MENU_LANGUAGE_NAMES,
   menuAccent,
   menuPhotoPath,
-  missingEnglishCount,
+  missingTwinCount,
   modeOfErrors,
   moveItem,
   normalizeSlugInput,
   photoCount,
   readHours,
-  resolveEnglish,
+  resolveTwin,
   suggestSlug,
   termsBlockEmptySave,
+  twinKeys,
   withoutEnglish,
   type MenuAllergen,
   type MenuAppearance,
@@ -43,9 +45,12 @@ import {
   type MenuItem,
   type MenuLimits,
   type MenuSettings,
+  type MenuTextsLanguage,
   type MenuTextsTwin,
+  type TwinKey,
   type MenuView,
 } from '@/lib/menu';
+import { MENU_WORDS } from '@/lib/menu-words';
 import {
   checkSlugAction,
   saveMenuAction,
@@ -147,10 +152,17 @@ function settingsOf(menu: MenuView): MenuSettings {
   };
 }
 
+/** The translations of the page's own texts (its title, intro and notes). */
+type PageTwins = Record<TwinKey, MenuTextsTwin>;
+
+function twinsOf(content: MenuContent | undefined): PageTwins {
+  return { en: content?.en ?? {}, fr: content?.fr ?? {}, de: content?.de ?? {} };
+}
+
 /** The editor's content as the API takes it, for comparing with what was loaded. */
-function plain(categories: ECategory[], twin: MenuTextsTwin = {}): MenuContent {
+function plain(categories: ECategory[], twins?: PageTwins): MenuContent {
   return {
-    en: twin,
+    ...twins,
     categories: categories.map(({ uid: _uid, items, ...category }) => ({
       ...category,
       items: items.map(({ uid: _itemUid, ...item }) => item),
@@ -205,10 +217,10 @@ export function MenuEditor({
   );
   const [notice, setNotice] = useState<Notice | null>(null);
   const [view, setView] = useState<'edit' | 'preview'>('edit');
-  // The English twins (architecture 4.20, 2a): the texts of the page itself, and which texts the
-  // forms edit (the originals or their English twins).
-  const [twin, setTwin] = useState<MenuTextsTwin>(() => menu?.content.en ?? {});
-  const [mode, setMode] = useState<'original' | 'en'>('original');
+  // The translations (architecture 4.20, 2a and 3d): the texts of the page itself, and which texts
+  // the forms edit (the originals or one language's twins).
+  const [twins, setTwins] = useState<PageTwins>(() => twinsOf(menu?.content));
+  const [mode, setMode] = useState<'original' | TwinKey>('original');
   const [slugTouched, setSlugTouched] = useState(Boolean(menu));
   const [titleTouched, setTitleTouched] = useState(Boolean(menu));
   const [pending, startTransition] = useTransition();
@@ -226,7 +238,7 @@ export function MenuEditor({
   } | null>(null);
 
   const isNew = !menu;
-  const current = plain(categories, twin);
+  const current = plain(categories, twins);
   const settingsDirty = isNew || JSON.stringify(settings) !== saved.settings;
   const contentDirty =
     isNew || JSON.stringify(contentForApi(current, settings.kind)) !== saved.content;
@@ -241,11 +253,19 @@ export function MenuEditor({
   const hoursDirty =
     Object.keys(hours.problems).length > 0 || JSON.stringify(hours.hours) !== saved.openingHours;
   const dirty = settingsDirty || contentDirty || restyled || hoursDirty;
-  // Only a menu in Spanish has English twins; the toggle is hidden on one in English.
-  const hasTwinTexts = settings.language === 'ES';
-  const en = hasTwinTexts && mode === 'en';
-  const missing = missingEnglishCount(settings, current);
-  const twinsBlockLanguage = settings.language === 'EN' && hasEnglishTexts(current);
+  // A menu has a tab for its own language and one for each translation it can have.
+  const own = settings.language === 'ES' ? 'es' : 'en';
+  const translations = twinKeys(settings.language);
+  /** The translation being edited, or null in the menu's own language. */
+  const tk = mode !== 'original' && translations.includes(mode) ? mode : null;
+  const missingIn = (language: TwinKey) => missingTwinCount(settings, current, language);
+  // The own language's tab tells about the translations someone has started and not finished.
+  const unfinished = tk
+    ? []
+    : translations.filter((key) => hasTwinTexts(current, key) && missingIn(key) > 0);
+  const missingLine = (language: TwinKey) =>
+    t('translation.missing', { count: missingIn(language), language, original: own });
+  const twinsBlockLanguage = settings.language === 'EN' && hasTwinTexts(current, 'en');
 
   // The owner's limit, which counts hidden items too; uploads on their way count as well.
   const photoLimit = menu?.photoLimit ?? limits.photos;
@@ -438,12 +458,13 @@ export function MenuEditor({
   };
 
   const editTexts = (patch: Partial<MenuTextsTwin>) => {
-    setTwin((value) => ({ ...value, ...patch }));
+    if (!tk) return;
+    setTwins((all) => ({ ...all, [tk]: { ...all[tk], ...patch } }));
     setNotice(null);
   };
   /** The explicit way out when English is chosen for a menu that has English texts. */
-  const removeTwins = () => {
-    setTwin({});
+  const removeEnglish = () => {
+    setTwins((all) => ({ ...all, en: {} }));
     // The rows keep their ids (a photo may be on its way to one).
     setCategories((list) => withoutEnglish({ categories: list }).categories as ECategory[]);
     setMode('original');
@@ -526,7 +547,7 @@ export function MenuEditor({
         setColour(next.accentColor ?? '');
         setHoursText(hoursToText(next.openingHours));
         setPreviewHours(canonicalHours(next.openingHours));
-        setTwin(next.content.en ?? {});
+        setTwins(twinsOf(next.content));
         setRevision(next.revision);
         setSaved({
           settings: JSON.stringify(settingsOf(next)),
@@ -553,9 +574,13 @@ export function MenuEditor({
       }
       setErrors(result.errors);
       setNotice(result.reason);
-      // Open where the first fault is: the English twins or the originals.
+      // Open where the first fault is: a translation or the originals.
       const faultMode = modeOfErrors(result.errors);
-      if (faultMode && settings.language === 'ES') setMode(faultMode);
+      if (faultMode) {
+        setMode(
+          faultMode !== 'original' && translations.includes(faultMode) ? faultMode : 'original',
+        );
+      }
     });
   };
 
@@ -564,12 +589,14 @@ export function MenuEditor({
   const name = (value: string, n: number, key: 'categoryN' | 'itemN') =>
     value.trim() || t(key, { n });
 
-  // The preview follows the toggle: in English it is the page as /en/<link> shows it.
-  const resolved = en ? resolveEnglish(settings, current) : null;
+  // The preview follows the tab: a translation is the page as that language's address shows it.
+  const resolved = tk ? resolveTwin(settings, current, tk) : null;
+  // French and German also have the page's own words (not the website's locales).
+  const words = tk === 'fr' || tk === 'de' ? tk : null;
   const previewMenu = {
     ...(resolved?.texts ?? settings),
     id: menu?.id,
-    textsLanguage: en ? ('EN' as const) : settings.language,
+    textsLanguage: tk ? (tk.toUpperCase() as MenuTextsLanguage) : settings.language,
     showBadge: limits.showBadge,
     logo,
     // The preview keeps the default colour until the typed one can be read on white.
@@ -635,108 +662,126 @@ export function MenuEditor({
 
       <div className={styles.layout} data-view={view}>
         <div className={styles.fields} data-panel="edit">
-          {hasTwinTexts ? (
-            <div className={styles.langBar}>
-              <TabList
-                label={t('english.editing')}
-                value={mode}
-                onChange={setMode}
-                items={[
-                  {
-                    value: 'original',
-                    label: 'Español',
-                    lang: 'es',
-                    controls: 'menu-editor-fields',
-                  },
-                  { value: 'en', label: 'English', lang: 'en', controls: 'menu-editor-fields' },
-                ]}
-              />
-              <span className={styles.langHint}>
-                {mode === 'en'
-                  ? t('english.editingEnglish')
-                  : missing > 0
-                    ? t('english.missing', { count: missing })
-                    : null}
-              </span>
+          <div className={styles.langBar}>
+            <TabList
+              label={t('translation.editing')}
+              value={tk ?? 'original'}
+              onChange={setMode}
+              items={[
+                {
+                  value: 'original' as const,
+                  label: MENU_LANGUAGE_NAMES[own],
+                  lang: own,
+                  controls: 'menu-editor-fields',
+                },
+                ...translations.map((key) => ({
+                  value: key,
+                  label: MENU_LANGUAGE_NAMES[key],
+                  lang: key,
+                  controls: 'menu-editor-fields',
+                })),
+              ]}
+            />
+            <div className={styles.langHint}>
+              {tk ? (
+                <>
+                  <p>
+                    {t('translation.editingTranslation', {
+                      language: tk,
+                      original: own,
+                      own: MENU_LANGUAGE_NAMES[own],
+                    })}
+                  </p>
+                  {missingIn(tk) > 0 ? <p>{missingLine(tk)}</p> : null}
+                </>
+              ) : (
+                unfinished.map((key) => <p key={key}>{missingLine(key)}</p>)
+              )}
             </div>
-          ) : null}
+          </div>
 
           <div
             id="menu-editor-fields"
             className={styles.panel}
-            role={hasTwinTexts ? 'tabpanel' : undefined}
-            aria-label={hasTwinTexts ? t('english.editing') : undefined}
+            role="tabpanel"
+            aria-label={t('translation.editing')}
           >
-            {en ? (
+            {tk ? (
               <section className={styles.card} aria-labelledby="menu-business">
                 <h2 id="menu-business" className={styles.cardTitle}>
                   {t('businessTitle')}
                 </h2>
                 <Input
-                  id="menu-title-en"
-                  lang="en"
-                  label={t('english.fieldLabel', { label: t('title') })}
-                  value={twin.title ?? ''}
+                  id={`menu-title-${tk}`}
+                  lang={tk}
+                  label={t('translation.fieldLabel', { label: t('title'), language: tk })}
+                  value={twins[tk].title ?? ''}
                   placeholder={settings.title}
                   hint={
-                    settings.title ? t('english.originalHint', { text: settings.title }) : undefined
+                    settings.title
+                      ? t('translation.originalHint', { text: settings.title, original: own })
+                      : undefined
                   }
                   maxLength={80}
-                  error={errors['en.title']}
+                  error={errors[`${tk}.title`]}
                   onChange={(event) => editTexts({ title: event.target.value })}
                 />
                 <Textarea
-                  id="menu-intro-en"
-                  lang="en"
-                  label={t('english.fieldLabel', { label: t('intro') })}
+                  id={`menu-intro-${tk}`}
+                  lang={tk}
+                  label={t('translation.fieldLabel', { label: t('intro'), language: tk })}
                   optionalLabel={t('optional')}
-                  value={twin.intro ?? ''}
+                  value={twins[tk].intro ?? ''}
                   placeholder={settings.intro}
                   hint={
-                    settings.intro ? t('english.originalHint', { text: settings.intro }) : undefined
-                  }
-                  rows={2}
-                  maxLength={300}
-                  error={errors['en.intro']}
-                  onChange={(event) => editTexts({ intro: event.target.value })}
-                />
-                <Textarea
-                  id="menu-opening-en"
-                  lang="en"
-                  label={t('english.fieldLabel', { label: t('openingNote') })}
-                  optionalLabel={t('optional')}
-                  value={twin.openingNote ?? ''}
-                  placeholder={settings.openingNote}
-                  hint={
-                    settings.openingNote
-                      ? t('english.originalHint', { text: settings.openingNote })
+                    settings.intro
+                      ? t('translation.originalHint', { text: settings.intro, original: own })
                       : undefined
                   }
                   rows={2}
                   maxLength={300}
-                  error={errors['en.openingNote']}
-                  onChange={(event) => editTexts({ openingNote: event.target.value })}
+                  error={errors[`${tk}.intro`]}
+                  onChange={(event) => editTexts({ intro: event.target.value })}
                 />
                 <Textarea
-                  id="menu-note-en"
-                  lang="en"
-                  label={t('english.fieldLabel', { label: t('note') })}
+                  id={`menu-opening-${tk}`}
+                  lang={tk}
+                  label={t('translation.fieldLabel', { label: t('openingNote'), language: tk })}
                   optionalLabel={t('optional')}
-                  value={twin.note ?? ''}
-                  placeholder={settings.note}
+                  value={twins[tk].openingNote ?? ''}
+                  placeholder={settings.openingNote}
                   hint={
-                    settings.note ? t('english.originalHint', { text: settings.note }) : undefined
+                    settings.openingNote
+                      ? t('translation.originalHint', { text: settings.openingNote, original: own })
+                      : undefined
                   }
                   rows={2}
                   maxLength={300}
-                  error={errors['en.note']}
+                  error={errors[`${tk}.openingNote`]}
+                  onChange={(event) => editTexts({ openingNote: event.target.value })}
+                />
+                <Textarea
+                  id={`menu-note-${tk}`}
+                  lang={tk}
+                  label={t('translation.fieldLabel', { label: t('note'), language: tk })}
+                  optionalLabel={t('optional')}
+                  value={twins[tk].note ?? ''}
+                  placeholder={settings.note}
+                  hint={
+                    settings.note
+                      ? t('translation.originalHint', { text: settings.note, original: own })
+                      : undefined
+                  }
+                  rows={2}
+                  maxLength={300}
+                  error={errors[`${tk}.note`]}
                   onChange={(event) => editTexts({ note: event.target.value })}
                 />
-                {errors.en ? <p className={styles.fieldError}>{errors.en}</p> : null}
+                {errors[tk] ? <p className={styles.fieldError}>{errors[tk]}</p> : null}
               </section>
             ) : null}
 
-            {en ? null : (
+            {tk ? null : (
               <section className={styles.card} aria-labelledby="menu-business">
                 <h2 id="menu-business" className={styles.cardTitle}>
                   {t('businessTitle')}
@@ -784,8 +829,8 @@ export function MenuEditor({
                 {twinsBlockLanguage ? (
                   <Alert tone="warning">
                     {t('issues.englishTexts')}{' '}
-                    <button type="button" className={styles.linkButton} onClick={removeTwins}>
-                      {t('english.remove')}
+                    <button type="button" className={styles.linkButton} onClick={removeEnglish}>
+                      {t('translation.removeEnglish')}
                     </button>
                   </Alert>
                 ) : null}
@@ -887,7 +932,7 @@ export function MenuEditor({
             )}
 
             {/* Only `PATCH` takes the hours: a menu that isn't created yet has none. */}
-            {!en && menu ? (
+            {!tk && menu ? (
               <OpeningHours
                 text={hoursText}
                 problems={hours.problems}
@@ -898,7 +943,7 @@ export function MenuEditor({
             ) : null}
 
             {/* A menu that isn't created yet has nowhere to keep a logo. */}
-            {!en && menu ? (
+            {!tk && menu ? (
               <Appearance
                 logoSrc={menuPhotoPath(menu.id, logo)}
                 logoState={logoState}
@@ -912,7 +957,7 @@ export function MenuEditor({
               />
             ) : null}
 
-            {en ? null : (
+            {tk ? null : (
               <section className={styles.card} aria-labelledby="menu-visibility">
                 <h2 id="menu-visibility" className={styles.cardTitle}>
                   {t('visibilityTitle')}
@@ -938,11 +983,15 @@ export function MenuEditor({
               <h2 id="menu-content" className={styles.cardTitle}>
                 {t('contentTitle')}
               </h2>
-              <p className={styles.muted}>{en ? t('english.contentLead') : t('contentLead')}</p>
-              {settings.kind === 'MENU' && !en ? (
+              <p className={styles.muted}>
+                {tk
+                  ? t('translation.contentLead', { language: tk, original: own })
+                  : t('contentLead')}
+              </p>
+              {settings.kind === 'MENU' && !tk ? (
                 <Alert tone="warning">{t('allergenWarning')}</Alert>
               ) : null}
-              {en ? null : menu ? (
+              {tk ? null : menu ? (
                 <p id="menu-photo-count" className={styles.muted}>
                   {t('photo.count', { count: photos, limit: photoLimit })}
                   {atPhotoLimit ? ` · ${t('photo.limitReached')}` : null}
@@ -961,27 +1010,33 @@ export function MenuEditor({
                   const atItemLimit = category.items.length >= limits.itemsPerCategory;
                   return (
                     <li key={category.uid} className={styles.category}>
-                      {en ? (
+                      {tk ? (
                         <div className={styles.categoryHead}>
                           <Input
-                            id={`cat-${category.uid}-en`}
-                            lang="en"
+                            id={`cat-${category.uid}-${tk}`}
+                            lang={tk}
                             className={styles.grow}
-                            label={t('english.fieldLabel', { label: t('categoryName') })}
+                            label={t('translation.fieldLabel', {
+                              label: t('categoryName'),
+                              language: tk,
+                            })}
                             placeholder={category.name}
                             hint={
                               category.name
-                                ? t('english.originalHint', { text: category.name })
+                                ? t('translation.originalHint', {
+                                    text: category.name,
+                                    original: own,
+                                  })
                                 : undefined
                             }
-                            value={category.en?.name ?? ''}
+                            value={category[tk]?.name ?? ''}
                             maxLength={60}
                             error={
-                              errors[`categories.${index}.en.name`] ??
-                              errors[`categories.${index}.en`]
+                              errors[`categories.${index}.${tk}.name`] ??
+                              errors[`categories.${index}.${tk}`]
                             }
                             onChange={(event) =>
-                              editCategory(index, { en: { name: event.target.value } })
+                              editCategory(index, { [tk]: { name: event.target.value } })
                             }
                           />
                         </div>
@@ -1041,74 +1096,98 @@ export function MenuEditor({
                               className={styles.item}
                               data-hidden={item.hidden ? '' : undefined}
                             >
-                              {en ? (
+                              {tk ? (
                                 <>
                                   <div className={styles.itemFields}>
                                     <Input
-                                      id={`item-${item.uid}-name-en`}
-                                      lang="en"
+                                      id={`item-${item.uid}-name-${tk}`}
+                                      lang={tk}
                                       className={styles.grow}
-                                      label={t('english.fieldLabel', { label: t('itemName') })}
+                                      label={t('translation.fieldLabel', {
+                                        label: t('itemName'),
+                                        language: tk,
+                                      })}
                                       placeholder={item.name}
                                       hint={
                                         item.name
-                                          ? t('english.originalHint', { text: item.name })
+                                          ? t('translation.originalHint', {
+                                              text: item.name,
+                                              original: own,
+                                            })
                                           : undefined
                                       }
-                                      value={item.en?.name ?? ''}
+                                      value={item[tk]?.name ?? ''}
                                       maxLength={80}
-                                      error={errors[`${base}.en.name`] ?? errors[`${base}.en`]}
+                                      error={
+                                        errors[`${base}.${tk}.name`] ?? errors[`${base}.${tk}`]
+                                      }
                                       onChange={(event) =>
                                         editItem(index, position, {
-                                          en: { ...item.en, name: event.target.value },
+                                          [tk]: { ...item[tk], name: event.target.value },
                                         })
                                       }
                                     />
                                     {!isNumberPrice(item.price) &&
-                                    (item.price?.trim() || item.en?.price?.trim()) ? (
+                                    (item.price?.trim() || item[tk]?.price?.trim()) ? (
                                       <Input
-                                        id={`item-${item.uid}-price-en`}
-                                        lang="en"
+                                        id={`item-${item.uid}-price-${tk}`}
+                                        lang={tk}
                                         className={styles.price}
-                                        label={t('english.fieldLabel', { label: t('itemPrice') })}
+                                        label={t('translation.fieldLabel', {
+                                          label: t('itemPrice'),
+                                          language: tk,
+                                        })}
                                         placeholder={item.price}
                                         hint={
                                           item.price?.trim()
-                                            ? t('english.priceHint', { text: item.price })
-                                            : t('english.originalEmpty')
+                                            ? t('translation.priceHint', {
+                                                text: item.price,
+                                                original: own,
+                                              })
+                                            : t('translation.originalEmpty', {
+                                                language: tk,
+                                                original: own,
+                                              })
                                         }
-                                        value={item.en?.price ?? ''}
+                                        value={item[tk]?.price ?? ''}
                                         maxLength={20}
-                                        error={errors[`${base}.en.price`]}
+                                        error={errors[`${base}.${tk}.price`]}
                                         onChange={(event) =>
                                           editItem(index, position, {
-                                            en: { ...item.en, price: event.target.value },
+                                            [tk]: { ...item[tk], price: event.target.value },
                                           })
                                         }
                                       />
                                     ) : null}
                                   </div>
-                                  {item.description?.trim() || item.en?.description?.trim() ? (
+                                  {item.description?.trim() || item[tk]?.description?.trim() ? (
                                     <Textarea
-                                      id={`item-${item.uid}-description-en`}
-                                      lang="en"
-                                      label={t('english.fieldLabel', {
+                                      id={`item-${item.uid}-description-${tk}`}
+                                      lang={tk}
+                                      label={t('translation.fieldLabel', {
                                         label: t('itemDescription'),
+                                        language: tk,
                                       })}
                                       optionalLabel={t('optional')}
                                       placeholder={item.description}
                                       hint={
                                         item.description?.trim()
-                                          ? t('english.originalHint', { text: item.description })
-                                          : t('english.originalEmpty')
+                                          ? t('translation.originalHint', {
+                                              text: item.description,
+                                              original: own,
+                                            })
+                                          : t('translation.originalEmpty', {
+                                              language: tk,
+                                              original: own,
+                                            })
                                       }
-                                      value={item.en?.description ?? ''}
+                                      value={item[tk]?.description ?? ''}
                                       rows={2}
                                       maxLength={200}
-                                      error={errors[`${base}.en.description`]}
+                                      error={errors[`${base}.${tk}.description`]}
                                       onChange={(event) =>
                                         editItem(index, position, {
-                                          en: { ...item.en, description: event.target.value },
+                                          [tk]: { ...item[tk], description: event.target.value },
                                         })
                                       }
                                     />
@@ -1292,7 +1371,7 @@ export function MenuEditor({
                           );
                         })}
                       </ol>
-                      {en ? null : (
+                      {tk ? null : (
                         <div>
                           <Button
                             size="sm"
@@ -1321,7 +1400,7 @@ export function MenuEditor({
                   );
                 })}
               </ol>
-              {en ? null : (
+              {tk ? null : (
                 <div>
                   <Button
                     variant="outline"
@@ -1352,8 +1431,8 @@ export function MenuEditor({
           <div className={styles.previewFrame}>
             <MenuPage
               menu={previewMenu}
-              labels={labels}
-              uiLocale={locale}
+              labels={words ? MENU_WORDS[words] : labels}
+              uiLocale={words ?? locale}
               badgeHref={badgeHref}
               preview
             />

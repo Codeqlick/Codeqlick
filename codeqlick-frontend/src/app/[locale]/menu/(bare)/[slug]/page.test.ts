@@ -48,7 +48,10 @@ const base = {
 function show(menu: Partial<PublicMenu>) {
   api.menu.mockResolvedValue({ status: 'found', menu: { ...base, ...menu } });
 }
-const props = (locale: string) => ({ params: Promise.resolve({ locale, slug: 'bar-alba' }) });
+const props = (locale: string) => ({
+  params: Promise.resolve({ locale, slug: 'bar-alba' }),
+  searchParams: Promise.resolve({}),
+});
 const site = { origin: 'https://bar-alba.es', english: true };
 
 beforeEach(() => {

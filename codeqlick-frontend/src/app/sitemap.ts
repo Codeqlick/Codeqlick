@@ -76,7 +76,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
   const app = webappForHost(host);
   // Menu's host lists its home and every indexable menu, once, in the menu's own language
-  // (architecture 4.20); a menu's page has no other language.
+  // (architecture 4.20); its translations are alternates of that entry.
   if (app === 'menu') {
     const menus = await listMenuSitemap();
     return [
@@ -88,7 +88,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           languages: Object.fromEntries(SITE_LOCALES.map((l) => [l, webappUrl('menu', l)])),
         },
       })),
-      // A menu with English texts has two addresses, listed as alternates of its own entry.
+      // A menu's translations have addresses of their own, listed as alternates of its entry.
       ...menus.slice(0, 50_000 - SITE_LOCALES.length).map((menu) => {
         const urlOf = (locale: 'es' | 'en') => webappUrl('menu', locale, `/${menu.slug}`);
         const languages = menuLanguageAddresses(menu, urlOf);

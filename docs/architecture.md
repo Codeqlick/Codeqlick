@@ -1190,7 +1190,7 @@ Owner's decision (2026-11-18): **Codeqlick Security** is a new division that bui
 
 ### 4.20 Menu (`modules/menus`)
 
-Codeqlick's fourth own web app: a QR menu or catalogue at **menu.codeqlick.com** for anyone with an account (a restaurant, a bar, a shop), with or without a website of ours; spec also in the Notion roadmap row "Menu: QR menu and catalogue app" (CQP-252). Decision 145. Status: **part 1 built** (backend and website: API, database, QR, reports, admin, the daily job, the public page, editor, poster and admin pages); **part 2a built** (English texts, backend and website; decision 148); **part 2b built** (API, site template and website). It is delivered in three parts (part 2 in two pull requests); parts 1 and 2 are specified in full. Part 3 ships in slices, one pull request each: the first, **3a, photos per item**, is built too (below); the next, **3b, a logo and an accent colour**, is built too (below). **3c, small extras**, is built too (below).
+Codeqlick's fourth own web app: a QR menu or catalogue at **menu.codeqlick.com** for anyone with an account (a restaurant, a bar, a shop), with or without a website of ours; spec also in the Notion roadmap row "Menu: QR menu and catalogue app" (CQP-252). Decision 145. Status: **part 1 built** (backend and website: API, database, QR, reports, admin, the daily job, the public page, editor, poster and admin pages); **part 2a built** (English texts, backend and website; decision 148); **part 2b built** (API, site template and website). It is delivered in three parts (part 2 in two pull requests); parts 1 and 2 are specified in full. Part 3 ships in slices, one pull request each: the first, **3a, photos per item**, is built too (below); the next, **3b, a logo and an accent colour**, is built too (below). **3c, small extras**, is built too (below). **3d, French and German**, is built too (below).
 
 | Part | What | Status |
 |---|---|---|
@@ -1200,7 +1200,7 @@ Codeqlick's fourth own web app: a QR menu or catalogue at **menu.codeqlick.com**
 | 3a | Photos per item, at most 20 per menu | Built |
 | 3b | One logo and one accent colour per menu, on the public page and the poster | Built |
 | 3c | Small extras: a PNG of the QR, opening hours, schema.org markup | Built |
-| 3d | French and German texts | Planned outline |
+| 3d | French and German texts, a language switcher on the page | Built |
 | Later | A paid plan (outline below) | Planned outline |
 
 The numbers below are the owner's decisions of 2026-11-19 (free limits, slug redirect, currencies, retention). They live in one file, `modules/menus/menu-limits.ts`, so changing one is a one-line change.
@@ -1222,7 +1222,7 @@ The numbers below are the owner's decisions of 2026-11-19 (free limits, slug red
 **Public page** (`/{locale}/menu/<slug>` on the web; the short link above)
 - **No JavaScript needed:** a Server Component with no Client Component in its tree: a jump list of the categories (plain `#anchor` links), then each category with its items. It sets no cookie, loads no third-party script and has no analytics: the app stores nothing about visitors. The page is rendered by the shared presentational component `MenuView` (pure, no hooks), which the editor's preview also uses, so what the owner sees is what the page shows.
 - **Fast:** one stylesheet, the brand fonts already self-hosted, no images in part 1. The page is cached by Next.js and revalidated (`revalidatePath`, both locales) by the Server Action that saves, so a change shows at once, with a 5-minute fallback. It joins the Lighthouse CI URLs (decision 141) under the existing budgets; no budget changes. A print stylesheet makes the page printable on A4.
-- **Language:** the menu's texts are in the menu's `language` and are not translated (English texts per menu are part 2a, other languages part 3). The page's fixed words (allergen names, "Sold out", the allergen note, "Made with Codeqlick", labels) follow the URL's locale: `/es/<slug>` and `/en/<slug>` both work and set `<html lang>`. The **short link** `/<slug>` (what the QR carries) is answered by the web with a `302` to `/{menu.language}/<slug>`, **not** by the visitor's `Accept-Language`: a printed code must show the same thing to everyone. The proxy rewrites a locale-less `/<slug>` on the menu host to the route `/en/menu/qr/short/<slug>`, which answers `302` to `/{menu.language}/<slug>` (`308` to the new short link for a renamed slug) and is not subject to locale detection. The proxy matcher's exclusions (`api`, `_next`...) are anchored to whole path segments, so slugs such as `apio-bar` reach it.
+- **Language:** the menu's texts are in the menu's `language` and are not translated by the app (the owner's English texts are part 2a, French and German are 3d). The page's fixed words (allergen names, "Sold out", the allergen note, "Made with Codeqlick", labels) follow the URL's locale: `/es/<slug>` and `/en/<slug>` both work and set `<html lang>`. The **short link** `/<slug>` (what the QR carries) is answered by the web with a `302` to `/{menu.language}/<slug>`, **not** by the visitor's `Accept-Language`: a printed code must show the same thing to everyone. The proxy rewrites a locale-less `/<slug>` on the menu host to the route `/en/menu/qr/short/<slug>`, which answers `302` to `/{menu.language}/<slug>` (`308` to the new short link for a renamed slug) and is not subject to locale detection. The proxy matcher's exclusions (`api`, `_next`...) are anchored to whole path segments, so slugs such as `apio-bar` reach it.
 - **Allergens, in words:** an item with allergens shows "Contains: gluten, milk" / "Contiene: gluten, leche" (never icons alone, never colour only). An item with none listed shows nothing: the page never claims "allergen-free". For a `MENU`, the page always ends with the allergen note required in Spain: "Si tienes alguna alergia o intolerancia, pregúntanos" (EN: "If you have any allergy or intolerance, please ask us"). The owner cannot remove it. The owner is responsible for the allergen data being right; the editor says so next to the checkboxes. The terms say so too (below).
 - **Content shown:** business name, title, intro, address and opening note (the address links to a maps search, `https://www.openstreetmap.org/search?query=<address>`, nothing embedded), the categories, the closing note, and on a free menu the **"Made with Codeqlick"** link (to `menu.codeqlick.com`, `rel="noopener"`, no tracking parameter; confirmed by the owner). Only this page and its poster carry it: the basic website's `/carta` (part 2b) never does. Part 1 has no contact form, no ordering, no photos and no custom colours: the page uses the light brand look with fuchsia as the accent.
 - **Search engines (owner's decision 2026-11-19):** `indexable` is **true by default**: the page sends `index, follow` with a `canonical` to `/{language}/<slug>` (the menu's language; not the short link, which answers `302`), so a business can be found on Google. The owner can switch it to `noindex` in the editor ("Hide this page from Google"). A paused, suspended or missing menu is always `noindex` (it answers `404`). The menu host has a `robots.txt` that allows the public pages and disallows the app's own routes (`/editar/`, `/cartel/`, `/disponibilidad/`, `/reportar$`, and their `/{locale}/` forms, `/*/reportar$` included; anchored, so a menu called `reportar-x` is not hidden), and a `sitemap.xml` of the enabled, not suspended, indexable menus (`GET /menus/sitemap`, ordered by slug, up to 50,000, `Cache-Control: public, max-age=3600`; one URL per menu, `/{language}/<slug>`, `lastmod` from `updatedAt`; the website caps the list so the whole sitemap, home pages included, stays within 50,000 URLs). Free pages are an easy way to make spam pages, so indexing relies on the other controls: a confirmed email, one menu per free account, no links in texts, reports and suspension (Abuse). Schema.org markup is in 3c.
@@ -1279,7 +1279,7 @@ type MenuContent = {
 **Part 2 (2a and 2b built; decision 148, owner's decisions of 2026-11-29):** the basic website's `/carta` shows the menu of this app. It ships as two pull requests: **2a** (English texts in the app) first, because the migration of 2b has to keep the sites' English menus; **2b** (link, builds, migration, editor change) second. Both are built: in 2b the API (link, builds, migration, the menus module's changes), the site template and the website (the Carta block of the website editor, the Menu app's notice, the canonical and `noindex` rules, the admin pages).
 
 **2a: English texts in the app (built)**
-- **Why:** a basic website can have an English version (section 8.2, decision 106) and its `/en/carta` must not disappear when the menu moves here. This is the one slice of part 3's several languages that is specified now; any other language, and Spanish texts for an English menu, stay in part 3.
+- **Why:** a basic website can have an English version (section 8.2, decision 106) and its `/en/carta` must not disappear when the menu moves here. French and German follow in 3d; Spanish texts for an English menu are not decided.
 - **Shape:** optional English twins next to the originals, stored inside the same `content` JSON (no new column, no migration of the database). Each twin sits in its own category or item, so it follows the item when it is moved or removed (the website's `en` object aligns by list position; this does not need to):
 
 ```ts
@@ -1398,9 +1398,118 @@ type MenuContent = {
 - **Tests required:** unit: the PNG (signature, size, the SVG's authorization); the hours schema (two ranges, past midnight, equal times, overlap, a third range, all closed to null); the parser with and without the overnight option; the grouping of days; the markup function (no markup for `noindex` or a linked menu, hidden items absent, text prices left out, `</script>` in a name stays escaped). E2e: the `qr.png` route and the `PATCH` refusals. Playwright: set hours, save and see them on the public page; `csp.spec.ts` stays clean. Lighthouse budgets do not change.
 - **Not in 3c:** holidays or special dates, "open now", time zones, hours on the poster or on `/carta`, a choice of PNG size or colour, social preview images, and a business type the owner picks (a bar is marked up as `Restaurant`).
 
-**Part 3, later slices (planned outline, not specified; each its own pull request):** **3d**, French and German texts (owner's decision 2026-12-22; Spanish texts for an English menu are not decided). Then, once Stripe is ready, a paid plan (more menus, no "Made with Codeqlick"), and visit counts if the owner wants them.
+**3d: French and German (built; decision 163, owner's decision of 2026-12-22):** the owner can translate a menu into French and German, besides Spanish and English. Only the menu's public page and its content are translated. The website, the editor, the poster, the report form and the "not available" page stay EN/ES: next-intl keeps its two locales and no site locale is added. No database migration, environment variable, service or dependency.
 
-**Not included:** ordering, payments, tables or reservations (Citas does bookings), a contact form, languages other than the English texts of part 2a, custom colours (built in 3b: one accent colour), a PNG of the QR and structured opening hours (both in 3c), visit statistics, allergen filters (they need JavaScript), importing a menu from a file or a photo, a menu on the visitor's own domain, and several people editing one menu (one owner per menu).
+- **Which menu gets which:** a menu in Spanish can have English, French and German texts; a menu in English can have French and German. Nothing has a twin in its own language. Spanish texts for an English menu are not included.
+- **Shape:** twins `fr` and `de` next to `en`, with the same schema as `en`, on the content, each category and each item. Everything part 2a says about `en` applies to each: the limits, the plain-text rules, strict keys, empty twins and objects left out, no twin price on a number-only price, and the same fields not translated.
+
+```ts
+type TextsTwin = { title?: string; intro?: string; openingNote?: string; note?: string };
+type ItemTwin = { name?: string; description?: string; price?: string };
+type MenuContent = {
+  en?: TextsTwin; fr?: TextsTwin; de?: TextsTwin;
+  categories: {
+    key: string; name: string;
+    en?: { name?: string }; fr?: { name?: string }; de?: { name?: string };
+    items: { key: string; name: string; /* ... */ en?: ItemTwin; fr?: ItemTwin; de?: ItemTwin }[];
+  }[];
+};
+```
+- **Size:** the 200 KB cap (`CONTENT_MAX_BYTES`) counts all languages together and does not change, nor does the 256 KB body limit. A very large menu translated into every language can reach it (`422` on `content`).
+- **Language of the menu:** changing a menu to `EN` is still refused only while it has `en` twins. French and German twins stay through a change of `language`. A menu shown on a website (still `ES` only) may have them.
+- **Fallback:** as part 2a, text by text: a missing twin shows the original. Saving and publishing never wait for a translation.
+
+*Addresses* (`<own>` is the menu's language, `es` or `en`)
+
+| Texts | Address on `menu.codeqlick.com` |
+|---|---|
+| Own language | `/<own>/<slug>` |
+| English (menu in Spanish) | `/en/<slug>` |
+| French | `/en/<slug>?lang=fr` |
+| German | `/en/<slug>?lang=de` |
+
+- The page reads `lang` only when it is exactly `fr` or `de`; anything else is ignored. No new route, proxy rewrite or reserved slug: rewrites and redirects already keep the query.
+- French and German sit under `/en/` so that each has one address, which does not change with the menu's language. `/es/<slug>?lang=fr` shows the same page and names the `/en/` one as canonical.
+- **Short link:** `/<slug>`, what the QR and the poster carry, still answers `302` to `/<own>/<slug>`, never by `Accept-Language`. `/<slug>?lang=fr|de` answers `302` to `/en/<slug>?lang=fr|de`. The `308` of a renamed link keeps `lang`, on the short link and on the page.
+- **`<html lang>`** is `fr` or `de` on those pages. The root layout only knows the URL's locale, so for a menu's public page with `lang=fr|de` the proxy (`src/proxy.ts`) sets a request header, `x-page-lang`, and the root layout uses it when its value is `fr` or `de`.
+- **Cache:** the save's existing `revalidatePath` of both locales must also refresh the French and German pages.
+
+*Public page*
+- **Switcher:** when the menu has at least one translation with a visible text, the header lists its own language and each of those, in this order and by their own names: "Español", "English", "Français", "Deutsch". Plain `<a>` links (no JavaScript, no `next/link`: `<html lang>` needs a full load), each with `lang` and `hreflang`; the language of the texts shown has `aria-current="page"`; 44 px targets; not printed. Menus with only English texts get it too. The editor's preview has none.
+- **A language not written:** `?lang=fr` on a menu without French texts shows the page's own words in French and the original texts, as `/en/<slug>` does today without English. The switcher does not list French.
+- **The page's own words** in French and German live in one typed module of the website, `lib/menu-words.ts` (`Record<'fr' | 'de', ...>`, the `MenuLabels` type plus the report link, the fallback meta description and the switcher's accessible name), so a missing word fails the typecheck. They are not in `messages/*.json`. EN and ES stay where they are.
+
+| Word | French | German |
+|---|---|---|
+| Categories (jump list) | Catégories | Kategorien |
+| Sold out | Épuisé | Ausverkauft |
+| Contains | Contient : | Enthält: |
+| Allergen note | Si vous avez une allergie ou une intolérance, demandez-nous. | Wenn Sie eine Allergie oder Unverträglichkeit haben, fragen Sie uns bitte. |
+| Badge | Créé avec Codeqlick | Erstellt mit Codeqlick |
+| Report link | Signaler cette carte | Diese Karte melden |
+| Meta description | Carte de {name}. | Karte von {name}. |
+| Switcher's name | Langues | Sprachen |
+| Opening hours | Horaires d'ouverture | Öffnungszeiten |
+| Closed | Fermé | Geschlossen |
+| Monday to Sunday | Lundi, Mardi, Mercredi, Jeudi, Vendredi, Samedi, Dimanche | Montag, Dienstag, Mittwoch, Donnerstag, Freitag, Samstag, Sonntag |
+
+- **Allergen names** are those of Annex II of Regulation (EU) 1169/2011 in its French and German texts, without the "and products thereof" part and the exceptions. "Sulphite" is the spelling of the German text.
+
+| Key | French | German |
+|---|---|---|
+| `gluten` | Céréales contenant du gluten | Glutenhaltiges Getreide |
+| `crustaceans` | Crustacés | Krebstiere |
+| `eggs` | Œufs | Eier |
+| `fish` | Poissons | Fische |
+| `peanuts` | Arachides | Erdnüsse |
+| `soybeans` | Soja | Sojabohnen |
+| `milk` | Lait | Milch |
+| `nuts` | Fruits à coque | Schalenfrüchte |
+| `celery` | Céleri | Sellerie |
+| `mustard` | Moutarde | Senf |
+| `sesame` | Graines de sésame | Sesamsamen |
+| `sulphites` | Anhydride sulfureux et sulfites | Schwefeldioxid und Sulphite |
+| `lupin` | Lupin | Lupinen |
+| `molluscs` | Mollusques | Weichtiere |
+
+- In the "Contains" line French lowercases the names as EN and ES do; German keeps their capitals (they are nouns). French has a non-breaking space before the colon.
+- **Prices:** a number-only price is formatted for the language of the texts shown: `fr-FR` and `de-DE` (`12,50 €`), next to `es-ES` and `en-GB`. A text price shows its twin, or the original.
+- **Report link and missing pages:** the link's text is French or German; it opens the report form of the URL's locale (`/en/reportar` from a canonical address). A missing, paused or suspended menu shows the neutral page in the URL's locale.
+
+*Public API*
+- `GET /menus/p/:slug` accepts `?lang=en|es|fr|de` (another value is `400`). With a language the menu has texts for, they come back resolved (twin over original, empty falls back) and `textsLanguage` is that language; otherwise the originals and the menu's `language`. No twin is ever in the response. The page asks with its `lang` parameter when it has one, else with the URL's locale.
+- The response and the sitemap items gain `translations`: a list of `EN`, `FR`, `DE` with at least one written text in the public content, counted by the rule of `hasEnglish`. `hasEnglish` stays.
+- The sitemap computes it in SQL, without loading content.
+
+*Search engines*
+- The menu's addresses are its own language and each of `translations`. With none, nothing changes: `canonical` to `/<own>/<slug>`, no `hreflang`.
+- With some, a page in one of those languages takes that language's address in the table above as its `canonical` (so it names itself, except `/es/<slug>?lang=fr|de`) and names all of the addresses in `hreflang`, plus `x-default` (own). The language of a page is its `lang` parameter, else its locale. A page in a language the menu does not have points its `canonical` to `/<own>/<slug>` and sends no `hreflang`.
+- `indexable: false`: `noindex` and no `hreflang`, as today.
+- The sitemap keeps one entry per menu, `/<own>/<slug>`, with every address as an `xhtml:link` alternate.
+- **A menu shown inside a website:** the Spanish and English pages keep the website's page as `canonical`. A French or German page with texts is its own `canonical`, without `hreflang` (the website has no French or German to point to). The menu stays out of the menu host's sitemap.
+- **schema.org:** the rules of 3c. `url` is the page's canonical and `inLanguage` is `fr` or `de` with those texts.
+
+*Editor*
+- The toggle above the forms becomes "Español · English · Français · Deutsch" for a menu in Spanish and "English · Français · Deutsch" for a menu in English, which has none today. All are always there: a language is added by writing in it.
+- A French or German tab works as English mode does today. What 2a, 3a, 3b and 3c keep in the Spanish mode stays in the menu's own language tab.
+- **Missing count:** a translation's tab counts its missing texts. The own-language tab shows a line per translation that is started (at least one twin) and incomplete, so a menu nobody is translating shows none. This changes today's English line for a menu with no English text.
+- **Errors** (`content.fr...`, `content.de...`) open their tab, as English ones do.
+- "Remove the English texts" removes `en` only.
+- **Preview:** follows the tab; in French and German it uses those words and prices.
+- Strings in the `menu` namespace, EN and ES.
+
+*Elsewhere*
+- **Linked basic website (`/carta`, `/en/carta`): not affected.** It stays ES/EN. `buildMenu` sends no French or German, so the template and the builder do not change. A save that only changes them still marks the site due, like any save.
+- **Unchanged:** the poster and the QR, the availability page, the terms and `MENU_TERMS_VERSION`, rate limits, the Lighthouse budgets and the CSP.
+- **Export:** the content carries the new twins.
+- **Care in the code:** every place that rebuilds content field by field must carry `fr` and `de` (the API's `parseContent` and `publicContent`, the website's `contentForApi`); every place that strips twins from a public answer must strip all three.
+- **Rollback:** the previous release shows no French or German. Its strict content schema refuses `fr` and `de`, and its editor does not send them, so the first content save from it removes them without a warning. The quick sold-out or hidden change keeps them. After a rollback, lost texts come back only from a database backup.
+- **Tests required:** unit (API): both schemas (limits, unknown keys, links, number-only price, the 200 KB cap), `fr` and `de` accepted on an English menu and `en` still refused, resolve and fallback per language, no twin in any public answer, `translations` (hidden items do not count), `buildMenu` carries neither. E2e: `lang=fr|de`, `400` for another value, the sitemap's `translations` from the SQL. Unit (web): every word and allergen, German capitals, the `fr-FR` and `de-DE` price vectors, canonical and `hreflang` (with, without and linked), the switcher, the short link with `lang`, the editor's tabs and counts, `contentForApi` keeping the twins. Playwright: write French and German, save, switch on the public page, check `<html lang>` and that the QR's link still opens the menu's own language.
+- **Not in 3d:** other languages, Spanish texts for an English menu, French or German for the website, the editor, the poster, the report form or `/carta`, a default chosen from the visitor's browser, and automatic translation.
+
+**Part 3, later slices (planned outline, not specified; each its own pull request):** once Stripe is ready, a paid plan (more menus, no "Made with Codeqlick"), and visit counts if the owner wants them.
+
+**Not included:** ordering, payments, tables or reservations (Citas does bookings), a contact form, languages other than English (part 2a) and French and German (3d), custom colours (built in 3b: one accent colour), a PNG of the QR and structured opening hours (both in 3c), visit statistics, allergen filters (they need JavaScript), importing a menu from a file or a photo, a menu on the visitor's own domain, and several people editing one menu (one owner per menu).
 
 ## 5. API contract (v1)
 
@@ -1445,9 +1554,9 @@ Query params for lists: `page` (default 1), `pageSize` (default 20, max 100).
 | POST | `/citas/p/:slug/appointments` | `{ startsAt, name, email, phone?, note?, locale, website? }` → the appointment `{ id, slug, title, ownerName, startsAt, endsAt, timeZone, location, meetingCode, status }`; `400` without a required phone, `409` when paused or the time isn't free. Limited to 5/min/IP |
 | POST | `/citas/cancel/preview` | `{ token }` → that appointment; `404` for an unknown token |
 | POST | `/citas/cancel` | `{ token }` → the cancelled appointment (again if already cancelled); `409` once it has started |
-| GET | `/menus/p/:slug` | A menu (section 4.20): `{ slug, kind, businessName, language, currency, title, intro, address, openingNote, note, content, indexable, showBadge }`; `content` has hidden items and the categories left empty by that removed, no `hidden` flag, `soldOut` kept, and no allergens for a catalogue; `showBadge` is true for a free menu. `404` (`This menu is not available`) when there is none, it is paused or suspended. A slug that was renamed and still redirects answers `308` with `Location: /v1/menus/p/<new>` and the body `{ slug }` (the new slug; the website redirects to it). 120/min/IP. **Part 2a:** `?lang=en\|es` (any other value is `400`), and the response has `hasEnglish` and `textsLanguage` (`EN` or `ES`, the language of the texts returned): with `lang=en` and English twins the texts are resolved (twin over original, empty falls back), otherwise the originals; a menu in English has no twins. **Part 2b (built):** `site: { origin, english } \| null`, non-null only while the menu is shown live inside a published website (section 4.20), for the page's `canonical`; it ignores `indexable` (the website decides). **3a:** the response gains `id`, and an item with a photo has `photo` (its file name) **3b:** also `logo` and `accentColor` (string or null) **3c:** also `openingHours` (the weekly hours, or null) |
+| GET | `/menus/p/:slug` | A menu (section 4.20): `{ slug, kind, businessName, language, currency, title, intro, address, openingNote, note, content, indexable, showBadge }`; `content` has hidden items and the categories left empty by that removed, no `hidden` flag, `soldOut` kept, and no allergens for a catalogue; `showBadge` is true for a free menu. `404` (`This menu is not available`) when there is none, it is paused or suspended. A slug that was renamed and still redirects answers `308` with `Location: /v1/menus/p/<new>` and the body `{ slug }` (the new slug; the website redirects to it). 120/min/IP. **Part 2a:** `?lang=en\|es` (any other value is `400`), and the response has `hasEnglish` and `textsLanguage` (`EN` or `ES`, the language of the texts returned): with `lang=en` and English twins the texts are resolved (twin over original, empty falls back), otherwise the originals; a menu in English has no twins. **Part 2b (built):** `site: { origin, english } \| null`, non-null only while the menu is shown live inside a published website (section 4.20), for the page's `canonical`; it ignores `indexable` (the website decides). **3a:** the response gains `id`, and an item with a photo has `photo` (its file name) **3b:** also `logo` and `accentColor` (string or null) **3c:** also `openingHours` (the weekly hours, or null) **3d:** `lang` also takes `fr` and `de`, `textsLanguage` may be `FR` or `DE`, and the response gains `translations` (`EN`, `FR`, `DE`: those with written public texts) |
 | GET | `/menus/photos/:menuId/:file` | **(4.20, 3a).** Public: a photo of a menu's item (`image/webp`, `Cache-Control: public, max-age=300`); `404` for an unknown menu or file and for a suspended menu. Not rate limited. **3b:** serves the menu's logo too |
-| GET | `/menus/sitemap` | `{ items: [{ slug, language, updatedAt }] }` of the enabled, not suspended, indexable menus, for the host's `sitemap.xml` (section 4.20), ordered by slug, up to 50,000; `Cache-Control: public, max-age=3600`; `updatedAt` is ISO 8601. 30/min/IP. **Part 2a:** items have `hasEnglish` (the page has two addresses with `xhtml:link` alternates). **Part 2b (built):** a menu shown live inside a published website is left out (section 4.20) |
+| GET | `/menus/sitemap` | `{ items: [{ slug, language, updatedAt }] }` of the enabled, not suspended, indexable menus, for the host's `sitemap.xml` (section 4.20), ordered by slug, up to 50,000; `Cache-Control: public, max-age=3600`; `updatedAt` is ISO 8601. 30/min/IP. **Part 2a:** items have `hasEnglish` (the page has two addresses with `xhtml:link` alternates). **Part 2b (built):** a menu shown live inside a published website is left out (section 4.20). **3d:** items gain `translations` |
 | POST | `/menus/reports` | `{ slug, reason: 'ILLEGAL' \| 'PHISHING' \| 'IMPERSONATION' \| 'COPYRIGHT' \| 'SEXUAL' \| 'SPAM' \| 'OTHER', details (10–1000), email?, website? (honeypot) }` → `204`; the team inbox is emailed. `404` for a slug that matches no menu (nothing stored); a filled honeypot answers `204` and stores nothing; `429` past 10 a day per IP. 3/min per IP; the 10 a day is an in-memory window that resets when the API restarts |
 | POST | `/csp-reports` | One `report-uri` report `{ "csp-report": { … } }` or a Reporting API list (≤ 20) → 204: the website forwards what browsers report about its Content Security Policy (sections 4.11, 6.4). Limited to 20/min/IP; stores no IP |
 | POST | `/errors` | `{ source: server \| browser, message, stack?, method?, path?, digest?, userAgent? }` → 204: the website reports an error (section 4.11). Limited to 30/min/IP |
@@ -3093,3 +3202,4 @@ Changes that touch neither app (only `deploy/` or docs) trigger none of the rele
 | 160 | Menu gets one photo per item, at most 20 per menu on the free plan, re-encoded to WebP (800 px) and stored in a folder per menu under the API's uploads; content refers to a file name of its own folder; a suspended menu's photos stop being served. First slice of part 3; more languages, logo and colours and small extras follow, the paid plan waits for Stripe (section 4.20; built) | Owner's decisions (2026-12-22). A folder per menu gives ownership and cleanup without a table or migration, and the processing, storage, browser compression and builder mount already exist |
 | 161 | A menu gets one logo and one accent colour, as two columns of `Menu`; the logo reuses the menu's photo storage without counting as a photo; a colour under 4.5:1 against white is refused, not adjusted; the linked website's `/carta` keeps its own logo and theme (section 4.20, 3b) | Owner's decision 2026-12-22: part 3 ships logo and colours, then small extras and French and German, each as its own pull request; the paid plan waits for Stripe. Refusing is one rule and one stored value, and the owner sees exactly the colour chosen. Columns keep a content save from dropping them and keep them out of the website's build |
 | 162 | Menu's small extras: the QR also as a 2048 px PNG drawn by the API; optional weekly opening hours in the shape of Citas', up to two ranges a day and past midnight, as a column of `Menu` next to the free-text note; schema.org JSON-LD on indexable public pages that are their own canonical. No "open now" badge (section 4.20, 3c; built) | Owner's decision 2026-12-22 (the three extras). The `qrcode` package writes PNG itself, so nothing is rasterized. Reusing the weekly shape and the text parser avoids a second way of writing hours; the basic website's hours are free text and cannot feed markup. A column, as for the logo, keeps a content save from dropping the hours and keeps them out of the website's build, which has its own. An "open now" badge needs a time zone per menu and an uncached page. A linked menu's canonical is the website's page, so markup on the Menu page would describe the duplicate |
+| 163 | A menu can also be translated into French and German, as `fr` and `de` twins like `en` in the content; the pages are `/en/<slug>?lang=fr` and `?lang=de`, with a plain language switcher, the page's own words in a typed module of the website and no new site locale; the QR still opens the menu's own language; the linked website's `/carta` stays ES/EN (section 4.20, 3d) | Owner's decision (2026-12-22). A query parameter needs no new locale, route or reserved slug, and the twin shape needs no migration |

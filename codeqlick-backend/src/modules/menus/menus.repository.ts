@@ -8,6 +8,7 @@ import type {
   Prisma,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import type { TranslationLanguage } from './menu-content.js';
 import type { LinkedSite } from './menu-link.js';
 
 /** A menu of the owner's list, with the website that shows it. */
@@ -244,36 +245,44 @@ export class MenusRepository {
   // ---- Public ---------------------------------------------------------------------------------
 
   /**
-   * Enabled, not suspended, indexable menus for the sitemap. `hasEnglish` is computed in SQL on the
-   * jsonb, so no content is loaded: the same rule as `hasEnglish()` of menu-content.ts (a twin
-   * counts only on the visible part: not on a hidden item, nor on a category whose items are all
-   * hidden). Stored twins are never empty (normalised on save), so "an object, not {}" is "written".
+   * Enabled, not suspended, indexable menus for the sitemap. `translations` is computed in SQL on
+   * the jsonb, so no content is loaded: the same rule as `translationsOf()` of menu-content.ts (a
+   * twin counts only on the visible part: not on a hidden item, nor on a category whose items are
+   * all hidden, and never in the menu's own language). Stored twins are never empty (normalised on
+   * save), so "an object, not {}" is "written".
    */
   sitemap(
     limit: number,
-  ): Promise<Array<Pick<Menu, 'slug' | 'language' | 'updatedAt'> & { hasEnglish: boolean }>> {
+  ): Promise<
+    Array<Pick<Menu, 'slug' | 'language' | 'updatedAt'> & { translations: TranslationLanguage[] }>
+  > {
     return this.prisma.$queryRaw`
       SELECT m.slug, m.language, m.updated_at AS "updatedAt",
-        COALESCE(
-          (jsonb_typeof(m.content -> 'en') = 'object' AND m.content -> 'en' <> '{}'::jsonb)
-          OR EXISTS (
-            SELECT 1
-            FROM jsonb_array_elements(
-              CASE WHEN jsonb_typeof(m.content -> 'categories') = 'array'
-                THEN m.content -> 'categories' ELSE '[]'::jsonb END
-            ) AS c
-            CROSS JOIN LATERAL jsonb_array_elements(
-              CASE WHEN jsonb_typeof(c -> 'items') = 'array'
-                THEN c -> 'items' ELSE '[]'::jsonb END
-            ) AS i
-            WHERE COALESCE(i ->> 'hidden', 'false') <> 'true'
-              AND (
-                (jsonb_typeof(i -> 'en') = 'object' AND i -> 'en' <> '{}'::jsonb)
-                OR (jsonb_typeof(c -> 'en') = 'object' AND c -> 'en' <> '{}'::jsonb)
+        ARRAY(
+          SELECT upper(t.code)
+          FROM (VALUES ('en', 1), ('fr', 2), ('de', 3)) AS t(code, position)
+          WHERE t.code <> lower(m.language::text)
+            AND (
+              (jsonb_typeof(m.content -> t.code) = 'object' AND m.content -> t.code <> '{}'::jsonb)
+              OR EXISTS (
+                SELECT 1
+                FROM jsonb_array_elements(
+                  CASE WHEN jsonb_typeof(m.content -> 'categories') = 'array'
+                    THEN m.content -> 'categories' ELSE '[]'::jsonb END
+                ) AS c
+                CROSS JOIN LATERAL jsonb_array_elements(
+                  CASE WHEN jsonb_typeof(c -> 'items') = 'array'
+                    THEN c -> 'items' ELSE '[]'::jsonb END
+                ) AS i
+                WHERE COALESCE(i ->> 'hidden', 'false') <> 'true'
+                  AND (
+                    (jsonb_typeof(i -> t.code) = 'object' AND i -> t.code <> '{}'::jsonb)
+                    OR (jsonb_typeof(c -> t.code) = 'object' AND c -> t.code <> '{}'::jsonb)
+                  )
               )
-          )
-          , false
-        ) AS "hasEnglish"
+            )
+          ORDER BY t.position
+        ) AS translations
       FROM menus m
       WHERE m.enabled = true AND m.suspended_at IS NULL AND m.indexable = true
         AND NOT EXISTS (
