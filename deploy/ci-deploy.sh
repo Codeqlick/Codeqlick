@@ -16,11 +16,11 @@
 # production release takes it before writing .env; the rotation takes the same lock itself.
 #
 # A production release may get settings on its standard input, `NAME=value` lines from GitHub's
-# Actions secrets (deploy.yml). Only the names in SETTINGS are taken, with plain values, and they
+# Actions secrets and variables (deploy.yml). Only the names in SETTINGS are taken, with plain values, and they
 # are written to .env before the release, so the new containers start with them.
 set -eu
 
-SETTINGS="TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY"
+SETTINGS="TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY STRIPE_MAINTENANCE_PRICE_ID STRIPE_MENU_PRICE_ID"
 
 cd "$(dirname "$0")/.."
 
