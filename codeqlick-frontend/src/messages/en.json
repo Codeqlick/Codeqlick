@@ -6128,7 +6128,8 @@
       "deleteYes": "Yes, delete it",
       "deleting": "Deleting…",
       "shownOn": "Shown on the website {name}.",
-      "deleteLinked": "This menu is shown on your website {name}: deleting it removes /carta from it."
+      "deleteLinked": "This menu is shown on your website {name}: deleting it removes /carta from it.",
+      "downloadPng": "Download PNG"
     },
     "allergens": {
       "gluten": "Gluten",
@@ -6156,7 +6157,9 @@
       "metaDescription": "Menu of {name}.",
       "unavailableTitle": "This menu is not available",
       "unavailableBody": "The link may be wrong, or the page is not online right now.",
-      "unavailableLink": "Create your own menu with Codeqlick"
+      "unavailableLink": "Create your own menu with Codeqlick",
+      "hours": "Opening hours",
+      "closed": "Closed"
     },
     "poster": {
       "title": "Poster",
@@ -6241,8 +6244,8 @@
       "optional": "optional",
       "address": "Address",
       "addressHint": "It links to a map. No links in the texts, please.",
-      "openingNote": "Opening hours",
-      "openingNoteHint": "Free text, for example \"Mon-Sat 13:00-16:00 and 20:00-23:30\".",
+      "openingNote": "Opening hours note",
+      "openingNoteHint": "Free text for what a weekly timetable cannot say, for example \"Kitchen closes at 23:00. Closed on public holidays\".",
       "note": "Closing note",
       "noteHint": "Shown at the end of the page, for example \"VAT included\".",
       "visibilityTitle": "Visibility",
@@ -6313,7 +6316,8 @@
         "photoAgain": "Upload this photo again.",
         "photoLimit": "This menu has more photos than allowed. Remove some and save again.",
         "logoAgain": "Upload this logo again.",
-        "darkerColour": "Choose a darker colour: it must be readable on white."
+        "darkerColour": "Choose a darker colour: it must be readable on white.",
+        "hours": "Check these hours: at most two ranges, that do not overlap, with different opening and closing times."
       },
       "qrTitle": "QR code and poster",
       "qrBody": "The QR carries your short link. Download it or print the A5 poster for your tables or your shop window.",
@@ -6398,7 +6402,26 @@
         "rateLimited": "Too many uploads in a short time. Try again in a while.",
         "notFound": "This menu no longer exists.",
         "failed": "We couldn't upload the logo. Try again in a moment."
+      },
+      "downloadPng": "Download PNG",
+      "hours": {
+        "title": "Opening hours",
+        "lead": "Write each day like this: 13:00-16:00, 20:00-23:30 (at most two ranges). Leave empty the days you are closed; with all seven empty no hours are shown. A range that ends before it starts, such as 20:00-02:00, closes after midnight.",
+        "linked": "Your website shows its own hours, not these.",
+        "closed": "Closed",
+        "format": "Write the ranges like 13:00-16:00, 20:00-23:30, with different opening and closing times (midnight is 00:00).",
+        "tooMany": "At most two ranges a day.",
+        "overlap": "The two ranges overlap."
       }
+    },
+    "days": {
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday",
+      "sun": "Sunday"
     }
   }
 }

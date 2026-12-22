@@ -2,6 +2,7 @@
  * Menu (menu.codeqlick.com, architecture 4.20): the shapes of the API and the pure helpers the
  * public page, the editor and the actions share. No `server-only`: Client Components use it too.
  */
+import { intervalsToText, textToIntervals, WEEKDAYS, type Interval, type Weekday } from './booking';
 import { contrast } from './contrast';
 
 export const MENU_ALLERGENS = [
@@ -79,6 +80,12 @@ export type MenuCategory = {
 /** A menu's content as stored. The public page's content never carries `en` (it is resolved). */
 export type MenuContent = { categories: MenuCategory[]; en?: MenuTextsTwin };
 
+/**
+ * A menu's weekly opening hours (architecture 4.20, 3c): all seven days, each with at most two
+ * ranges (`[]` is closed). An `end` earlier than its `start` closes after midnight.
+ */
+export type MenuHours = Record<Weekday, Interval[]>;
+
 /** `GET /menus/p/:slug`: what the public page shows (hidden items already left out). */
 export type PublicMenu = {
   /** What the photos' addresses need. */
@@ -102,6 +109,7 @@ export type PublicMenu = {
   /** The logo's file name and the accent colour (architecture 4.20, 3b); null without one. */
   logo: string | null;
   accentColor: string | null;
+  openingHours: MenuHours | null;
   /** Set while the menu is shown live inside a published website: its `canonical` goes there. */
   site: { origin: string; english: boolean } | null;
   content: MenuContent;
@@ -131,6 +139,8 @@ export type MenuAppearance = { logo: string | null; accentColor: string | null }
 
 export type MenuView = MenuSettings &
   MenuAppearance & {
+    /** Like the logo and the colour, only `PATCH` takes them. */
+    openingHours: MenuHours | null;
     id: string;
     url: string;
     suspended: boolean;
@@ -338,12 +348,15 @@ export type FieldIssue = { path: string; message: string };
 /**
  * The API's 422 errors by field: content paths lose their `content.` prefix, so
  * `content.categories.0.items.1.name` is `categories.0.items.1.name` (what the editor's fields
- * look up); other paths (`slug`, `businessName`…) are kept. The first message of a path wins.
+ * look up) and whatever is wrong inside a day's opening hours is that day's; other paths (`slug`, `businessName`…) are kept. The first message of a path wins.
  */
 export function mapIssuePaths(issues: readonly FieldIssue[]): Record<string, string> {
   const result: Record<string, string> = {};
   for (const issue of issues) {
-    const path = (issue.path || '_form').replace(/^content\./, '');
+    const path = (issue.path || '_form')
+      .replace(/^content\./, '')
+      // The editor has one field per day: `openingHours.mon.0.end` is Monday's.
+      .replace(/^(openingHours\.[a-z]+)\..*$/, '$1');
     if (!(path in result)) result[path] = issue.message;
   }
   return result;
@@ -405,10 +418,14 @@ export type MenuLabels = {
   allergenNote: string;
   madeWith: string;
   allergens: Record<MenuAllergen, string>;
+  /** The opening hours' heading, the word for a closed day and the days' names. */
+  hours: string;
+  closed: string;
+  days: Record<Weekday, string>;
 };
 
 /**
- * The page's fixed words from the `Menu` namespace (`view.*` and `allergens.*`): `t` is a
+ * The page's fixed words from the `Menu` namespace (`view.*`, `allergens.*` and `days.*`): `t` is a
  * translator of that namespace, from `getTranslations` or `useTranslations`.
  */
 export function buildMenuLabels(t: (key: string) => string): MenuLabels {
@@ -421,6 +438,12 @@ export function buildMenuLabels(t: (key: string) => string): MenuLabels {
     allergens: Object.fromEntries(
       MENU_ALLERGENS.map((allergen) => [allergen, t(`allergens.${allergen}`)]),
     ) as Record<MenuAllergen, string>,
+    hours: t('view.hours'),
+    closed: t('view.closed'),
+    days: Object.fromEntries(WEEKDAYS.map((day) => [day, t(`days.${day}`)])) as Record<
+      Weekday,
+      string
+    >,
   };
 }
 
@@ -655,4 +678,72 @@ export function termsBlockEmptySave(state: {
   dirty: boolean;
 }): boolean {
   return state.asking && !state.accepted && !state.isNew && !state.dirty;
+}
+
+/** The ranges a day of a menu may have. */
+const MENU_DAY_RANGES = 2;
+
+/** Each day as the editor's fields hold it: "13:00-16:00, 20:00-23:30", empty for closed. */
+export type MenuHoursText = Record<Weekday, string>;
+
+export type HoursProblem = 'format' | 'tooMany' | 'overlap';
+
+export function hoursToText(hours: MenuHours | null | undefined): MenuHoursText {
+  return Object.fromEntries(
+    WEEKDAYS.map((day) => [day, intervalsToText(hours?.[day] ?? [])]),
+  ) as MenuHoursText;
+}
+
+/** A range's minutes from the start of the day it opens, past 1440 when it closes after midnight. */
+function span({ start, end }: Interval): [number, number] {
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  const from = minutes(start);
+  const to = minutes(end);
+  return [from, to > from ? to : to + 24 * 60];
+}
+
+function dayProblem(intervals: Interval[] | null): HoursProblem | null {
+  if (intervals === null) return 'format';
+  if (intervals.length > MENU_DAY_RANGES) return 'tooMany';
+  const spans = intervals.map(span).sort((a, b) => a[0] - b[0]);
+  return spans.some((range, i) => i > 0 && range[0] < spans[i - 1]![1]) ? 'overlap' : null;
+}
+
+/**
+ * The editor's seven fields as the API takes them, and what is wrong with each day (the API's
+ * rules). Seven closed days are no hours at all (null). `hours` is null while any day is wrong.
+ */
+export function readHours(text: MenuHoursText): {
+  hours: MenuHours | null;
+  problems: Partial<Record<Weekday, HoursProblem>>;
+} {
+  const problems: Partial<Record<Weekday, HoursProblem>> = {};
+  const hours = {} as MenuHours;
+  for (const day of WEEKDAYS) {
+    const intervals = textToIntervals(text[day], { overnight: true });
+    const problem = dayProblem(intervals);
+    if (problem) problems[day] = problem;
+    hours[day] = intervals ?? [];
+  }
+  const none = Object.keys(problems).length > 0 || WEEKDAYS.every((day) => hours[day].length === 0);
+  return { hours: none ? null : hours, problems };
+}
+
+/** The same hours always written the same way (the database does not keep the days' order). */
+export function canonicalHours(hours: MenuHours | null | undefined): MenuHours | null {
+  return readHours(hoursToText(hours)).hours;
+}
+
+/** Consecutive days, Monday to Sunday, with the same hours share a row. */
+export function groupHours(
+  hours: MenuHours,
+): { from: Weekday; to: Weekday; intervals: Interval[] }[] {
+  const rows: { from: Weekday; to: Weekday; intervals: Interval[] }[] = [];
+  for (const day of WEEKDAYS) {
+    const intervals = hours[day] ?? [];
+    const last = rows.at(-1);
+    if (last && intervalsToText(last.intervals) === intervalsToText(intervals)) last.to = day;
+    else rows.push({ from: day, to: day, intervals });
+  }
+  return rows;
 }

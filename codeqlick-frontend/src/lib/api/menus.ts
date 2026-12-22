@@ -5,6 +5,7 @@ import { ACCESS_COOKIE } from '@/lib/auth/constants';
 import type {
   MenuAppearance,
   MenuContent,
+  MenuHours,
   MenuLimits,
   MenuReportReason,
   MenuSettings,
@@ -24,7 +25,10 @@ import type { Paginated } from './types';
 /** Accepting the terms of Menu (decision 149): the version shown to the person goes with it. */
 export type MenuTermsInput = { acceptTerms?: true; termsVersion?: string };
 export type MenuSettingsInput = Partial<MenuSettings> &
-  Partial<MenuAppearance> & { content?: MenuContent } & MenuTermsInput;
+  Partial<MenuAppearance> & {
+    content?: MenuContent;
+    openingHours?: MenuHours | null;
+  } & MenuTermsInput;
 export type MenuCreateInput = MenuSettings & { content?: MenuContent } & MenuTermsInput;
 
 export async function listMenus(): Promise<{
@@ -116,18 +120,28 @@ export function deleteMenu(id: string) {
   });
 }
 
-/** The menu's QR as an SVG document (the owner's), or null when the API has none. */
-export async function fetchMenuQr(id: string): Promise<string | null> {
+/** A file of the menu's QR from the API (the owner's), or null when it has none. */
+async function requestMenuQr(id: string, file: 'qr.svg' | 'qr.png', type: string) {
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!token) throw new ApiError(401, { title: 'Unauthorized', detail: 'Not signed in' });
-  const response = await fetch(`${env.API_URL}/menus/${encodeURIComponent(id)}/qr.svg`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: 'image/svg+xml' },
+  const response = await fetch(`${env.API_URL}/menus/${encodeURIComponent(id)}/${file}`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: type },
     cache: 'no-store',
     signal: AbortSignal.timeout(10_000),
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new ApiError(response.status, { title: response.statusText });
-  return response.text();
+  return response;
+}
+
+/** The menu's QR as an SVG document. */
+export async function fetchMenuQr(id: string): Promise<string | null> {
+  return (await requestMenuQr(id, 'qr.svg', 'image/svg+xml'))?.text() ?? null;
+}
+
+/** The same QR as a 2048 px PNG (architecture 4.20, 3c). */
+export async function fetchMenuQrPng(id: string): Promise<ArrayBuffer | null> {
+  return (await requestMenuQr(id, 'qr.png', 'image/png'))?.arrayBuffer() ?? null;
 }
 
 export type PublicMenuResult =

@@ -187,6 +187,45 @@ describe('saveMenuAction and the terms of Menu (decision 149)', () => {
   });
 });
 
+describe('saveMenuAction and the opening hours (architecture 4.20, 3c)', () => {
+  const save = (extra: Partial<SaveMenuInput>) =>
+    saveMenuAction(
+      'es',
+      input({ id: 'm1', revision: 1, changed: { settings: false, content: false }, ...extra }),
+    );
+  const body = () => api.update.mock.calls[0]?.[1] as Record<string, unknown>;
+  const openingHours = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] };
+
+  it('sends them when they changed, null to remove them', async () => {
+    api.update.mockResolvedValue(saved);
+    await save({ openingHours });
+    expect(body()).toMatchObject({ revision: 1, openingHours });
+    api.update.mockClear();
+    await save({ openingHours: null });
+    expect(body().openingHours).toBeNull();
+  });
+
+  it('leaves them out when they did not change', async () => {
+    api.update.mockResolvedValue(saved);
+    await save({ changed: { settings: true, content: false } });
+    expect(body()).not.toHaveProperty('openingHours');
+  });
+
+  it('says in the person’s language what the API refused in a day', async () => {
+    api.update.mockRejectedValue(
+      new ApiError(422, {
+        title: 'Unprocessable Entity',
+        errors: [{ path: 'openingHours.mon', message: 'The time ranges of a day overlap' }],
+      }),
+    );
+    expect(await save({ openingHours })).toEqual({
+      ok: false,
+      reason: 'invalid',
+      errors: { 'openingHours.mon': 'issues.hours' },
+    });
+  });
+});
+
 describe('toggleMenuAction (the pause and resume switch of the list)', () => {
   const form = (enabled: 'on' | 'off') => {
     const data = new FormData();

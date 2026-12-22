@@ -8,14 +8,17 @@ import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Checkbox, Input, Select, Textarea } from '@/components/ui/Field';
 import { TabList } from '@/components/ui/TabList';
+import { WEEKDAYS, type Weekday } from '@/lib/booking';
 import { compressLogo, compressPhoto } from '@/lib/compress-photo';
 import {
   accentProblem,
   buildMenuLabels,
+  canonicalHours,
   contentForApi,
   contentIssueCount,
   defaultTitle,
   hasEnglishTexts,
+  hoursToText,
   isPauseOnly,
   isNumberPrice,
   languageOfLocale,
@@ -28,6 +31,7 @@ import {
   moveItem,
   normalizeSlugInput,
   photoCount,
+  readHours,
   resolveEnglish,
   suggestSlug,
   termsBlockEmptySave,
@@ -53,6 +57,7 @@ import {
 } from '../../../actions';
 import { Appearance } from './Appearance';
 import { ItemPhoto, type PhotoState } from './ItemPhoto';
+import { OpeningHours } from './OpeningHours';
 import styles from './editor.module.css';
 
 /** A row the editor holds: the API's shape plus an id of its own for React (never sent). */
@@ -183,12 +188,16 @@ export function MenuEditor({
     slug: menu?.slug ?? '',
     logo: menu?.logo ?? null,
     accentColor: menu?.accentColor ?? null,
+    openingHours: JSON.stringify(canonicalHours(menu?.openingHours)),
   }));
   // The logo and the accent colour (architecture 4.20, 3b): the colour as typed, empty for the
   // default one.
   const [logo, setLogo] = useState<string | null>(menu?.logo ?? null);
   const [colour, setColour] = useState(menu?.accentColor ?? '');
   const [logoState, setLogoState] = useState<PhotoState>();
+  // The weekly hours (3c) as typed, and the last ones that could all be read, for the preview.
+  const [hoursText, setHoursText] = useState(() => hoursToText(menu?.openingHours));
+  const [previewHours, setPreviewHours] = useState(() => canonicalHours(menu?.openingHours));
   const [errors, setErrors] = useState<Record<string, string>>(() =>
     terms.ask && terms.resume && menu
       ? { terms: t('terms.resume') }
@@ -228,7 +237,10 @@ export function MenuEditor({
     ...(accentColor !== saved.accentColor ? { accentColor } : {}),
   };
   const restyled = Object.keys(appearance).length > 0;
-  const dirty = settingsDirty || contentDirty || restyled;
+  const hours = readHours(hoursText);
+  const hoursDirty =
+    Object.keys(hours.problems).length > 0 || JSON.stringify(hours.hours) !== saved.openingHours;
+  const dirty = settingsDirty || contentDirty || restyled || hoursDirty;
   // Only a menu in Spanish has English twins; the toggle is hidden on one in English.
   const hasTwinTexts = settings.language === 'ES';
   const en = hasTwinTexts && mode === 'en';
@@ -416,6 +428,15 @@ export function MenuEditor({
     clearError('accentColor');
   };
 
+  const changeHours = (day: Weekday, value: string) => {
+    const next = { ...hoursText, [day]: value };
+    setHoursText(next);
+    const read = readHours(next);
+    if (Object.keys(read.problems).length === 0) setPreviewHours(read.hours);
+    setErrors(({ [`openingHours.${day}`]: _day, openingHours: _all, ...rest }) => rest);
+    setNotice(null);
+  };
+
   const editTexts = (patch: Partial<MenuTextsTwin>) => {
     setTwin((value) => ({ ...value, ...patch }));
     setNotice(null);
@@ -447,6 +468,10 @@ export function MenuEditor({
         colourProblem.kind === 'contrast' ? 'issues.darkerColour' : 'appearance.colourFormat',
       );
     }
+    for (const day of WEEKDAYS) {
+      const problem = hours.problems[day];
+      if (problem) clientErrors[`openingHours.${day}`] = t(`hours.${problem}`);
+    }
     // A new menu needs the box ticked; an existing one lets the API say (pausing never asks).
     if (isNew && !accepted) clientErrors.terms = t('terms.required');
     if (Object.keys(clientErrors).length > 0) {
@@ -474,9 +499,14 @@ export function MenuEditor({
           settings,
           content: contentForApi(current, settings.kind),
           appearance: restyled ? appearance : undefined,
+          openingHours: hoursDirty ? hours.hours : undefined,
           changed: { settings: settingsDirty, content: contentDirty },
           terms: askTerms ? { accepted, version: termsVersion } : undefined,
-          pauseOnly: !isNew && !restyled && isPauseOnly(saved.settings, settings, contentDirty),
+          pauseOnly:
+            !isNew &&
+            !restyled &&
+            !hoursDirty &&
+            isPauseOnly(saved.settings, settings, contentDirty),
         });
       } catch (error) {
         // A redirect of the action (the account's session ended...) is Next's to follow.
@@ -494,6 +524,8 @@ export function MenuEditor({
         setLogoState(undefined);
         setLogo(next.logo ?? null);
         setColour(next.accentColor ?? '');
+        setHoursText(hoursToText(next.openingHours));
+        setPreviewHours(canonicalHours(next.openingHours));
         setTwin(next.content.en ?? {});
         setRevision(next.revision);
         setSaved({
@@ -502,6 +534,7 @@ export function MenuEditor({
           slug: next.slug,
           logo: next.logo ?? null,
           accentColor: next.accentColor ?? null,
+          openingHours: JSON.stringify(canonicalHours(next.openingHours)),
         });
         setNotice('saved');
         setAccepted(false);
@@ -541,6 +574,7 @@ export function MenuEditor({
     logo,
     // The preview keeps the default colour until the typed one can be read on white.
     accentColor: accentColor && !accentProblem(accentColor) ? menuAccent(accentColor) : null,
+    openingHours: previewHours,
     content: resolved?.content ?? plain(categories),
   };
   const fullLink = `${origin.replace(/\/$/, '')}/${slug || '…'}`;
@@ -851,6 +885,17 @@ export function MenuEditor({
                 />
               </section>
             )}
+
+            {/* Only `PATCH` takes the hours: a menu that isn't created yet has none. */}
+            {!en && menu ? (
+              <OpeningHours
+                text={hoursText}
+                problems={hours.problems}
+                errors={errors}
+                linked={linked}
+                onChange={changeHours}
+              />
+            ) : null}
 
             {/* A menu that isn't created yet has nowhere to keep a logo. */}
             {!en && menu ? (

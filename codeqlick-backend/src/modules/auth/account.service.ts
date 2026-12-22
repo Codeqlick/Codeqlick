@@ -27,6 +27,7 @@ import {
 import { CloudTeamsService } from '../cloud/cloud-teams.service.js';
 import { AccountRepository } from './account.repository.js';
 import { contentPhotos, readContent } from '../menus/menu-content.js';
+import { readOpeningHours } from '../menus/menu-hours.js';
 import { AvatarStorage, processAvatar } from './avatar.storage.js';
 import { normalizeUsername } from './username.js';
 import { UsernameService } from './username.service.js';
@@ -200,6 +201,7 @@ export class AccountService {
         const url = (file: string) => `${this.config.siteUrl}/menu-photo/${id}/${file}`;
         return {
           ...menu,
+          openingHours: readOpeningHours(menu.openingHours),
           logoUrl: logo ? url(logo) : null,
           photoUrls: contentPhotos(readContent(menu.content)).map(url),
         };

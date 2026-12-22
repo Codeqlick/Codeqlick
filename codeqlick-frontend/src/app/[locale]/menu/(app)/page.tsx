@@ -170,6 +170,14 @@ export default async function MenuLandingPage({ params, searchParams }: PageProp
                         >
                           {t('menus.downloadQr')}
                         </Button>
+                        <Button
+                          href={`/${locale}/menu/qr/${menu.id}?format=png&download=1`}
+                          external
+                          variant="outline"
+                          size="sm"
+                        >
+                          {t('menus.downloadPng')}
+                        </Button>
                         <Button href={`/menu/cartel/${menu.id}`} variant="outline" size="sm">
                           {t('menus.poster')}
                         </Button>

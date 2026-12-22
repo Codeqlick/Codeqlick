@@ -287,6 +287,7 @@ export class AccountRepository {
           note: true,
           logo: true,
           accentColor: true,
+          openingHours: true,
           content: true,
           enabled: true,
           indexable: true,

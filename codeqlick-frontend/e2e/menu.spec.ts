@@ -4,8 +4,8 @@ import { testPng } from './images';
 
 /*
  * Menu on its own host (menu.localhost): the owner signs in and creates a menu with an item and
- * its allergens, edits the item, adds its photo, a logo and an accent colour and marks it sold
- * out; a visitor opens the short link, sees the page (allergens in words, the price for the
+ * its allergens, edits the item, adds its photo, a logo, an accent colour and opening hours,
+ * downloads the QR as a PNG and marks the item sold out; a visitor opens the short link, sees the page (allergens in words, the price for the
  * language), sends a report and meets the neutral 404 of a link that doesn't exist.
  */
 /** The box every new menu needs (decision 149): its label, the same for owners asked on a save. */
@@ -36,6 +36,19 @@ test('an owner publishes a menu and a visitor reads it, reports it and meets the
 
   const ownerContext = await browser.newContext({ baseURL: base });
   const visitorContext = await browser.newContext({ baseURL: base });
+  // Whatever the visitor's pages break of the Content Security Policy (a production build sends
+  // one; `csp.spec.ts` has no published menu to open).
+  const violations: string[] = [];
+  await visitorContext.exposeFunction('reportCspViolation', (text: string) =>
+    violations.push(text),
+  );
+  await visitorContext.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (event) => {
+      (window as unknown as { reportCspViolation: (text: string) => void }).reportCspViolation(
+        `${event.effectiveDirective} ${event.blockedURI} (${event.disposition})`,
+      );
+    });
+  });
   try {
     const host = await ownerContext.newPage();
     await signIn(host, owner, '/es/menu');
@@ -115,8 +128,20 @@ test('an owner publishes a menu and a visitor reads it, reports it and meets the
     await expect(host.getByText('Logotipo añadido. Guarda para publicarlo.')).toBeVisible();
     await host.getByLabel('Color de acento (#rrggbb)').fill('#0a6b4f');
     await expect(host.getByText(/Contraste con el blanco/)).toBeVisible();
+    // Weekly hours, one of them past midnight.
+    for (const day of ['Lunes', 'Martes']) {
+      await host.getByLabel(day, { exact: true }).fill('13:00-16:00, 20:00-23:30');
+    }
+    await host.getByLabel('Sábado', { exact: true }).fill('20:00-02:00');
     await host.getByRole('button', { name: 'Guardar' }).click();
     await expect(host.getByText('Guardado. La página está al día.')).toBeVisible();
+
+    // The QR as an image, through the website.
+    const png = await host.evaluate(async (url) => {
+      const response = await fetch(url);
+      return [response.status, response.headers.get('content-type')];
+    }, `/es/menu/qr/${menuId}?format=png&download=1`);
+    expect(png).toEqual([200, 'image/png']);
 
     // A visitor opens the short link (what the QR carries): the menu's language, the price in
     // the menu's currency, the allergens in words and the allergen note.
@@ -143,6 +168,19 @@ test('an owner publishes a menu and a visitor reads it, reports it and meets the
     await expect
       .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBeGreaterThan(0);
+
+    // The hours, consecutive days together, and the markup search engines read.
+    const header = visitor.locator('article header');
+    await expect(header.getByText('Horario', { exact: true })).toBeVisible();
+    await expect(header.getByText('Lunes-Martes')).toBeVisible();
+    await expect(header.getByText('20:00-02:00')).toBeVisible();
+    await expect(header.getByText('Miércoles-Viernes')).toBeVisible();
+    const markup = JSON.parse(
+      (await visitor.locator('script[type="application/ld+json"]').textContent()) ?? '{}',
+    ) as { '@type'?: string; openingHoursSpecification?: unknown[] };
+    expect(markup['@type']).toBe('Restaurant');
+    expect(markup.openingHoursSpecification).toHaveLength(5);
+    expect(violations, 'CSP violations on the public page').toEqual([]);
 
     // The logo above the name, really loading, and the colour on the category's name.
     const logo = visitor.locator('article header img');

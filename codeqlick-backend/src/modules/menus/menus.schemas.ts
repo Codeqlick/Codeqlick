@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { openingHoursInput } from './menu-hours.js';
 import { CURRENCIES } from './menu-limits.js';
 
 /**
@@ -66,10 +67,13 @@ const appearance = {
   accentColor: z.string().max(200).nullable().optional(),
 };
 
+/** The weekly opening hours (3c), set once the menu exists; null removes them. */
+const hours = { openingHours: openingHoursInput.nullable().optional() };
+
 export const updateMenuSchema = z
   .object({ ...fields })
   .partial()
-  .extend({ revision, content: z.unknown().optional(), ...appearance, ...terms })
+  .extend({ revision, content: z.unknown().optional(), ...appearance, ...hours, ...terms })
   .strict();
 export type UpdateMenuInput = z.infer<typeof updateMenuSchema>;
 

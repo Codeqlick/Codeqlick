@@ -7,18 +7,33 @@ const caller: AuthUser = { id: 'u1', email: 'o@x.test', name: 'Owner', role: 'CL
 const LOGO = '11111111-1111-4111-8111-111111111111.webp';
 
 describe('account export: menus (architecture 4.20)', () => {
-  it("lists each menu's colour and the address of its logo, null without one", async () => {
-    const menu = (id: string, logo: string | null, accentColor: string | null) => ({
+  it("lists each menu's colour, hours and the address of its logo, null without one", async () => {
+    const hours = {
+      mon: [{ start: '20:00', end: '02:00' }],
+      tue: [],
+      wed: [],
+      thu: [],
+      fri: [],
+      sat: [],
+      sun: [],
+    };
+    const menu = (
+      id: string,
+      logo: string | null,
+      accentColor: string | null,
+      openingHours: unknown,
+    ) => ({
       id,
       slug: id,
       logo,
       accentColor,
+      openingHours,
       content: { categories: [] },
     });
     const repository = {
-      export: vi
-        .fn()
-        .mockResolvedValue({ menus: [menu('m1', LOGO, '#000000'), menu('m2', null, null)] }),
+      export: vi.fn().mockResolvedValue({
+        menus: [menu('m1', LOGO, '#000000', hours), menu('m2', null, null, null)],
+      }),
     };
     const service = new AccountService(
       repository as never,
@@ -39,6 +54,7 @@ describe('account export: menus (architecture 4.20)', () => {
       {
         slug: 'm1',
         accentColor: '#000000',
+        openingHours: hours,
         content: { categories: [] },
         logoUrl: `https://codeqlick.com/menu-photo/m1/${LOGO}`,
         photoUrls: [],
@@ -46,6 +62,7 @@ describe('account export: menus (architecture 4.20)', () => {
       {
         slug: 'm2',
         accentColor: null,
+        openingHours: null,
         content: { categories: [] },
         logoUrl: null,
         photoUrls: [],

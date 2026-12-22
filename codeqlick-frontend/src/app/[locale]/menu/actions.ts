@@ -29,6 +29,7 @@ import {
   MENU_REPORT_REASONS,
   type MenuAppearance,
   type MenuContent,
+  type MenuHours,
   type MenuReportReason,
   type MenuSettings,
   type MenuView,
@@ -43,6 +44,8 @@ export type SaveMenuInput = {
   content: MenuContent;
   /** The logo and accent colour that changed (null removes one); only an existing menu has them. */
   appearance?: Partial<MenuAppearance>;
+  /** The weekly hours, only when they changed (null removes them). */
+  openingHours?: MenuHours | null;
   /** What changed since it was loaded: only that is sent. */
   changed: { settings: boolean; content: boolean };
   /** The terms box (decision 149): ticked, and the version the person was shown. */
@@ -103,7 +106,8 @@ function failure(error: unknown, t: EditorT): Extract<SaveMenuResult, { ok: fals
     const errors = Object.fromEntries(
       Object.entries(mapIssuePaths(error.errors)).map(([path, message]) => [
         path,
-        friendly(message, t),
+        // Said by where it is: one message for whatever the API refuses in a day's hours.
+        path.startsWith('openingHours') ? t('issues.hours') : friendly(message, t),
       ]),
     );
     return { ok: false, reason: 'invalid', errors };
@@ -164,7 +168,9 @@ export async function saveMenuAction(
   const settings = settingsBody(input.settings);
   const content = contentForApi(input.content, settings.kind);
   const appearance = appearanceBody(input.appearance);
-  const restyled = Object.keys(appearance).length > 0;
+  // Only when changed: a missing field leaves them as they are.
+  const hours = input.openingHours === undefined ? {} : { openingHours: input.openingHours };
+  const settingsExtras = Object.keys(appearance).length > 0 || input.openingHours !== undefined;
   // The terms go only when ticked, with the version the person saw (the API checks it).
   const terms: MenuTermsInput = input.terms?.accepted
     ? { acceptTerms: true, termsVersion: input.terms.version }
@@ -181,12 +187,13 @@ export async function saveMenuAction(
     // One call: settings and content are written together, in one transaction. A failure
     // writes nothing, so the revision the editor holds stays the right one.
     const menu: MenuView =
-      input.pauseOnly && !terms.acceptTerms && !restyled
+      input.pauseOnly && !terms.acceptTerms && !settingsExtras
         ? await updateMenuSettings(input.id, { revision: input.revision, enabled: false })
-        : input.changed.settings || input.changed.content || restyled || terms.acceptTerms
+        : input.changed.settings || input.changed.content || settingsExtras || terms.acceptTerms
           ? await updateMenuSettings(input.id, {
               ...settings,
               ...appearance,
+              ...hours,
               revision: input.revision,
               ...(input.changed.content ? { content } : {}),
               ...terms,

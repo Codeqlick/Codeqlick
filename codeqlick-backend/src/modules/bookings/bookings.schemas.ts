@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { localeSchema } from '../../common/schemas/common.schemas.js';
-import { WEEKDAYS } from './booking-time.js';
+import { TIME_PATTERN, WEEKDAYS } from './booking-time.js';
 
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM');
+const time = z.string().regex(TIME_PATTERN, 'HH:MM');
 const interval = z
   .object({ start: time, end: time })
   .strict()
