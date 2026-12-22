@@ -13,22 +13,35 @@ interval_hours="${BACKUP_INTERVAL_HOURS:-24}"
 keep_days="${BACKUP_KEEP_DAYS:-14}"
 menu_keep_days="${MENU_DELETED_KEEP_DAYS:-30}"
 
+# Whether the uploads are still the volume the copy was made from. The API writes the volume's id
+# (uploads/.volume-id); a different one means it was replaced, so what is missing from it was lost,
+# not deleted, and only a person can say when the copy is safe to compare again.
+same_uploads_volume() {
+  [ -f "$uploads/.volume-id" ] || return 1
+  if [ ! -f "$backups/uploads-volume-id" ]; then
+    cp "$uploads/.volume-id" "$backups/uploads-volume-id" || return 1
+  fi
+  if ! cmp -s "$uploads/.volume-id" "$backups/uploads-volume-id"; then
+    echo "uploads volume replaced: nothing expires until uploads-volume-id is removed from the backups (deploy/README.md)" >&2
+    return 1
+  fi
+}
+
 # Menu photos and logos are people's own pictures, so unlike the other uploads a deleted one does
 # not stay in the copy: it is set aside in uploads-deleted/ and removed after `menu_keep_days`. The
 # privacy policy promises this; change both together. Set aside rather than removed at once, so a
 # mistake or an older database dump can still be restored.
+# $1: whether this cycle's copy succeeded; a source that can't be read proves nothing.
 expire_deleted_menu_files() {
   mirror="$backups/uploads/menus"
   aside="$backups/uploads-deleted/menus"
-  # A source without the folder is a missing volume, not proof that everything was deleted.
-  if [ -d "$mirror" ] && [ -d "$uploads/menus" ]; then
+  if [ "$1" = true ] && [ -d "$mirror" ] && [ -d "$uploads/menus" ] && same_uploads_volume; then
     find "$mirror" -type f | while IFS= read -r path; do
       name="${path#"$mirror"/}"
       [ -e "$uploads/menus/$name" ] && continue
       mkdir -p "$aside/$(dirname "$name")"
-      mv "$path" "$aside/$name"
       # The days count from now, not from when the photo was uploaded.
-      touch "$aside/$name"
+      mv "$path" "$aside/$name" && touch "$aside/$name"
     done
   fi
   if [ -d "$aside" ]; then
@@ -58,14 +71,16 @@ while true; do
   # the admin panel stays recoverable here; menu photos and logos expire (above). No `-p`: this
   # container runs as another user than the API that owns the files, so preserving ownership
   # would print a warning per file; a copy is always newer than its source, which `-u` needs.
+  copied=false
   if [ -d "$uploads" ]; then
     mkdir -p "$backups/uploads"
     if cp -Ru "$uploads/." "$backups/uploads/"; then
+      copied=true
       echo "uploads mirrored: $(find "$backups/uploads" -type f | wc -l) files"
     else
       echo "uploads mirror FAILED" >&2
     fi
   fi
-  expire_deleted_menu_files || echo "expiry of deleted menu files FAILED" >&2
+  expire_deleted_menu_files "$copied" || echo "expiry of deleted menu files FAILED" >&2
   sleep "$((interval_hours * 3600))"
 done

@@ -137,13 +137,13 @@ Si publicas una carta o un catálogo en Menu (menu.codeqlick.com):
 - **Qué guardamos:** lo que escribes en él (el nombre y la dirección del negocio, el horario y sus platos o productos), las fotos y el logo que subes, y la versión de las condiciones que aceptaste y cuándo. Las fotos se guardan sin sus metadatos, como la ubicación.
 - **Quién lo ve:** es público. Está en su página, en los buscadores si no la ocultas y, si la carta está enlazada a tu web básica, en esa web.
 - **Para qué y base legal:** publicar tu carta, que es el servicio que pides (artículo 6.1.b del RGPD).
-- **Cuánto tiempo:** hasta que lo borres, o borres tu cuenta. Una foto o un logo que borras deja de publicarse y desaparece de nuestras copias de seguridad en un máximo de 35 días; el resto de lo borrado sale de las copias de la base de datos en un máximo de 16 días.
+- **Cuánto tiempo:** hasta que lo borres, o borres tu cuenta. Una foto o un logo que borras deja de publicarse y desaparece de nuestras copias de seguridad en un máximo de 35 días; el resto de lo borrado sale de las copias de la base de datos en un máximo de 16 días. Las denuncias conservan además el enlace y el nombre del negocio.
 
-La página de una carta no usa cookies ni analítica. Si denuncias una, guardamos el motivo, lo que escribas y tu correo, si lo das, durante 12 meses. Si sales en una foto y quieres que se quite, escríbenos o usa el enlace para denunciar de esa página.
+La página de una carta no usa cookies de analítica ni de publicidad; el servidor anota la dirección IP de las visitas en un registro técnico que se borra a los 14 días. Si denuncias una carta, guardamos el motivo, lo que escribas y tu correo, si lo das, durante 12 meses; el aviso nos llega además a nuestro buzón de correo, donde lo conservamos el tiempo necesario para tratarlo. Si sales en una foto y quieres que se quite, escríbenos o usa el enlace para denunciar de esa página.
 
 ## Cuánto tiempo los guardamos
 
-Los mensajes del formulario, mientras sean necesarios para atender tu solicitud o hasta que nos pidas que los borremos. Los datos de clientes, mientras dure la relación y, después, durante los plazos que exija la ley. Las compras y sus facturas, seis años, como exige la normativa mercantil y fiscal. Los datos del boletín, mientras estés suscrito; si te das de baja, solo conservamos tu dirección y la fecha de la baja, para respetarla, durante 12 meses y luego las borramos. Las suscripciones sin confirmar se borran a los nueve días, aproximadamente, y si nos lo pides las borramos al momento. Las copias de seguridad se eliminan automáticamente a los 14 días.
+Los mensajes del formulario, mientras sean necesarios para atender tu solicitud o hasta que nos pidas que los borremos. Los datos de clientes, mientras dure la relación y, después, durante los plazos que exija la ley. Las compras y sus facturas, seis años, como exige la normativa mercantil y fiscal. Los datos del boletín, mientras estés suscrito; si te das de baja, solo conservamos tu dirección y la fecha de la baja, para respetarla, durante 12 meses y luego las borramos. Las suscripciones sin confirmar se borran a los nueve días, aproximadamente, y si nos lo pides las borramos al momento. Las copias de seguridad de la base de datos se eliminan automáticamente en un máximo de 16 días. De los archivos que se suben guardamos además una copia para no perderlos; salvo las fotos y logos de Menu, un archivo borrado puede seguir en ella, y lo eliminamos si nos lo pides.
 
 ## Con quién los compartimos
 
@@ -202,13 +202,13 @@ If you publish a menu or catalogue on Menu (menu.codeqlick.com):
 - **What we keep:** what you write in it (the business's name and address, opening hours and its dishes or products), the photos and logo you upload, and the version of the terms you accepted and when. Photos are stored without their metadata, such as location.
 - **Who sees it:** it is public. It is on its page, in search engines unless you hide it and, if the menu is linked to your basic website, on that website.
 - **Why and legal basis:** to publish your menu, which is the service you ask for (article 6.1.b GDPR).
-- **How long:** until you delete it, or delete your account. A photo or logo you delete stops being published and disappears from our backup copies within 35 days; anything else you delete leaves the database backups within 16 days.
+- **How long:** until you delete it, or delete your account. A photo or logo you delete stops being published and disappears from our backup copies within 35 days; anything else you delete leaves the database backups within 16 days. Reports also keep the link and the business's name.
 
-A menu's page uses no cookies or analytics. If you report one, we keep the reason, what you write and your email, if you give it, for 12 months. If you appear in a photo and want it removed, write to us or use the report link on that page.
+A menu's page uses no analytics or advertising cookies; the server notes visitors' IP addresses in a technical log that is deleted after 14 days. If you report a menu, we keep the reason, what you write and your email, if you give it, for 12 months; the notice also reaches our mailbox, where we keep it for as long as we need to deal with it. If you appear in a photo and want it removed, write to us or use the report link on that page.
 
 ## How long we keep it
 
-Contact form messages, for as long as needed to handle your request or until you ask us to delete them. Client data, for as long as we work together and afterwards for the periods the law requires. Purchases and their invoices, six years, as commercial and tax law require. Newsletter data, while you are subscribed; if you unsubscribe, we keep only your address and the date you unsubscribed, to respect your choice, for 12 months and then delete them. Unconfirmed sign-ups are deleted after about nine days, and if you ask us to, we delete everything at once. Backups are deleted automatically after 14 days.
+Contact form messages, for as long as needed to handle your request or until you ask us to delete them. Client data, for as long as we work together and afterwards for the periods the law requires. Purchases and their invoices, six years, as commercial and tax law require. Newsletter data, while you are subscribed; if you unsubscribe, we keep only your address and the date you unsubscribed, to respect your choice, for 12 months and then delete them. Unconfirmed sign-ups are deleted after about nine days, and if you ask us to, we delete everything at once. Database backups are deleted automatically within 16 days. We also keep a copy of uploaded files so they are not lost; apart from Menu's photos and logos, a deleted file may stay in it, and we remove it if you ask us to.
 
 ## Who we share it with
 
@@ -288,7 +288,7 @@ Quien publica una carta o un catálogo en Menu (menu.codeqlick.com) es responsab
 
 Antes de consumir un producto, las personas con alergias o intolerancias deben confirmar la información con el establecimiento.
 
-Las fotos y el logo que subas deben ser tuyos o tener permiso para usarlos. Si en una foto se reconoce a una persona, necesitas su permiso para publicarla y, si es menor de edad, el de su padre, madre o tutor.
+Las fotos y el logo que subas deben ser tuyos o debes tener permiso para usarlos. Si en una foto se reconoce a una persona, necesitas su permiso para publicarla y, si es menor de edad, el de su padre, madre o tutor.
 
 ## Legislación aplicable
 

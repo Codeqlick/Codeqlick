@@ -362,8 +362,11 @@ deleted row, not against losing the server. Copy them somewhere else regularly, 
 your own machine:
 
 ```bash
-rsync -a cqadmin@<server>:/srv/codeqlick/backups/ ~/codeqlick-backups/
+rsync -a --delete --max-delete=200 cqadmin@<server>:/srv/codeqlick/backups/ ~/codeqlick-backups/
 ```
+
+`--delete` makes your copy drop what the server dropped (old dumps, expired menu photos), which the
+privacy policy promises; `--max-delete` stops it from emptying your copy if the server's is lost.
 
 Restore a dump (it replaces the current data):
 
@@ -384,6 +387,9 @@ restore them all:
 ```bash
 docker compose -f docker-compose.prod.yml cp backups/uploads/. api:/app/uploads/
 ```
+
+The service expires nothing while the uploads are not the volume it copied from (it logs "uploads
+volume replaced"): after restoring a lost volume, remove `backups/uploads-volume-id`.
 
 After restoring a database dump, menu photos deleted since that dump are in
 `backups/uploads-deleted/`; copy them back the same way:

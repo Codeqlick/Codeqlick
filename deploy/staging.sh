@@ -97,6 +97,8 @@ SQL
   if [ -d "$BACKUPS/uploads" ]; then
     $COMPOSE create api > /dev/null
     $COMPOSE cp "$BACKUPS/uploads/." api:/app/uploads/
+    # Menu photos are not needed to try a change, and here nothing would ever expire them.
+    $COMPOSE run --rm --no-deps -T --user root --entrypoint rm api -rf /app/uploads/menus
   fi
 fi
 

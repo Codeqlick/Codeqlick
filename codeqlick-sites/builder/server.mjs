@@ -235,8 +235,13 @@ async function build({ slug, preset, domains, content }, asked) {
   await rm(join(root, 'current.new'), { force: true });
   await symlink(join('releases', release), join(root, 'current.new'));
   await rename(join(root, 'current.new'), join(root, 'current'));
+  // A site that has shown menu photos keeps no old releases: a photo taken off on purpose (someone
+  // in it asked) must not stay on disk.
+  const photos = join(root, 'menu-photos');
+  if (imagesOf(content).some((image) => MENU_PHOTO.test(image.file))) await writeFile(photos, '');
+  const keep = (await stat(photos).catch(() => null)) ? 1 : KEEP_RELEASES;
   const releases = (await readdir(join(root, 'releases'))).sort();
-  for (const old of releases.slice(0, -KEEP_RELEASES)) {
+  for (const old of releases.slice(0, -keep)) {
     await rm(join(root, 'releases', old), { recursive: true, force: true });
   }
   // Read by deploy/sites/sync-sites.sh on the host, which publishes the domains through Nginx.

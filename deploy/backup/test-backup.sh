@@ -39,6 +39,7 @@ copy="$work/backups/uploads"
 aside="$work/backups/uploads-deleted"
 
 mkdir -p "$up/menus/a" "$up/menus/b"
+echo first-volume >"$up/.volume-id"
 : >"$up/picture.webp"
 : >"$up/menus/a/kept.webp"
 : >"$up/menus/a/removed.webp"
@@ -72,5 +73,41 @@ run_once
 rm -r "$up/menus"
 run_once
 [ -f "$copy/menus/a/kept.webp" ] || fail "a missing source folder must not empty the copy"
+
+mkdir -p "$up/menus/a" "$copy/project-files"
+: >"$up/menus/a/kept.webp"
+: >"$copy/project-files/contract.pdf"
+
+# A replaced volume (lost, then used again before anyone restored it): nothing expires.
+echo second-volume >"$up/.volume-id"
+rm "$up/menus/a/kept.webp"
+: >"$up/menus/a/new.webp"
+run_once
+[ -f "$copy/menus/a/kept.webp" ] || fail "a replaced volume must not empty the copy"
+grep -q "uploads volume replaced" "$work/log" || fail "a replaced volume is reported"
+
+# Once a person has removed the recorded id, it goes on as usual.
+rm "$work/backups/uploads-volume-id"
+run_once
+[ -f "$aside/menus/a/kept.webp" ] || fail "expiry goes on after the id is removed"
+
+# No id at all (the API has not written it yet): nothing moves.
+: >"$up/menus/a/kept.webp"
+run_once
+rm "$up/menus/a/kept.webp" "$up/.volume-id"
+run_once
+[ -f "$copy/menus/a/kept.webp" ] || fail "nothing expires without the volume's id"
+
+# A copy that fails (the source can't be read) moves nothing.
+echo second-volume >"$up/.volume-id"
+printf '#!/bin/sh\nexit 1\n' >"$work/bin/cp"
+chmod +x "$work/bin/cp"
+PATH="$work/bin:$PATH" BACKUP_PATH="$work/backups" UPLOADS_PATH="$up" \
+  sh "$here/backup.sh" >"$work/log" 2>&1 || true
+rm "$work/bin/cp"
+[ -f "$copy/menus/a/kept.webp" ] || fail "a failed copy must not expire anything"
+
+[ -f "$copy/project-files/contract.pdf" ] || fail "project files are left alone"
+[ "$(find "$work/backups" -maxdepth 1 -name 'codeqlick-*.dump' | wc -l)" -ge 1 ] || fail "dumps stay"
 
 echo "backup copy: all checks passed"
