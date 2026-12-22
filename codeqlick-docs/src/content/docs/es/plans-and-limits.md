@@ -68,7 +68,7 @@ Si un pago falla, el equipo sigue siendo PRO mientras Stripe reintenta y los pro
 
 ## Volver al plan gratuito
 
-Volver no borra nada. Lo que supera los límites del plan gratuito sigue funcionando, pero no puedes añadir más: la API responde `409` e indica el límite. Los límites mensuales, como compilaciones, eventos de analítica y envíos de formulario, se aplican al instante.
+Volver no borra nada. Lo que supera los límites del plan gratuito sigue funcionando, pero no puedes añadir más: la API responde `409` e indica el límite. Los límites mensuales, como compilaciones, eventos de analítica y envíos de formulario, se aplican al instante. También los de las bases de datos: una que supere el tamaño gratuito pasa a solo lectura y, por encima del 150 %, deja de aceptar conexiones.
 
 ## Cuando llegas a un límite
 
