@@ -40,8 +40,8 @@ export function maintenanceClientEmail(
           ],
       button: es ? 'Ver mi plan' : 'See my plan',
       note: es
-        ? `Stripe te envía por email la factura de cada mes${periodEnd ? `; la próxima renovación es el ${day(periodEnd, 'es')}` : ''}. Puedes cancelarlo cuando quieras desde la misma página.`
-        : `Stripe emails you each month’s invoice${periodEnd ? `; the next renewal is on ${day(periodEnd, 'en')}` : ''}. You can cancel it whenever you like from the same page.`,
+        ? `Stripe te envía por email la factura de cada mes${periodEnd ? `; la próxima renovación es el ${day(periodEnd, 'es')}` : ''}. Para cancelar el plan hay que borrar el proyecto, y la web deja de estar en línea: pídenoslo desde tu área de cliente.`
+        : `Stripe emails you each month’s invoice${periodEnd ? `; the next renewal is on ${day(periodEnd, 'en')}` : ''}. To cancel the plan the project has to be deleted, which takes the website offline: ask us from your client area.`,
     },
     failed: {
       subject: es

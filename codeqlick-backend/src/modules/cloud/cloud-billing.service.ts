@@ -25,6 +25,8 @@ export interface BillingView {
     currentPeriodEnd: string | null;
     cancelAtPeriodEnd: boolean;
   } | null;
+  /** While true, the portal offers no cancellation (decision 166). */
+  hasProjects: boolean;
   limits: { FREE: CloudLimits; PRO: CloudLimits };
 }
 
@@ -84,6 +86,7 @@ export class CloudBillingService {
             cancelAtPeriodEnd: team.cancelAtPeriodEnd,
           }
         : null,
+      hasProjects: (await this.billing.liveProjects(team.id)) > 0,
       limits: CLOUD_PLANS,
     };
   }
@@ -126,8 +129,11 @@ export class CloudBillingService {
     if (!this.config.stripe)
       throw new ServiceUnavailableException('Paid plans are not available yet');
     if (!team.stripeCustomerId) throw new ConflictException('The team has no subscription');
+    const cancellable = (await this.billing.liveProjects(team.id)) === 0;
     return {
-      url: await this.stripe.portal(team.stripeCustomerId, this.planUrl(team.slug, locale)),
+      url: await this.stripe.portal(team.stripeCustomerId, this.planUrl(team.slug, locale), {
+        cancellable,
+      }),
     };
   }
 

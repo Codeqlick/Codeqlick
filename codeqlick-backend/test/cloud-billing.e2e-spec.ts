@@ -212,6 +212,23 @@ describe('Codeqlick Cloud PRO plan (e2e)', () => {
     await request(server).post(`${base}/checkout`).set(auth).send({}).expect(409);
     const portal = await request(server).post(`${base}/portal`).set(auth).send({}).expect(200);
     expect(portal.body.url).toBe('https://billing.stripe.com/portal');
+    const portalSpy = vi.mocked(app.get(StripeClient).portal);
+    expect(portalSpy.mock.lastCall?.[2]).toEqual({ cancellable: true });
+
+    // With a project the portal offers no cancellation; a deleted one no longer counts.
+    const project = await prisma.cloudProject.create({
+      data: { teamId: team.id, slug: `p-${tag}`, name: 'Site' },
+    });
+    expect((await request(server).get(base).set(auth).expect(200)).body.hasProjects).toBe(true);
+    await request(server).post(`${base}/portal`).set(auth).send({}).expect(200);
+    expect(portalSpy.mock.lastCall?.[2]).toEqual({ cancellable: false });
+    await prisma.cloudProject.update({
+      where: { id: project.id },
+      data: { deletedAt: new Date() },
+    });
+    expect((await request(server).get(base).set(auth).expect(200)).body.hasProjects).toBe(false);
+    await request(server).post(`${base}/portal`).set(auth).send({}).expect(200);
+    expect(portalSpy.mock.lastCall?.[2]).toEqual({ cancellable: true });
 
     // A failed charge warns the owners and keeps PRO while Stripe retries.
     subscriptions.set(`sub_${tag}`, subscription('past_due'));

@@ -2964,7 +2964,7 @@
       },
       "unlinkedPending": "La web se está reconstruyendo sin /carta (o la última construcción falló y se reintenta)."
     },
-    "deletePaying": "El cliente está pagando el plan de mantenimiento, así que la web se queda. Cancela antes el plan en Stripe.",
+    "deletePaying": "El cliente está pagando el plan de mantenimiento, así que la web se queda. Para cancelarlo, borra el proyecto.",
     "deletePlanFailed": "No hemos podido comprobar el plan de mantenimiento en Stripe, así que no se ha borrado nada. Inténtalo más tarde."
   },
   "PortalSite": {
@@ -5405,7 +5405,7 @@
       "lead": "Lo que puede usar el equipo y su suscripción PRO.",
       "freeTitle": "Plan gratuito",
       "proTitle": "Plan PRO",
-      "price": "PRO: {price} al mes + {vat} % de IVA. Cancela cuando quieras; dura hasta el final del periodo.",
+      "price": "PRO: {price} al mes + {vat} % de IVA. Se puede cancelar cuando el equipo no tiene proyectos, y dura hasta el final del periodo.",
       "status": {
         "active": "Activa",
         "trialing": "En prueba",
@@ -5418,9 +5418,10 @@
       "upgrade": "Pasar a PRO",
       "manage": "Gestionar la suscripción",
       "opening": "Abriendo Stripe…",
+      "cancelNote": "Para cancelar PRO, borra antes los proyectos del equipo. Mientras tenga alguno, en Stripe puedes cambiar la tarjeta y ver las facturas, pero no cancelar.",
       "ownersOnly": "Solo los propietarios del equipo gestionan el plan.",
       "unavailable": "Los planes de pago aún no están disponibles.",
-      "downgrade": "Volver al plan gratuito no borra nada: lo que pase de los límites gratuitos sigue funcionando, pero no se puede añadir más.",
+      "downgrade": "Si el plan termina, no se borra nada: lo que pase de los límites gratuitos sigue funcionando, pero no se puede añadir más.",
       "done": "¡Gracias! El plan cambia en cuanto Stripe confirma el pago (normalmente unos segundos).",
       "canceled": "El pago no se ha completado. No ha cambiado nada.",
       "error": "No se ha podido abrir Stripe. Inténtalo de nuevo en un momento.",
@@ -5856,7 +5857,10 @@
     "subscribe": "Contratar el plan",
     "manage": "Gestionar el plan",
     "opening": "Abriendo Stripe…",
-    "terms": "Al contratarlo aceptas las <link>condiciones del plan</link>. Lo cancelas cuando quieras y sigue activo hasta el final del mes pagado.",
+    "terms": "Al contratarlo aceptas las <link>condiciones del plan</link>. Para cancelarlo hay que borrar el proyecto, y tu web dejaría de estar en línea.",
+    "cancelHow": "El plan va unido al proyecto: para cancelarlo hay que borrar el proyecto, y tu web deja de estar en línea.",
+    "cancelAsk": "Pedir la baja",
+    "cancelSubject": "Baja del plan de mantenimiento",
     "withoutPlan": "Sin el plan tu web sigue en línea como siempre y puedes cambiarla tú desde el editor; los cambios que nos pidas se presupuestan aparte.",
     "allowanceTitle": "Cambios de este mes",
     "allowance": "{used} de {limit} cambios usados este mes",
@@ -5878,7 +5882,7 @@
     "landingTitle": "Plan de mantenimiento, opcional",
     "landingLead": "Tu web sigue siendo tuya y puedes cambiarla tú. Si prefieres que nos ocupemos nosotros, contrátalo desde tu área de cliente cuando la tengas.",
     "landingPrice": "{price} al mes + IVA",
-    "landingCancel": "Sin permanencia: lo cancelas cuando quieras.",
+    "landingCancel": "Se renueva cada mes. Para cancelarlo hay que borrar el proyecto, y la web deja de estar en línea.",
     "admin": {
       "lead": "El plan de mantenimiento de la web del cliente (19 € al mes + IVA con Stripe), o incluido por nosotros sin coste.",
       "state": "Estado",

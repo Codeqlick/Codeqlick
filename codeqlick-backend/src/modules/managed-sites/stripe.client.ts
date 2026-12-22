@@ -30,6 +30,7 @@ export interface CustomerInvoice {
 export class StripeClient {
   private client: Stripe | undefined;
   private readonly taxRates = new Map<number, Promise<string>>();
+  private noCancelPortal: Promise<string> | undefined;
 
   constructor(private readonly config: AppConfigService) {}
 
@@ -107,13 +108,49 @@ export class StripeClient {
     return customer.id;
   }
 
-  /** Stripe's customer portal for one customer: its address. */
-  async portal(customer: string, returnUrl: string): Promise<string> {
+  /**
+   * Stripe's customer portal for one customer: its address. With `cancellable: false`, one that
+   * offers no cancellation (decision 166); if it can't be made, this fails.
+   */
+  async portal(customer: string, returnUrl: string, { cancellable = true } = {}): Promise<string> {
     const session = await this.stripe().billingPortal.sessions.create({
       customer,
       return_url: returnUrl,
+      ...(cancellable ? {} : { configuration: await this.noCancelConfiguration() }),
     });
     return session.url;
+  }
+
+  private noCancelConfiguration(): Promise<string> {
+    if (!this.noCancelPortal) {
+      this.noCancelPortal = this.findOrCreateNoCancel();
+      // A failure is retried on the next visit.
+      this.noCancelPortal.catch(() => (this.noCancelPortal = undefined));
+    }
+    return this.noCancelPortal;
+  }
+
+  private async findOrCreateNoCancel(): Promise<string> {
+    const stripe = this.stripe();
+    const active = stripe.billingPortal.configurations.list({ active: true, limit: 100 });
+    for await (const found of active) {
+      if (
+        found.metadata?.codeqlick === 'portal-no-cancel' &&
+        !found.features.subscription_cancel.enabled
+      ) {
+        return found.id;
+      }
+    }
+    const created = await stripe.billingPortal.configurations.create({
+      features: {
+        subscription_cancel: { enabled: false },
+        payment_method_update: { enabled: true },
+        invoice_history: { enabled: true },
+        customer_update: { enabled: true, allowed_updates: ['name', 'email', 'address', 'tax_id'] },
+      },
+      metadata: { codeqlick: 'portal-no-cancel' },
+    });
+    return created.id;
   }
 
   /** A customer's latest invoices (the maintenance plan's card, decision 110). */

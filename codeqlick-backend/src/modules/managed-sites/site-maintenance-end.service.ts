@@ -34,8 +34,8 @@ export class SiteMaintenanceEndService {
 
   /**
    * Deleting only the website doesn't cancel anything: it is refused (409) while the plan's
-   * subscription isn't over (`unpaid` and `paused` can charge again), since without a site the
-   * client couldn't manage it. Open payment pages are closed.
+   * subscription isn't over (`unpaid` and `paused` can charge again), the project is what
+   * ends it (decision 166). Open payment pages are closed.
    */
   async beforeSiteDeletion(projectId: string): Promise<void> {
     const project = await this.repository.project(projectId);
@@ -64,6 +64,6 @@ export class SiteMaintenanceEndService {
 
 function paying(): ConflictException {
   return new ConflictException(
-    'The client is paying the maintenance plan: cancel it in Stripe first',
+    'The client is paying the maintenance plan: deleting the project cancels it',
   );
 }

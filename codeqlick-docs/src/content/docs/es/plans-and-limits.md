@@ -62,7 +62,9 @@ curl "https://api.codeqlick.com/v1/cloud/teams/<team>/usage" \
 
 ## Pasa a PRO
 
-Los propietarios de un equipo pasan a PRO en la página **Plan** de la consola. Muestra el precio mensual, más IVA, y te envía a Stripe para pagar. El equipo pasa a PRO en cuanto se completa el pago. Los propietarios también pueden gestionar la tarjeta, ver las facturas y cancelar desde la misma página, a través del portal de clientes de Stripe. Los administradores y los miembros pueden ver el plan.
+Los propietarios de un equipo pasan a PRO en la página **Plan** de la consola. Muestra el precio mensual, más IVA, y te envía a Stripe para pagar. El equipo pasa a PRO en cuanto se completa el pago. Los propietarios también pueden gestionar la tarjeta y ver las facturas desde la misma página, a través del portal de clientes de Stripe. Los administradores y los miembros pueden ver el plan.
+
+Para cancelar PRO, borra antes los proyectos del equipo: cuando no tenga ninguno, el portal permite cancelar, y el plan dura hasta el final del periodo ya pagado. Borrar el equipo lo cancela al momento, sin reembolso.
 
 Si un pago falla, el equipo sigue siendo PRO mientras Stripe reintenta y los propietarios reciben un email. Cuando termina una suscripción, el equipo vuelve al plan gratuito.
 

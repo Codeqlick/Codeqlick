@@ -38,6 +38,11 @@ export class CloudBillingRepository {
     });
   }
 
+  /** The team's projects not deleted: with any, its PRO isn't cancelled (decision 166). */
+  liveProjects(teamId: string): Promise<number> {
+    return this.prisma.cloudProject.count({ where: { teamId, deletedAt: null } });
+  }
+
   update(id: string, data: Prisma.CloudTeamUpdateInput): Promise<CloudTeam> {
     return this.prisma.cloudTeam.update({ where: { id }, data });
   }

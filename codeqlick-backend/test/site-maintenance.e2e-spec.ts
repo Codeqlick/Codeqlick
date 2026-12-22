@@ -246,6 +246,9 @@ describe('Maintenance plan of managed sites (e2e)', () => {
     const portal = await request(server).post(`${base}/portal`).set(clientAuth).send({});
     expect(portal.status).toBe(200);
     expect(portal.body.url).toBe('https://billing.stripe.com/maintenance');
+    expect(vi.mocked(app.get(StripeClient).portal).mock.lastCall?.[2]).toEqual({
+      cancellable: false,
+    });
 
     // The allowance: three included changes a month, then outside the plan; priority support.
     const open = (type: string, title: string, priority?: string) =>

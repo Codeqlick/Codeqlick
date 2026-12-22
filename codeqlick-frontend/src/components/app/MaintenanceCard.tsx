@@ -111,6 +111,20 @@ export async function MaintenanceCard({
         </form>
       ) : null}
       {!plan.on ? <p className={card.small}>{t('withoutPlan')}</p> : null}
+      {state === 'active' || state === 'pastDue' ? (
+        <>
+          <p className={card.small}>{t('cancelHow')}</p>
+          <div className={styles.actions}>
+            <Button
+              href={`/portal/support/new?project=${projectId}&type=QUESTION&title=${encodeURIComponent(t('cancelSubject'))}`}
+              variant="outline"
+              size="sm"
+            >
+              {t('cancelAsk')}
+            </Button>
+          </div>
+        </>
+      ) : null}
 
       {plan.on ? (
         <div className={card.allowance}>
