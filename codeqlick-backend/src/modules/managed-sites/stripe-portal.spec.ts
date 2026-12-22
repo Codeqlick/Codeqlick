@@ -68,7 +68,9 @@ describe('Stripe’s customer portal', () => {
 
   it('looks the configuration up again after Stripe refuses it', async () => {
     api.billingPortal.sessions.create.mockRejectedValueOnce(new Error('inactive configuration'));
-    await expect(stripe.portal('cus_1', 'https://back', { cancellable: false })).rejects.toThrow();
+    await expect(stripe.portal('cus_1', 'https://back', { cancellable: false })).rejects.toThrow(
+      'inactive configuration',
+    );
     await stripe.portal('cus_1', 'https://back', { cancellable: false });
     expect(api.billingPortal.configurations.list).toHaveBeenCalledTimes(2);
   });
