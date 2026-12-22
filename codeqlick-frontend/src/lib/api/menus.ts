@@ -7,9 +7,11 @@ import type {
   MenuContent,
   MenuHours,
   MenuLimits,
+  MenuPageLang,
   MenuReportReason,
   MenuSettings,
   MenuSummary,
+  MenuTranslation,
   MenuView,
   PublicMenu,
 } from '@/lib/menu';
@@ -154,8 +156,8 @@ export type PublicMenuResult =
  */
 export async function getPublicMenu(
   slug: string,
-  /** The page's language (`?lang=`): English texts when the menu has them. Omitted: the menu's own. */
-  lang?: 'en' | 'es',
+  /** The page's language (`?lang=`): that translation if the menu has it. Omitted: its own. */
+  lang?: MenuPageLang,
 ): Promise<PublicMenuResult> {
   let response: Response;
   const query = lang ? `?lang=${lang}` : '';
@@ -190,9 +192,11 @@ export type MenuSitemapItem = {
   language: 'EN' | 'ES';
   updatedAt: string;
   hasEnglish: boolean;
+  /** Its translations (3d): each has an address of its own. */
+  translations?: MenuTranslation[];
 };
 
-/** Every menu that may be listed in the host's sitemap (`hasEnglish`: it has two addresses). */
+/** Every menu that may be listed in the host's sitemap. */
 export async function listMenuSitemap(): Promise<MenuSitemapItem[]> {
   try {
     return (await apiFetch<{ items: MenuSitemapItem[] }>('/menus/sitemap', { revalidate: 3600 }))

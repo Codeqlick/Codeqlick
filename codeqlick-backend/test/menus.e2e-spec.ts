@@ -210,6 +210,7 @@ describe('Menu (e2e)', () => {
       indexable: true,
       showBadge: true,
       hasEnglish: false,
+      translations: [],
       textsLanguage: 'ES',
       site: null,
       id: expect.any(String),
@@ -378,7 +379,13 @@ describe('Menu (e2e)', () => {
     const listed = await request(server()).get('/v1/menus/sitemap').set(from()).expect(200);
     expect(listed.headers['cache-control']).toBe('public, max-age=3600');
     expect(await entries()).toEqual([
-      { slug: slug('pepe'), language: 'ES', updatedAt: expect.any(String), hasEnglish: false },
+      {
+        slug: slug('pepe'),
+        language: 'ES',
+        updatedAt: expect.any(String),
+        hasEnglish: false,
+        translations: [],
+      },
     ]);
 
     let revision = (await get(owner, `/${menuId}`).expect(200)).body.revision;

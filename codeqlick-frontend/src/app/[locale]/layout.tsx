@@ -1,5 +1,6 @@
 import '@/styles/globals.css';
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
@@ -8,6 +9,7 @@ import { ClientMessages } from '@/i18n/ClientMessages';
 import { resolveLocale } from '@/i18n/locale';
 import { OG_LOCALES, SITE_LOCALES } from '@/i18n/routing';
 import { env } from '@/lib/env';
+import { PAGE_LANG_HEADER, translationParam } from '@/lib/menu';
 import { DEFAULT_OG_IMAGE, localeAlternates } from '@/lib/seo';
 import { fontVariables } from '../fonts';
 
@@ -53,9 +55,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
   await connection();
   const locale = resolveLocale((await params).locale);
   setRequestLocale(locale);
+  // A menu's page in French or German says so (the proxy's header, architecture 4.20, 3d).
+  const lang = translationParam((await headers()).get(PAGE_LANG_HEADER)) ?? locale;
 
   return (
-    <html lang={locale} className={fontVariables}>
+    <html lang={lang} className={fontVariables}>
       <body>
         <ClientMessages>{children}</ClientMessages>
         <ErrorReporter />

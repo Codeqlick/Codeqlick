@@ -3,10 +3,10 @@ import {
   hasEnglish,
   parseContent,
   publicContent,
-  resolveEnglish,
+  resolveTwin,
   withItemFlags,
   withoutAllergens,
-  withoutEnglish,
+  withoutTwins,
   type MenuContent,
 } from './menu-content.js';
 import { menuLimits } from './menu-limits.js';
@@ -180,15 +180,15 @@ describe('English twins (architecture 4.20, part 2a)', () => {
 
   it('resolves twin over original, falls back text by text, and leaves no en behind', () => {
     const visible = publicContent(twins as unknown as MenuContent, 'MENU');
-    const resolved = resolveEnglish(visible);
+    const resolved = resolveTwin(visible, 'en');
     expect(resolved.categories[0]?.name).toBe('Starters');
     expect(resolved.categories[0]?.items).toEqual([
       { key: 'it000001', name: 'Croquettes', description: 'De jamón', price: 'from 9' },
       { key: 'it000003', name: 'Flan' },
     ]);
     expect(JSON.stringify(resolved)).not.toContain('"en"');
-    expect(JSON.stringify(withoutEnglish(visible))).not.toContain('"en"');
-    expect(withoutEnglish(visible).categories[0]?.items[0]?.name).toBe('Croquetas');
+    expect(JSON.stringify(withoutTwins(visible))).not.toContain('"en"');
+    expect(withoutTwins(visible).categories[0]?.items[0]?.name).toBe('Croquetas');
   });
 
   it('drops the twin price of a number-only price, on save and in the public rules', () => {
@@ -219,7 +219,9 @@ describe('English twins (architecture 4.20, part 2a)', () => {
         },
       ],
     };
-    expect(resolveEnglish(publicContent(stored, 'MENU')).categories[0]?.items[0]?.price).toBe('9');
+    expect(resolveTwin(publicContent(stored, 'MENU'), 'en').categories[0]?.items[0]?.price).toBe(
+      '9',
+    );
     expect(hasEnglish(publicContent(stored, 'MENU'))).toBe(false);
   });
 
@@ -230,8 +232,6 @@ describe('English twins (architecture 4.20, part 2a)', () => {
       ],
     };
     expect(JSON.stringify(publicContent(plain, 'MENU'))).toBe(JSON.stringify(plain));
-    expect(JSON.stringify(withoutEnglish(publicContent(plain, 'MENU')))).toBe(
-      JSON.stringify(plain),
-    );
+    expect(JSON.stringify(withoutTwins(publicContent(plain, 'MENU')))).toBe(JSON.stringify(plain));
   });
 });

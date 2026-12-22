@@ -39,6 +39,7 @@ import {
   startSso,
 } from './lib/sso';
 import { localeOf } from './lib/locales';
+import { PAGE_LANG_HEADER, isMenuPagePath, translationQuery } from './lib/menu';
 import { WEBAPPS, routeWebapp, webappForHost, webappHost, type WebappRoute } from './lib/webapps';
 
 const i18nRouting = createMiddleware(routing);
@@ -57,6 +58,9 @@ function visitorAddress(request: NextRequest): { host: string; protocol: string 
 }
 
 export default async function proxy(request: NextRequest) {
+  // The page's language for `<html lang>` is the proxy's to say (`handle`): a visitor's own
+  // header is dropped.
+  request.headers.delete(PAGE_LANG_HEADER);
   // The Content Security Policy needs a fresh nonce per response (architecture 6.4); `next dev`
   // runs without one (it needs eval and its own socket).
   if (process.env.NODE_ENV !== 'production') return route(request);
@@ -258,6 +262,12 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   const locale = protectedPathLocale(pathname);
   // Meetings take guests: an expiring session is refreshed, but nobody is sent to sign in.
   const optional = !locale && isOptionalSessionPath(pathname);
+
+  // A menu's page in French or German (architecture 4.20, 3d): its URL only says `en` or `es`.
+  const translation = isMenuPagePath(pathname)
+    ? translationQuery(request.nextUrl.searchParams)
+    : null;
+  if (translation) request.headers.set(PAGE_LANG_HEADER, translation);
 
   // Public pages: locale routing only.
   if (!locale && !optional) return i18nRouting(request);

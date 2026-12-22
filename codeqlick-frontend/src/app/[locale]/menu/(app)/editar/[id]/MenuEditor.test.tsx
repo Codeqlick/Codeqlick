@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MenuItem, MenuLimits, MenuView } from '@/lib/menu';
+import type { MenuContent, MenuItem, MenuLimits, MenuView } from '@/lib/menu';
 import { MenuEditor } from './MenuEditor';
 
 const save = vi.hoisted(() => vi.fn());
@@ -111,6 +111,204 @@ describe('saving from the editor', () => {
     await submit();
     expect(container.textContent).toContain('failed');
     expect(container.querySelector<HTMLInputElement>('#menu-name')?.value).toBe('Bar Alba');
+  });
+});
+
+describe('the translations (architecture 4.20, 2a and 3d)', () => {
+  /** Every translation written in every place. */
+  const translated = (): MenuContent => ({
+    en: { title: 'Menu' },
+    fr: { title: 'La carte', intro: 'Bonjour' },
+    de: { note: 'Danke' },
+    categories: [
+      {
+        key: 'aaaaaaaa',
+        name: 'Entrantes',
+        en: { name: 'Starters' },
+        fr: { name: 'Entrées' },
+        de: { name: 'Vorspeisen' },
+        items: [
+          {
+            key: 'bbbbbbbb',
+            name: 'Pan',
+            price: 'desde 3',
+            allergens: ['eggs'],
+            en: { name: 'Bread' },
+            fr: { name: 'Pain', price: 'dès 3' },
+            de: { name: 'Brot', description: 'Frisch' },
+          },
+          { key: 'cccccccc', name: 'Agua', de: { name: 'Wasser' } },
+        ],
+      },
+    ],
+  });
+
+  const stored = (content: MenuContent, extra: Partial<MenuView> = {}): MenuView => ({
+    id: '11111111-2222-4333-8444-555555555555',
+    url: 'https://menu.example/bar-alba',
+    slug: 'bar-alba',
+    kind: 'MENU',
+    businessName: 'Bar Alba',
+    language: 'ES',
+    currency: 'EUR',
+    title: 'Carta',
+    intro: 'Hola',
+    address: '',
+    openingNote: '',
+    note: 'Gracias',
+    enabled: true,
+    indexable: true,
+    suspended: false,
+    suspendedReason: null,
+    revision: 1,
+    content,
+    photoLimit: 20,
+    logo: null,
+    accentColor: null,
+    openingHours: null,
+    redirects: [],
+    site: null,
+    termsVersion: '2026-11-29',
+    termsAccepted: true,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    ...extra,
+  });
+
+  const open = (menu: MenuView) => {
+    save.mockResolvedValue({ ok: true, menu });
+    act(() =>
+      root.render(
+        <MenuEditor
+          locale="es"
+          menu={menu}
+          limits={limits}
+          origin="https://menu.example"
+          badgeHref="https://menu.example"
+          terms={{ ...terms, ask: false }}
+        />,
+      ),
+    );
+  };
+
+  const tabs = () => [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const openTab = (lang: string) =>
+    act(() =>
+      tabs()
+        .find((tab) => tab.getAttribute('lang') === lang)
+        ?.click(),
+    );
+  const field = (id: string) => container.querySelector<HTMLInputElement>(`input[id="${id}"]`);
+  const type = (id: string, value: string) => act(() => fill(id, value));
+  const sent = () => save.mock.calls[0]?.[1].content as MenuContent;
+  const hint = () => tabs()[0]?.closest('[role="tablist"]')?.nextElementSibling?.textContent;
+  const preview = () => container.querySelector('[data-panel="preview"]')!;
+
+  it('has a tab for the menu’s language and each translation it can have', () => {
+    open(stored(translated()));
+    expect(tabs().map((tab) => tab.textContent)).toEqual([
+      'Español',
+      'English',
+      'Français',
+      'Deutsch',
+    ]);
+  });
+
+  it('offers French and German on a menu in English', () => {
+    open(stored({ categories: [{ name: 'Starters', items: [] }] }, { language: 'EN' }));
+    expect(tabs().map((tab) => tab.textContent)).toEqual(['English', 'Français', 'Deutsch']);
+    expect(tabs()[0]?.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('writes the twins of the tab’s language and leaves the others as they were', async () => {
+    open(stored(translated()));
+    openTab('fr');
+    expect(field('menu-title-fr')?.value).toBe('La carte');
+    type('menu-title-fr', 'Notre carte');
+    type(container.querySelector<HTMLInputElement>('input[id$="-name-fr"]')!.id, 'Du pain');
+    await submit();
+    const expected = translated();
+    expected.fr!.title = 'Notre carte';
+    expected.categories[0]!.items[0]!.fr!.name = 'Du pain';
+    expect(sent()).toEqual(expected);
+  });
+
+  it('never drops a translation it did not edit when the content is saved', async () => {
+    open(stored(translated()));
+    type(
+      container.querySelector<HTMLInputElement>('input[id^="item-"][id$="-name"]')!.id,
+      'Pan de pueblo',
+    );
+    await submit();
+    const expected = translated();
+    expected.categories[0]!.items[0]!.name = 'Pan de pueblo';
+    expect(sent()).toEqual(expected);
+  });
+
+  it('moves an item with all its twins', async () => {
+    open(stored(translated()));
+    act(() =>
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label^="moveDown"][aria-label*="Pan"]')
+        ?.click(),
+    );
+    await submit();
+    expect(sent().categories[0]?.items[1]).toEqual(translated().categories[0]?.items[0]);
+  });
+
+  it('removes only the English texts when asked', async () => {
+    open(stored(translated()));
+    const language = container.querySelector<HTMLSelectElement>('#menu-language')!;
+    act(() => {
+      language.value = 'EN';
+      language.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const remove = [...container.querySelectorAll('button')].find(
+      (button) => button.textContent === 'translation.removeEnglish',
+    );
+    act(() => remove?.click());
+    await submit();
+    expect(sent().en).toBeUndefined();
+    expect(JSON.stringify(sent())).not.toContain('"en"');
+    expect(sent().fr).toEqual(translated().fr);
+    expect(sent().categories[0]?.de).toEqual({ name: 'Vorspeisen' });
+    expect(sent().categories[0]?.items[0]?.fr).toEqual({ name: 'Pain', price: 'dès 3' });
+  });
+
+  it('counts only the started translations in the own tab, and its own in each', () => {
+    open(stored({ categories: [{ name: 'Entrantes', items: [] }] }));
+    expect(hint()).toBe('');
+    openTab('de');
+    expect(hint()).toContain('translation.missing {"count":4,"language":"de","original":"es"}');
+    type('menu-title-de', 'Speisekarte');
+    openTab('es');
+    expect(hint()).toBe('translation.missing {"count":3,"language":"de","original":"es"}');
+  });
+
+  it('previews the tab’s language with its words and prices', () => {
+    open(stored(translated()));
+    openTab('de');
+    expect(preview().querySelector('article')?.getAttribute('lang')).toBe('de');
+    expect(preview().textContent).toContain('Vorspeisen');
+    expect(preview().textContent).toContain('Enthält: Eier');
+    openTab('fr');
+    expect(preview().textContent).toContain('Contient : œufs');
+    expect(preview().textContent).toContain('dès 3');
+    // The preview has no switcher.
+    expect(preview().querySelector('a[hreflang]')).toBeNull();
+  });
+
+  it('opens the tab of the first thing the save refused', async () => {
+    open(stored(translated()));
+    save.mockResolvedValue({
+      ok: false,
+      reason: 'invalid',
+      errors: { 'fr.title': 'Links are not allowed in the texts.' },
+    });
+    type('menu-name', 'Bar Alba II');
+    await submit();
+    expect(field('menu-title-fr')?.getAttribute('aria-invalid')).toBe('true');
+    expect(container.textContent).toContain('Links are not allowed in the texts.');
   });
 });
 

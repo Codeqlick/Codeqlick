@@ -10,7 +10,8 @@ import styles from './MenuUnavailable.module.css';
 export async function MenuUnavailable({ locale }: { locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: 'Menu.view' });
   return (
-    <div className={styles.unavailable}>
+    // `lang`: with `?lang=fr|de` the document says that language, and these words aren't.
+    <div className={styles.unavailable} lang={locale}>
       <h1 className={styles.title}>{t('unavailableTitle')}</h1>
       <p>{t('unavailableBody')}</p>
       <p>

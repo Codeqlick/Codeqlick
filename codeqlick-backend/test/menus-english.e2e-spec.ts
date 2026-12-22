@@ -190,7 +190,7 @@ describe('Menu: English texts (e2e)', () => {
     expect(JSON.stringify(english.body)).not.toContain('Secret');
     expect(JSON.stringify(english.body.content)).not.toContain('"en"');
 
-    await page(slug('bar'), 'fr').expect(400);
+    await page(slug('bar'), 'it').expect(400);
   });
 
   it('counts only visible twins for hasEnglish, on the page and in the sitemap', async () => {

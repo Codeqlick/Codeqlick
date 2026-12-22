@@ -229,6 +229,49 @@ describe('proxy: Content Security Policy (architecture 6.4)', () => {
   });
 });
 
+describe('proxy: the language of a menu’s page (architecture 4.20, 3d)', () => {
+  /** The `x-page-lang` the render will see; undefined when it sees none. */
+  async function pageLang(host: string, path: string, headers: Record<string, string> = {}) {
+    const response = await proxy(
+      new NextRequest(`http://${host}${path}`, {
+        headers: { host, 'sec-fetch-dest': 'document', ...headers },
+      }),
+    );
+    const listed = response.headers.get('x-middleware-override-headers')?.split(',') ?? [];
+    return listed.includes('x-page-lang')
+      ? response.headers.get('x-middleware-request-x-page-lang')
+      : undefined;
+  }
+
+  it('says French or German for a menu’s page', async () => {
+    expect(await pageLang('menu.codeqlick.com', '/en/bar-alba?lang=fr')).toBe('fr');
+    expect(await pageLang('menu.codeqlick.com', '/es/bar-alba?lang=de')).toBe('de');
+    // The main host's address goes on to the app's, the query kept.
+    const moved = await visit('codeqlick.com', '/en/menu/bar-alba?lang=de');
+    expect(moved.headers.get('location')).toBe('http://menu.codeqlick.com/en/bar-alba?lang=de');
+  });
+
+  it('says nothing for another value or another page', async () => {
+    for (const path of ['/en/bar-alba', '/en/bar-alba?lang=it', '/en/reportar?lang=fr']) {
+      expect(await pageLang('menu.codeqlick.com', path), path).toBeUndefined();
+    }
+    expect(await pageLang('codeqlick.com', '/en/about?lang=fr')).toBeUndefined();
+  });
+
+  it('drops a visitor’s own header', async () => {
+    const forged = { 'x-page-lang': 'fr' };
+    expect(await pageLang('codeqlick.com', '/en/about', forged)).toBeUndefined();
+    expect(await pageLang('menu.codeqlick.com', '/en/bar-alba', forged)).toBeUndefined();
+  });
+
+  it('keeps `lang` on the short link’s way to its route', async () => {
+    const response = await visit('menu.codeqlick.com', '/bar-alba?lang=fr');
+    expect(response.headers.get('x-middleware-rewrite')).toContain(
+      '/en/menu/qr/short/bar-alba?lang=fr',
+    );
+  });
+});
+
 describe('proxy: which paths reach it', () => {
   // Next.js reads the matcher as a path pattern; its negative lookahead is plain regex.
   const matches = (path: string) => {

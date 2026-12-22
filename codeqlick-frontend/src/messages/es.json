@@ -6159,7 +6159,8 @@
       "unavailableBody": "Puede que el enlace sea incorrecto o que la página no esté en línea ahora mismo.",
       "unavailableLink": "Crea tu propia carta con Codeqlick",
       "hours": "Horario",
-      "closed": "Cerrado"
+      "closed": "Cerrado",
+      "languages": "Idiomas"
     },
     "poster": {
       "title": "Cartel",
@@ -6332,18 +6333,18 @@
       "deleteConfirm": "¿Eliminar \"{name}\" para siempre? No se puede deshacer.",
       "deleteYes": "Sí, eliminarla",
       "deleting": "Eliminando…",
-      "english": {
+      "translation": {
         "editing": "Idioma que estás editando",
-        "editingEnglish": "Estás editando los textos en inglés: cada texto muestra el original debajo. Lo que dejes vacío se verá en español. El enlace, la moneda, los alérgenos y la disponibilidad se cambian en “Español”.",
-        "missing": "{count, plural, one {Falta # texto en inglés: se ve en español.} other {Faltan # textos en inglés: se ven en español.}}",
-        "fieldLabel": "{label} (inglés)",
-        "originalHint": "En español: {text}",
-        "priceHint": "En español: {text}. Un precio que es solo un número no se traduce.",
-        "contentLead": "El texto en inglés de cada categoría y plato. Lo que dejes vacío se verá en español.",
-        "remove": "Quitar los textos en inglés",
-        "originalEmpty": "El texto en español está vacío: este texto en inglés se sigue publicando. Bórralo para quitarlo."
+        "editingTranslation": "Estás editando los textos en {language, select, en {inglés} fr {francés} other {alemán}}: cada texto muestra el original debajo. Lo que dejes vacío se verá en {original, select, es {español} other {inglés}}. El enlace, la moneda, los alérgenos y la disponibilidad se cambian en “{own}”.",
+        "missing": "{count, plural, one {Falta # texto en {language, select, en {inglés} fr {francés} other {alemán}}: se ve en {original, select, es {español} other {inglés}}.} other {Faltan # textos en {language, select, en {inglés} fr {francés} other {alemán}}: se ven en {original, select, es {español} other {inglés}}.}}",
+        "fieldLabel": "{label} ({language, select, en {inglés} fr {francés} other {alemán}})",
+        "originalHint": "En {original, select, es {español} other {inglés}}: {text}",
+        "priceHint": "En {original, select, es {español} other {inglés}}: {text}. Un precio que es solo un número no se traduce.",
+        "contentLead": "El texto en {language, select, en {inglés} fr {francés} other {alemán}} de cada categoría y plato. Lo que dejes vacío se verá en {original, select, es {español} other {inglés}}.",
+        "removeEnglish": "Quitar los textos en inglés",
+        "originalEmpty": "El texto en {original, select, es {español} other {inglés}} está vacío: este texto en {language, select, en {inglés} fr {francés} other {alemán}} se sigue publicando. Bórralo para quitarlo."
       },
-      "languageLinked": "Una carta que se muestra en una web debe estar en español, como la web. Los textos en inglés se añaden con el selector Español / English.",
+      "languageLinked": "Una carta que se muestra en una web debe estar en español, como la web. Las traducciones se añaden con el selector de idioma de arriba.",
       "site": {
         "title": "Se muestra en tu web",
         "body": "Esta carta se muestra en /carta de la web {name}, sin el enlace \"Hecho con Codeqlick\". Esta página, en la app Carta, es la otra dirección de la misma carta.",

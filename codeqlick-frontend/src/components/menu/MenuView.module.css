@@ -19,6 +19,40 @@
   gap: var(--space-2);
 }
 
+.languages ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.languages a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  text-decoration: none;
+  font-size: var(--text-sm);
+}
+
+.languages a:hover {
+  text-decoration: underline;
+}
+
+/* The language shown: a thicker border and a heavier weight, never colour alone. */
+.languages a[aria-current='page'] {
+  border: 2px solid var(--menu-accent, var(--color-fuchsia-dark));
+  color: var(--menu-accent, var(--color-fuchsia-dark));
+  font-weight: 700;
+}
+
 /* A fixed box, so nothing moves when the image arrives. */
 .logo {
   display: block;
@@ -117,6 +151,7 @@
   color: var(--menu-accent);
 }
 
+.languages a:focus-visible,
 .jump a:focus-visible,
 .facts a:focus-visible,
 .badge a:focus-visible {
@@ -273,6 +308,7 @@
     padding: 0;
   }
 
+  .languages,
   .jump,
   .photo {
     display: none;

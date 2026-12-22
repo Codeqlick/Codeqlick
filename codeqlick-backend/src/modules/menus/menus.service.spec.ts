@@ -650,13 +650,22 @@ describe('MenusService (architecture 4.20)', () => {
       );
     });
 
-    it('lists the sitemap entries with hasEnglish', async () => {
+    it('lists the sitemap entries with their translations and hasEnglish', async () => {
       repo.sitemap.mockResolvedValue([
-        { slug: 'bar-pepe', language: 'ES', updatedAt: NOW, hasEnglish: true },
+        { slug: 'bar-pepe', language: 'ES', updatedAt: NOW, translations: ['EN', 'DE'] },
+        { slug: 'pub', language: 'EN', updatedAt: NOW, translations: ['FR'] },
       ]);
+      const updatedAt = NOW.toISOString();
       expect(await service.sitemap()).toEqual({
         items: [
-          { slug: 'bar-pepe', language: 'ES', updatedAt: NOW.toISOString(), hasEnglish: true },
+          {
+            slug: 'bar-pepe',
+            language: 'ES',
+            updatedAt,
+            hasEnglish: true,
+            translations: ['EN', 'DE'],
+          },
+          { slug: 'pub', language: 'EN', updatedAt, hasEnglish: false, translations: ['FR'] },
         ],
       });
     });

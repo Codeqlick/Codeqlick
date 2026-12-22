@@ -359,3 +359,22 @@ describe('the logo and accent colour (architecture 4.20, 3b)', () => {
     });
   });
 });
+
+describe('saveMenuAction and the translations (architecture 4.20, 3d)', () => {
+  it('sends French and German on with the content, untouched', async () => {
+    api.update.mockResolvedValue(saved);
+    const translated = {
+      fr: { title: 'La carte' },
+      de: { note: 'Danke' },
+      categories: [
+        {
+          name: 'Entrantes',
+          fr: { name: 'Entrées' },
+          items: [{ name: 'Croquetas', de: { name: 'Kroketten' } }],
+        },
+      ],
+    };
+    await saveMenuAction('es', input({ id: 'm1', revision: 1, content: translated }));
+    expect(api.update.mock.calls[0]?.[1]).toMatchObject({ content: translated });
+  });
+});

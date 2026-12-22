@@ -6,31 +6,57 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { getPublicMenu } from '@/lib/api/menus';
-import { buildMenuLabels, menuSeoLinks, type PublicMenu } from '@/lib/menu';
+import {
+  buildMenuLabels,
+  menuAddress,
+  menuLanguages,
+  menuSeoLinks,
+  translationParam,
+  type MenuPageLang,
+  type PublicMenu,
+} from '@/lib/menu';
 import { menuJsonLd } from '@/lib/menu-jsonld';
+import { MENU_WORDS } from '@/lib/menu-words';
 import { appPath } from '@/lib/webapp-request';
 import { webappOrigin, webappUrl } from '@/lib/webapp-seo';
 import styles from '../bare.module.css';
 
-type PageProps = { params: Promise<{ locale: string; slug: string }> };
+type PageProps = {
+  params: Promise<{ locale: string; slug: string }>;
+  searchParams: Promise<{ lang?: string | string[] }>;
+};
 
-/** The canonical and hreflang of the menu's page in `locale`. */
-const seoLinks = (menu: PublicMenu, locale: 'es' | 'en') =>
-  menuSeoLinks(menu, locale, (l) => webappUrl('menu', l, `/${menu.slug}`));
+/** The canonical and hreflang of the menu's page in `lang`. */
+const seoLinks = (menu: PublicMenu, lang: MenuPageLang) =>
+  menuSeoLinks(menu, lang, (locale) => webappUrl('menu', locale, `/${menu.slug}`));
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+/**
+ * What the address asks for: the URL's locale and, with `?lang=fr|de`, that translation. `lang` is
+ * the page's language: its texts, its own words and its address.
+ */
+async function request({ params, searchParams }: PageProps) {
   const { locale: raw, slug } = await params;
   const locale = resolveLocale(raw);
-  const result = await getPublicMenu(slug, locale).catch(() => null);
+  const translation = translationParam((await searchParams).lang);
+  return { locale, slug, translation, lang: translation ?? locale };
+}
+
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const { locale, slug, translation, lang } = await request(props);
+  const result = await getPublicMenu(slug, lang).catch(() => null);
   if (result?.status !== 'found') return { robots: { index: false, follow: false } };
   const { menu } = result;
-  const t = await getTranslations({ locale, namespace: 'Menu.view' });
+  const fallback = translation
+    ? MENU_WORDS[translation].metaDescription(menu.businessName)
+    : (await getTranslations({ locale, namespace: 'Menu.view' }))('metaDescription', {
+        name: menu.businessName,
+      });
   return {
     title: { absolute: `${menu.businessName} · ${menu.title}` },
-    description: menu.intro || menu.address || t('metaDescription', { name: menu.businessName }),
-    // Without English one address (the page in the menu's language, where the short link goes);
-    // with English each page is its own canonical and both name each other.
-    alternates: seoLinks(menu, locale),
+    description: menu.intro || menu.address || fallback,
+    // Without translations one address (the page in the menu's language, where the short link
+    // goes); with them each language's page is its own canonical and names the others.
+    alternates: seoLinks(menu, lang),
     robots: menu.indexable ? { index: true, follow: true } : { index: false, follow: false },
   };
 }
@@ -40,35 +66,56 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * third-party anything (the schema.org block is data, not a script). A renamed link goes on to the new one; a missing, paused or suspended
  * menu is one neutral 404.
  */
-export default async function PublicMenuPage({ params }: PageProps) {
-  const { locale: raw, slug } = await params;
-  const locale = resolveLocale(raw);
-  const result = await getPublicMenu(slug, locale);
+export default async function PublicMenuPage(props: PageProps) {
+  const { locale, slug, translation, lang } = await request(props);
+  const result = await getPublicMenu(slug, lang);
   if (result.status === 'moved') {
-    permanentRedirect(await appPath(`/${locale}/menu/${result.slug}`, locale));
+    const path = await appPath(`/${locale}/menu/${result.slug}`, locale);
+    permanentRedirect(translation ? `${path}?lang=${translation}` : path);
   }
   if (result.status === 'missing') notFound();
 
+  const { menu } = result;
   const t = await getTranslations({ locale, namespace: 'Menu' });
-  const labels = buildMenuLabels((key) => t(key as never));
-  const markup = menuJsonLd(result.menu, {
-    url: seoLinks(result.menu, locale).canonical,
+  const words = translation ? MENU_WORDS[translation] : null;
+  const labels = words ?? buildMenuLabels((key) => t(key as never));
+  const markup = menuJsonLd(menu, {
+    url: seoLinks(menu, lang).canonical,
     origin: webappOrigin('menu'),
   });
+
+  // The switcher's links are this host's own paths, so they work wherever the page is served.
+  const paths = {
+    es: await appPath(`/es/menu/${menu.slug}`, 'es'),
+    en: await appPath(`/en/menu/${menu.slug}`, 'en'),
+  };
+  const shown = menu.textsLanguage.toLowerCase();
+  const reportLink = `/menu/reportar?menu=${encodeURIComponent(menu.slug)}`;
 
   return (
     <main className={styles.page}>
       {markup ? <JsonLd data={markup} /> : null}
       <MenuView
-        menu={result.menu}
+        menu={menu}
         labels={labels}
-        uiLocale={locale}
+        uiLocale={lang}
+        languages={{
+          label: words?.languages ?? t('view.languages'),
+          links: menuLanguages(menu).map((code) => ({
+            lang: code,
+            href: menuAddress(code, (to) => paths[to]),
+            current: code === shown,
+          })),
+        }}
         badgeHref={webappOrigin('menu')}
         footer={
           <p className={styles.report}>
-            <Link href={`/menu/reportar?menu=${encodeURIComponent(result.menu.slug)}`}>
-              {t('view.report')}
-            </Link>
+            {words ? (
+              // A full load: the report form is in the URL's locale, and so is `<html lang>` then.
+              <a href={await appPath(`/${locale}${reportLink}`, locale)}>{words.report}</a>
+            ) : (
+              <Link href={reportLink}>{t('view.report')}</Link>
+            )}
           </p>
         }
       />
