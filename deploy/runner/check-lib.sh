@@ -98,7 +98,7 @@ finish() {
 # chain might do either. Rules of other interfaces (`-i lo`, `-i docker0 ... -j DROP`) are ignored.
 # Prints nothing when it's safe.
 rules_above_guard() {
-  "$1" -w -S "$2" 2>/dev/null | awk -v ifc="$3" '
+  "$1" -w -S "$2" 2>/dev/null | awk -v ifc="$3" -v chain="$2" '
     function hit(v, neg,   base) {
       if (v == "") return 1
       base = (v == ifc) || (substr(v, length(v)) == "+" && index(ifc, substr(v, 1, length(v) - 1)) == 1)
@@ -115,6 +115,8 @@ rules_above_guard() {
         else if (t[k] == "-j" || t[k] == "-g") { j = t[k + 1] }
         bang = 0
       }
-      if (j != "" && j != "DROP" && j != "REJECT" && hit(i, ineg) && hit(o, oneg)) print $0
+      # In INPUT only the input interface counts; DOCKER-USER guards both directions, so a rule
+      # that can match the interface as input or as output skips part of the guard.
+      if (j != "" && j != "DROP" && j != "REJECT" && (hit(i, ineg) || (chain != "INPUT" && hit(o, oneg)))) print $0
     }'
 }

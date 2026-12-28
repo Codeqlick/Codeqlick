@@ -855,7 +855,7 @@ is created (`--disk-gb`; the default is 60% of the free space, reserved at once)
 
 **Updating** (new pins, a new version of the scripts): on the new machine `sudo git -C /opt/codeqlick-runner pull`, then run `setup-runner.sh` again with the same options (it keeps the peer, upgrades Docker, containerd, gVisor and Caddy to the pins, and stops if an installed version is newer than its pin unless you pass `--allow-downgrade`). On this VPS the scripts come with the deploy; run `vps-tunnel.sh install` again with the same arguments to renew the guard.
 
-**Do not disable IPv6 in the kernel** (`ipv6.disable=1`, `net.ipv6.conf.all.disable_ipv6`) on the new machine: the firewall also fills the IPv6 chains, its script then fails, and Docker, which refuses to start without it, stops with it.
+**Do not disable IPv6 in the kernel** with the kernel parameter `ipv6.disable=1` on the new machine: the firewall also fills the IPv6 chains, its script may then fail, and Docker, which refuses to start without it, stops with it. (`net.ipv6.conf.all.disable_ipv6=1` works.)
 
 **How to undo.**
 

@@ -32,10 +32,12 @@ ensure_first() {
   shift 2
   want="-A $chain $*"
   tries=0
+  errf=$(mktemp)
   while :; do
     rules=$($cmd -w -S "$chain")
     copies=$(printf '%s\n' "$rules" | grep -cxF -- "$want" || true)
     if [ "$copies" = 1 ] && [ "$(printf '%s\n' "$rules" | sed -n 2p)" = "$want" ]; then
+      rm -f "$errf"
       return 0
     fi
     {
@@ -47,10 +49,11 @@ ensure_first() {
       done
       echo "-I $chain 1 $*"
       echo "COMMIT"
-    } | "$cmd-restore" -w --noflush 2>/dev/null && return 0
+    } | "$cmd-restore" -w --noflush >/dev/null 2>"$errf" && { rm -f "$errf"; return 0; }
     tries=$((tries + 1))
     if [ "$tries" -ge 5 ]; then
-      echo "Could not put the jump '$*' first in $chain after $tries tries (the chain keeps changing); the old rules are unchanged." >&2
+      echo "Could not put the jump '$*' first in $chain after $tries tries; the old rules are unchanged. Last error of $cmd-restore: $(cat "$errf")" >&2
+      rm -f "$errf"
       return 1
     fi
     sleep 1
