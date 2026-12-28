@@ -6,7 +6,7 @@ import { webappHost, type Webapp } from '@/lib/webapps';
 
 /** The web app's own origin next to SITE_URL: https://codeqlick.com → https://meetings.codeqlick.com */
 export function webappOrigin(app: Webapp): string {
-  // The platform lives on the website itself (architecture 6.3.1); the old host only redirects.
+  // The platform lives on the website itself (architecture 6.3.1); the old host answers 410.
   if (app === 'cloud') return new URL(env.SITE_URL).origin;
   // Menu's address is set explicitly (MENU_URL) so the QR the API draws and the web's links agree.
   if (app === 'menu' && env.MENU_URL) return env.MENU_URL;

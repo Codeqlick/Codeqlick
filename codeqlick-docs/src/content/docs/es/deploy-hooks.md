@@ -42,7 +42,7 @@ curl -X POST "https://api.codeqlick.com/v1/cloud/hooks/cqd_…"
 La respuesta es `202` con la compilación en cola:
 
 ```json
-{ "build": { "number": 12, "status": "QUEUED", "url": "https://cloud.codeqlick.com/…" } }
+{ "build": { "number": 12, "status": "QUEUED", "url": "https://codeqlick.com/…" } }
 ```
 
 La compilación es de **producción** cuando la rama del hook es la rama de producción, y de **vista previa** en caso contrario. Cuenta para tus compilaciones del mes como cualquier otra.

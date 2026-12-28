@@ -16,9 +16,7 @@ export async function GET(request: Request, { params }: { params: Promise<Params
 
   const filters = cloudEventFilters(Object.fromEntries(new URL(request.url).searchParams));
   const signIn = () =>
-    redirectTo(
-      `/${locale}/login?next=${encodeURIComponent(`/${locale}/cloud/console/${team}/events`)}`,
-    );
+    redirectTo(`/${locale}/login?next=${encodeURIComponent(`/${locale}/console/${team}/events`)}`);
 
   let response: Response | undefined;
   try {

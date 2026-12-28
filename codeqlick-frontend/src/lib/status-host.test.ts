@@ -49,9 +49,9 @@ describe('the status host (decision 151)', () => {
       action: 'redirect',
       to: 'https://codeqlick.com/en/meetings/rooms',
     });
+    // The console's route folder is no address: a 404, not a redirect.
     expect(routeStatus('/en/cloud', 'status.localhost:3000', 'http:')).toEqual({
-      action: 'redirect',
-      to: 'http://localhost:3000/en',
+      action: 'notfound',
     });
   });
 

@@ -9,7 +9,7 @@ Conecta un repositorio de GitHub a un proyecto y Codeqlick lo compila y lo despl
 
 ## Conecta GitHub
 
-1. Abre la pestaña **Git** del proyecto en la [consola](https://cloud.codeqlick.com) y pulsa **Conectar GitHub**. Solo pueden hacerlo los propietarios y administradores del equipo.
+1. Abre la pestaña **Git** del proyecto en la [consola](https://codeqlick.com/es/console) y pulsa **Conectar GitHub**. Solo pueden hacerlo los propietarios y administradores del equipo.
 2. Instala la app de GitHub _Codeqlick Cloud_ en los repositorios que elijas. La instalación se hace en tu navegador.
 3. Elige el repositorio y la **rama de producción**.
 

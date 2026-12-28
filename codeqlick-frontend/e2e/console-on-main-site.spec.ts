@@ -142,30 +142,28 @@ test.describe('the console on the main host', () => {
     expect(text).not.toContain('Disallow: /*/github');
   });
 
-  test('the old cloud host redirects to the same address on the main host', async ({
+  test('the old cloud host answers 410 with a page, and the route folder 404', async ({
     page,
     baseURL,
   }) => {
     const cloud = (baseURL ?? '').replace('://', '://cloud.');
     const main = new URL(baseURL ?? 'http://localhost:3000');
-    await page.goto(`${cloud}/es/docs?x=1`);
-    await expect(page).toHaveURL(`${main.origin}/es/docs?x=1`);
-    // Without a language, and the home page.
-    await page.goto(`${cloud}/es`);
+    // Every address of the old host: 410 and a page that says where the console is, no redirect.
+    for (const path of ['/es/docs?x=1', '/es', '/', '/en/console/acme', '/robots.txt']) {
+      const response = await page.request.get(`${cloud}${path}`, { maxRedirects: 0 });
+      expect(response.status(), path).toBe(410);
+      expect(response.headers()['location'], path).toBeUndefined();
+    }
+    await page.goto(`${cloud}/es/console`);
+    await expect(
+      page.getByRole('heading', { name: 'La consola ya está en codeqlick.com' }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Ir a codeqlick.com' }).click();
     await expect(page).toHaveURL(`${main.origin}/es`);
-    // The old address with the folder's name goes to the short one in one hop, never through the
-    // old host (its landing is the home page).
-    const hops: string[] = [];
-    page.on('response', (response) => {
-      if (response.status() >= 300 && response.status() < 400) hops.push(response.url());
-    });
-    await page.goto(`${main.origin}/es/cloud/docs`);
-    await expect(page).toHaveURL(`${main.origin}/es/docs`);
-    expect(hops).toHaveLength(1);
-    await page.goto(`${main.origin}/es/cloud`);
-    await expect(page).toHaveURL(`${main.origin}/es`);
-    // robots.txt lets search engines follow the redirects.
-    const robots = await page.request.get(`${cloud}/robots.txt`);
-    expect(await robots.text()).not.toContain('Disallow: /');
+    // The route folder is a 404 on the main host, never a redirect and never served.
+    for (const path of ['/es/cloud/docs', '/es/cloud', '/cloud/console']) {
+      const response = await page.request.get(`${main.origin}${path}`, { maxRedirects: 0 });
+      expect(response.status(), path).toBe(404);
+    }
   });
 });

@@ -39,8 +39,8 @@ export default async function GithubSetupPage({ params, searchParams }: PageProp
         state: query.state,
       });
       back = result.team
-        ? `/${locale}/cloud/console/${result.team}${result.project ? `/${result.project}?tab=git&github=connected` : ''}`
-        : `/${locale}/cloud/console`;
+        ? `/${locale}/console/${result.team}${result.project ? `/${result.project}?tab=git&github=connected` : ''}`
+        : `/${locale}/console`;
     } catch (failure) {
       error = isApiError(failure) && failure.detail ? failure.detail : t('connectError');
     }

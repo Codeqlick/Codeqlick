@@ -447,7 +447,7 @@ Check them on every host:
 
 ```bash
 for h in codeqlick.com meetings.codeqlick.com citas.codeqlick.com menu.codeqlick.com account.codeqlick.com status.codeqlick.com \
-  cloud.codeqlick.com api.codeqlick.com; do
+  api.codeqlick.com; do
   echo "== $h"; curl -sI "https://$h/en" | grep -iE '^(content-security|strict-transport|permissions|x-frame|cross-origin-opener|referrer)'
 done
 ```
@@ -720,7 +720,7 @@ GitHub App**:
 | Subscribe to events | Push · Pull request (installation events are always sent) |
 | Where can it be installed | Any account |
 
-**After the console moved to codeqlick.com** (owner's step, once the switch is deployed): change the two fields above of the App already created to these values in its settings page on GitHub. The old values (`https://cloud.codeqlick.com` and `.../github/setup`) keep working for as long as the old host redirects, with the query kept, so nothing breaks if it is done a day late. If `CLOUD_URL` is set in `/srv/codeqlick/.env`, set it to `https://codeqlick.com` or delete the line (the default is now that).
+**After the console moved to codeqlick.com** (owner's step, right after the switch is deployed): change the two fields above of the App already created to these values in its settings page on GitHub. The old host answers `410` and redirects nothing, so installing the App from GitHub fails until it is done. No `.env` step is left: the API reads the console's address from `CONSOLE_URL` (default `https://codeqlick.com`) and ignores an older `CLOUD_URL` line of `/srv/codeqlick/.env`.
 
 Then: note the **App ID** and the **Client ID**, generate a **client secret** and a **private key**
 (a `.pem` file), and add to `/srv/codeqlick/.env`:
@@ -968,6 +968,11 @@ The console (codeqlick.com/en/console, a part of the website) publishes itself; 
    fails) and reloads Nginx; every other step skips what is already done. The branch addresses
    (`<project>--b-<branch>.<domain>`) changed the template, so run it once after that release is
    merged, or those addresses won't resolve.
+
+   The pages visitors see on a hosted address (`deploy/cloud/pages`: nothing published, not found,
+   suspended) are copied to `/srv/codeqlick/cloud/pages` by this script, and by nothing else: a
+   change to them reaches the server only when it runs again (it links to codeqlick.com since the
+   old host went away; until then they show the old address).
 
 Custom domains of Cloud projects are published by the same cron as client sites
 (`sync-sites.sh`, through `cq-site add <domain> cloud <slug>`) once the API has verified them.

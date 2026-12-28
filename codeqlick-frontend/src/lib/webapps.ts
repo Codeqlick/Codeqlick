@@ -83,12 +83,13 @@ export const PLATFORM_SECTIONS = [
 ];
 
 /**
- * Whether a path is one of the platform's pages, in either form (`/es/console`, `/es/cloud/…`).
- * The path may carry its query or fragment (`/es/invite?token=x`): they are cut first.
+ * Whether a path is one of the platform's pages (`/es/console`, `/es/invite?token=x`). The path may
+ * carry its query or fragment: they are cut first. The route's folder (`/es/cloud/…`) is not a
+ * page: nothing serves it (architecture 6.3.1).
  */
 export function isPlatformPath(pathname: string): boolean {
   const section = localeOf(pathname.split(/[?#]/, 1)[0]!)?.section;
-  return section !== undefined && (section === 'cloud' || PLATFORM_SECTIONS.includes(section));
+  return section !== undefined && PLATFORM_SECTIONS.includes(section);
 }
 
 /** Menu's own routes (architecture 4.20): never read as a menu's short link. */
@@ -160,50 +161,29 @@ export type WebappRoute =
   | { action: 'pass' }
   /** Serve this route (a path) while the browser keeps its address. */
   | { action: 'rewrite'; to: string }
-  /**
-   * Send the browser elsewhere: a path on this host, or a full URL. `old` marks the redirects of
-   * the console's move to codeqlick.com (architecture 6.3.1), which answer with
-   * `OLD_HOST_REDIRECT_STATUS`.
-   */
-  | { action: 'redirect'; to: string; old?: true };
+  /** Send the browser elsewhere: a path on this host, or a full URL. */
+  | { action: 'redirect'; to: string }
+  /** Nothing answers here: the 404 page, with its status code. */
+  | { action: 'notfound' };
 
 /**
- * The status of the old host's redirects and of the old `/{locale}/cloud/…` addresses: `307` for
- * the first two weeks after the switch, so browsers don't remember it if we have to go back, then
- * `308` (architecture 6.3.1). The one place to change.
+ * The old host, cloud.codeqlick.com, is gone (architecture 6.3.1, owner's decision of 2026-12-29):
+ * the proxy answers every request to it with `410` and a page that says where the console is.
  */
-export const OLD_HOST_REDIRECT_STATUS: 307 | 308 = 307;
-
-/**
- * The address on the main host of a path that names the route's folder: `/es/cloud/console/x` is
- * `/es/console/x` and `/es/cloud` is `/es` (the landing is the home page). Other paths are left
- * as they are. One hop: the old addresses never go through another host first.
- */
-export function mainPathOf(pathname: string): string {
-  const prefix = localeOf(pathname);
-  if (prefix?.section !== 'cloud') return pathname;
-  const rest = pathname.slice(prefix.locale.length + 1);
-  const short = publicPath('cloud', rest);
-  return `/${prefix.locale}${short === '/' ? '' : short}`;
+export function isOldHost(host: string | null | undefined): boolean {
+  if (!host) return false;
+  const labels = host.split(':')[0]!.toLowerCase().split('.');
+  return labels[0] === 'cloud' && labels.length > 1 && !isIpHost(host);
 }
 
 /**
- * The old host, cloud.codeqlick.com (architecture 6.3.1): every navigation goes to the same path
- * and query on the main host. Not what isn't a navigation (`redirectOld` false: a form sent from a
- * tab that was already open, an image), and not single sign-on's own pages (`/{locale}/auth/…`),
- * so a flow started on this host before the switch finishes here and its callback then sends the
- * person on to the main host. Null: this isn't for it.
+ * Whether a path names the console's route folder (`/cloud`, `/es/cloud`, `/es/cloud/console/x`):
+ * an internal name nothing may serve or link to, on any host. The short addresses (`/es/console`)
+ * are the only ones.
  */
-export function routeOldHost(
-  pathname: string,
-  host: string,
-  protocol: string,
-  redirectOld: boolean,
-): WebappRoute | null {
-  if (!redirectOld || webappForHost(host) !== 'cloud') return null;
-  if (localeOf(pathname)?.section === 'auth') return null;
-  const mainHost = host.slice('cloud.'.length);
-  return { action: 'redirect', to: `${protocol}//${mainHost}${mainPathOf(pathname)}`, old: true };
+export function isRouteFolderPath(pathname: string): boolean {
+  if (/^\/cloud(?:[/?#]|$)/.test(pathname)) return true;
+  return localeOf(pathname)?.section === 'cloud';
 }
 
 /**
@@ -238,29 +218,21 @@ export function routeWebapp(
 
   if (app) {
     if (SHARED_PAGES.includes(section)) return { action: 'pass' };
+    if (section === 'cloud') return { action: 'notfound' };
     if (section === app) {
       if (!redirectOld) return { action: 'pass' };
-      return {
-        action: 'redirect',
-        to: `/${locale}${publicPath(app, rest)}`,
-        ...(app === 'cloud' ? { old: true as const } : {}),
-      };
+      return { action: 'redirect', to: `/${locale}${publicPath(app, rest)}` };
     }
     if (SITE_SECTIONS.includes(section) || WEBAPPS.some((name) => name === section)) {
       const mainHost = host.slice(app.length + 1);
-      return { action: 'redirect', to: `${protocol}//${mainHost}${mainPathOf(pathname)}` };
+      return { action: 'redirect', to: `${protocol}//${mainHost}${pathname}` };
     }
     return { action: 'rewrite', to: `/${locale}/${app}${rest === '/' ? '' : rest}` };
   }
 
-  // The old `/{locale}/cloud/…` addresses are the short ones on this host, in one hop; the
-  // landing (`/{locale}/cloud`) is the home page.
-  // Only a navigation: a form or an image sent to the old address is just served (it is the same
-  // rule as the old host's).
-  if (section === 'cloud') {
-    if (isIpHost(host) || !redirectOld) return { action: 'pass' };
-    return { action: 'redirect', to: mainPathOf(pathname), old: true };
-  }
+  // The route's folder is not an address (architecture 6.3.1): a 404 on every host, whatever the
+  // method; the short ones (`/{locale}/console`) are rewritten to it below.
+  if (section === 'cloud') return { action: 'notfound' };
   const target = WEBAPPS.find((name) => name === section);
   if (!target && PLATFORM_SECTIONS.includes(section)) {
     return { action: 'rewrite', to: `/${locale}/cloud${rest === '/' ? '' : rest}` };

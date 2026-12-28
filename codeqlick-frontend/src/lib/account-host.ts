@@ -9,7 +9,7 @@
  */
 import { localeOf } from './locales';
 import { STATUS, isStatusHost } from './status-host';
-import { SITE_SECTIONS, WEBAPPS, mainPathOf, webappForHost, type WebappRoute } from './webapps';
+import { SITE_SECTIONS, WEBAPPS, webappForHost, type WebappRoute } from './webapps';
 
 /** The account host's first label, and its pages' route folder (`app/[locale]/account`). */
 export const ACCOUNT = 'account';
@@ -99,8 +99,10 @@ export function routeAccount(
     if (!redirectOld) return { action: 'pass' };
     return { action: 'redirect', to: `/${locale}${rest.slice(ACCOUNT.length + 1)}` };
   }
+  // The console's route folder is no address on any host (architecture 6.3.1).
+  if (section === 'cloud') return { action: 'notfound' };
   if (SITE_SECTIONS.includes(section) || WEBAPPS.some((app) => app === section)) {
-    return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${mainPathOf(pathname)}` };
+    return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${pathname}` };
   }
   return { action: 'rewrite', to: `/${locale}/${ACCOUNT}${rest === '/' ? '' : rest}` };
 }

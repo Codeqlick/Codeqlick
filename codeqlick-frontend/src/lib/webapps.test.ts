@@ -6,7 +6,9 @@ import { routeAccount } from './account-host';
 import { routeStatus } from './status-host';
 import {
   appHref,
+  isOldHost,
   isPlatformPath,
+  isRouteFolderPath,
   MAIN_HOST_ONLY_SECTIONS,
   menuShortLink,
   PLATFORM_SECTIONS,
@@ -311,53 +313,54 @@ describe('the platform on the main host (architecture 6.3.1)', () => {
     expect(routeWebapp('/es/blog/console', 'codeqlick.com', 'https:')).toEqual({ action: 'pass' });
   });
 
-  it('sends /{locale}/cloud/… to the short address on the main host, in one hop', () => {
-    // Changed by the switch (architecture 6.3.1): it used to go to the cloud host.
-    expect(routeWebapp('/es/cloud/console/acme', 'codeqlick.com', 'https:')).toEqual({
-      action: 'redirect',
-      to: '/es/console/acme',
-      old: true,
-    });
-    // The landing is gone: its address is the home page.
-    expect(routeWebapp('/es/cloud', 'codeqlick.com', 'https:')).toEqual({
-      action: 'redirect',
-      to: '/es',
-      old: true,
-    });
-    // On the old host itself too, without ever leaving for another host first (no chain).
-    expect(routeWebapp('/es/console/acme', 'cloud.codeqlick.com', 'https:')).toEqual({
-      action: 'rewrite',
-      to: '/es/cloud/console/acme',
-    });
-    expect(routeWebapp('/es/cloud/console/acme', 'cloud.codeqlick.com', 'https:')).toEqual({
-      action: 'redirect',
-      to: '/es/console/acme',
-      old: true,
-    });
-    // Next.js calling itself by IP is served as it is.
-    expect(routeWebapp('/es/cloud/console/acme', '127.0.0.1:3000', 'http:')).toEqual({
-      action: 'pass',
-    });
-  });
-
-  it('does not change the cloud host', () => {
-    for (const locale of LOCALES) {
-      for (const address of ADDRESSES) {
-        expect(routeWebapp(`/${locale}${address}`, 'cloud.codeqlick.com', 'https:')).toEqual({
-          action: 'rewrite',
-          to: `/${locale}/cloud${address}`,
+  it('answers 404 for the route folder, on every host (owner’s decision of 2026-12-29)', () => {
+    // It used to go to the short address; now nothing serves or redirects it.
+    for (const host of [
+      'codeqlick.com',
+      'meetings.codeqlick.com',
+      'citas.codeqlick.com',
+      'menu.codeqlick.com',
+      '127.0.0.1:3000',
+      'localhost:3000',
+    ]) {
+      for (const path of ['/es/cloud', '/es/cloud/console/acme', '/en/cloud/terms-of-use']) {
+        expect(routeWebapp(path, host, 'https:'), `${host}${path}`).toEqual({ action: 'notfound' });
+        expect(routeWebapp(path, host, 'https:', false), `${host}${path}`).toEqual({
+          action: 'notfound',
         });
       }
     }
-    expect(routeWebapp('/es', 'cloud.codeqlick.com', 'https:')).toEqual({
+    for (const path of ['/es/cloud', '/en/cloud/console/acme', '/es/cloud/docs?x=1']) {
+      expect(routeAccount(path, 'account.codeqlick.com', 'https:')).toEqual({ action: 'notfound' });
+      expect(routeStatus(path, 'status.codeqlick.com', 'https:')).toEqual({ action: 'notfound' });
+    }
+    // The short addresses are the only ones, still rewritten to the folder on the main host.
+    expect(routeWebapp('/es/console/acme', 'codeqlick.com', 'https:')).toEqual({
       action: 'rewrite',
-      to: '/es/cloud',
+      to: '/es/cloud/console/acme',
     });
-    expect(routeWebapp('/es/login', 'cloud.codeqlick.com', 'https:')).toEqual({ action: 'pass' });
-    expect(routeWebapp('/es/blog', 'cloud.codeqlick.com', 'https:')).toEqual({
-      action: 'redirect',
-      to: 'https://codeqlick.com/es/blog',
-    });
+  });
+
+  it('knows the old host and the route folder’s paths', () => {
+    for (const host of ['cloud.codeqlick.com', 'Cloud.codeqlick.com:443', 'cloud.localhost:3000']) {
+      expect(isOldHost(host), host).toBe(true);
+    }
+    for (const host of [
+      'codeqlick.com',
+      'cloudflare.codeqlick.com',
+      'cloud',
+      '127.0.0.1:3000',
+      null,
+      undefined,
+    ]) {
+      expect(isOldHost(host), String(host)).toBe(false);
+    }
+    for (const path of ['/cloud', '/cloud/console', '/cloud?x=1', '/es/cloud', '/en/cloud/x']) {
+      expect(isRouteFolderPath(path), path).toBe(true);
+    }
+    for (const path of ['/es/console', '/es/cloudy', '/cloudy', '/es/blog/cloud', '/', '/es']) {
+      expect(isRouteFolderPath(path), path).toBe(false);
+    }
   });
 
   it('leaves a menu and a Citas page called like a platform address to their apps', () => {
@@ -411,9 +414,9 @@ describe('the platform on the main host (architecture 6.3.1)', () => {
     expect(appHref('cloud', '/blog')).toBe('/blog');
   });
 
-  it('knows the platform’s paths in both forms', () => {
+  it('knows the platform’s paths, and not the route folder’s', () => {
     expect(isPlatformPath('/es/console')).toBe(true);
-    expect(isPlatformPath('/en/cloud/console/acme')).toBe(true);
+    expect(isPlatformPath('/en/cloud/console/acme')).toBe(false);
     expect(isPlatformPath('/en/status/acme')).toBe(true);
     expect(isPlatformPath('/en/pricing')).toBe(false);
     expect(isPlatformPath('/en')).toBe(false);

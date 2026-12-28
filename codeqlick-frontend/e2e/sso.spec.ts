@@ -45,15 +45,12 @@ test('signing in once on the account host opens the website and the apps without
   expect(siteCookies.some((cookie) => cookie.name.startsWith('cq_sso_'))).toBe(false);
 
   // The console is on the website itself: it opens straight away with that session, and the old
-  // host redirects to it (architecture 6.3.1).
+  // host answers 410 (architecture 6.3.1).
   await page.goto('/es/console');
   await expect(page).toHaveURL(/\/es\/console$/);
   await expect(page.getByLabel('Contraseña', { exact: true })).toHaveCount(0);
   const old = (baseURL ?? '').replace('://', '://cloud.');
-  await page.goto(`${old}/es/console`);
-  await expect(page).toHaveURL(
-    new RegExp(`^${(baseURL ?? '').replace(/[.]/g, '\\.')}/es/console$`),
-  );
+  expect((await page.request.get(`${old}/es/console`, { maxRedirects: 0 })).status()).toBe(410);
 
   // The account's security page lists one session per host of this browser.
   await page.goto(accountUrl('/es/security'));

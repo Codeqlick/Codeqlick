@@ -2251,7 +2251,7 @@ model CloudMonitorEvent {
   @@map("cloud_monitor_events")
 }
 
-/// A team's public status page (cloud.codeqlick.com/<locale>/status/<team>).
+/// A team's public status page (codeqlick.com/<locale>/status/<team>).
 model CloudStatusPage {
   teamId           String    @id @map("team_id") @db.Uuid
   enabled          Boolean   @default(false)

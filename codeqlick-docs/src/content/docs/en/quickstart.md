@@ -9,7 +9,7 @@ This page takes you from nothing to a live site. You need Node 20 or later and a
 
 ## 1. Sign in
 
-Create your team in the [console](https://cloud.codeqlick.com) if you don't have one, then sign in from your terminal:
+Create your team in the [console](https://codeqlick.com/en/console) if you don't have one, then sign in from your terminal:
 
 ```sh
 npx @codeqlick/cli login

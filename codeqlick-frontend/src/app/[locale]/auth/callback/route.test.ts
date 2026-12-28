@@ -24,7 +24,7 @@ function callback(host: string, returnTo: string, forwarded = 'https') {
   );
 }
 
-describe('single sign-on’s callback and the console’s move to codeqlick.com', () => {
+describe('single sign-on’s callback on the main host', () => {
   beforeEach(() => {
     state.exchange.mockReset().mockResolvedValue({
       accessToken: 'at',
@@ -33,35 +33,11 @@ describe('single sign-on’s callback and the console’s move to codeqlick.com'
     });
   });
 
-  it('ends a flow that started on the old host on the main host, without making a session', async () => {
-    const response = await callback('cloud.codeqlick.com', '/es/cloud/console/acme');
-    expect(response.headers.get('location')).toBe('https://codeqlick.com/es/console/acme');
-    // No code is exchanged and no session is set: an unused code expires and grants nothing.
-    expect(state.exchange).not.toHaveBeenCalled();
-    const cookies = response.headers.get('set-cookie') ?? '';
-    expect(cookies).not.toContain('cq_at=');
-    expect(cookies).not.toContain('cq_rt=');
-    // The flow's own cookie is cleared.
-    expect(cookies).toMatch(new RegExp(`${ssoCookieName(STATE)}=;`));
-  });
-
-  it('still checks the state, and the way back, on the old host', async () => {
-    const wrong = await GET(
-      new NextRequest(`http://cloud.codeqlick.com/es/auth/callback?code=${CODE}&state=${STATE}`, {
-        headers: { host: 'cloud.codeqlick.com', 'x-forwarded-proto': 'https' },
-      }),
-      { params: Promise.resolve({ locale: 'es' }) },
-    );
-    expect(wrong.headers.get('location')).toMatch(/\/es\/auth\/failed/);
-    // A way back that is not a path of the site is dropped: the home page.
-    const evil = await callback('cloud.codeqlick.com', 'https://evil.example/x');
-    expect(evil.headers.get('location')).toBe('https://codeqlick.com/es');
-    expect(state.exchange).not.toHaveBeenCalled();
-  });
-
-  it('lands on the website’s home when nothing says where the flow started', async () => {
-    const response = await callback('cloud.codeqlick.com', '');
-    expect(response.headers.get('location')).toBe('https://codeqlick.com/es');
+  // The old host's special case is gone (owner's decision of 2026-12-29): the proxy answers 410
+  // there before any callback runs (`proxy-switch.test.ts`), so the callback has nothing for it.
+  it('does not follow a way back that names the console’s route folder', async () => {
+    const response = await callback('codeqlick.com', '/es/cloud/console/acme');
+    expect(response.headers.get('location')).toBe('/es/portal');
   });
 
   it('keeps the main host’s own flows on their own host', async () => {

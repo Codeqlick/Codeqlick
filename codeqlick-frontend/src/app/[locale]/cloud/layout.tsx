@@ -46,7 +46,7 @@ export default async function CloudLayout({ children, params }: LayoutProps) {
   setRequestLocale(locale);
   const user = await getCurrentUser();
   const docsHref = cloudDocsUrl(locale);
-  // On cloud.codeqlick.com and on the main host (`/console`), links are the short addresses.
+  // On the main host (`/console`) links are the short addresses.
   const webapp = (await requestShortApp()) === 'cloud' ? 'cloud' : null;
 
   return (

@@ -18,7 +18,14 @@
 import { ACCOUNT, accountHostFor, isAccountHost, mainHostOf } from './account-host';
 import { isStatusHost } from './status-host';
 import { localeOf } from './locales';
-import { WEBAPPS, isPlatformPath, publicPath, webappForHost, type Webapp } from './webapps';
+import {
+  WEBAPPS,
+  isPlatformPath,
+  isRouteFolderPath,
+  publicPath,
+  webappForHost,
+  type Webapp,
+} from './webapps';
 
 /** The hosts that get sessions from the account host: the website and every web app. */
 export const SSO_CLIENTS = ['site', ...WEBAPPS] as const;
@@ -155,6 +162,8 @@ export function safeReturnPath(value: unknown, locale: string): string | null {
   }
   const section = localeOf(value.split(/[?#]/)[0] ?? value)?.section;
   if (section === 'auth' || section === 'login') return null;
+  // The console's route folder is no address (architecture 6.3.1): never a way back.
+  if (isRouteFolderPath(value.split(/[?#]/)[0] ?? value)) return null;
   return value;
 }
 
@@ -283,11 +292,7 @@ export function landingPath(
 ): string {
   const path = safeReturnPath(returnTo, locale);
   if (client === 'site') {
-    if (!path) return `/${locale}/${role === 'ADMIN' ? 'admin' : 'portal'}`;
-    // The console is on the main host too (architecture 6.3.1): its pages, written with the
-    // route's folder (`/cloud/console/x`), come back as the short address.
-    const rest = path.slice(locale.length + 1);
-    return rest.startsWith('/cloud/') ? `/${locale}${publicPath('cloud', rest)}` : path;
+    return path ?? `/${locale}/${role === 'ADMIN' ? 'admin' : 'portal'}`;
   }
   if (!path) return `/${locale}`;
   const rest = path.slice(locale.length + 1);

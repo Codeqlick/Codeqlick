@@ -42,7 +42,7 @@ curl -X POST "https://api.codeqlick.com/v1/cloud/hooks/cqd_…"
 The answer is `202` with the queued build:
 
 ```json
-{ "build": { "number": 12, "status": "QUEUED", "url": "https://cloud.codeqlick.com/…" } }
+{ "build": { "number": 12, "status": "QUEUED", "url": "https://codeqlick.com/…" } }
 ```
 
 The build is a **production** build when the hook's branch is the production branch, and a **preview** build otherwise. It counts against your monthly builds like any other build.

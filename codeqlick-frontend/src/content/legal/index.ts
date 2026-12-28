@@ -123,7 +123,7 @@ ${ownerLines(owner, locale)}
 
 ## Suscriptores de páginas de estado
 
-Los equipos que usan Codeqlick Cloud pueden publicar una página de estado (en cloud.codeqlick.com) y dejar que sus visitantes se suscriban por correo a sus avisos. Si te suscribes a una de ellas, **el responsable del tratamiento es el equipo dueño de la página**, cuyo nombre aparece junto al formulario; Codeqlick trata tus datos **como encargado del tratamiento**, por cuenta de ese equipo y solo para esto. La excepción es la página de estado de la propia plataforma (status.codeqlick.com): allí **el responsable del tratamiento es Codeqlick**.
+Los equipos que usan Codeqlick Cloud pueden publicar una página de estado (en codeqlick.com) y dejar que sus visitantes se suscriban por correo a sus avisos. Si te suscribes a una de ellas, **el responsable del tratamiento es el equipo dueño de la página**, cuyo nombre aparece junto al formulario; Codeqlick trata tus datos **como encargado del tratamiento**, por cuenta de ese equipo y solo para esto. La excepción es la página de estado de la propia plataforma (status.codeqlick.com): allí **el responsable del tratamiento es Codeqlick**.
 
 - **Qué guardamos:** tu correo electrónico, el idioma de la página en que te suscribiste, el estado de la suscripción (pendiente, activa o dada de baja) y las fechas en que te suscribiste, la confirmaste o te diste de baja. No guardamos tu dirección IP.
 - **Para qué:** para enviarte un correo cuando el equipo publica, actualiza o resuelve una incidencia o un mantenimiento programado, y cuando empieza un mantenimiento. Nada más: ni publicidad ni avisos automáticos de sus monitores.
@@ -190,7 +190,7 @@ ${ownerLines(owner, locale)}
 
 ## Status page subscribers
 
-Teams using Codeqlick Cloud can publish a status page (on cloud.codeqlick.com) and let their visitors subscribe to its notices by email. If you subscribe to one, **the controller is the team that owns the page**, whose name is shown next to the form; Codeqlick processes your data **as processor**, on that team's behalf and only for this. The exception is the platform's own status page (status.codeqlick.com): there **the controller is Codeqlick**.
+Teams using Codeqlick Cloud can publish a status page (on codeqlick.com) and let their visitors subscribe to its notices by email. If you subscribe to one, **the controller is the team that owns the page**, whose name is shown next to the form; Codeqlick processes your data **as processor**, on that team's behalf and only for this. The exception is the platform's own status page (status.codeqlick.com): there **the controller is Codeqlick**.
 
 - **What we keep:** your email address, the language of the page you subscribed on, the state of the subscription (pending, active or unsubscribed) and the dates you subscribed, confirmed or unsubscribed. We don't keep your IP address.
 - **What for:** to email you when the team posts, updates or resolves an incident or a scheduled maintenance, and when a maintenance starts. Nothing else: no advertising and no automatic alerts from its monitors.

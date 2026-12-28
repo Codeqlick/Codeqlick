@@ -200,7 +200,7 @@ curl -fsS https://api.codeqlick.com/v1/cloud/heartbeats/cqh_…            # aca
 curl -fsS "https://api.codeqlick.com/v1/cloud/heartbeats/cqh_…?status=fail"  # falló
 \`\`\`
 
-La **página de estado** del equipo (\`cloud.codeqlick.com/es/status/<equipo>\`) muestra los monitores que elijas con el nombre que quieras (nunca su URL), su disponibilidad en 90 días y las incidencias recientes. También hay JSON en \`/v1/cloud/status/<equipo>\` y una insignia en \`/v1/cloud/status/<equipo>/badge.svg\`. El plan gratuito admite 10 monitores por equipo.
+La **página de estado** del equipo (\`codeqlick.com/es/status/<equipo>\`) muestra los monitores que elijas con el nombre que quieras (nunca su URL), su disponibilidad en 90 días y las incidencias recientes. También hay JSON en \`/v1/cloud/status/<equipo>\` y una insignia en \`/v1/cloud/status/<equipo>/badge.svg\`. El plan gratuito admite 10 monitores por equipo.
 
 ## Desde GitHub Actions u otro CI
 
@@ -467,7 +467,7 @@ curl -fsS https://api.codeqlick.com/v1/cloud/heartbeats/cqh_…            # it 
 curl -fsS "https://api.codeqlick.com/v1/cloud/heartbeats/cqh_…?status=fail"  # it failed
 \`\`\`
 
-The team's **status page** (\`cloud.codeqlick.com/en/status/<team>\`) shows the monitors you choose under the names you want (never their URL), their 90-day uptime and recent incidents. There's also JSON at \`/v1/cloud/status/<team>\` and a badge at \`/v1/cloud/status/<team>/badge.svg\`. The free plan takes 10 monitors per team.
+The team's **status page** (\`codeqlick.com/en/status/<team>\`) shows the monitors you choose under the names you want (never their URL), their 90-day uptime and recent incidents. There's also JSON at \`/v1/cloud/status/<team>\` and a badge at \`/v1/cloud/status/<team>/badge.svg\`. The free plan takes 10 monitors per team.
 
 ## From GitHub Actions or another CI
 

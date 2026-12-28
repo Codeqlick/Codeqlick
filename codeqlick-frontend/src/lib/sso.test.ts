@@ -53,6 +53,8 @@ describe('single sign-on helpers (decision 108)', () => {
       '/en/portal',
       'es/portal',
       '/es/auth/callback',
+      '/es/cloud/console/acme',
+      '/es/cloud',
       '/es/login?next=/es/portal',
       '/es/portal\n',
       `/es/${'a'.repeat(2050)}`,
@@ -263,7 +265,8 @@ describe('single sign-on helpers (decision 108)', () => {
         ).url,
       );
     expect((await fromWebsite('/es/console')).searchParams.get('app')).toBe('cloud');
-    expect((await fromWebsite('/es/cloud/console')).searchParams.get('app')).toBe('cloud');
+    // The route's folder is no address, so it is no way back either.
+    expect((await fromWebsite('/es/cloud/console')).searchParams.get('app')).toBeNull();
     // Anything else keeps its way: the client portal, a sign-in, no way back at all.
     expect((await fromWebsite('/es/portal')).searchParams.get('app')).toBeNull();
     // A sign-in that may turn into a sign-up carries it too; with a query, as an invitation has.
@@ -309,16 +312,15 @@ describe('single sign-on helpers (decision 108)', () => {
     expect(landingPath('site', 'es', '/es/console/acme?tab=git', 'CLIENT')).toBe(
       '/es/console/acme?tab=git',
     );
+    // The route's folder is no address: it is no way back, and the person lands in their area.
     expect(landingPath('site', 'es', '/es/cloud/console/acme?tab=git', 'CLIENT')).toBe(
-      '/es/console/acme?tab=git',
+      '/es/portal',
     );
-    expect(landingPath('site', 'en', '/en/cloud/terms-of-use', 'ADMIN')).toBe('/en/terms-of-use');
-    // The old landing and other paths are not touched; an open redirect still isn't one.
-    expect(landingPath('site', 'en', '/en/cloud', 'CLIENT')).toBe('/en/cloud');
+    expect(landingPath('site', 'en', '/en/cloud/terms-of-use', 'ADMIN')).toBe('/en/admin');
+    expect(landingPath('site', 'en', '/en/cloud', 'CLIENT')).toBe('/en/portal');
+    // Other paths are not touched; an open redirect still isn't one.
     expect(landingPath('site', 'en', '/en/cloudy/x', 'CLIENT')).toBe('/en/cloudy/x');
     expect(landingPath('site', 'en', '//evil.example', 'CLIENT')).toBe('/en/portal');
-    // The cloud host's own landing is the same as before.
-    expect(landingPath('cloud', 'es', '/es/cloud/console/acme', 'CLIENT')).toBe('/es/console/acme');
   });
 
   it('routes the sign-in addresses of a client host', () => {

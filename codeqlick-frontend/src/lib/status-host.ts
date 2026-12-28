@@ -10,7 +10,7 @@
  */
 import { mainHostOf } from './account-host';
 import { localeOf } from './locales';
-import { SITE_SECTIONS, WEBAPPS, mainPathOf, type WebappRoute } from './webapps';
+import { SITE_SECTIONS, WEBAPPS, type WebappRoute } from './webapps';
 
 /** The status host's first label. */
 export const STATUS = 'status';
@@ -29,7 +29,7 @@ export function statusHostFor(host: string): string {
   return `${STATUS}.${mainHostOf(host)}`;
 }
 
-export type StatusRoute = WebappRoute | { action: 'notfound' };
+export type StatusRoute = WebappRoute;
 
 /**
  * Where a request goes on the status host:
@@ -60,10 +60,12 @@ export function routeStatus(
   // Sign-in and sign-up leave this host (it has no single sign-on client): the main host starts
   // the normal flow. The proxy keeps the query.
   if (section === 'login' || section === 'register') {
-    return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${mainPathOf(pathname)}` };
+    return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${pathname}` };
   }
+  // The console's route folder is no address on any host (architecture 6.3.1).
+  if (section === 'cloud') return { action: 'notfound' };
   if (SITE_SECTIONS.includes(section) || WEBAPPS.some((app) => app === section)) {
-    return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${mainPathOf(pathname)}` };
+    return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${pathname}` };
   }
   return { action: 'notfound' };
 }

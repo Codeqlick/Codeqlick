@@ -120,7 +120,7 @@ import { appPath } from '@/lib/webapp-request';
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
-/** The console's paths, as the short address on cloud.codeqlick.com. */
+/** The console's paths, as the short address (`appPath` never gives the route folder's). */
 async function go(locale: string, path: string): Promise<never> {
   redirect(await appPath(`/${locale}/cloud${path}`, locale));
 }
