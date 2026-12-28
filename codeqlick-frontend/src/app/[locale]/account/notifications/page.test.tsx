@@ -53,7 +53,7 @@ describe('the notifications page', () => {
     api.apps.mockResolvedValue({ items: [{ app: 'admin', count: 1 }] });
     const html = await render();
     expect(html).toContain('Client portal');
-    expect(html).not.toContain('>Cloud<');
+    expect(html).not.toContain('>Console<');
     expect(html).toContain('Weekly summary of my projects');
     expect(html).not.toContain('Usage alerts');
   });
@@ -103,7 +103,8 @@ describe('the notifications page', () => {
     const html = await render();
     expect(html.match(/type="checkbox"/g)).toHaveLength(9);
     expect(html.match(/<details/g)).toHaveLength(4);
-    for (const group of ['Client portal', 'Cloud', 'Citas', 'Menu']) expect(html).toContain(group);
+    for (const group of ['Client portal', 'Console', 'Citas', 'Menu'])
+      expect(html).toContain(group);
     for (const kind of Object.keys(emails)) expect(html).toContain(`id="field-${kind}"`);
     expect(html).toMatch(/<input[^>]*id="field-monthlyReport"(?![^>]*checked)/);
     expect(html).toMatch(/<input[^>]*id="field-weeklyDigest"[^>]*checked/);

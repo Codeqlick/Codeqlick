@@ -1,4 +1,4 @@
-/** Formatting for Codeqlick Cloud's console (architecture 4.13). Pure: server and client. */
+/** Formatting for the platform's console (architecture 4.13). Pure: server and client. */
 
 import type { ProblemFieldError } from '@/lib/api/types';
 import type { FormState } from '@/lib/forms';

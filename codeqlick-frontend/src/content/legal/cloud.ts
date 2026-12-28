@@ -3,19 +3,23 @@ import { CONTACT_EMAIL } from '@/lib/site';
 import { type LegalDocument, type LegalOwner, ownerLines } from './index';
 
 /**
- * Codeqlick Cloud's terms (architecture 4.13). Their version is the API's CLOUD_TERMS_VERSION:
- * changing what they say means a new version there, so people accept them again.
+ * The platform's terms of use (architecture 4.13; before 29 December 2026 "Codeqlick Cloud"'s). Their
+ * version is the API's CLOUD_TERMS_VERSION: changing what they say means a new version there, so
+ * people accept them again. The change of name and addresses did not change what they say, so the
+ * version stayed and the date and a note in the text say so.
  */
-const UPDATED = { es: '22 de diciembre de 2026', en: '22 December 2026' } as const;
+const UPDATED = { es: '29 de diciembre de 2026', en: '29 December 2026' } as const;
 const MAIL = `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`;
 
 function terms(owner: LegalOwner, locale: SiteLocale, hostingDomain: string): string {
   if (locale === 'es') {
     return `## Quién presta el servicio
 
-Codeqlick Cloud (codeqlick.com) es un servicio de:
+Codeqlick (codeqlick.com) es un servicio de:
 
 ${ownerLines(owner, locale)}
+
+Desde el 29 de diciembre de 2026 el servicio se llama Codeqlick (antes «Codeqlick Cloud») y está en codeqlick.com. Solo cambian el nombre y las direcciones: no cambian el servicio, el proveedor, el precio ni estas condiciones, así que no tienes que aceptarlas de nuevo.
 
 ## Qué es
 
@@ -63,7 +67,7 @@ Hacemos lo posible por mantener el servicio en marcha, pero ningún plan, tampoc
 
 Tratamos los datos de tu cuenta como explica la [política de privacidad](/es/privacy) de Codeqlick. Para los sitios que alojas, Nginx guarda un registro de cada visita (IP, dirección y navegador) durante 14 días por seguridad y para atender abusos; respecto a esos datos actuamos como **encargado del tratamiento** por cuenta de tu equipo. Lo que tus páginas hagan con los datos de sus visitantes es responsabilidad tuya.
 
-Si usas los **formularios** de Cloud, guardamos lo que envían tus visitantes durante 180 días y lo mandamos por email a los miembros que elijas; también ahí actuamos como encargado del tratamiento por cuenta de tu equipo, que decide qué datos pide y debe informar a sus visitantes. No guardamos su IP.
+Si usas los **formularios**, guardamos lo que envían tus visitantes durante 180 días y lo mandamos por email a los miembros que elijas; también ahí actuamos como encargado del tratamiento por cuenta de tu equipo, que decide qué datos pide y debe informar a sus visitantes. No guardamos su IP.
 
 ## Suscriptores de tus páginas de estado
 
@@ -74,7 +78,7 @@ Si activas las **suscripciones por correo** de tu página de estado, tu equipo e
 - **Confidencialidad:** solo acceden a los datos las personas de Codeqlick que lo necesitan para prestar el servicio, obligadas a guardar secreto.
 - **Seguridad:** los datos viajan cifrados y se guardan en servidores de la Unión Europea con acceso restringido; las direcciones se muestran ocultas en parte en la consola y en los registros de eventos del equipo no aparecen. Si sufrimos una brecha que les afecte, te avisaremos sin dilación indebida.
 - **Subencargado:** **OVHcloud**, que aloja el servicio, la base de datos y el correo en la Unión Europea. Te avisaremos antes de añadir otro, y podrás oponerte.
-- **Supresión:** las suscripciones sin confirmar se borran a los nueve días, y las bajas a los 12 meses. Todo se borra cuando borras a los suscriptores, cuando borras el equipo o cuando te vas de Cloud.
+- **Supresión:** las suscripciones sin confirmar se borran a los nueve días, y las bajas a los 12 meses. Todo se borra cuando borras a los suscriptores, cuando borras el equipo o cuando dejas de usar Codeqlick.
 - **Ayuda:** te ayudamos a atender los derechos de tus suscriptores (cada uno puede darse de baja con un clic, y tú puedes borrarlo desde la consola) y a cumplir tus obligaciones de seguridad; tienes a tu disposición la información necesaria para demostrarlo.
 
 Tu equipo debe usar esta función solo para avisar del estado de su servicio y es quien responde ante sus suscriptores; la página muestra su nombre como responsable y enlaza nuestra [política de privacidad](/es/privacy).
@@ -89,9 +93,11 @@ Para cualquier duda, escribe a ${MAIL}.`;
   }
   return `## Who provides the service
 
-Codeqlick Cloud (codeqlick.com) is a service of:
+Codeqlick (codeqlick.com) is a service of:
 
 ${ownerLines(owner, locale)}
+
+Since 29 December 2026 the service is called Codeqlick (before, “Codeqlick Cloud”) and lives at codeqlick.com. Only the name and the addresses change: the service, the provider, the price and these terms don't, so you don't have to accept them again.
 
 ## What it is
 
@@ -139,7 +145,7 @@ We do our best to keep the service running, but no plan, PRO included, comes wit
 
 We handle your account's data as Codeqlick's [privacy policy](/en/privacy) explains. For the sites you host, Nginx keeps a log of each visit (IP, address and browser) for 14 days for security and to handle abuse; for those data we act as **processor** on behalf of your team. What your pages do with their visitors' data is your responsibility.
 
-If you use Cloud's **forms**, we keep what your visitors send for 180 days and email it to the members you choose; there too we act as processor on behalf of your team, which decides what data it asks for and must inform its visitors. We don't keep their IP.
+If you use the **forms**, we keep what your visitors send for 180 days and email it to the members you choose; there too we act as processor on behalf of your team, which decides what data it asks for and must inform its visitors. We don't keep their IP.
 
 ## Your status pages' subscribers
 
@@ -150,7 +156,7 @@ If you turn on **email subscriptions** on your status page, your team is the **c
 - **Confidentiality:** only the people at Codeqlick who need the data to provide the service can access it, and they are bound to secrecy.
 - **Security:** the data travels encrypted and is kept on servers in the European Union with restricted access; addresses are partly hidden in the console and never appear in the team's events. If a breach affects them, we will tell you without undue delay.
 - **Sub-processor:** **OVHcloud**, which hosts the service, the database and the email in the European Union. We will tell you before adding another, and you may object.
-- **Deletion:** unconfirmed sign-ups are deleted after nine days and unsubscribed ones after 12 months. Everything is deleted when you delete the subscribers, when you delete the team or when you leave Cloud.
+- **Deletion:** unconfirmed sign-ups are deleted after nine days and unsubscribed ones after 12 months. Everything is deleted when you delete the subscribers, when you delete the team or when you stop using Codeqlick.
 - **Assistance:** we help you answer your subscribers' rights (each can unsubscribe in one click, and you can delete them from the console) and meet your security obligations; the information needed to show it is available to you.
 
 Your team must use this feature only to tell people about the state of its service, and it answers to its subscribers; the page shows its name as the controller and links our [privacy policy](/en/privacy).
@@ -171,10 +177,10 @@ export function cloudTermsDocument(
 ): LegalDocument {
   const es = locale === 'es';
   return {
-    title: es ? 'Condiciones de Codeqlick Cloud' : 'Codeqlick Cloud terms',
+    title: es ? 'Condiciones de uso' : 'Terms of use',
     description: es
-      ? 'Qué se puede publicar en Codeqlick Cloud, el plan PRO y cómo tratamos las denuncias y tus datos.'
-      : 'What can be published on Codeqlick Cloud, the PRO plan, and how we handle reports and your data.',
+      ? 'Qué se puede publicar en Codeqlick, el plan PRO y cómo tratamos las denuncias y tus datos.'
+      : 'What can be published on Codeqlick, the PRO plan, and how we handle reports and your data.',
     updated: UPDATED[locale],
     markdown: terms(owner, locale, hostingDomain),
   };

@@ -1,7 +1,7 @@
 import { env } from '@/lib/env';
 
 /**
- * Where Codeqlick Cloud's documentation is for a locale: `<base>/<locale>/` on the public
+ * Where the platform's documentation is for a locale: `<base>/<locale>/` on the public
  * documentation site when `base` (CLOUD_DOCS_URL) is set, else the console's own `/cloud/docs`
  * path (locale-aware, for `<Link>`). `base` has no trailing slash.
  */

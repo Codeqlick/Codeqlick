@@ -8,7 +8,7 @@ import type { SecurityCheckReport } from './security-checks';
 import { authHeader } from './projects';
 import type { Paginated } from './types';
 
-/** Codeqlick Cloud (architecture 4.13). Shapes mirror the API's cloud module. */
+/** The platform (architecture 4.13). Shapes mirror the API's cloud module. */
 
 export type CloudRole = 'OWNER' | 'ADMIN' | 'MEMBER';
 

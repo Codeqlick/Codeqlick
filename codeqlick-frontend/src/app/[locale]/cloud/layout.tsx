@@ -25,12 +25,12 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
     // the home page's canonical, which every page would inherit from the root layout; the public
     // ones (docs, terms, the report form, a team's status page) set their own.
     metadataBase: new URL(webappOrigin('cloud')),
-    title: { absolute: title, template: '%s · Codeqlick Cloud' },
+    title: { absolute: title, template: '%s · Codeqlick' },
     description,
     alternates: {},
     openGraph: {
       type: 'website',
-      siteName: 'Codeqlick Cloud',
+      siteName: 'Codeqlick',
       title,
       description,
       locale: locale === 'es' ? 'es_ES' : 'en_US',
@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
 
 export const viewport: Viewport = { themeColor: '#ffffff' };
 
-/** Codeqlick Cloud's own frame (the console on codeqlick.com, architecture 4.13): light colours, no site header. */
+/** The console's own frame (on codeqlick.com, architecture 4.13): light colours, no site header. */
 export default async function CloudLayout({ children, params }: LayoutProps) {
   const locale = resolveLocale((await params).locale);
   setRequestLocale(locale);

@@ -35,13 +35,13 @@ describe('status page subscribers in the legal texts (decision 105)', () => {
       expect(policy.markdown).toContain(
         locale === 'es' ? 'escríbenos directamente' : 'write to us directly',
       );
-      expect(policy.updated).toContain(locale === 'es' ? '22 de diciembre' : '22 December');
+      expect(policy.updated).toContain(locale === 'es' ? '29 de diciembre' : '29 December');
     },
   );
 
-  it.each(['en', 'es'] as const)('the Cloud terms make Codeqlick the processor (%s)', (locale) => {
+  it.each(['en', 'es'] as const)('the terms of use make Codeqlick the processor (%s)', (locale) => {
     const terms = cloudTermsDocument(OWNER, locale, 'codeqlick.app');
-    expect(terms.updated).toContain(locale === 'es' ? '22 de diciembre' : '22 December');
+    expect(terms.updated).toContain(locale === 'es' ? '29 de diciembre' : '29 December');
     expect(terms.markdown).toContain(locale === 'es' ? 'encargado del tratamiento' : 'processor');
     expect(terms.markdown).toContain('OVHcloud');
     expect(terms.markdown).toContain(`/${locale}/privacy`);

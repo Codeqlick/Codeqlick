@@ -49,6 +49,9 @@ describe('links from the console to the website', () => {
     );
     expect(html).toContain('href="/es"');
     expect(html).not.toContain('data-client-link');
+    // The `cloud` wordmark is gone: the console is just Codeqlick.
+    expect(html).not.toContain('brandApp');
+    expect(html).not.toMatch(/>cloud</i);
   });
 
   it('the other apps’ logo keeps going to their own home', async () => {

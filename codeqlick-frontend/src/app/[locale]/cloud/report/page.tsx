@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-/** The public abuse form for pages hosted on Codeqlick Cloud (architecture 4.13, DSA). */
+/** The public abuse form for pages hosted on Codeqlick (architecture 4.13, DSA). */
 export default async function CloudReportPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   setRequestLocale(locale);

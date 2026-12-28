@@ -1,6 +1,6 @@
 import type { AppLocale } from '@/i18n/routing';
 
-/** Codeqlick Cloud's documentation (architecture 4.13), one Markdown page per language. */
+/** The platform's documentation (architecture 4.13), one Markdown page per language. */
 export function cloudDocs(locale: AppLocale, domain: string, api: string): string {
   return locale === 'es' ? es(domain, api) : en(domain, api);
 }
@@ -17,7 +17,7 @@ Necesitas Node 20 o posterior y una cuenta de Codeqlick.
 npx @codeqlick/cli login
 \`\`\`
 
-3. En la carpeta de tu proyecto, enlázalo con un proyecto de Cloud (o crea uno):
+3. En la carpeta de tu proyecto, enlázalo con un proyecto de Codeqlick (o crea uno):
 
 \`\`\`sh
 npx @codeqlick/cli init
@@ -78,12 +78,12 @@ Se guarda como \`<proyecto>-<id>.tar.gz\` en la carpeta actual (o donde digas co
 
 ## Compilar desde GitHub
 
-En la pestaña **Git** del proyecto conecta GitHub (instala la app *Codeqlick Cloud* en los repositorios que quieras) y elige el repositorio y la rama de producción. Desde entonces:
+En la pestaña **Git** del proyecto conecta GitHub (instala la app de GitHub, que allí se llama *Codeqlick Cloud*, en los repositorios que quieras) y elige el repositorio y la rama de producción. Desde entonces:
 
 - cada **push a la rama de producción** se compila y se publica;
 - los push a **otras ramas** y las **pull requests** se compilan como vistas previas, y la pull request recibe un comentario con su dirección (las de forks no se compilan nunca);
 - cada rama distinta de la de producción tiene además una **dirección de rama** fija, \`https://<proyecto>--b-<rama>.${domain}\`, que muestra siempre la última vista previa de esa rama (el nombre se pasa a minúsculas y todo lo que no sea letra o cifra pasa a guion). Las vistas previas hechas con \`codeqlick deploy --branch\` también la tienen. Los nombres muy largos se acortan con un hash corto, y las ramas cuyo nombre da la misma dirección la comparten (sirve la más reciente);
-- GitHub muestra el estado de cada commit (*Codeqlick Cloud*).
+- GitHub muestra el estado de cada commit (con el nombre *Codeqlick Cloud*).
 
 Ajusta la orden de instalación (\`npm ci\`), la de compilación (\`npm run build\`), la carpeta de salida (\`dist\`), la carpeta raíz y la versión de Node (20, 22 o 24). Las **variables de entorno** se guardan cifradas y no se pueden volver a leer; elige si son para producción, vistas previas o ambas. Cada compilación corre en un contenedor desechable de un servidor aparte, durante 15 minutos como máximo; el plan gratuito incluye 200 compilaciones al mes por equipo. Añade \`[skip cloud]\` al mensaje de un commit para no compilarlo.
 
@@ -284,7 +284,7 @@ You need Node 20 or later and a Codeqlick account.
 npx @codeqlick/cli login
 \`\`\`
 
-3. In your project's folder, link it to a Cloud project (or create one):
+3. In your project's folder, link it to a Codeqlick project (or create one):
 
 \`\`\`sh
 npx @codeqlick/cli init
@@ -345,12 +345,12 @@ It is saved as \`<project>-<id>.tar.gz\` in the current folder (or where \`-o\` 
 
 ## Building from GitHub
 
-In the project's **Git** tab, connect GitHub (install the *Codeqlick Cloud* app on the repositories you want) and choose the repository and the production branch. From then on:
+In the project's **Git** tab, connect GitHub (install the GitHub app, called *Codeqlick Cloud* there, on the repositories you want) and choose the repository and the production branch. From then on:
 
 - every **push to the production branch** is built and published;
 - pushes to **other branches** and **pull requests** are built as previews, and the pull request gets a comment with its address (forks are never built);
 - each branch other than the production one also has a fixed **branch address**, \`https://<project>--b-<branch>.${domain}\`, always showing the latest preview of that branch (the branch name is lowercased and anything but letters and digits becomes a dash). Previews made with \`codeqlick deploy --branch\` get it too. Very long names are shortened with a short hash, and branches whose names map to the same address share it (it serves the newest of them);
-- GitHub shows each commit's state (*Codeqlick Cloud*).
+- GitHub shows each commit's state (named *Codeqlick Cloud*).
 
 Adjust the install command (\`npm ci\`), the build command (\`npm run build\`), the output folder (\`dist\`), the root folder and the Node version (20, 22 or 24). **Environment variables** are stored encrypted and can't be read back; choose whether they are for production, previews or both. Each build runs in a throwaway container on a separate server, for at most 15 minutes; the free plan includes 200 builds a month per team. Add \`[skip cloud]\` to a commit's message to skip it.
 

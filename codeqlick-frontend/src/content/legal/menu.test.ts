@@ -79,6 +79,7 @@ describe('Menu’s paid plan in the legal texts (architecture 4.20, 3e)', () => 
         'un mes de antelación',
       ],
       updated: '22 de diciembre de 2026',
+      privacyUpdated: '29 de diciembre de 2026',
       privacy: ['el plan de pago de Menu, el pago', 'o el plan de pago de Menu:'],
     },
     en: {
@@ -98,6 +99,7 @@ describe('Menu’s paid plan in the legal texts (architecture 4.20, 3e)', () => 
         'one month before',
       ],
       updated: '22 December 2026',
+      privacyUpdated: '29 December 2026',
       privacy: ['or the Menu paid plan, Stripe', 'or the Menu paid plan:'],
     },
   } as const;
@@ -121,6 +123,7 @@ describe('Menu’s paid plan in the legal texts (architecture 4.20, 3e)', () => 
   it.each(['en', 'es'] as const)('the privacy policy names Stripe for the plan (%s)', (locale) => {
     const policy = legalDocument('privacy', OWNER, locale);
     for (const part of PLAN[locale].privacy) expect(policy.markdown).toContain(part);
-    expect(policy.updated).toBe(PLAN[locale].updated);
+    // The policy was last updated by the platform's change of name (29 December 2026).
+    expect(policy.updated).toBe(PLAN[locale].privacyUpdated);
   });
 });

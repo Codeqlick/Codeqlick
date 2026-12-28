@@ -20,7 +20,7 @@ const envSchema = z.object({
   LEGAL_OWNER_ADDRESS: z.string().trim().min(1).optional(),
   /** Where managed sites and request previews are previewed: <slug>.<this>. */
   SITES_PREVIEW_DOMAIN: z.string().min(3).default('demo.codeqlick.com'),
-  /** Codeqlick Cloud's hosting domain (architecture 4.13), shown in its docs and terms. */
+  /** the platform's hosting domain (architecture 4.13), shown in its docs and terms. */
   CLOUD_HOSTING_DOMAIN: z.string().min(3).default('codeqlick.app'),
   /** The public documentation site (e.g. https://docs.codeqlick.com); unset: the console's /docs. */
   CLOUD_DOCS_URL: z.url({ protocol: /^https?$/ }).optional(),

@@ -22,9 +22,10 @@ const UPDATED = { es: '28 de octubre de 2026', en: '28 October 2026' } as const;
 /**
  * The privacy policy changed later (newsletter; status page subscribers, decision 105; Codeqlick as
  * the controller of its own status page's subscribers; Menu, its photos and their backups; Menu's
- * paid plan).
+ * paid plan). On 29 December 2026 only the platform's name changed ("Codeqlick Cloud" is now just
+ * "Codeqlick").
  */
-const PRIVACY_UPDATED = { es: '22 de diciembre de 2026', en: '22 December 2026' } as const;
+const PRIVACY_UPDATED = { es: '29 de diciembre de 2026', en: '29 December 2026' } as const;
 /** The terms of sale changed later (the maintenance plan, decision 110; Menu and its paid plan). */
 const TERMS_UPDATED = { es: '22 de diciembre de 2026', en: '22 December 2026' } as const;
 
@@ -117,13 +118,13 @@ ${ownerLines(owner, locale)}
 
 **Compra de tu web, plan de mantenimiento y plan de pago de Menu.** Si compras tu web desde su vista previa o contratas su plan de mantenimiento o el plan de pago de Menu, el pago lo procesa Stripe: tú le das los datos de tu tarjeta, tu nombre, tu dirección de facturación y, si quieres, tu NIF, y nosotros no vemos ni guardamos los datos de tu tarjeta. Conservamos tu correo, el importe, la fecha y la factura que emite Stripe y, si tienes uno de esos planes, el estado de tu suscripción y su próxima renovación. La base legal es el contrato (artículo 6.1.b del RGPD) y nuestras obligaciones fiscales y contables (artículo 6.1.c).
 
-**Plan PRO de Codeqlick Cloud.** Si tu equipo lo contrata, el pago lo procesa Stripe de la misma forma: los datos de la tarjeta se los das a Stripe y nosotros no los vemos ni guardamos. Le damos a Stripe el correo del propietario que lo contrata y el nombre y los identificadores del equipo. Conservamos el identificador del cliente y de la suscripción en Stripe, su estado, su importe y su próxima renovación, con la misma base legal.
+**Plan PRO de la plataforma.** Si tu equipo lo contrata, el pago lo procesa Stripe de la misma forma: los datos de la tarjeta se los das a Stripe y nosotros no los vemos ni guardamos. Le damos a Stripe el correo del propietario que lo contrata y el nombre y los identificadores del equipo. Conservamos el identificador del cliente y de la suscripción en Stripe, su estado, su importe y su próxima renovación, con la misma base legal.
 
 **Estadísticas de visitas.** Medimos las visitas con Umami, una herramienta instalada en nuestro propio servidor que no usa cookies ni guarda datos que te identifiquen: solo cuenta páginas vistas, de dónde llegan las visitas, el país, el tipo de dispositivo, el navegador y acciones como enviar un formulario o pulsar un botón, de forma agregada. Si tu navegador tiene activada la opción «No rastrear», no se registra nada.
 
 ## Suscriptores de páginas de estado
 
-Los equipos que usan Codeqlick Cloud pueden publicar una página de estado (en codeqlick.com) y dejar que sus visitantes se suscriban por correo a sus avisos. Si te suscribes a una de ellas, **el responsable del tratamiento es el equipo dueño de la página**, cuyo nombre aparece junto al formulario; Codeqlick trata tus datos **como encargado del tratamiento**, por cuenta de ese equipo y solo para esto. La excepción es la página de estado de la propia plataforma (status.codeqlick.com): allí **el responsable del tratamiento es Codeqlick**.
+Los equipos que usan la plataforma pueden publicar una página de estado (en codeqlick.com) y dejar que sus visitantes se suscriban por correo a sus avisos. Si te suscribes a una de ellas, **el responsable del tratamiento es el equipo dueño de la página**, cuyo nombre aparece junto al formulario; Codeqlick trata tus datos **como encargado del tratamiento**, por cuenta de ese equipo y solo para esto. La excepción es la página de estado de la propia plataforma (status.codeqlick.com): allí **el responsable del tratamiento es Codeqlick**.
 
 - **Qué guardamos:** tu correo electrónico, el idioma de la página en que te suscribiste, el estado de la suscripción (pendiente, activa o dada de baja) y las fechas en que te suscribiste, la confirmaste o te diste de baja. No guardamos tu dirección IP.
 - **Para qué:** para enviarte un correo cuando el equipo publica, actualiza o resuelve una incidencia o un mantenimiento programado, y cuando empieza un mantenimiento. Nada más: ni publicidad ni avisos automáticos de sus monitores.
@@ -153,7 +154,7 @@ Los mensajes del formulario, mientras sean necesarios para atender tu solicitud 
 Con nadie, salvo obligación legal y con estos encargados del tratamiento:
 
 - **OVHcloud**, que aloja el sitio, la base de datos y el correo en servidores de la Unión Europea.
-- **Stripe** (Stripe Payments Europe, Ltd., Irlanda), solo si tu equipo contrata Cloud PRO, o compras tu web o contratas su plan de mantenimiento o el plan de pago de Menu: procesa los pagos, la suscripción y las facturas. Stripe puede tratar datos en Estados Unidos, con las garantías del Marco de Privacidad de Datos UE-EE. UU. y cláusulas contractuales tipo ([stripe.com/es/privacy](https://stripe.com/es/privacy)).
+- **Stripe** (Stripe Payments Europe, Ltd., Irlanda), solo si tu equipo contrata el plan PRO, o compras tu web o contratas su plan de mantenimiento o el plan de pago de Menu: procesa los pagos, la suscripción y las facturas. Stripe puede tratar datos en Estados Unidos, con las garantías del Marco de Privacidad de Datos UE-EE. UU. y cláusulas contractuales tipo ([stripe.com/es/privacy](https://stripe.com/es/privacy)).
 
 ## Tus derechos
 
@@ -184,13 +185,13 @@ ${ownerLines(owner, locale)}
 
 **Buying your website, its maintenance plan and the Menu paid plan.** If you buy your website from its preview or take its maintenance plan or the Menu paid plan, Stripe processes the payment: you give it your card details, your name, your billing address and, if you like, your tax ID, and we never see or keep your card details. We keep your email, the amount, the date and the invoice Stripe issues and, if you have one of those plans, the state of your subscription and its next renewal. The legal basis is the contract (article 6.1.b GDPR) and our tax and accounting obligations (article 6.1.c).
 
-**Codeqlick Cloud's PRO plan.** If your team takes it, Stripe processes the payment in the same way: you give your card details to Stripe and we never see or keep them. We give Stripe the email of the owner who subscribes and the team's name and identifiers. We keep the Stripe identifiers of the customer and the subscription, its state, its amount and its next renewal, on the same legal basis.
+**The platform's PRO plan.** If your team takes it, Stripe processes the payment in the same way: you give your card details to Stripe and we never see or keep them. We give Stripe the email of the owner who subscribes and the team's name and identifiers. We keep the Stripe identifiers of the customer and the subscription, its state, its amount and its next renewal, on the same legal basis.
 
 **Visit statistics.** We measure visits with Umami, a tool running on our own server that uses no cookies and stores nothing that identifies you: it only counts page views, where visits come from, the country, the type of device, the browser and actions such as sending a form or clicking a button, in aggregate. If your browser has "Do Not Track" on, nothing is recorded.
 
 ## Status page subscribers
 
-Teams using Codeqlick Cloud can publish a status page (on codeqlick.com) and let their visitors subscribe to its notices by email. If you subscribe to one, **the controller is the team that owns the page**, whose name is shown next to the form; Codeqlick processes your data **as processor**, on that team's behalf and only for this. The exception is the platform's own status page (status.codeqlick.com): there **the controller is Codeqlick**.
+Teams using the platform can publish a status page (on codeqlick.com) and let their visitors subscribe to its notices by email. If you subscribe to one, **the controller is the team that owns the page**, whose name is shown next to the form; Codeqlick processes your data **as processor**, on that team's behalf and only for this. The exception is the platform's own status page (status.codeqlick.com): there **the controller is Codeqlick**.
 
 - **What we keep:** your email address, the language of the page you subscribed on, the state of the subscription (pending, active or unsubscribed) and the dates you subscribed, confirmed or unsubscribed. We don't keep your IP address.
 - **What for:** to email you when the team posts, updates or resolves an incident or a scheduled maintenance, and when a maintenance starts. Nothing else: no advertising and no automatic alerts from its monitors.
@@ -220,7 +221,7 @@ Contact form messages, for as long as needed to handle your request or until you
 No one, unless the law requires it, and these data processors:
 
 - **OVHcloud**, which hosts the site, the database and the email on servers in the European Union.
-- **Stripe** (Stripe Payments Europe, Ltd., Ireland), only if your team takes Codeqlick Cloud's PRO plan, or you buy your website or take its maintenance plan or the Menu paid plan: it processes the payments, the subscription and the invoices. Stripe may process data in the United States, under the EU-US Data Privacy Framework and standard contractual clauses ([stripe.com/privacy](https://stripe.com/privacy)).
+- **Stripe** (Stripe Payments Europe, Ltd., Ireland), only if your team takes the PRO plan, or you buy your website or take its maintenance plan or the Menu paid plan: it processes the payments, the subscription and the invoices. Stripe may process data in the United States, under the EU-US Data Privacy Framework and standard contractual clauses ([stripe.com/privacy](https://stripe.com/privacy)).
 
 ## Your rights
 

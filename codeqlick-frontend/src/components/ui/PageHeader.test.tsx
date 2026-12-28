@@ -25,7 +25,7 @@ describe('PageHeader', () => {
     const html = renderToStaticMarkup(
       <PageHeader
         back={{ href: '/cloud/console', label: 'Console' }}
-        eyebrow="Codeqlick Cloud"
+        eyebrow="Codeqlick"
         title="API tokens"
         meta={<span>Read only</span>}
         lead="Tokens let the CLI deploy."
@@ -35,11 +35,11 @@ describe('PageHeader', () => {
       </PageHeader>,
     );
     expect(text(html)).toBe(
-      '|←| Console|Codeqlick Cloud|API tokens|Read only|Tokens let the CLI deploy.|Warning|New token|',
+      '|←| Console|Codeqlick|API tokens|Read only|Tokens let the CLI deploy.|Warning|New token|',
     );
     expect(html).toContain('<a href="/cloud/console"');
     expect(html).toContain('<span aria-hidden="true">←</span>');
-    expect(html).toMatch(/<p class="eyebrow [^"]*">Codeqlick Cloud<\/p>/);
+    expect(html).toMatch(/<p class="eyebrow [^"]*">Codeqlick<\/p>/);
   });
 
   it("shows a landing's status line between the eyebrow and the title", () => {

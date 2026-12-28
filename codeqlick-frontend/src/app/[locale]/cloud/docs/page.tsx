@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-/** Codeqlick Cloud's documentation: getting started, the CLI, deployments, domains, CI, API. */
+/** The documentation: getting started, the CLI, deployments, domains, CI, API. */
 export default async function CloudDocsPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   // With the public documentation site set up, this page is a temporary (307) redirect to it.

@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-/** Codeqlick Cloud's terms, accepted when creating or joining a team (architecture 4.13). */
+/** The terms of use, accepted when creating or joining a team (architecture 4.13). */
 export default async function CloudTermsPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   setRequestLocale(locale);
