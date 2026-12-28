@@ -3169,7 +3169,7 @@ Cloud serves files. This section specifies how it will also run programs: a Next
 - The whole checkout is packed, without `.git` and `.next/cache`, because workspaces keep their packages at its root. The app starts in its root folder. No image and no registry: the runner mounts it in the stock `node:<version>-bookworm-slim` image, the one it was built in.
 - **Its own upload route**, with its own Nginx location (260 MB, no buffering, 10 minutes). The API stores the file as it is, with its SHA-256, and never unpacks it: the checks of static sites (`index.html`, files, comparison) don't apply. Limits: 250 MB packed, 1 GB and 200,000 entries unpacked.
 - The runner unpacks it. Relative links that stay inside the folder are allowed; absolute links, links that leave it, hard links and devices are refused.
-- The packed size counts towards the team's storage. Apps keep the last 5 deployments, plus production and those kept by hand.
+- The packed size counts towards the team's storage. Apps keep the last 5 deployments that were in production, so there is always one to go back to, the newest preview of each branch and those kept by hand.
 - Settings: start command (default `npm start`), health path (default `/`), release command (optional, for example `npx prisma migrate deploy`). A deployment remembers the Node version and the commands it was built with, so going back to it doesn't start old modules on another Node.
 
 **The runner**
@@ -3181,24 +3181,26 @@ Cloud serves files. This section specifies how it will also run programs: a Next
 
 **Publishing**
 
-A project has one **serving** deployment (`productionDeploymentId`) and at most one **release** in progress. The runner's list always holds the serving one. The pointer changes only when the runner reports the traffic moved: unlike a static site, never when the upload ends. So a restart of the runner or the machine always brings back the version that worked.
+A project has one **serving** deployment (`productionDeploymentId`) and at most one **release** in progress. The runner's list always holds the serving one. The pointer and the `hosts/<slug>` link change only when the runner reports the traffic moved: unlike a static site, never when the upload ends. GitHub's status and the notifications wait for that too, and a failed release is reported as a failure.
+
+A release takes a copy of the variables when it starts, and the serving deployment keeps the copy it was last released with, also after a crash or a reboot. So a restart of the runner or the machine always brings back what worked, version and variables.
 
 1. The runner downloads the artifact and checks its SHA-256.
-2. It runs the release command, at most 10 minutes, the first time a deployment is about to become production, by push or by promotion. It never runs for a build that the production lock keeps as a preview, nor for a deployment that was in production before. If it fails, the release stops.
+2. It runs the release command, at most 10 minutes, before a deployment becomes production, by push or by promotion, until it has succeeded once for that deployment. It never runs for a build that the production lock keeps as a preview, nor for a deployment that was in production before. If it fails, the release stops.
 3. It starts the new instance beside the old one and asks for the health path, with the project's own host and `X-Forwarded-Proto: https`, every 2 seconds. It needs three answers in a row between 200 and 399, within 60 seconds. If it doesn't get them, the release fails, with the instance's log in the console.
 4. Caddy moves the traffic to the new instance, and the runner reports it.
 5. The old one gets `SIGTERM` and 30 seconds to finish its requests (Next.js recommends 10 to 30), then it is stopped. Containers run with an init that signals the whole process group, because `npm start` puts npm and a shell in front of the server.
 
 - **What is promised:** Cloud never stops or replaces the previous version because of a failed release. What it can't do is undo a release command. Migrations must therefore work with the version already running: add first, remove in a later release. The console and the documentation say so.
 - A failed release is marked failed and isn't retried on its own. Releases of a project go one at a time, and a newer one replaces one still waiting.
-- Restarting, to apply variables for example, is steps 3 to 5 with the same artifact.
+- Restarting is steps 3 to 5 with the same artifact. It is how changed variables reach the app: a wrong value fails the health check and the old instance stays.
 - **Rolling back** is publishing an earlier artifact without the release command. It takes seconds, not an instant, and it doesn't undo migrations: the console says both.
 - **Crashes:** the runner starts the instance again after 1, 2, 4… up to 60 seconds. Five crashes in ten minutes tell the team through the project's notification channels.
 - **During a release** the old version, the new one and the release command share the database's connections (5 or 20): the documentation asks for a pool of at most a third.
 
 **Previews**
 
-- Until the last slice only production runs.
+- Until the last slice only production runs, and pushes to other branches and pull requests of an app aren't built.
 - Then each branch's newest preview can run. It sleeps after 15 minutes without requests, and the next request wakes it and waits up to 30 seconds. A sleeping host's route points at the runner, which starts the instance without needing the API.
 - Any other deployment address answers "This version isn't running", with a way to publish it. An old production version is never woken with production's variables.
 
@@ -3206,14 +3208,15 @@ A project has one **serving** deployment (`productionDeploymentId`) and at most 
 
 - The same as today, custom domains included. For an app, `deployments/<id>/` holds only Cloud's markers: `.cq-app` and, when it has rules, `.cq-rules`, written by the API and never taken from an upload.
 - In the hosting site and the `cq-site … cloud` sites, every location that serves content (`/` and the hashed assets, which today end in a 404) tests `.cq-app` before `try_files` and jumps to `@cq_app`. That location **keeps `auth_request`**, unlike the other `@cq_*` ones, so the password, redirects and headers go on working, and sends the original `$request_uri`. Existing custom domains need `cq-site add` once more.
-- `@cq_app` takes bodies of up to 100 MB, doesn't buffer requests or answers (streaming, and no uploads written to the VPS's disk), waits 5 minutes and passes WebSocket upgrades.
+- The 100 MB body limit is set for the whole server block, because Nginx checks it before the jump and again in `/__cq_check`. So is the new page for a 502: a location with an `error_page` of its own would lose the password page and the redirects.
+- `@cq_app` doesn't buffer requests or answers (streaming, and no uploads written to the VPS's disk), waits 5 minutes and passes WebSocket upgrades.
 - Nginx overwrites `X-Forwarded-For`, removes `X-Codeqlick-Bypass` and ignores `X-Accel-Redirect` from the app. Caddy trusts `X-Forwarded-*` only from the tunnel's other end.
 - When the app doesn't answer, visitors get a "This app isn't answering" page with a 502, in the look of today's pages, from Caddy or from Nginx, whichever notices. The app's own errors pass through untouched. Rewrites and `404.html` belong to the app.
 
 **Variables**
 
 - `CloudEnvVar` gains `scope`: `BUILD` (today's, the default), `RUNTIME` or `BOTH`. A name stays unique per project and branch, so it can't have one value to build and another to run. They stay encrypted and write-only.
-- The runner gets them with each instance and never logs them. Line breaks are kept (a private key has them), unlike in today's builds. Changing one offers to restart the app.
+- The runner gets them with each instance and never logs them. Line breaks are kept (a private key has them), unlike in today's builds. Changing one offers to restart the app, and changes nothing until then.
 - Given by Cloud, over any of the project's with the same name: `PORT`, `NODE_ENV=production`, `CODEQLICK_URL`, `CODEQLICK_ENV` (`production` or `preview`) and `CODEQLICK_COMMIT`.
 
 **Logs**
@@ -3231,7 +3234,7 @@ A project has one **serving** deployment (`productionDeploymentId`) and at most 
 | Processes | 256 |
 | Request | 100 MB of body, 5 minutes |
 
-- **Room on the machine:** at most two instances per core and never more memory than there is, always keeping one place free for a release in progress. With none left, a new app is refused and says so.
+- **Room on the machine:** at most two instances per core and never more memory than there is, always keeping one place free for releases, which wait for each other to use it. With none left, a new app is refused and says so.
 - Next.js optimises images inside the app, within those 512 MB: the documentation says how to keep it under control.
 - Memory and hours used are measured from the first day, so a price can be decided with real figures. There is no price in this version.
 
@@ -3242,14 +3245,14 @@ A project has one **serving** deployment (`productionDeploymentId`) and at most 
 
 **Slices, each one its own pull request and usable on its own**
 
-1. The machine: `deploy/runner/setup-runner.sh`, the tunnel, the firewall and the disk quotas, with a check that an app reaches neither the host, nor another app, nor the production VPS, and that the apps' machine doesn't reach that VPS either.
+1. The machine: `deploy/runner/setup-runner.sh`, the tunnel, the firewall and the disk quotas, with a check that an app reaches neither the host, nor another app, nor anything through the tunnel, and that the apps' machine can't open a connection through it either. The VPS's public services (the API, databases and buckets) stay reachable at their public addresses.
 2. The runner and one hand-made instance, watched by the API.
 3. Artifacts from the build agent, their upload and detection.
 4. Publishing, addresses and rolling back.
 5. Variables, logs and the console.
 6. Previews that sleep, the CLI and the documentation.
 
-It is finished when a server-rendered Next.js site of ours with a database has run on it for two weeks, deployed only with pushes, and tests prove that the previous version keeps answering when the release command fails, when it works but the health check fails, and when the runner restarts after either; and that a slow request finishes during a release.
+It is finished when a server-rendered Next.js site of ours with a database has run on it for two weeks, deployed only with pushes, and tests prove that the previous version keeps answering when the release command fails, when it works but the health check fails, and when the machine restarts after either or after a wrong variable; and that a slow request finishes during a release.
 
 **What the owner decides before the first slice:** the machine and its monthly cost (options and prices in the roadmap item), and that the first version is only for our own projects.
 
