@@ -45,23 +45,25 @@ export async function SiteFooter({ locale }: { locale: AppLocale }) {
       ],
     },
     {
-      id: 'studio',
-      title: t('explore'),
-      links: [
-        { href: '/services', label: tn('services') },
-        { href: '/basic-website', label: tw('footerLink') },
-        { href: '/work', label: tn('work') },
-        { href: '/about', label: tn('about') },
-        { href: '/contact', label: tn('contact') },
-      ],
-    },
-    {
       id: 'more',
       title: t('more'),
       links: [
-        { href: '/apps', label: tn('apps') },
+        { href: `/${locale}/menu`, label: 'Menu', raw: true },
+        { href: `/${locale}/citas`, label: 'Citas', raw: true },
+        { href: `/${locale}/meetings`, label: 'Meetings', raw: true },
         { href: '/website-check', label: t('websiteCheck') },
         { href: '/security-check', label: t('securityCheck') },
+      ],
+    },
+    {
+      id: 'company',
+      title: t('company'),
+      links: [
+        { href: '/about', label: tn('about') },
+        { href: '/contact', label: tn('contact') },
+        { href: '/services', label: t('services') },
+        { href: '/basic-website', label: tw('footerLink') },
+        { href: '/work', label: tn('work') },
         { href: '/login', label: t('login') },
       ],
     },

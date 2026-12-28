@@ -5,7 +5,6 @@ import { buttonClassName } from '@/components/ui/buttonStyles';
 import { resolveLocale } from '@/i18n/locale';
 import { pageMetadata } from '@/lib/seo';
 import home from '../page.module.css';
-import { ContactCta } from '../services/ContactCta';
 import services from '../services/services.module.css';
 import styles from './apps.module.css';
 
@@ -22,7 +21,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
 }
 
-/** Codeqlick's own web apps (architecture 6.3), each opening on its subdomain. */
+/** Codeqlick's apps beside the platform (architecture 6.3), each opening on its subdomain. */
 export default async function AppsPage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   setRequestLocale(locale);
@@ -82,24 +81,8 @@ export default async function AppsPage({ params }: PageProps) {
               {t('menu.open')}
             </a>
           </li>
-          <li className={`${home.service} ${styles.card}`}>
-            <div className={styles.head}>
-              <h2 className={home.serviceTitle}>{t('cloud.title')}</h2>
-              <Badge>{t('cloud.badge')}</Badge>
-            </div>
-            <p className={home.serviceBody}>{t('cloud.body')}</p>
-            <a
-              href={`/${locale}/cloud`}
-              className={buttonClassName({})}
-              data-umami-event="apps-cloud"
-            >
-              {t('cloud.open')}
-            </a>
-          </li>
         </ul>
       </section>
-
-      <ContactCta locale={locale} />
     </>
   );
 }

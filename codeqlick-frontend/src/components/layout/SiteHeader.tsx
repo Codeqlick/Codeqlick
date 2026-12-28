@@ -18,7 +18,6 @@ export async function SiteHeader({ locale }: { locale: AppLocale }) {
     { href: absoluteUrl(`/${locale}#pricing`), label: t('pricing'), raw: true },
     { href: docsHref(locale), label: t('docs'), raw: true },
     { href: '/apps', label: t('apps') },
-    { href: '/services', label: t('studio') },
     { href: '/blog', label: t('blog') },
   ];
   const signIn = { href: consoleHref(locale), label: t('signIn'), raw: true };

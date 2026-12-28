@@ -53,7 +53,6 @@
     "product": "Product",
     "pricing": "Pricing",
     "docs": "Docs",
-    "studio": "Studio",
     "signIn": "Sign in",
     "startFree": "Start for free",
     "console": "Console"
@@ -70,11 +69,12 @@
     "legal": "Legal notice",
     "privacy": "Privacy",
     "security": "Security",
-    "explore": "Studio",
     "websiteCheck": "Free website check",
     "securityCheck": "Free Security check",
     "platform": "Platform",
-    "more": "More from Codeqlick"
+    "more": "Apps and tools",
+    "company": "Company",
+    "services": "Custom services"
   },
   "Landing": {
     "hero": {
@@ -161,17 +161,6 @@
       "proCta": "Start and go PRO",
       "compare": "Compare both plans",
       "terms": "Terms of the PRO plan"
-    },
-    "apps": {
-      "title": "Also from Codeqlick",
-      "menu": "Your menu or catalogue online, with a QR code.",
-      "citas": "Your clients book appointments from a link.",
-      "meetings": "Video calls for up to 6 people, in the browser."
-    },
-    "studio": {
-      "title": "Would you rather we built it?",
-      "body": "Our studio designs and builds websites, apps and custom software.",
-      "cta": "Meet the studio"
     },
     "final": {
       "title": "Your next site is one push away.",
@@ -1820,10 +1809,6 @@
         "cta-home-docs": "Home: documentation",
         "cta-home-plan-free": "Home: free plan",
         "cta-home-plan-pro": "Home: PRO plan",
-        "cta-home-menu": "Home: Menu",
-        "cta-home-citas": "Home: Citas",
-        "cta-home-meetings": "Home: Meetings",
-        "cta-home-studio": "Home: studio",
         "cta-home-bottom": "Home: final button",
         "cta-home-signup-bottom": "Home: Start for free (end)",
         "cta-basic-website-top": "Basic website: request (top)",
@@ -3833,11 +3818,11 @@
     "deleted": "Invoice deleted."
   },
   "Apps": {
-    "metaTitle": "Our apps",
-    "metaDescription": "The web apps Codeqlick builds and runs on its own, with the same Codeqlick account.",
-    "eyebrow": "Our apps",
-    "title": "What we build for ourselves",
-    "lead": "Besides building websites and apps for our clients, we build and run our own web apps. You sign in to all of them with your Codeqlick account.",
+    "metaTitle": "Apps",
+    "metaDescription": "Menu, Citas and Meetings: simple tools for your business, with your Codeqlick account.",
+    "eyebrow": "Apps",
+    "title": "Tools for your business",
+    "lead": "They work in the browser, and you use them all with your Codeqlick account.",
     "listLabel": "Codeqlick apps",
     "meetings": {
       "title": "Meetings",
@@ -3850,12 +3835,6 @@
       "badge": "For everyone",
       "body": "Your booking page with one link: publish your free hours and your clients book without calling you or creating an account. With confirmation emails, calendar invitations and an optional video call.",
       "open": "Open Citas"
-    },
-    "cloud": {
-      "title": "Codeqlick Cloud",
-      "badge": "For developers",
-      "body": "Deploy static sites with a push to GitHub or one command: previews, instant rollbacks and your own domains with HTTPS, plus PostgreSQL, storage, forms and analytics. Free plan.",
-      "open": "Open Cloud"
     },
     "menu": {
       "title": "Menu",

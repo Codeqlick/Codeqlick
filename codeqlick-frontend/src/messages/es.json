@@ -53,7 +53,6 @@
     "product": "Producto",
     "pricing": "Precios",
     "docs": "Documentación",
-    "studio": "Estudio",
     "signIn": "Entrar",
     "startFree": "Empieza gratis",
     "console": "Consola"
@@ -70,11 +69,12 @@
     "legal": "Aviso legal",
     "privacy": "Privacidad",
     "security": "Seguridad",
-    "explore": "Estudio",
     "websiteCheck": "Revisión gratuita de tu web",
     "securityCheck": "Security check gratuito",
     "platform": "Plataforma",
-    "more": "Más de Codeqlick"
+    "more": "Apps y herramientas",
+    "company": "Empresa",
+    "services": "Servicios a medida"
   },
   "Landing": {
     "hero": {
@@ -161,17 +161,6 @@
       "proCta": "Empieza y pasa a PRO",
       "compare": "Comparar los dos planes",
       "terms": "Condiciones del plan PRO"
-    },
-    "apps": {
-      "title": "También de Codeqlick",
-      "menu": "Tu carta o catálogo en internet, con código QR.",
-      "citas": "Tus clientes reservan cita desde un enlace.",
-      "meetings": "Videollamadas para hasta 6 personas, desde el navegador."
-    },
-    "studio": {
-      "title": "¿Prefieres que lo construyamos nosotros?",
-      "body": "Nuestro estudio diseña y desarrolla webs, aplicaciones y software a medida.",
-      "cta": "Conoce el estudio"
     },
     "final": {
       "title": "Tu próxima web, a un push.",
@@ -1820,10 +1809,6 @@
         "cta-home-docs": "Portada: documentación",
         "cta-home-plan-free": "Portada: plan gratuito",
         "cta-home-plan-pro": "Portada: plan PRO",
-        "cta-home-menu": "Portada: Menu",
-        "cta-home-citas": "Portada: Citas",
-        "cta-home-meetings": "Portada: Meetings",
-        "cta-home-studio": "Portada: estudio",
         "cta-home-bottom": "Portada: botón final",
         "cta-home-signup-bottom": "Portada: Empieza gratis (final)",
         "cta-basic-website-top": "Web básica: pedir (arriba)",
@@ -3833,11 +3818,11 @@
     "deleted": "Factura eliminada."
   },
   "Apps": {
-    "metaTitle": "Nuestras apps",
-    "metaDescription": "Las aplicaciones web que Codeqlick crea y mantiene por su cuenta, con tu misma cuenta de Codeqlick.",
-    "eyebrow": "Nuestras apps",
-    "title": "Lo que construimos para nosotros",
-    "lead": "Además de hacer webs y aplicaciones para nuestros clientes, creamos y mantenemos nuestras propias aplicaciones web. Entras a todas con tu cuenta de Codeqlick.",
+    "metaTitle": "Apps",
+    "metaDescription": "Menu, Citas y Meetings: herramientas sencillas para tu negocio, con tu cuenta de Codeqlick.",
+    "eyebrow": "Apps",
+    "title": "Herramientas para tu negocio",
+    "lead": "Funcionan en el navegador y las usas todas con tu cuenta de Codeqlick.",
     "listLabel": "Aplicaciones de Codeqlick",
     "meetings": {
       "title": "Meetings",
@@ -3850,12 +3835,6 @@
       "badge": "Para todos",
       "body": "Tu página de reservas con un enlace: publica tus horas libres y tus clientes eligen cita sin llamarte y sin cuenta. Con correos de confirmación, calendario y videollamada opcional.",
       "open": "Abrir Citas"
-    },
-    "cloud": {
-      "title": "Codeqlick Cloud",
-      "badge": "Para developers",
-      "body": "Despliega webs estáticas con un push a GitHub o una orden: vistas previas, vuelta atrás al instante y tus dominios con HTTPS, además de PostgreSQL, almacenamiento, formularios y analítica. Plan gratuito.",
-      "open": "Abrir Cloud"
     },
     "menu": {
       "title": "Menu",

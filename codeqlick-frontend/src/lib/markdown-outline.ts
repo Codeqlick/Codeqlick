@@ -38,7 +38,7 @@ const RESERVED_IDS = [
   'app-main',
   'mobile-nav-panel',
   'footer-platform',
-  'footer-studio',
+  'footer-company',
   'footer-more',
 ];
 

@@ -30,7 +30,6 @@ const FRAMEWORKS = [
   'Eleventy',
 ];
 const STEPS = ['connect', 'preview', 'publish'] as const;
-const APPS = ['menu', 'citas', 'meetings'] as const;
 
 /** Icon paths (24×24, stroked), like the services'. */
 const ICONS = {
@@ -66,7 +65,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 /**
  * codeqlick.com is the platform's home (architecture 6.2, "The home page"): what it does and what
- * it costs. The other apps and the studio come last.
+ * it costs, and nothing else. The other apps have their page; the studio is linked in the footer.
  */
 export default async function HomePage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
@@ -74,9 +73,8 @@ export default async function HomePage({ params }: PageProps) {
   // Rendered per request, not at build time: the image is built without the API, and that
   // prerender (no prices) would be served until it revalidated. The API call stays cached.
   await connection();
-  const [t, ta, offer] = await Promise.all([
+  const [t, offer] = await Promise.all([
     getTranslations({ locale, namespace: 'Landing' }),
-    getTranslations({ locale, namespace: 'Apps' }),
     getPublicCloudPlan(),
   ]);
   const signUp = signUpHref(locale);
@@ -275,33 +273,6 @@ export default async function HomePage({ params }: PageProps) {
           </div>
         )}
       </section>
-
-      <div className={`wrap ${styles.secondary}`}>
-        <section className={styles.panel} aria-labelledby="apps-title">
-          <h2 id="apps-title" className={styles.panelTitle}>
-            {t('apps.title')}
-          </h2>
-          <ul className={styles.apps}>
-            {APPS.map((key) => (
-              <li key={key} className={styles.app}>
-                <a href={`/${locale}/${key}`} data-umami-event={`cta-home-${key}`}>
-                  {ta(`${key}.title`)}
-                </a>
-                <span>{t(`apps.${key}`)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className={`${styles.panel} ${styles.blush}`} aria-labelledby="studio-title">
-          <h2 id="studio-title" className={styles.panelTitle}>
-            {t('studio.title')}
-          </h2>
-          <p>{t('studio.body')}</p>
-          <Button href="/services" variant="outline" data-umami-event="cta-home-studio">
-            {t('studio.cta')}
-          </Button>
-        </section>
-      </div>
 
       <section className={home.ctaSection} aria-labelledby="cta-title">
         <div className={home.cta}>

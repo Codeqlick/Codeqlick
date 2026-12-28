@@ -6,7 +6,7 @@ test.describe('public site', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       /Haz push\.\s+Ya está en internet\./,
     );
-    // The platform's own ways in, then the other apps and the studio.
+    // The platform's own ways in.
     const header = page.getByRole('navigation', { name: 'Principal' });
     await expect(header.getByRole('link', { name: 'Entrar' })).toHaveAttribute(
       'href',
@@ -16,14 +16,10 @@ test.describe('public site', () => {
       'href',
       '/es/cloud/register?next=/es/cloud/console',
     );
-    await expect(page.getByRole('link', { name: 'Menu', exact: true })).toHaveAttribute(
-      'href',
-      '/es/menu',
-    );
-    await expect(page.getByRole('link', { name: 'Conoce el estudio' })).toHaveAttribute(
-      'href',
-      '/es/services',
-    );
+    // The page is only about the platform: the apps and the studio are a link away.
+    const main = page.locator('#main');
+    await expect(main.locator('a[href="/es/menu"], a[href="/es/services"]')).toHaveCount(0);
+    await expect(header.getByRole('link', { name: 'Apps' })).toHaveAttribute('href', '/es/apps');
     await page.getByRole('navigation').getByRole('link', { name: 'Nosotros' }).first().click();
     await expect(page).toHaveURL(/\/es\/about$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
@@ -70,12 +66,7 @@ test.describe('public site', () => {
   test('the apps page lists Codeqlick’s apps only', async ({ page }) => {
     await page.goto('/en/apps');
     const apps = page.getByRole('region', { name: 'Codeqlick apps' });
-    await expect(apps.getByRole('heading', { level: 2 })).toHaveText([
-      'Meetings',
-      'Citas',
-      'Menu',
-      'Codeqlick Cloud',
-    ]);
+    await expect(apps.getByRole('heading', { level: 2 })).toHaveText(['Meetings', 'Citas', 'Menu']);
   });
 
   test('nothing of Neoqlick, Cruising, Swipe or Videochat is left in the pages or the sitemap', async ({
