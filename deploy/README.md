@@ -783,23 +783,30 @@ All steps use `sudo`. `<VPS-IP>` is this VPS's public IPv4 address, `<APPS-IP>` 
 1. **On the new machine**: install everything and get its public key.
 
    ```bash
-   git clone https://github.com/Codeqlick/Codeqlick.git /opt/codeqlick-runner
+   sudo git clone https://github.com/Codeqlick/Codeqlick.git /opt/codeqlick-runner
    sudo sh /opt/codeqlick-runner/deploy/runner/setup-runner.sh --vps-ip <VPS-IP>
    ```
 
    It takes a few minutes and ends with a block of local checks (all PASS, "PARTIAL" because the
    tunnel isn't there yet) and a line with **its public key**. Only SSH and WireGuard (from this
-   VPS's address) are open from this point on. Its private key stays on it and is never printed.
+   VPS's address) are open from this point on, and Docker refuses to start without the firewall.
+   Its private key stays on it and is never printed. The ports left open for SSH are the ones sshd
+   listens on now: **run this script again before you change the SSH port**, or the firewall will
+   lock you out; and it stops if it finds no SSH port.
 
 2. **On this VPS**: the tunnel's end. It installs `wireguard-tools`, creates `wg0` with the address
    `10.77.0.1` and the guard rules, and prints **this VPS's public key**. It refuses to continue if
-   a `wg0` or `10.77.0.0/30` is already in use here.
+   a `wg0` or `10.77.0.0/30` is already in use here. Merging the branch may trigger no CI (only
+   `deploy/` and docs change), so **run the Deploy workflow by hand** (Actions, Deploy, Run workflow)
+   first, or the script is not on this VPS yet.
 
    ```bash
    sudo sh /srv/codeqlick/deploy/runner/vps-tunnel.sh install --runner-ip <APPS-IP> --runner-public-key <key from step 1>
    ```
 
-   Docker is neither restarted nor reloaded, and no existing rule or chain is flushed or replaced.
+   Docker is neither restarted nor reloaded, and no existing rule or chain is flushed or replaced;
+   a re-run moves the guard back to the top of `INPUT` and `DOCKER-USER`, and nothing from this VPS's
+   containers can leave through `wg0`.
 
 3. **On the new machine again**, with this VPS's key (idempotent; the tunnel isn't restarted):
 
@@ -820,7 +827,9 @@ All steps use `sudo`. `<VPS-IP>` is this VPS's public IPv4 address, `<APPS-IP>` 
 
    What you should see: apps reach npm and public addresses (this VPS's `443` too) but time out
    on the host, on another app, on every private range, on the tunnel and on port 25 (each with a
-   control that the destination does answer); the disk quota refuses a write over its limit; the
+   control that the destination does answer); a port that Docker publishes on this VPS (the
+   platform's PostgreSQL, `5432`, or the one in `CQ_CHECK_DOCKER_PORT`) answers at its public address
+   and is closed through the tunnel; the disk quota refuses a write over its limit; the
    VPS's `wg0` takes only replies; the apps' machine can't open a connection through the tunnel
    while this VPS answers at its public address.
 
@@ -842,7 +851,7 @@ security updates and re-run `setup-runner.sh` (it is safe to re-run). `codeqlick
 `codeqlick-runner-quota set <folder> <id> <MB>` (XFS project quotas, mounted at
 `/var/lib/codeqlick-runner` from `/var/lib/codeqlick-runner.img`), Caddy on `10.77.0.2:8080` only,
 and `/etc/codeqlick-runner/runner.env` (no secrets). The size of the disk image is fixed when it
-is created (`--disk-gb`; the default is 60% of the free space).
+is created (`--disk-gb`; the default is 60% of the free space, reserved at once).
 
 **How to undo.**
 

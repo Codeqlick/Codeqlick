@@ -7,7 +7,7 @@
 # internet and nothing else: not the host, not each other, not private or link-local networks,
 # not the tunnel, and not port 25.
 #
-# It owns four chains of its own (CQR-INPUT, CQR-FORWARD, CQR6-INPUT) and rebuilds them in one
+# It owns three chains of its own (CQR-INPUT, CQR-FORWARD, CQR6-INPUT) and rebuilds them in one
 # atomic step; it never touches any other chain except to add one jump at the top of INPUT and
 # of DOCKER-USER. Idempotent: run it as often as you like.
 set -eu
@@ -24,8 +24,22 @@ ENV_FILE=${CQ_RUNNER_ENV:-/etc/codeqlick-runner/runner.env}
 : "${CQ_SSH_PORTS:?}" "${CQ_WG_IF:?}" "${CQ_BRIDGE:?}"
 
 # Values go into firewall rules: refuse anything that is not exactly an address or a number.
-ipv4() { printf '%s\n' "$1" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; }
-port() { printf '%s\n' "$1" | grep -Eq '^[0-9]{1,5}$'; }
+# Four octets, 0 to 255, no leading zeros, a single line: root sources this file.
+ipv4() {
+  case "$1" in
+    '' | *[!0-9.]*) return 1 ;;
+  esac
+  printf '%s\n' "$1" | awk -F. '
+    { ok = (NF == 4) }
+    { for (i = 1; i <= 4; i++) if ($i !~ /^(0|[1-9][0-9]{0,2})$/ || $i + 0 > 255) ok = 0 }
+    END { exit !ok }'
+}
+port() {
+  case "$1" in
+    '' | *[!0-9]*) return 1 ;;
+  esac
+  [ "$1" -ge 1 ] && [ "$1" -le 65535 ]
+}
 for a in "$CQ_VPS_IP" "$CQ_TUNNEL_VPS" "$CQ_TUNNEL_RUNNER"; do
   ipv4 "$a" || { echo "Not an IPv4 address: $a" >&2; exit 1; }
 done
@@ -43,8 +57,24 @@ for p in $CQ_SSH_PORTS; do
 "
 done
 
+# ensure_first CMD CHAIN TARGET: the jump to TARGET is the first rule of CHAIN and appears once.
+# A new jump goes in at position 1 first and only then are older copies removed, so there is no
+# moment without it (Docker or the build tools may have put rules above an older copy).
+ensure_first() {
+  cmd=$1
+  chain=$2
+  target=$3
+  want="-A $chain -j $target"
+  [ "$($cmd -w -S "$chain" | sed -n 2p)" = "$want" ] || $cmd -w -I "$chain" 1 -j "$target"
+  while [ "$($cmd -w -S "$chain" | grep -cxF -- "$want")" -gt 1 ]; do
+    # Line 1 of -S is the chain's header, so rule N is line N+1; delete the lowest copy.
+    n=$($cmd -w -S "$chain" | grep -nxF -- "$want" | tail -n 1 | cut -d: -f1)
+    $cmd -w -D "$chain" $((n - 1))
+  done
+}
+
 # Declaring a chain in the restore input empties it first; --noflush keeps everything else.
-iptables-restore --noflush <<RULES
+iptables-restore -w --noflush <<RULES
 *filter
 :CQR-INPUT - [0:0]
 :CQR-FORWARD - [0:0]
@@ -60,26 +90,31 @@ ${ssh4}-A CQR-INPUT -p udp -s $CQ_VPS_IP --dport $CQ_TUNNEL_PORT -j ACCEPT
 -A CQR-FORWARD -i $CQ_BRIDGE -o $CQ_BRIDGE -j DROP
 -A CQR-FORWARD -i $CQ_WG_IF -j DROP
 -A CQR-FORWARD -o $CQ_WG_IF -j DROP
+-A CQR-FORWARD -o $CQ_BRIDGE -m conntrack --ctstate NEW -j DROP
 -A CQR-FORWARD -i $CQ_BRIDGE -p tcp --dport 25 -j DROP
 -A CQR-FORWARD -i $CQ_BRIDGE -d 10.0.0.0/8 -j DROP
 -A CQR-FORWARD -i $CQ_BRIDGE -d 172.16.0.0/12 -j DROP
 -A CQR-FORWARD -i $CQ_BRIDGE -d 192.168.0.0/16 -j DROP
 -A CQR-FORWARD -i $CQ_BRIDGE -d 100.64.0.0/10 -j DROP
 -A CQR-FORWARD -i $CQ_BRIDGE -d 169.254.0.0/16 -j DROP
+-A CQR-FORWARD -i $CQ_BRIDGE -d 198.18.0.0/15 -j DROP
+-A CQR-FORWARD -i $CQ_BRIDGE -d 192.0.0.0/24 -j DROP
+-A CQR-FORWARD -i $CQ_BRIDGE -d 224.0.0.0/4 -j DROP
+-A CQR-FORWARD -i $CQ_BRIDGE -d 240.0.0.0/4 -j DROP
 -A CQR-FORWARD -j RETURN
 COMMIT
 RULES
 
 # DOCKER-USER is Docker's own chain for rules like these. Docker creates it when it starts and
 # only makes sure it is called first; creating it here (before Docker starts at boot) is safe.
-iptables -n -L DOCKER-USER >/dev/null 2>&1 || iptables -N DOCKER-USER
-iptables -C INPUT -j CQR-INPUT 2>/dev/null || iptables -I INPUT 1 -j CQR-INPUT
-iptables -C DOCKER-USER -j CQR-FORWARD 2>/dev/null || iptables -I DOCKER-USER 1 -j CQR-FORWARD
+iptables -w -n -L DOCKER-USER >/dev/null 2>&1 || iptables -w -N DOCKER-USER
+ensure_first iptables INPUT CQR-INPUT
+ensure_first iptables DOCKER-USER CQR-FORWARD
 
 # IPv6: Docker has none here (no addresses on the bridge); the host answers SSH and the
 # neighbour and router messages IPv6 needs, and nothing else.
 if command -v ip6tables-restore >/dev/null 2>&1; then
-  ip6tables-restore --noflush <<RULES
+  ip6tables-restore -w --noflush <<RULES
 *filter
 :CQR6-INPUT - [0:0]
 -A CQR6-INPUT -i lo -j ACCEPT
@@ -91,6 +126,6 @@ if command -v ip6tables-restore >/dev/null 2>&1; then
 ${ssh6}-A CQR6-INPUT -j DROP
 COMMIT
 RULES
-  ip6tables -C INPUT -j CQR6-INPUT 2>/dev/null || ip6tables -I INPUT 1 -j CQR6-INPUT
+  ensure_first ip6tables INPUT CQR6-INPUT
 fi
 echo "Firewall of the apps' machine applied."

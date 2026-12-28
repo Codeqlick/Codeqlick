@@ -49,9 +49,24 @@ except OSError as e:
 ' "$1" "$2" 2>/dev/null || echo "error:no-python3"
 }
 
+# valid_ipv4 VALUE: four decimal octets, 0 to 255, no leading zeros, nothing else. A line break
+# or a space makes it fail: root later sources the files these values are written to.
+valid_ipv4() {
+  case "$1" in
+    '' | *[!0-9.]*) return 1 ;;
+  esac
+  printf '%s\n' "$1" | awk -F. '
+    { ok = (NF == 4) }
+    { for (i = 1; i <= 4; i++) if ($i !~ /^(0|[1-9][0-9]{0,2})$/ || $i + 0 > 255) ok = 0 }
+    END { exit !ok }'
+}
+
 # Runs `cleanup` (defined by the script) on any exit and turns an unfinished run into a failure.
 begin_checks() {
   trap 'finish_trap $?' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
 }
 
 finish_trap() {
@@ -74,4 +89,30 @@ finish() {
   fi
   DONE=1
   [ "$FAILS" -eq 0 ]
+}
+
+# rules_above_guard CMD CHAIN IF: the rules of CHAIN above our first CQ-WG0 jump that could let
+# a packet of IF through: a rule whose interface matches don't exclude IF and whose target isn't
+# DROP, REJECT or RETURN (a jump to another chain counts: it might accept). Rules of other
+# interfaces (`-i lo`, `-i docker0 ... -j DROP`) are ignored. Prints nothing when it's safe.
+rules_above_guard() {
+  "$1" -w -S "$2" 2>/dev/null | awk -v ifc="$3" '
+    function hit(v, neg,   base) {
+      if (v == "") return 1
+      base = (v == ifc) || (substr(v, length(v)) == "+" && index(ifc, substr(v, 1, length(v) - 1)) == 1)
+      return neg ? !base : base
+    }
+    /^-A/ {
+      if (index($0, "CQ-WG0")) exit
+      i = ""; o = ""; j = ""; ineg = 0; oneg = 0; bang = 0
+      n = split($0, t, " ")
+      for (k = 1; k <= n; k++) {
+        if (t[k] == "!") { bang = 1; continue }
+        if (t[k] == "-i") { i = t[k + 1]; ineg = bang }
+        else if (t[k] == "-o") { o = t[k + 1]; oneg = bang }
+        else if (t[k] == "-j" || t[k] == "-g") { j = t[k + 1] }
+        bang = 0
+      }
+      if (j != "" && j != "DROP" && j != "REJECT" && j != "RETURN" && hit(i, ineg) && hit(o, oneg)) print $0
+    }'
 }

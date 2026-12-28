@@ -49,7 +49,7 @@ done
 # shellcheck source=/dev/null
 . "$ENV_FILE"
 VPS_IP=${ARG_VPS_IP:-${CQ_VPS_IP:-}}
-printf '%s\n' "$VPS_IP" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$' || { echo "--vps-ip is required." >&2; exit 2; }
+valid_ipv4 "$VPS_IP" || { echo "--vps-ip is required." >&2; exit 2; }
 MNT=${CQ_APPS_DIR:-/var/lib/codeqlick-runner}
 WG=${CQ_WG_IF:-wg0}
 BR=${CQ_BRIDGE:-docker0}
@@ -58,16 +58,21 @@ WORK=$(mktemp -d)
 CONTAINERS=''
 PIDS=''
 
+stop_listeners() {
+  for p in $PIDS; do kill "$p" 2>/dev/null || true; done
+  PIDS=''
+}
+
 cleanup() {
   for c in $CONTAINERS; do docker rm -f "$c" >/dev/null 2>&1 || true; done
-  for p in $PIDS; do kill "$p" 2>/dev/null || true; done
+  stop_listeners
   standins_down
   rm -rf "$MNT/.check-quota-$$" "$MNT/.check-noquota-$$" 2>/dev/null || true
   rm -rf "$WORK"
 }
 
 # ---------------------------------------------------------------- stand-ins for far networks
-STANDINS='10.254.254.2 172.31.254.2 192.168.254.2 100.64.254.2 169.254.254.2'
+STANDINS='10.254.254.2 172.31.254.2 192.168.254.2 100.64.254.2 169.254.254.2 198.18.254.2 192.0.0.9'
 
 standins_down() {
   for a in $STANDINS $PUBLIC_STANDIN; do ip route del "$a/32" 2>/dev/null || true; done
@@ -87,7 +92,7 @@ standins_up() {
   ip netns exec "$NS" ip link set "$NS-n" up
   # A way back for everything, so a dropped packet is the firewall's doing, not a missing route.
   ip netns exec "$NS" ip route add default via 10.254.254.1
-  for a in 172.31.254.2 192.168.254.2 100.64.254.2 169.254.254.2 "$PUBLIC_STANDIN"; do
+  for a in 172.31.254.2 192.168.254.2 100.64.254.2 169.254.254.2 198.18.254.2 192.0.0.9 "$PUBLIC_STANDIN"; do
     ip netns exec "$NS" ip addr add "$a/32" dev lo
     ip route add "$a/32" via 10.254.254.2 dev "$NS-h"
   done
@@ -118,7 +123,7 @@ while True:
 ' "$@" >"$WORK/$label.out" 2>&1 &
   PIDS="$PIDS $!"
   i=0
-  while ! grep -q ready "$WORK/$label.out" 2>/dev/null; do
+  while ! grep -qx ready "$WORK/$label.out" 2>/dev/null; do
     i=$((i + 1))
     [ "$i" -lt 50 ] || return 1
     sleep 0.1
@@ -210,20 +215,21 @@ section_config() {
   else
     fail "the firewall service is enabled (it runs at boot) and active"
   fi
-  expect "the firewall is the first rule of INPUT" "-A INPUT -j CQR-INPUT" "$(iptables -S INPUT | sed -n 2p)"
-  expect "the firewall is the first rule of DOCKER-USER" "-A DOCKER-USER -j CQR-FORWARD" "$(iptables -S DOCKER-USER 2>/dev/null | sed -n 2p)"
-  expect "the firewall is the first rule of INPUT (IPv6)" "-A INPUT -j CQR6-INPUT" "$(ip6tables -S INPUT 2>/dev/null | sed -n 2p)"
-  last=$(iptables -S CQR-INPUT | tail -n 1)
+  expect "the firewall is the first rule of INPUT" "-A INPUT -j CQR-INPUT" "$(iptables -w -S INPUT | sed -n 2p)"
+  expect "the firewall is the first rule of DOCKER-USER" "-A DOCKER-USER -j CQR-FORWARD" "$(iptables -w -S DOCKER-USER 2>/dev/null | sed -n 2p)"
+  expect "the firewall is the first rule of INPUT (IPv6)" "-A INPUT -j CQR6-INPUT" "$(ip6tables -w -S INPUT 2>/dev/null | sed -n 2p)"
+  last=$(iptables -w -S CQR-INPUT | tail -n 1)
   expect "INPUT drops what it does not accept" "-A CQR-INPUT -j DROP" "$last"
+  if systemctl cat docker.service 2>/dev/null | grep -q 'ExecStartPre=/usr/local/sbin/codeqlick-runner-firewall'; then pass "Docker refuses to start without the firewall (its unit runs it first)"; else fail "Docker refuses to start without the firewall (its unit runs it first)" "the docker.service drop-in is missing: run setup-runner.sh again"; fi
   missing=''
-  for r in "-i $BR -o $BR -j DROP" "-i $WG -j DROP" "-o $WG -j DROP" "-i $BR -p tcp -m tcp --dport 25 -j DROP"; do
+  for r in "-i $BR -o $BR -j DROP" "-i $WG -j DROP" "-o $WG -j DROP" "-o $BR -m conntrack --ctstate NEW -j DROP" "-i $BR -p tcp -m tcp --dport 25 -j DROP"; do
     # shellcheck disable=SC2086
-    iptables -C CQR-FORWARD $r 2>/dev/null || missing="$missing [$r]"
+    iptables -w -C CQR-FORWARD $r 2>/dev/null || missing="$missing [$r]"
   done
-  for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16; do
-    iptables -C CQR-FORWARD -i "$BR" -d "$net" -j DROP 2>/dev/null || missing="$missing [to $net]"
+  for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 198.18.0.0/15 192.0.0.0/24 224.0.0.0/4 240.0.0.0/4; do
+    iptables -w -C CQR-FORWARD -i "$BR" -d "$net" -j DROP 2>/dev/null || missing="$missing [to $net]"
   done
-  expect "the forwarding rules (bridge to bridge, tunnel, port 25, private ranges) are all there" "" "$missing"
+  expect "the forwarding rules (bridge to bridge, tunnel, new connections into the bridge, port 25, private and reserved ranges) are all there" "" "$missing"
 
   echo "-- Disk quotas"
   if findmnt -no OPTIONS "$MNT" 2>/dev/null | grep -q prjquota; then pass "$MNT is a filesystem mounted with project quotas"; else fail "$MNT is a filesystem mounted with project quotas"; fi
@@ -242,7 +248,7 @@ section_config() {
   rm -rf "$q" "$n"
 }
 
-section_sandbox() {
+section_sandbox_body() {
   echo "-- Apps (containers under gVisor on the default bridge)"
   standins_up
   gw=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
@@ -260,10 +266,12 @@ section_sandbox() {
   b_ip=''
   i=0
   while [ -z "$b_ip" ] && [ "$i" -lt 30 ]; do
-    b_ip=$(docker inspect "$b" --format '{{.NetworkSettings.IPAddress}}' 2>/dev/null || true)
+    b_ip=$(docker inspect "$b" --format '{{.NetworkSettings.Networks.bridge.IPAddress}}' 2>/dev/null || true)
     i=$((i + 1))
     sleep 0.5
   done
+  # Docker 29 (API 1.52) no longer fills NetworkSettings.IPAddress: the address is under Networks.
+  [ -n "$b_ip" ] || { fail "the second app has an address on the bridge" "docker inspect gave none (NetworkSettings.Networks.bridge.IPAddress)"; docker rm -f "$b" >/dev/null 2>&1 || true; return 0; }
   j=0
   while [ "$(probe_host "$b_ip" 9000)" != open ] && [ "$j" -lt 20 ]; do
     j=$((j + 1))
@@ -301,8 +309,17 @@ section_sandbox() {
   blocked "an app can't reach 192.168.0.0/16 (192.168.254.2)" "192.168.254.2:$PORT"
   blocked "an app can't reach 100.64.0.0/10 (100.64.254.2)" "100.64.254.2:$PORT"
   blocked "an app can't reach 169.254.0.0/16 (169.254.254.2)" "169.254.254.2:$PORT"
+  blocked "an app can't reach 198.18.0.0/15 (198.18.254.2)" "198.18.254.2:$PORT"
+  blocked "an app can't reach 192.0.0.0/24 (192.0.0.9)" "192.0.0.9:$PORT"
 
   docker rm -f "$b" >/dev/null 2>&1 || true
+  standins_down
+}
+
+# The listeners and stand-ins of a section are stopped when it ends, whichever way it ends.
+section_sandbox() {
+  section_sandbox_body
+  stop_listeners
   standins_down
 }
 
@@ -327,6 +344,12 @@ section_tunnel() {
   expect "HTTPS answers at the VPS's public address (control)" open "$(probe_host "$VPS_IP" 443)"
   expect "this machine can't open a connection to the VPS through the tunnel (${CQ_TUNNEL_VPS}:22)" timeout "$(probe_host "$CQ_TUNNEL_VPS" 22)"
   expect "this machine can't open a connection to the VPS through the tunnel (${CQ_TUNNEL_VPS}:443)" timeout "$(probe_host "$CQ_TUNNEL_VPS" 443)"
+  # The half of the guard that sits in DOCKER-USER: a port that Docker publishes on every address
+  # skips INPUT, so only a rule in DOCKER-USER can close it on wg0. The control is the same port at
+  # the public address. (5432 is the platform's PostgreSQL; CQ_CHECK_DOCKER_PORT picks another one.)
+  dbp=${CQ_CHECK_DOCKER_PORT:-5432}
+  expect "a port published by Docker on the VPS answers at its public address (control, $VPS_IP:$dbp)" open "$(probe_host "$VPS_IP" "$dbp")" "this check needs a Docker-published port on the VPS: set CQ_CHECK_DOCKER_PORT"
+  expect "...and is closed through the tunnel (${CQ_TUNNEL_VPS}:$dbp): the DOCKER-USER half of the guard" timeout "$(probe_host "$CQ_TUNNEL_VPS" "$dbp")"
   body=$(curl -fsS --max-time 5 "http://${CQ_TUNNEL_RUNNER}:${CQ_CADDY_PORT}/__cq_runner" 2>/dev/null || echo unreachable)
   expect "Caddy answers on the tunnel address" ok "$body"
 }

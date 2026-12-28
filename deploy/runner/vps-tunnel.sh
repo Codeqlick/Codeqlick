@@ -40,11 +40,15 @@ die() {
 }
 log() { printf '\n==> %s\n' "$*"; }
 need_root() { [ "$(id -u)" -eq 0 ] || die "Run it as root (sudo)."; }
-valid_ipv4() { printf '%s\n' "$1" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; }
 valid_key() {
   case "$1" in *'
 '*) return 1 ;; esac
   printf '%s\n' "$1" | grep -Eq '^[A-Za-z0-9+/]{43}=$'
+}
+
+on_exit() {
+  rc=$?
+  [ "$rc" -eq 0 ] || [ "$rc" -eq 2 ] || printf "\nError: the step above failed (exit %s). It is safe to run the command again, and vps-tunnel.sh remove undoes what was done.\n" "$rc" >&2
 }
 
 usage() {
@@ -70,6 +74,7 @@ ours() { [ -f "$CONF" ] && head -n 1 "$CONF" | grep -qxF "$MARK"; }
 
 install_tunnel() {
   need_root
+  trap on_exit EXIT
   valid_ipv4 "$RUNNER_IP" || die "--runner-ip must be the apps' machine's public IPv4 address."
   valid_key "$RUNNER_KEY" || die "--runner-public-key must be the public key setup-runner.sh printed (44 characters, ends in =)."
 
@@ -87,6 +92,8 @@ install_tunnel() {
 
   log "wireguard-tools"
   if ! command -v wg >/dev/null || ! command -v wg-quick >/dev/null; then
+    # Other projects' services live here: no questions, and no restarts of services by needrestart.
+    export DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1
     apt-get update -qq
     apt-get install -y -qq wireguard-tools >/dev/null
   fi
@@ -133,8 +140,9 @@ DROPIN
 
   log "Starting"
   systemctl daemon-reload
-  systemctl enable codeqlick-wg0-guard.service >/dev/null 2>&1
-  systemctl start codeqlick-wg0-guard.service
+  systemctl enable codeqlick-wg0-guard.service
+  # restart, not start: a guard that was already active (and a stale copy of its script) is applied again.
+  systemctl restart codeqlick-wg0-guard.service
   if ip link show "$IF" >/dev/null 2>&1; then
     # Already up: apply the new peer without taking the interface down.
     strip=$(mktemp)
@@ -142,7 +150,7 @@ DROPIN
     wg syncconf "$IF" "$strip"
     rm -f "$strip"
   else
-    systemctl enable --now "wg-quick@$IF" >/dev/null 2>&1
+    systemctl enable --now "wg-quick@$IF"
   fi
 
   pub=$(wg pubkey <"$KEY")
@@ -158,11 +166,21 @@ DROPIN
 
 remove_tunnel() {
   need_root
+  trap on_exit EXIT
   if [ -e "$CONF" ] && ! ours; then
     die "$CONF is not ours: left alone."
   fi
   log "Removing the tunnel"
   systemctl disable --now "wg-quick@$IF" >/dev/null 2>&1 || true
+  # The guard goes only after the interface is gone: wg0 must never be up without it.
+  if ip link show "$IF" >/dev/null 2>&1; then
+    if ours; then
+      ip link delete "$IF" || true
+    fi
+  fi
+  if ip link show "$IF" >/dev/null 2>&1; then
+    die "$IF is still up and could not be taken down: the guard rules were kept. Stop what uses $IF, then run remove again."
+  fi
   if [ -x "$GUARD" ]; then "$GUARD" remove; fi
   systemctl disable --now codeqlick-wg0-guard.service >/dev/null 2>&1 || true
   rm -f "$CONF" "$UNIT" "$DROPIN" "$GUARD"
@@ -211,20 +229,17 @@ check_tunnel() {
     fail "handshake with the apps' machine in the last 3 minutes" "has the apps' machine been given this server's public key and been set up?"
   fi
 
-  # The guard: present, first, and in both chains.
-  if iptables -C INPUT -i "$IF" -j CQ-WG0-INPUT 2>/dev/null; then pass "INPUT jumps to the guard for $IF"; else fail "INPUT jumps to the guard for $IF"; fi
-  first=$(iptables -S INPUT | sed -n '2p')
-  expect "the guard is the first rule of INPUT" "-A INPUT -i $IF -j CQ-WG0-INPUT" "$first"
-  if iptables -C DOCKER-USER -i "$IF" -j CQ-WG0-FWD 2>/dev/null; then pass "DOCKER-USER jumps to the guard for $IF"; else fail "DOCKER-USER jumps to the guard for $IF"; fi
-  first=$(iptables -S DOCKER-USER | sed -n '2p')
-  expect "the guard is the first rule of DOCKER-USER" "-A DOCKER-USER -i $IF -j CQ-WG0-FWD" "$first"
-  rules=$(iptables -S CQ-WG0-INPUT | sed -n '2,$p' | tr '\n' ';')
+  # The guard: present, with nothing above it that could accept wg0's traffic, and in both chains.
+  if iptables -w -C INPUT -i "$IF" -j CQ-WG0-INPUT 2>/dev/null; then pass "INPUT jumps to the guard for $IF"; else fail "INPUT jumps to the guard for $IF"; fi
+  expect "no rule above the guard in INPUT can accept $IF's traffic" "" "$(rules_above_guard iptables INPUT "$IF" | tr '\n' ';')"
+  if iptables -w -C DOCKER-USER -j CQ-WG0-FWD 2>/dev/null; then pass "DOCKER-USER jumps to the guard"; else fail "DOCKER-USER jumps to the guard"; fi
+  expect "no rule above the guard in DOCKER-USER can accept $IF's traffic" "" "$(rules_above_guard iptables DOCKER-USER "$IF" | tr '\n' ';')"
+  rules=$(iptables -w -S CQ-WG0-INPUT | sed -n '2,$p' | tr '\n' ';')
   expect "CQ-WG0-INPUT accepts replies and drops the rest" \
     "-A CQ-WG0-INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT;-A CQ-WG0-INPUT -j DROP;" "$rules"
-  rules=$(iptables -S CQ-WG0-FWD | sed -n '2,$p' | tr '\n' ';')
-  expect "CQ-WG0-FWD lets replies through and drops the rest" \
-    "-A CQ-WG0-FWD -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN;-A CQ-WG0-FWD -j DROP;" "$rules"
-
+  rules=$(iptables -w -S CQ-WG0-FWD | sed -n '2,$p' | tr '\n' ';')
+  expect "CQ-WG0-FWD lets replies through, drops the rest and nothing leaves through $IF" \
+    "-A CQ-WG0-FWD -i $IF -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN;-A CQ-WG0-FWD -i $IF -j DROP;-A CQ-WG0-FWD -o $IF -j DROP;" "$rules"
   # Through the tunnel this server may open one connection: to Caddy.
   expect "Caddy answers through the tunnel ($TUNNEL_RUNNER:$CADDY_PORT)" open "$(probe_host "$TUNNEL_RUNNER" "$CADDY_PORT")"
   expect "the tunnel reaches nothing else of the apps' machine ($TUNNEL_RUNNER:22)" timeout "$(probe_host "$TUNNEL_RUNNER" 22)"

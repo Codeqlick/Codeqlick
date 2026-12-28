@@ -44,7 +44,15 @@ projectid() {
   }
 }
 
+# A folder on the system disk would take a quota without enforcing anything: refuse.
+need_quota_fs() {
+  if mountpoint -q "$MNT" && findmnt -no OPTIONS "$MNT" | grep -q prjquota; then return 0; fi
+  echo "$MNT is not a mounted filesystem with project quotas (is the image mounted? see /etc/fstab)." >&2
+  exit 1
+}
+
 [ $# -ge 1 ] || usage
+need_quota_fs
 case "$1" in
   set)
     [ $# -ge 4 ] && [ $# -le 5 ] || usage

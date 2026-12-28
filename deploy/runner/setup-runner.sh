@@ -2,7 +2,7 @@
 # One-time setup of the apps' machine (architecture 8.5, slice "The machine"). Run as root on a
 # fresh Ubuntu 24.04 (x86-64) server of its own, never on the production VPS:
 #
-#   git clone https://github.com/Codeqlick/Codeqlick.git /opt/codeqlick-runner
+#   sudo git clone https://github.com/Codeqlick/Codeqlick.git /opt/codeqlick-runner
 #   sudo sh /opt/codeqlick-runner/deploy/runner/setup-runner.sh --vps-ip <the production VPS's public IP>
 #   ... then, once the VPS has this machine's public key (deploy/README.md):
 #   sudo sh /opt/codeqlick-runner/deploy/runner/setup-runner.sh --vps-ip <ip> --vps-public-key <key>
@@ -10,7 +10,8 @@
 # Options:
 #   --vps-ip IP            the production VPS's public IPv4 address (required)
 #   --vps-public-key KEY   the VPS's WireGuard PUBLIC key (the second run; without it the tunnel
-#                          is created with no peer and this machine's public key is printed)
+#                          is created with no peer and this machine's public key is printed; a
+#                          re-run without it keeps the peer already configured)
 #   --disk-gb N            size of the filesystem for apps' disks (default: 60% of the free space)
 #
 # What it sets up, safe to re-run: Docker (pinned, signed repository) with the default bridge
@@ -19,6 +20,10 @@
 # open; apps reach the internet and nothing else), kept after reboots and Docker restarts;
 # WireGuard (the private key is generated here and never printed or sent anywhere); Caddy,
 # listening only on the tunnel's address. Then it runs the local half of the check.
+#
+# Re-run it, with the same options, before you change the SSH port: the firewall opens the ports
+# sshd (or ssh.socket) listens on at that moment, and nothing else. A pin below that is raised
+# is installed by the next run (held packages included).
 set -eu
 
 # Versions and checksums. Bump them by hand, together with the checksum, after reading the release
@@ -48,17 +53,41 @@ die() {
   exit 1
 }
 usage() {
-  sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
+POLICY_RC=0
+WORK=''
 on_exit() {
   rc=$?
+  # Only what this run created: the temporary policy file that keeps apt from starting services,
+  # and the download folder.
+  [ "$POLICY_RC" != 1 ] || rm -f /usr/sbin/policy-rc.d
+  [ -z "$WORK" ] || rm -rf "$WORK"
   [ "$rc" -eq 0 ] || [ "$rc" -eq 2 ] || printf "\nError: setup stopped (exit %s). It is safe to run it again.\n" "$rc" >&2
 }
 trap on_exit EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 [ "$(id -u)" -eq 0 ] || die "Run it as root (sudo)."
-valid_ipv4() { printf '%s\n' "$1" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; }
+# Four octets, 0 to 255, no leading zeros, a single line: root later sources the file they go to.
+valid_ipv4() {
+  case "$1" in
+    '' | *[!0-9.]*) return 1 ;;
+  esac
+  printf '%s\n' "$1" | awk -F. '
+    { ok = (NF == 4) }
+    { for (i = 1; i <= 4; i++) if ($i !~ /^(0|[1-9][0-9]{0,2})$/ || $i + 0 > 255) ok = 0 }
+    END { exit !ok }'
+}
+valid_port() {
+  case "$1" in
+    '' | *[!0-9]*) return 1 ;;
+  esac
+  [ "$1" -ge 1 ] && [ "$1" -le 65535 ]
+}
 valid_key() {
   case "$1" in *'
 '*) return 1 ;; esac
@@ -78,7 +107,7 @@ while [ $# -gt 0 ]; do
 done
 valid_ipv4 "$VPS_IP" || die "--vps-ip is required: the production VPS's public IPv4 address."
 [ -z "$VPS_KEY" ] || valid_key "$VPS_KEY" || die "--vps-public-key is not a WireGuard public key (44 characters, ends in =)."
-[ -z "$DISK_GB" ] || printf '%s\n' "$DISK_GB" | grep -Eq '^[0-9]{1,4}$' || die "--disk-gb must be a number."
+[ -z "$DISK_GB" ] || { case "$DISK_GB" in *[!0-9]* | "") false ;; *) [ "$DISK_GB" -le 100000 ] ;; esac; } || die "--disk-gb must be a number."
 
 log "This machine"
 # shellcheck source=/dev/null
@@ -92,6 +121,8 @@ TUNNEL_VPS=${CQ_TUNNEL_VPS:-10.77.0.1}
 TUNNEL_RUNNER=${CQ_TUNNEL_RUNNER:-10.77.0.2}
 TUNNEL_PORT=${CQ_TUNNEL_PORT:-51820}
 CADDY_PORT=${CQ_CADDY_PORT:-8080}
+for a in "$TUNNEL_VPS" "$TUNNEL_RUNNER"; do valid_ipv4 "$a" || die "CQ_TUNNEL_VPS and CQ_TUNNEL_RUNNER must be IPv4 addresses (got: $a)."; done
+for p in "$TUNNEL_PORT" "$CADDY_PORT"; do valid_port "$p" || die "CQ_TUNNEL_PORT and CQ_CADDY_PORT must be ports (got: $p)."; done
 
 log "Packages"
 export DEBIAN_FRONTEND=noninteractive
@@ -99,8 +130,14 @@ apt-get update -qq
 apt-get install -y -qq ca-certificates curl gnupg iptables iproute2 python3 wireguard-tools xfsprogs zstd >/dev/null
 
 log "SSH ports (they stay open)"
-ssh_ports=$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }' | sort -un | tr '\n' ' ' | sed 's/ $//')
-[ -n "$ssh_ports" ] || ssh_ports=22
+# Ubuntu 24.04 starts sshd from ssh.socket, whose Listen lines can differ from sshd_config, so
+# both are read. With no port found the script stops: it will not guess and risk locking you out.
+ssh_ports=$({
+  sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }'
+  systemctl show ssh.socket -p Listen --value 2>/dev/null | sed -n 's/^.*:\([0-9][0-9]*\) (Stream)$/\1/p'
+} | sort -un | tr '\n' ' ' | sed 's/ $//')
+[ -n "$ssh_ports" ] || die "No SSH port found (sshd -T and ssh.socket gave none). Install and start OpenSSH first: the firewall must know which port to leave open."
+for p in $ssh_ports; do valid_port "$p" || die "Unexpected SSH port '$p'."; done
 echo "SSH: $ssh_ports"
 
 log "Settings: $ENV_FILE"
@@ -129,13 +166,19 @@ systemctl enable codeqlick-runner-firewall.service >/dev/null 2>&1
 systemctl restart codeqlick-runner-firewall.service
 
 log "Docker $DOCKER_VERSION"
-if ! command -v docker >/dev/null; then
+suffix="~ubuntu.$VERSION_ID~$VERSION_CODENAME"
+dv="5:$DOCKER_VERSION-1$suffix"
+cv="$CONTAINERD_VERSION-1$suffix"
+if [ ! -s /etc/apt/keyrings/docker.asc ] || [ ! -f /etc/apt/sources.list.d/docker.sources ]; then
   install -d -m 0755 /etc/apt/keyrings
   curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc.new
+  # Exactly one primary key, and it must be the one we expect (a file with a second key in it
+  # would be trusted for the whole repository).
+  records=$(gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc.new | awk -F: '$1 == "pub" { n++ } END { print n + 0 }')
   fpr=$(gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc.new | awk -F: '$1 == "fpr" { print $10; exit }')
-  if [ "$fpr" != "$DOCKER_KEY_FPR" ]; then
+  if [ "$records" != 1 ] || [ "$fpr" != "$DOCKER_KEY_FPR" ]; then
     rm -f /etc/apt/keyrings/docker.asc.new
-    die "Docker's repository key has the fingerprint '$fpr', not the expected one. Nothing installed."
+    die "Docker's repository key file has $records primary keys and the fingerprint '$fpr', not the one expected. Nothing installed."
   fi
   mv /etc/apt/keyrings/docker.asc.new /etc/apt/keyrings/docker.asc
   chmod a+r /etc/apt/keyrings/docker.asc
@@ -148,30 +191,38 @@ Architectures: amd64
 Signed-By: /etc/apt/keyrings/docker.asc
 SRC
   apt-get update -qq
-  dv="5:$DOCKER_VERSION-1~ubuntu.$VERSION_ID~$VERSION_CODENAME"
-  apt-get install -y -qq "docker-ce=$dv" "docker-ce-cli=$dv" "containerd.io=$CONTAINERD_VERSION-1~ubuntu.$VERSION_ID~$VERSION_CODENAME" >/dev/null
-  apt-mark hold docker-ce docker-ce-cli containerd.io >/dev/null
 fi
-installed=$(dpkg-query -W -f='${Version}' docker-ce 2>/dev/null || true)
-case "$installed" in
-  "5:$DOCKER_VERSION-"*) ;;
-  *) echo "Note: docker-ce is $installed, not the pinned $DOCKER_VERSION; left as it is." ;;
-esac
+# What is installed must be what the pins say: raising a pin and re-running upgrades, and the
+# hold (which only keeps unattended upgrades away) is lifted for that one install and put back.
+have_dv=$(dpkg-query -W -f='${Version}' docker-ce 2>/dev/null || true)
+have_cv=$(dpkg-query -W -f='${Version}' containerd.io 2>/dev/null || true)
+if [ "$have_dv" != "$dv" ] || [ "$have_cv" != "$cv" ]; then
+  echo "Installing docker-ce $dv and containerd.io $cv (installed: ${have_dv:-none}, ${have_cv:-none})"
+  apt-get install -y -qq --allow-change-held-packages --allow-downgrades "docker-ce=$dv" "docker-ce-cli=$dv" "containerd.io=$cv" >/dev/null
+fi
+apt-mark hold docker-ce docker-ce-cli containerd.io >/dev/null
 
 log "gVisor release $GVISOR_RELEASE"
 if ! runsc --version 2>/dev/null | grep -q "release-$GVISOR_RELEASE\$"; then
-  work=$(mktemp -d)
-  curl -fsSL -o "$work/gvisor.tar.zstd" "https://storage.googleapis.com/gvisor/releases/release/$GVISOR_RELEASE/x86_64/gvisor.tar.zstd"
-  if ! echo "$GVISOR_SHA512  $work/gvisor.tar.zstd" | sha512sum -c - >/dev/null; then
-    rm -rf "$work"
-    die "The gVisor download does not match its checksum. Nothing installed."
-  fi
-  tar --zstd -xf "$work/gvisor.tar.zstd" -C /usr/local/bin
-  rm -rf "$work"
+  WORK=$(mktemp -d)
+  curl -fsSL -o "$WORK/gvisor.tar.zstd" "https://storage.googleapis.com/gvisor/releases/release/$GVISOR_RELEASE/x86_64/gvisor.tar.zstd"
+  echo "$GVISOR_SHA512  $WORK/gvisor.tar.zstd" | sha512sum -c - >/dev/null || die "The gVisor download does not match its checksum. Nothing installed."
+  tar --zstd -xf "$WORK/gvisor.tar.zstd" -C /usr/local/bin
+  rm -rf "$WORK"
+  WORK=''
 fi
 runsc --version | head -n 1
 
 log "Docker settings: closed bridge, no IPv6, public DNS, runsc (Systrap)"
+# Docker starts only if the firewall has just been applied: without the rules it refuses to start.
+install -d -m 0755 /etc/systemd/system/docker.service.d
+cat >/etc/systemd/system/docker.service.d/codeqlick-firewall.conf <<'DROPIN'
+# Docker never starts without the apps' firewall (architecture 8.5): if the rules can't be
+# applied, Docker doesn't start, and no app runs unprotected.
+[Service]
+ExecStartPre=/usr/local/sbin/codeqlick-runner-firewall
+DROPIN
+systemctl daemon-reload
 install -d -m 0755 /etc/docker
 tmp=$(mktemp /etc/docker/daemon.json.XXXXXX)
 cat >"$tmp" <<'JSON'
@@ -213,20 +264,34 @@ systemctl restart codeqlick-runner-firewall.service
 
 log "Filesystem with quotas: $MNT"
 if [ ! -f "$IMG" ]; then
+  avail=$(df -BG --output=avail /var/lib | tail -n 1 | tr -dc '0-9')
+  [ -n "$avail" ] || die "Could not read the free space of /var/lib."
   if [ -z "$DISK_GB" ]; then
-    avail=$(df -BG --output=avail /var/lib | tail -n 1 | tr -dc '0-9')
     DISK_GB=$((avail * 6 / 10))
   fi
-  [ "$DISK_GB" -ge 10 ] || die "Not enough free space for the apps' disks (needs at least 10 GB; pass --disk-gb)."
-  truncate -s "${DISK_GB}G" "$IMG"
-  chmod 600 "$IMG"
-  mkfs.xfs -q -L cqapps "$IMG"
-  echo "Created $IMG (${DISK_GB} GB, sparse)."
+  min=${CQ_MIN_DISK_GB:-10}
+  [ "$DISK_GB" -ge "$min" ] || die "Not enough free space for the apps' disks (needs at least $min GB; $avail GB free; pass --disk-gb)."
+  [ "$DISK_GB" -le $((avail - 5)) ] || die "--disk-gb $DISK_GB does not fit: $avail GB are free and 5 GB must stay free for the system."
+  # Built under another name and moved into place, so a stopped run never leaves a half-made image
+  # where the next run would trust it. The space is really reserved (not sparse).
+  rm -f "$IMG.new"
+  fallocate -l "${DISK_GB}G" "$IMG.new"
+  chmod 600 "$IMG.new"
+  mkfs.xfs -q -L cqapps "$IMG.new"
+  mv "$IMG.new" "$IMG"
+  echo "Created $IMG (${DISK_GB} GB)."
 fi
 install -d -m 0755 "$MNT"
+if ! mountpoint -q "$MNT"; then
+  # While the image isn't mounted, an immutable empty folder keeps anything from being written to
+  # the system disk under that name.
+  [ -z "$(ls -A "$MNT")" ] || die "$MNT is not empty and nothing is mounted on it."
+  chattr +i "$MNT" 2>/dev/null || echo "Note: could not mark $MNT immutable."
+fi
 grep -q "^$IMG " /etc/fstab || echo "$IMG $MNT xfs loop,prjquota,noatime,nodev,nosuid,nofail 0 0" >>/etc/fstab
 systemctl daemon-reload
 mountpoint -q "$MNT" || mount "$MNT"
+mountpoint -q "$MNT" || die "$MNT is not mounted."
 findmnt -no OPTIONS "$MNT" | grep -q prjquota || die "$MNT is mounted without project quotas."
 install -m 0755 "$HERE/quota.sh" /usr/local/sbin/codeqlick-runner-quota
 
@@ -236,6 +301,20 @@ if [ ! -s "$WG_KEY" ]; then
   (umask 077 && wg genkey >"$WG_KEY")
 fi
 chmod 600 "$WG_KEY"
+# A re-run without --vps-public-key keeps the peer that is already configured: the tunnel must not
+# lose its peer because the command was repeated.
+old_key=''
+if [ -f "$WG_CONF" ] && head -n 1 "$WG_CONF" | grep -q 'Managed by codeqlick'; then
+  old_key=$(sed -n 's/^PublicKey = //p' "$WG_CONF" | head -n 1)
+fi
+if [ -z "$VPS_KEY" ] && [ -n "$old_key" ]; then
+  if valid_key "$old_key"; then
+    VPS_KEY=$old_key
+    echo "Keeping the peer already in $WG_CONF (public key $VPS_KEY); pass --vps-public-key to replace it."
+  fi
+elif [ -n "$VPS_KEY" ] && [ -n "$old_key" ] && [ "$old_key" != "$VPS_KEY" ]; then
+  echo "Replacing the peer $old_key with $VPS_KEY."
+fi
 tmp=$(mktemp "$WG_CONF.XXXXXX")
 (
   umask 077
@@ -266,25 +345,29 @@ fi
 systemctl enable "wg-quick@$WG_IF" >/dev/null 2>&1
 
 log "Caddy $CADDY_VERSION (only on $TUNNEL_RUNNER:$CADDY_PORT)"
-if [ "$(dpkg-query -W -f='${Version}' caddy 2>/dev/null || true)" != "$CADDY_VERSION" ]; then
-  work=$(mktemp -d)
-  curl -fsSL -o "$work/caddy.deb" "https://github.com/caddyserver/caddy/releases/download/v$CADDY_VERSION/caddy_${CADDY_VERSION}_linux_amd64.deb"
-  if ! echo "$CADDY_SHA256  $work/caddy.deb" | sha256sum -c - >/dev/null; then
-    rm -rf "$work"
-    die "The Caddy download does not match its checksum. Nothing installed."
-  fi
-  # The package starts Caddy on port 80 when it is installed: not here (and the firewall is up).
-  printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
-  chmod 0755 /usr/sbin/policy-rc.d
-  apt-get install -y -qq "$work/caddy.deb" >/dev/null || {
+caddy_changed=0
+have_caddy=$(dpkg-query -W -f='${Version}' caddy 2>/dev/null || true)
+case "$have_caddy" in
+  "$CADDY_VERSION" | "$CADDY_VERSION"-*) ;;
+  *)
+    echo "Installing Caddy $CADDY_VERSION (installed: ${have_caddy:-none})"
+    WORK=$(mktemp -d)
+    curl -fsSL -o "$WORK/caddy.deb" "https://github.com/caddyserver/caddy/releases/download/v$CADDY_VERSION/caddy_${CADDY_VERSION}_linux_amd64.deb"
+    echo "$CADDY_SHA256  $WORK/caddy.deb" | sha256sum -c - >/dev/null || die "The Caddy download does not match its checksum. Nothing installed."
+    # The package starts Caddy on port 80 when it is installed: not here (the firewall is up too).
+    [ ! -e /usr/sbin/policy-rc.d ] || die "/usr/sbin/policy-rc.d already exists; remove it and run again."
+    POLICY_RC=1
+    printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
+    chmod 0755 /usr/sbin/policy-rc.d
+    apt-get install -y -qq --allow-change-held-packages --allow-downgrades "$WORK/caddy.deb" >/dev/null || die "Installing Caddy failed."
     rm -f /usr/sbin/policy-rc.d
-    rm -rf "$work"
-    die "Installing Caddy failed."
-  }
-  rm -f /usr/sbin/policy-rc.d
-  rm -rf "$work"
-  apt-mark hold caddy >/dev/null
-fi
+    POLICY_RC=0
+    rm -rf "$WORK"
+    WORK=''
+    caddy_changed=1
+    ;;
+esac
+apt-mark hold caddy >/dev/null
 install -d -m 0755 /etc/caddy
 if ! head -n 1 /etc/caddy/Caddyfile 2>/dev/null | grep -q 'Managed by codeqlick'; then
   [ ! -f /etc/caddy/Caddyfile ] || [ -f /etc/caddy/Caddyfile.package ] || cp -p /etc/caddy/Caddyfile /etc/caddy/Caddyfile.package
@@ -312,7 +395,7 @@ chmod 0644 "$tmp"
   rm -f "$tmp"
   die "Caddy rejects its own configuration."
 }
-changed=0
+changed=$caddy_changed
 cmp -s "$tmp" /etc/caddy/Caddyfile 2>/dev/null || changed=1
 mv "$tmp" /etc/caddy/Caddyfile
 install -d -m 0755 /etc/systemd/system/caddy.service.d
