@@ -51,9 +51,16 @@ export async function asAdmin(context: BrowserContext, baseURL: string) {
  * minute (adding it to the test's time limit) and tries again.
  */
 export async function signIn(page: Page, user: { email: string; password: string }, next = '') {
+  await page.goto(`/es/login${next ? `?next=${encodeURIComponent(next)}` : ''}`);
+  await signInHere(page, user);
+}
+
+/** Signs in on the (Spanish) sign-in page already open, so where it leads is what the link asked. */
+export async function signInHere(page: Page, user: { email: string; password: string }) {
+  const here = page.url();
   const rateLimited = page.getByText('Demasiados intentos', { exact: false });
   for (let attempt = 0; ; attempt++) {
-    await page.goto(`/es/login${next ? `?next=${encodeURIComponent(next)}` : ''}`);
+    if (attempt > 0) await page.goto(here);
     await page.getByLabel('Correo electrónico').fill(user.email);
     await page.getByLabel('Contraseña', { exact: true }).fill(user.password);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();

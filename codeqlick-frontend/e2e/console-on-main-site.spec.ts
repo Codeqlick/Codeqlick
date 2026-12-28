@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { accountUrl, adminHeaders, API_URL, apiLogin, runTag, signIn } from './helpers';
+import { accountUrl, adminHeaders, API_URL, apiLogin, runTag, signIn, signInHere } from './helpers';
 
 /**
  * The console on codeqlick.com (architecture 6.3.1, slice 2): the same pages as on the cloud host,
@@ -23,9 +23,7 @@ test.describe('the console on the main host', () => {
       // Single sign-on: the account host's sign-in, never a page of the console.
       await expect(page).toHaveURL(/account\.[^/]+\/es\/login/);
 
-      await page.getByLabel('Correo electrónico').fill(user.email);
-      await page.getByLabel('Contraseña', { exact: true }).fill(user.password);
-      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await signInHere(page, user);
 
       // Back at the address asked for, on the main host and in its short form.
       await page.waitForURL(/\/es\/console\/some-team\?tab=git$/);
@@ -129,7 +127,8 @@ test.describe('the console on the main host', () => {
       expect(canonical, path).toBe(`${new URL(page.url()).origin}${path}`);
     }
     // The rest must not call themselves the home page: they have none.
-    await page.goto('/en/invite');
+    await page.goto('/en/status-updates/confirm');
+    await expect(page).toHaveURL(/\/en\/status-updates\/confirm$/);
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
     const robots = await page.request.get('/robots.txt');
     const text = await robots.text();

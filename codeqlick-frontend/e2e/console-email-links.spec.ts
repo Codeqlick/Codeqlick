@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { adminHeaders, API_URL, apiLogin, linkIn, mailTo, runTag, signIn } from './helpers';
+import { adminHeaders, API_URL, apiLogin, linkIn, mailTo, runTag, signInHere } from './helpers';
 
 /**
  * A link the API writes in an email goes to the console on codeqlick.com (architecture 6.3.1):
@@ -22,7 +22,7 @@ test('a team invitation’s email link opens on the main host and survives signi
   ] as const) {
     const created = await request.post(`${API_URL}/admin/users`, {
       headers: adminHeaders(),
-      data: { ...user, name: `${name} ${tag}`, role: 'CLIENT', locale: 'en' },
+      data: { ...user, name: `${name} ${tag}`, role: 'CLIENT', locale: 'es' },
     });
     expect(created.ok()).toBeTruthy();
     ids.push(((await created.json()) as { id: string }).id);
@@ -38,24 +38,21 @@ test('a team invitation’s email link opens on the main host and survives signi
     expect(team.status()).toBe(201);
     const invited = await request.post(`${API_URL}/cloud/teams/${slug}/invites`, {
       headers: auth,
-      data: { email: mate.email, role: 'MEMBER', locale: 'en' },
+      data: { email: mate.email, role: 'MEMBER', locale: 'es' },
     });
     expect(invited.status()).toBe(201);
 
-    const link = linkIn(await mailTo(mate.email, /invited you/), origin);
+    const link = linkIn(await mailTo(mate.email, /te invita/), origin);
     const url = new URL(link);
-    expect(url.pathname).toBe('/en/invite');
+    expect(url.pathname).toBe('/es/invite');
     expect(url.hostname).not.toMatch(/^cloud\./);
 
     // Signed out: the link asks for sign-in and comes back to the invitation.
     await page.goto(link);
-    await expect(page).toHaveURL(/\/en\/login/);
-    const next = new URL(page.url()).searchParams.get('next');
-    expect(next).toBe(`/en/invite${url.search}`);
-
-    await signIn(page, mate, next!);
-    await expect(page).toHaveURL(new RegExp(`^${origin}/en/invite\\?token=`));
-    await expect(page.getByRole('heading', { level: 1, name: 'Join a team' })).toBeVisible();
+    await expect(page).toHaveURL(/account\.[^/]+\/es\/login/);
+    await signInHere(page, mate);
+    await expect(page).toHaveURL(link);
+    await expect(page.getByRole('heading', { level: 1, name: 'Unirte a un equipo' })).toBeVisible();
   } finally {
     for (const id of ids) {
       await request.patch(`${API_URL}/admin/users/${id}`, {
