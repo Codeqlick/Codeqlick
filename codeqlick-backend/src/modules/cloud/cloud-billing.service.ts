@@ -32,6 +32,9 @@ export interface BillingView {
   limits: { FREE: CloudLimits; PRO: CloudLimits };
 }
 
+/** What anyone may know of the plans: the landing announces it. */
+export type CloudPlanOffer = Pick<BillingView, 'available' | 'price' | 'limits'>;
+
 const PRICE_CACHE_MS = 3_600_000;
 
 /** Cloud's PRO plan through Stripe (architecture 4.13 "Plans and billing", decision 46). */
@@ -76,13 +79,16 @@ export class CloudBillingService {
     return `${this.config.cloudUrl}/${locale}/console/${slug}/plan${query}`;
   }
 
+  async offer(): Promise<CloudPlanOffer> {
+    const price = await this.price();
+    return { available: this.available && price !== null, price, limits: CLOUD_PLANS };
+  }
+
   async view(ctx: CloudCtx, teamSlug: string): Promise<BillingView> {
     const { team } = await this.teams.access(ctx, teamSlug);
-    const price = await this.price();
     return {
-      available: this.available && price !== null,
+      ...(await this.offer()),
       plan: team.plan,
-      price,
       subscription: team.subscriptionStatus
         ? {
             status: team.subscriptionStatus,
@@ -90,7 +96,6 @@ export class CloudBillingService {
             cancelAtPeriodEnd: team.cancelAtPeriodEnd,
           }
         : null,
-      limits: CLOUD_PLANS,
     };
   }
 

@@ -132,6 +132,13 @@ describe('Codeqlick Cloud PRO plan (e2e)', () => {
       subscription: null,
     });
     expect(before.body.limits.PRO.projectsPerTeam).toBe(50);
+    // The landing reads the same without a session, and nothing of any team.
+    const offer = await request(server).get('/v1/cloud/plan/offer').expect(200);
+    expect(offer.body).toEqual({
+      available: true,
+      price: before.body.price,
+      limits: before.body.limits,
+    });
 
     // Members can't pay; the owner gets Stripe's page.
     const memberRow = await prisma.user.findUniqueOrThrow({ where: { email: member.email } });

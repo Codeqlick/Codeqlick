@@ -1763,6 +1763,20 @@ export type CloudBilling = {
 export const getCloudBilling = (team: string) =>
   apiFetch<CloudBilling>(`/cloud/teams/${encodeURIComponent(team)}/billing`, auth);
 
+export type CloudPlanOffer = Pick<CloudBilling, 'available' | 'price' | 'limits'>;
+
+/**
+ * Both plans for the landing; cached like public content. Null while PRO isn't sold, and when it
+ * doesn't answer soon: the landing never waits long for it.
+ */
+export async function getPublicCloudPlan() {
+  const offer = await apiFetch<CloudPlanOffer>('/cloud/plan/offer', {
+    revalidate: 300,
+    signal: AbortSignal.timeout(3000),
+  }).catch(() => null);
+  return offer?.available ? offer : null;
+}
+
 export const cloudBillingLink = (team: string, kind: 'checkout' | 'portal', locale: string) =>
   apiFetch<{ url: string }>(`/cloud/teams/${encodeURIComponent(team)}/billing/${kind}`, {
     ...write,

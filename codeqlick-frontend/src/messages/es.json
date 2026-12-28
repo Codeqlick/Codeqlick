@@ -3756,7 +3756,7 @@
     "cloud": {
       "title": "Codeqlick Cloud",
       "badge": "Para developers",
-      "body": "Despliega webs estáticas desde tu terminal con una orden: una dirección de vista previa por despliegue, vuelta atrás al instante, tus dominios con HTTPS, equipos y tokens de API para tu CI. Plan gratuito.",
+      "body": "Despliega webs estáticas con un push a GitHub o una orden: vistas previas, vuelta atrás al instante y tus dominios con HTTPS, con PostgreSQL, almacenamiento, formularios y analítica. Plan gratuito.",
       "open": "Abrir Cloud"
     },
     "menu": {
@@ -4302,8 +4302,8 @@
     "open": "Ver los mensajes"
   },
   "Cloud": {
-    "metaTitle": "Codeqlick Cloud: despliega webs estáticas desde tu terminal",
-    "metaDescription": "Despliega cualquier web estática con una orden: vista previa de cada despliegue, vuelta atrás al instante, tus dominios con HTTPS y equipos. Plan gratuito.",
+    "metaTitle": "Codeqlick Cloud: despliega tu web desde Git o la terminal",
+    "metaDescription": "Despliega webs estáticas con un push o una orden: vistas previas, vuelta atrás, dominios con HTTPS, PostgreSQL, almacenamiento S3 y formularios. Plan gratuito.",
     "brand": "cloud",
     "homeLabel": "Inicio de Codeqlick Cloud",
     "signIn": "Iniciar sesión",
@@ -4315,39 +4315,70 @@
     },
     "landing": {
       "eyebrow": "Codeqlick Cloud · para developers",
-      "title": "Despliega tu web con una orden",
-      "lead": "Compílala como siempre y ejecuta codeqlick deploy. Cada despliegue tiene su propia dirección, publicar y volver atrás es instantáneo y tus dominios tienen HTTPS solos.",
+      "title": "Despliega tu web con un push o una orden",
+      "lead": "Conecta tu repositorio de GitHub o ejecuta codeqlick deploy. Cada cambio tiene su propia dirección, publicar y volver atrás es instantáneo, y la base de datos, los archivos y los formularios están en el mismo sitio.",
       "start": "Abrir la consola",
       "createAccount": "Crea tu cuenta gratis",
       "docs": "Leer la documentación",
       "planTitle": "Plan gratuito",
       "plan": [
         "10 proyectos por equipo, 1 GB",
-        "Vistas previas sin límite (se guardan las 20 últimas)",
+        "200 compilaciones al mes desde GitHub",
+        "Una base de datos PostgreSQL y 2 buckets por proyecto",
         "5 dominios propios por proyecto, con HTTPS",
-        "Equipos de hasta 10 personas",
-        "Tokens de API para tu CI"
+        "Equipos de hasta 10 personas"
       ],
-      "features": [
+      "howTitle": "Tres órdenes",
+      "howGit": "¿Prefieres Git? Conecta el repositorio en la consola: cada push a tu rama principal se publica y cada pull request tiene su vista previa.",
+      "publishTitle": "Publica sin preparar servidores",
+      "publish": [
+        {
+          "title": "Compilaciones desde Git",
+          "body": "Conecta un repositorio de GitHub. Detectamos el framework, lo compilamos y lo publicamos en cada push."
+        },
         {
           "title": "Vista previa de todo",
-          "body": "Cada despliegue responde en su propia dirección: comparte un cambio antes de publicarlo."
+          "body": "Cada despliegue responde en su propia dirección: comparte un cambio y recibe comentarios antes de publicarlo."
         },
         {
           "title": "Vuelta atrás al instante",
-          "body": "Publicar es un cambio atómico. Volver a cualquier despliegue anterior tarda un segundo."
+          "body": "Publicar es un cambio atómico. Volver a un despliegue anterior tarda un segundo."
         },
         {
           "title": "Tus dominios, con HTTPS",
           "body": "Añade un dominio, demuestra que es tuyo con un registro TXT y apúntalo aquí. El certificado es automático."
         },
         {
-          "title": "Aplicaciones de una página",
-          "body": "React, Vue, Astro, Vite… Un 200.html sirve todas las rutas; tu 404.html, las que no existen."
+          "title": "Webs estáticas y de una página",
+          "body": "React, Vue, Astro, Vite, Next.js exportado… Un 200.html sirve todas las rutas; tu 404.html, las que no existen."
         }
       ],
-      "howTitle": "Tres órdenes",
-      "phase": "Próximamente: formularios, vigilancia y páginas de estado para tus proyectos."
+      "servicesTitle": "Lo que tu proyecto necesita alrededor",
+      "services": [
+        {
+          "title": "PostgreSQL gestionado",
+          "body": "Crea una base de datos desde la consola y conéctate por TLS con cualquier cliente, con copias de seguridad diarias."
+        },
+        {
+          "title": "Almacenamiento de archivos",
+          "body": "Buckets compatibles con S3, privados o públicos, con sus propias claves de acceso."
+        },
+        {
+          "title": "Formularios",
+          "body": "Recibe los envíos de tu web por email y en la consola, con filtro de spam. Sin programar un backend."
+        },
+        {
+          "title": "Analítica sin cookies",
+          "body": "Visitas, páginas y procedencia con un solo script, sin cookies ni terceros."
+        },
+        {
+          "title": "Monitores y página de estado",
+          "body": "Te avisamos si tu web se cae y tus usuarios lo ven en una página de estado pública."
+        }
+      ],
+      "plansTitle": "Empieza gratis",
+      "plansLead": "El plan PRO se paga por equipo. Actívalo cuando quieras desde la consola, sin permanencia.",
+      "plansTerms": "Condiciones del plan PRO"
     },
     "common": {
       "copy": "Copiar",
@@ -5440,8 +5471,15 @@
         "analyticsEventsPerMonth": "Eventos de analítica al mes",
         "kvKeysPerProject": "Claves KV por proyecto",
         "kvBytesPerProject": "Tamaño KV por proyecto",
-        "surfaceDomains": "Dominios vigilados"
-      }
+        "surfaceDomains": "Dominios vigilados",
+        "databasesPerProject": "Bases de datos por proyecto",
+        "databaseBytes": "Tamaño de una base de datos",
+        "bucketsPerProject": "Buckets por proyecto",
+        "bucketBytes": "Tamaño de un bucket"
+      },
+      "priceRow": "Precio",
+      "monthly": "{price} al mes + IVA",
+      "withVat": "{total} con IVA ({vat} %)"
     },
     "databases": {
       "lead": "Bases de datos PostgreSQL 18 del proyecto, accesibles desde tus aplicaciones, servidores y CI con TLS.",

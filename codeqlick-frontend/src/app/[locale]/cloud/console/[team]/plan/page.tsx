@@ -10,8 +10,9 @@ import { resolveLocale } from '@/i18n/locale';
 import { Link } from '@/i18n/navigation';
 import { getCloudBilling, getCloudTeam } from '@/lib/api/cloud';
 import { isApiError } from '@/lib/api/errors';
-import { formatBytes, formatWhen } from '@/lib/cloud';
+import { formatWhen } from '@/lib/cloud';
 import { billingAction } from '../../../actions';
+import { PlanTable } from '../../../PlanTable';
 import appUi from '@/components/layout/AppPage.module.css';
 import styles from '../../../cloud.module.css';
 
@@ -19,24 +20,6 @@ type PageProps = {
   params: Promise<{ locale: string; team: string }>;
   searchParams: Promise<{ billing?: string }>;
 };
-
-/** The limits shown side by side, in this order; bytes are formatted as sizes. */
-const ROWS = [
-  'projectsPerTeam',
-  'storageBytesPerTeam',
-  'deploymentBytes',
-  'membersPerTeam',
-  'domainsPerProject',
-  'surfaceDomains',
-  'buildsPerMonth',
-  'buildMinutes',
-  'formSubmissionsPerMonth',
-  'monitorsPerTeam',
-  'analyticsEventsPerMonth',
-  'kvKeysPerProject',
-  'kvBytesPerProject',
-] as const;
-const BYTES = new Set<string>(['storageBytesPerTeam', 'deploymentBytes', 'kvBytesPerProject']);
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveLocale((await params).locale);
@@ -51,6 +34,7 @@ export default async function CloudPlanPage({ params, searchParams }: PageProps)
   setRequestLocale(locale);
   const { billing: notice } = await searchParams;
   const t = await getTranslations({ locale, namespace: 'Cloud' });
+  const tPlan = await getTranslations({ locale, namespace: 'Cloud.plan' });
   let data;
   try {
     data = await Promise.all([getCloudTeam(slug), getCloudBilling(slug)]);
@@ -60,11 +44,6 @@ export default async function CloudPlanPage({ params, searchParams }: PageProps)
   }
   const [team, billing] = data;
   const owner = team.role === 'OWNER';
-  const number = new Intl.NumberFormat(locale);
-  const value = (key: string, plan: 'FREE' | 'PRO') => {
-    const amount = billing.limits[plan][key] ?? 0;
-    return BYTES.has(key) ? formatBytes(amount, locale) : number.format(amount);
-  };
   const price = billing.price
     ? new Intl.NumberFormat(locale, {
         style: 'currency',
@@ -151,27 +130,7 @@ export default async function CloudPlanPage({ params, searchParams }: PageProps)
         <p className={styles.small}>{t('plan.downgrade')}</p>
       </section>
 
-      <div className={styles.dnsWrap}>
-        <table className={styles.top}>
-          <caption>{t('plan.compare')}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('plan.limit')}</th>
-              <th scope="col">{t('plan.free')}</th>
-              <th scope="col">PRO</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ROWS.map((key) => (
-              <tr key={key}>
-                <td>{t(`plan.limits.${key}`)}</td>
-                <td>{value(key, 'FREE')}</td>
-                <td>{value(key, 'PRO')}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <PlanTable t={tPlan} limits={billing.limits} locale={locale} />
     </div>
   );
 }
