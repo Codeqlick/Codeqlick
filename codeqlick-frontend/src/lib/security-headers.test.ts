@@ -113,6 +113,8 @@ describe('previousCsp', () => {
       "'unsafe-inline'",
       'https://challenges.cloudflare.com',
     ]);
+    // Never in `script-src`: there a nonce turns `'unsafe-inline'` off and every page breaks.
+    expect(policy['script-src-attr']).toEqual(["'nonce-abc'"]);
     expect(policy['frame-ancestors']).toEqual(["'none'"]);
     expect(policy['report-uri']).toBeUndefined();
   });
