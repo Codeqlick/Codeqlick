@@ -31,7 +31,7 @@ export async function Plans({
 }) {
   const t = await getTranslations({ locale, namespace: 'Landing.pricing' });
   const tp = await getTranslations({ locale, namespace: 'Cloud.plan' });
-  const number = new Intl.NumberFormat(locale);
+  const number = new Intl.NumberFormat(locale, { useGrouping: 'always' });
   const { price, limits } = offer;
   const money = (cents: number) =>
     formatMoney(cents, price?.currency.toUpperCase() ?? 'EUR', locale);

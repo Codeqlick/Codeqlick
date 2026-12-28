@@ -497,7 +497,9 @@
 
 .top td:first-child,
 .top tbody th {
-  overflow-wrap: anywhere;
+  /* Wraps at spaces; a word is only cut when it is alone wider than the column. */
+  overflow-wrap: break-word;
+  hyphens: manual;
 }
 
 /* A row's name looks like any other cell. */

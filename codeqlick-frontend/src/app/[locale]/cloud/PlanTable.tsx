@@ -60,6 +60,7 @@ export function PlanTable({
   locale,
   rows = PLAN_ROWS,
   price = null,
+  captionHidden = false,
 }: {
   /** Of `Cloud.plan`. */
   t: Awaited<ReturnType<typeof getTranslations<'Cloud.plan'>>>;
@@ -68,8 +69,11 @@ export function PlanTable({
   rows?: readonly PlanRow[];
   /** Adds the price as the last row. */
   price?: CloudBilling['price'];
+  /** The page's own heading names the table: the caption stays for screen readers only. */
+  captionHidden?: boolean;
 }) {
-  const number = new Intl.NumberFormat(locale);
+  // Always grouped: Spanish leaves four digits alone by default (`3000` next to `20.000`).
+  const number = new Intl.NumberFormat(locale, { useGrouping: 'always' });
   const value = (key: PlanRow, plan: 'FREE' | 'PRO') => {
     const amount = limits[plan][key] ?? 0;
     return BYTES.has(key) ? formatBytes(amount, locale) : number.format(amount);
@@ -80,7 +84,7 @@ export function PlanTable({
   return (
     <div className={styles.dnsWrap}>
       <table className={styles.top}>
-        <caption>{t('compare')}</caption>
+        <caption className={captionHidden ? 'visually-hidden' : undefined}>{t('compare')}</caption>
         <thead>
           <tr>
             <th scope="col">{t('limit')}</th>

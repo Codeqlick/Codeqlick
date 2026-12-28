@@ -31,7 +31,7 @@ describe('internalTarget', () => {
 
   it('knows the platform’s pages on the website (the console’s short addresses)', () => {
     for (const path of ['/es/docs', '/en/pricing', '/en/report', '/es/terms-of-use', '/en/cli']) {
-      expect(target(path), path).toEqual({ kind: 'page', exists: true });
+      expect(target(path)).toEqual({ kind: 'page', exists: true });
     }
     // Behind a login or with a parameter: unknown, never broken.
     for (const path of [
@@ -43,7 +43,7 @@ describe('internalTarget', () => {
       '/en/invite/x',
       '/es/github/setup',
     ]) {
-      expect(target(path), path).toEqual({ kind: 'unknown' });
+      expect(target(path)).toEqual({ kind: 'unknown' });
     }
     // A missing page stays missing, and a post called like one of them is a post.
     expect(target('/en/consolex')).toEqual({ kind: 'page', exists: false });
