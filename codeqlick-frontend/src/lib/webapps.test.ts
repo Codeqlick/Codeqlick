@@ -418,5 +418,10 @@ describe('the platform on the main host (architecture 6.3.1)', () => {
     expect(isPlatformPath('/en/pricing')).toBe(false);
     expect(isPlatformPath('/en')).toBe(false);
     expect(isPlatformPath('/cli')).toBe(false);
+    // With its query or fragment, as a way back is written.
+    expect(isPlatformPath('/es/invite?token=x')).toBe(true);
+    expect(isPlatformPath('/es/console?x=1')).toBe(true);
+    expect(isPlatformPath('/es/console#top')).toBe(true);
+    expect(isPlatformPath('/es/portal?next=/es/console')).toBe(false);
   });
 });

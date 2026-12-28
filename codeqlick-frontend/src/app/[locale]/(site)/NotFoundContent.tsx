@@ -7,10 +7,16 @@ import styles from './site.module.css';
 export async function NotFoundContent({
   locale,
   inApp = false,
+  homeHref,
 }: {
   locale: AppLocale;
   /** Inside an app's frame, whose `main` already sets the width and the gutter. */
   inApp?: boolean;
+  /**
+   * The way back, as a plain link to a full address of this host (a full page load): in the
+   * console's frame the website's home page is another document with its own policy.
+   */
+  homeHref?: string;
 }) {
   const t = await getTranslations({ locale, namespace: 'NotFound' });
 
@@ -21,7 +27,13 @@ export async function NotFoundContent({
       <h1 className={styles.title}>{t('title')}</h1>
       <p className={`lead ${styles.lead}`}>{t('body')}</p>
       <div className={styles.actions}>
-        <Button href="/">{t('cta')}</Button>
+        {homeHref ? (
+          <Button href={homeHref} external>
+            {t('cta')}
+          </Button>
+        ) : (
+          <Button href="/">{t('cta')}</Button>
+        )}
       </div>
     </section>
   );

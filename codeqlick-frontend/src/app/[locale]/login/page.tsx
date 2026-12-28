@@ -12,6 +12,7 @@ import { SubmitButton } from '@/components/ui/SubmitButton';
 import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { getCurrentUser, safeNextPath } from '@/lib/auth/session';
+import { appOfAuthorizeNext } from '@/lib/sso';
 import { homeAfterSignIn, onAccountHost, shortNext } from '@/lib/webapp-request';
 import { siteLocale } from '@/i18n/routing';
 import { env } from '@/lib/env';
@@ -51,6 +52,9 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
   const user = await getCurrentUser();
   const query = await searchParams;
   const accountHost = await onAccountHost();
+  // Came from the console (or a team's invitation): the new account goes back there.
+  const app = appOfAuthorizeNext(firstParam(query.next));
+  const registerApp = app ? `&app=${app}` : '';
   if (user) {
     redirect(
       (await shortNext(safeNextPath(firstParam(query.next), locale), locale)) ??
@@ -115,7 +119,7 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
             <Link
               href={
                 query.next
-                  ? `/register?next=${encodeURIComponent(firstParam(query.next) ?? '')}`
+                  ? `/register?next=${encodeURIComponent(firstParam(query.next) ?? '')}${registerApp}`
                   : '/register'
               }
             >

@@ -260,11 +260,11 @@ export async function startSso(input: {
     code_challenge_method: 'S256',
   });
   if (input.register) query.set('screen', 'register');
-  // A sign-up from the website that ends in the console (architecture 6.3.1): the account site
-  // keeps that, so the confirmation email leads on to the console and not to the client portal.
-  if (input.register && input.client === 'site' && returnTo && isPlatformPath(returnTo)) {
-    query.set('app', 'cloud');
-  }
+  // A flow from the website that ends in the console (architecture 6.3.1), a sign-up or a sign-in
+  // that may turn into one ("Create an account" on the sign-in page): the account site keeps it,
+  // so the confirmation email leads on to the console (or the team's invitation) and not to the
+  // client portal. `returnTo` may carry a query: `isPlatformPath` cuts it.
+  if (input.client === 'site' && returnTo && isPlatformPath(returnTo)) query.set('app', 'cloud');
   return {
     url: `${input.protocol}//${accountHostFor(input.host)}/${input.locale}/authorize?${query}`,
     cookie: { name: ssoCookieName(state), value: encodeSsoCookie({ state, verifier, returnTo }) },
@@ -351,4 +351,23 @@ export function routeSignIn(
   }
   if (section === ACCOUNT) return account(pathname.slice(locale.length + 1 + ACCOUNT.length + 1));
   return { action: 'pass' };
+}
+
+/**
+ * The app a sign-in address of the account site was started for (`app=` of an authorize address,
+ * the way back the sign-in page carries as `next`), so "Create an account" goes on to it. Null for
+ * anything else, a client-portal sign-in included.
+ */
+export function appOfAuthorizeNext(next: string | null | undefined): Webapp | null {
+  if (!next) return null;
+  let url: URL;
+  try {
+    url = new URL(next, 'http://account.invalid');
+  } catch {
+    return null;
+  }
+  if (url.origin !== 'http://account.invalid' || !/^\/(?:en|es)\/authorize$/.test(url.pathname)) {
+    return null;
+  }
+  return WEBAPPS.find((name) => name === url.searchParams.get('app')) ?? null;
 }

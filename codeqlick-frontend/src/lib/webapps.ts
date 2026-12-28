@@ -82,9 +82,12 @@ export const PLATFORM_SECTIONS = [
   'terms-of-use',
 ];
 
-/** Whether a path is one of the platform's pages, in either form (`/es/console`, `/es/cloud/…`). */
+/**
+ * Whether a path is one of the platform's pages, in either form (`/es/console`, `/es/cloud/…`).
+ * The path may carry its query or fragment (`/es/invite?token=x`): they are cut first.
+ */
 export function isPlatformPath(pathname: string): boolean {
-  const section = localeOf(pathname)?.section;
+  const section = localeOf(pathname.split(/[?#]/, 1)[0]!)?.section;
   return section !== undefined && (section === 'cloud' || PLATFORM_SECTIONS.includes(section));
 }
 

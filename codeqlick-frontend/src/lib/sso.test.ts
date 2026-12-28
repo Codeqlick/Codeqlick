@@ -17,6 +17,7 @@ import {
   safeReturnPath,
   ssoClientForHost,
   ssoCookieName,
+  appOfAuthorizeNext,
   startSso,
 } from './sso';
 
@@ -265,10 +266,27 @@ describe('single sign-on helpers (decision 108)', () => {
     expect((await fromWebsite('/es/cloud/console')).searchParams.get('app')).toBe('cloud');
     // Anything else keeps its way: the client portal, a sign-in, no way back at all.
     expect((await fromWebsite('/es/portal')).searchParams.get('app')).toBeNull();
-    expect((await fromWebsite('/es/console', false)).searchParams.get('app')).toBeNull();
+    // A sign-in that may turn into a sign-up carries it too; with a query, as an invitation has.
+    expect((await fromWebsite('/es/console', false)).searchParams.get('app')).toBe('cloud');
+    expect((await fromWebsite('/es/invite?token=x')).searchParams.get('app')).toBe('cloud');
+    expect((await fromWebsite('/es/console?x=1', false)).searchParams.get('app')).toBe('cloud');
+    expect((await fromWebsite('/es/portal?x=1')).searchParams.get('app')).toBeNull();
     expect((await fromWebsite(null)).searchParams.get('app')).toBeNull();
     // And the flow still comes back to the console on the main host.
     expect(landingPath('site', 'es', '/es/console', 'CLIENT')).toBe('/es/console');
+  });
+
+  it('reads the app a sign-in address was started for, for "Create an account"', () => {
+    const authorize = (query: string) =>
+      `/es/authorize?client=site&state=${'s'.repeat(43)}${query}`;
+    expect(appOfAuthorizeNext(authorize('&app=cloud'))).toBe('cloud');
+    // The client portal's, and anything that is not an authorize address, carry nothing.
+    expect(appOfAuthorizeNext(authorize(''))).toBeNull();
+    expect(appOfAuthorizeNext(authorize('&app=admin'))).toBeNull();
+    expect(appOfAuthorizeNext('/es/console?app=cloud')).toBeNull();
+    expect(appOfAuthorizeNext('https://evil.example/es/authorize?app=cloud')).toBeNull();
+    expect(appOfAuthorizeNext('//evil.example/es/authorize?app=cloud')).toBeNull();
+    expect(appOfAuthorizeNext(null)).toBeNull();
   });
 
   it('refuses a tampered cookie', () => {
