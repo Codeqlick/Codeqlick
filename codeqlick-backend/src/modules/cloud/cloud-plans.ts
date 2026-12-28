@@ -57,6 +57,7 @@ const MB = 1024 * 1024;
 
 /** Limits of each plan (architecture 4.13). Only FREE exists until paid plans (phase 2). */
 export const CLOUD_PLANS: Record<'FREE' | 'PRO', CloudLimits> = {
+  // The landing's free plan card repeats some of these by hand (messages, Cloud.landing.plan).
   FREE: {
     teamsOwned: 3,
     teamsJoined: 10,

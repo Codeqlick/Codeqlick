@@ -12,7 +12,7 @@ import { CloudAnalyticsService } from './cloud-analytics.service.js';
 import { CloudKvController, CloudKvPublicController } from './cloud-kv.controller.js';
 import { CloudKvRepository } from './cloud-kv.repository.js';
 import { CloudKvService } from './cloud-kv.service.js';
-import { CloudBillingController } from './cloud-billing.controller.js';
+import { CloudBillingController, CloudPlanOfferController } from './cloud-billing.controller.js';
 import { CloudBillingRepository } from './cloud-billing.repository.js';
 import { CloudBillingService } from './cloud-billing.service.js';
 import { CloudDiskService } from './cloud-disk.service.js';
@@ -114,6 +114,7 @@ import { CloudTransferService } from './cloud-transfer.service.js';
     CloudProtectionPublicController,
     CloudEdgeController,
     CloudBadgesController,
+    CloudPlanOfferController,
     CloudController,
     CloudFormsController,
     CloudMonitorsController,

@@ -32,13 +32,18 @@ export interface BillingView {
   limits: { FREE: CloudLimits; PRO: CloudLimits };
 }
 
+/** What anyone may know of the plans: the landing announces it. */
+export type CloudPlanOffer = Pick<BillingView, 'available' | 'price' | 'limits'>;
+
 const PRICE_CACHE_MS = 3_600_000;
+/** An inactive or unreadable price is asked for again sooner, never on every request. */
+const NO_PRICE_CACHE_MS = 300_000;
 
 /** Cloud's PRO plan through Stripe (architecture 4.13 "Plans and billing", decision 46). */
 @Injectable()
 export class CloudBillingService {
   private readonly logger = new Logger(CloudBillingService.name);
-  private priceCache?: { at: number; value: NonNullable<BillingView['price']> };
+  private priceCache?: { until: number; value: BillingView['price'] };
 
   constructor(
     private readonly stripe: StripeClient,
@@ -56,33 +61,33 @@ export class CloudBillingService {
   private async price(): Promise<BillingView['price']> {
     const id = this.config.cloudProPriceId;
     if (!id) return null;
-    if (this.priceCache && Date.now() - this.priceCache.at < PRICE_CACHE_MS) {
-      return this.priceCache.value;
-    }
+    if (this.priceCache && Date.now() < this.priceCache.until) return this.priceCache.value;
+    let value: BillingView['price'] = null;
     try {
-      const price = await this.stripe.price(id);
+      const { active, ...price } = await this.stripe.price(id);
       // Archived in Stripe: off sale.
-      if (!price.active) return null;
-      const value = { ...price, vatPercent: this.config.siteVatPercent };
-      this.priceCache = { at: Date.now(), value };
-      return value;
+      if (active) value = { ...price, vatPercent: this.config.siteVatPercent };
     } catch (error) {
       this.logger.error(`The PRO price couldn't be read from Stripe: ${String(error)}`);
-      return null;
     }
+    this.priceCache = { until: Date.now() + (value ? PRICE_CACHE_MS : NO_PRICE_CACHE_MS), value };
+    return value;
   }
 
   private planUrl(slug: string, locale: ApiLocale, query = ''): string {
     return `${this.config.cloudUrl}/${locale}/console/${slug}/plan${query}`;
   }
 
+  async offer(): Promise<CloudPlanOffer> {
+    const price = await this.price();
+    return { available: this.available && price !== null, price, limits: CLOUD_PLANS };
+  }
+
   async view(ctx: CloudCtx, teamSlug: string): Promise<BillingView> {
     const { team } = await this.teams.access(ctx, teamSlug);
-    const price = await this.price();
     return {
-      available: this.available && price !== null,
+      ...(await this.offer()),
       plan: team.plan,
-      price,
       subscription: team.subscriptionStatus
         ? {
             status: team.subscriptionStatus,
@@ -90,7 +95,6 @@ export class CloudBillingService {
             cancelAtPeriodEnd: team.cancelAtPeriodEnd,
           }
         : null,
-      limits: CLOUD_PLANS,
     };
   }
 
