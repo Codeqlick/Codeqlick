@@ -147,6 +147,66 @@ export function cloudReportEmail(input: {
   };
 }
 
+const madridTime = (date: Date) =>
+  date.toLocaleString('es-ES', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Europe/Madrid',
+  });
+
+/** To the team: the build server stopped or its queue is stuck, or it is over (decision 167). */
+export function cloudBuilderEmail(input: {
+  to: string;
+  /** Null when everything is working again. */
+  problem: 'silent' | 'waiting' | null;
+  lastSeenAt: Date | null;
+  queued: number;
+  oldestWaitingAt: Date | null;
+  adminUrl: string;
+  siteUrl: string;
+}): MailMessage {
+  const over = input.problem === null;
+  const silent = input.problem === 'silent';
+  const title = over
+    ? 'El compilador de Cloud vuelve a funcionar'
+    : silent
+      ? 'El compilador de Cloud no responde'
+      : 'Las compilaciones de Cloud esperan demasiado';
+  const intro = over
+    ? ['Responde y no hay compilaciones atascadas. No tienes que hacer nada.']
+    : [
+        silent
+          ? 'Lleva más de 5 minutos sin llamar a la API. Mientras siga así, nadie puede desplegar desde Git.'
+          : 'Hay una compilación que lleva más de 45 minutos esperando al servidor.',
+        'En el servidor, mira su estado con «systemctl status codeqlick-builder» y sus mensajes con «journalctl -u codeqlick-builder -n 100». Para reiniciarlo: «sudo systemctl restart codeqlick-builder».',
+      ];
+  return {
+    to: input.to,
+    subject: `[codeqlick] ${title}`,
+    ...renderEmail(
+      {
+        locale: 'es',
+        preheader: intro[0] ?? title,
+        title,
+        intro,
+        details: [
+          [
+            'Último contacto',
+            input.lastSeenAt ? madridTime(input.lastSeenAt) : 'ninguno desde que arrancó la API',
+          ],
+          ['Compilaciones en cola', String(input.queued)],
+          ...(input.oldestWaitingAt
+            ? [['Esperando desde', madridTime(input.oldestWaitingAt)] as [string, string]]
+            : []),
+        ],
+        button: { label: 'Abrir Admin → Cloud', url: input.adminUrl },
+        signoff: [],
+      },
+      input.siteUrl,
+    ),
+  };
+}
+
 /** To a form's recipients: a page of their project sent a form (architecture 4.13, Forms). */
 export function cloudFormEmail(input: {
   to: string;

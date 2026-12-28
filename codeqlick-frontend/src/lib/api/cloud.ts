@@ -1988,3 +1988,14 @@ export type AdminCloudDisk = {
 };
 
 export const adminCloudDisk = () => apiFetch<AdminCloudDisk>('/admin/cloud/disk', auth);
+
+/** The build server's state (architecture 4.13 "Watching the build server", decision 167). */
+export type AdminCloudBuilder = {
+  state: 'off' | 'unknown' | 'ok' | 'waiting' | 'silent';
+  lastSeenAt: string | null;
+  queued: number;
+  running: number;
+  oldestWaitingAt: string | null;
+};
+
+export const adminCloudBuilder = () => apiFetch<AdminCloudBuilder>('/admin/cloud/builder', auth);

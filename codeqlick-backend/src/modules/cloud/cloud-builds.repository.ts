@@ -407,6 +407,40 @@ export class CloudBuildsRepository {
     return rows[0]?.status ?? null;
   }
 
+  /**
+   * The queue as a whole. `oldestWaitingAt` is since when the build that has waited longest could
+   * have started: its team's turn doesn't count, unless its running build began before `stuck`.
+   */
+  async queue(
+    stuck: Date,
+  ): Promise<{ queued: number; running: number; oldestWaitingAt: Date | null }> {
+    const rows = await this.prisma.$queryRaw<
+      Array<{ queued: number; running: number; oldest: Date | null }>
+    >`
+      SELECT
+        count(*) FILTER (WHERE b.status = 'QUEUED')::int AS queued,
+        count(*) FILTER (WHERE b.status = 'RUNNING')::int AS running,
+        min(GREATEST(b.queued_at, (
+          SELECT max(f.finished_at)
+          FROM cloud_builds f JOIN cloud_projects fp ON fp.id = f.project_id
+          WHERE fp.team_id = p.team_id AND f.started_at IS NOT NULL
+            AND f.finished_at > b.queued_at
+        ))) FILTER (
+          WHERE b.status = 'QUEUED' AND NOT EXISTS (
+            SELECT 1 FROM cloud_builds r JOIN cloud_projects rp ON rp.id = r.project_id
+            WHERE r.status = 'RUNNING' AND rp.team_id = p.team_id
+              AND r.started_at > ${stuck})) AS oldest
+      FROM cloud_builds b
+      JOIN cloud_projects p ON p.id = b.project_id
+      WHERE b.status IN ('QUEUED', 'RUNNING')`;
+    const row = rows[0];
+    return {
+      queued: row?.queued ?? 0,
+      running: row?.running ?? 0,
+      oldestWaitingAt: row?.oldest ?? null,
+    };
+  }
+
   stale(before: Date): Promise<BuildWithProject[]> {
     return this.prisma.cloudBuild.findMany({
       where: { status: 'RUNNING', heartbeatAt: { lt: before } },

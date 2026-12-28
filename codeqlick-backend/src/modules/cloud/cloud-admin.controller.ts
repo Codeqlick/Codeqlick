@@ -25,6 +25,7 @@ import {
   type ReportsQuery,
   type SuspendInput,
 } from './cloud.schemas.js';
+import { CloudBuilderWatchService, type BuilderReport } from './cloud-builder-watch.service.js';
 import {
   CloudAdminService,
   type AdminProjectView,
@@ -39,12 +40,21 @@ import {
 @Roles('ADMIN')
 @Controller('admin/cloud')
 export class CloudAdminController {
-  constructor(private readonly admin: CloudAdminService) {}
+  constructor(
+    private readonly admin: CloudAdminService,
+    private readonly watch: CloudBuilderWatchService,
+  ) {}
 
   /** The disk Cloud shares with the platform (decision 49). */
   @Get('disk')
   disk(): Promise<DiskReport> {
     return this.admin.diskReport();
+  }
+
+  /** Whether the build server answers, and its queue (decision 167). */
+  @Get('builder')
+  builder(): Promise<BuilderReport> {
+    return this.watch.report();
   }
 
   @Get('teams')
