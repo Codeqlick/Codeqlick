@@ -85,10 +85,22 @@ export function strictCsp(context: CspContext, nonce: string): string {
   ]);
 }
 
-/** The previous policy (inline scripts allowed), enforced while the strict one is report-only. */
-export function previousCsp(context: CspContext): string {
+/**
+ * The previous policy (inline scripts allowed), enforced while the strict one is report-only.
+ * It carries the nonce too: Next.js copies the response's `Content-Security-Policy` over the
+ * request's before rendering and takes its scripts' nonce from the first `script-src…` directive.
+ * Without it no script had a nonce and the strict policy reported every one of them. It goes in
+ * `script-src-attr` (inline handlers, which no page has) because in `script-src` a nonce turns
+ * `'unsafe-inline'` off.
+ */
+export function previousCsp(context: CspContext, nonce: string): string {
   const [first, ...rest] = common(context);
-  return directives([first!, ['script-src', ["'self'", "'unsafe-inline'", TURNSTILE]], ...rest]);
+  return directives([
+    first!,
+    ['script-src-attr', [`'nonce-${nonce}'`]],
+    ['script-src', ["'self'", "'unsafe-inline'", TURNSTILE]],
+    ...rest,
+  ]);
 }
 
 /**
@@ -105,7 +117,7 @@ export function cspHeaders(
     ...(enforce
       ? { 'Content-Security-Policy': strict }
       : {
-          'Content-Security-Policy': previousCsp(context),
+          'Content-Security-Policy': previousCsp(context, nonce),
           'Content-Security-Policy-Report-Only': strict,
         }),
     'Reporting-Endpoints': `${CSP_REPORT_GROUP}="${context.origin}${CSP_REPORT_PATH}"`,
