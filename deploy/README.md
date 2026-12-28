@@ -452,19 +452,16 @@ for h in codeqlick.com meetings.codeqlick.com citas.codeqlick.com menu.codeqlick
 done
 ```
 
-The website's strict policy (a nonce per response, no inline scripts) starts **report-only**:
-`CSP_ENFORCE=false` in `/srv/codeqlick/.env` sends it as `Content-Security-Policy-Report-Only`
-next to the previous policy, and browsers report what it would block. Reports land in
-Admin → Errors as "CSP" groups (no email; extensions' reports are dropped). Staging enforces it
-by default (`docker-compose.staging.yml`). To enforce it in production:
+The website's strict policy (a nonce per response, no inline scripts) is **enforced** in production
+since 2026-12-28, and on staging. What it blocks lands in Admin → Errors as "CSP" groups (no email;
+extensions' reports are dropped). Groups from before that day are noise: until then every script of
+ours was reported by mistake.
 
-1. After a week of traffic, read Admin → Errors, "CSP": anything from our own pages
-   (`script-src-elem blocked inline` on a page of ours, a host we use) must be fixed first.
-2. Check by hand with the policy enforced on staging: Turnstile on sign-in and sign-up, a meeting
-   (camera, screen sharing), Stripe Checkout from a preview and a passkey sign-in.
-3. Set `CSP_ENFORCE=true` in `/srv/codeqlick/.env`, then
-   `docker compose -f docker-compose.prod.yml up -d web` (no rebuild needed). Back to `false` the
-   same way if something breaks.
+If it ever breaks a page, go back in a minute while it is fixed: `WEB_CSP_ENFORCE=false` in
+`/srv/codeqlick/.env` and `docker compose -f docker-compose.prod.yml up -d web` (no rebuild). The
+previous policy is enforced then and the strict one only reports. Take the line out afterwards: the
+console and the admin panel rely on the strict one. A `CSP_ENFORCE` line left in that file does
+nothing.
 
 `/.well-known/security.txt` is answered by the website on every host, with `Expires` made per
 request (364 days ahead), so it never needs a yearly update.

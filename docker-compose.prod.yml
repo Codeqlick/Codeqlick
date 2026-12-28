@@ -193,9 +193,10 @@ services:
       LEGAL_OWNER_ADDRESS: ${LEGAL_OWNER_ADDRESS:-}
       # Cloudflare Turnstile's public site key: the sign-in and sign-up widget; off while empty.
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
-      # The strict Content Security Policy: report-only while false, enforced when true
-      # (architecture 6.4, decision 109; deploy/README.md, "Security headers").
-      CSP_ENFORCE: ${CSP_ENFORCE:-false}
+      # The strict Content Security Policy, enforced (architecture 6.4, decision 109). The server's
+      # old CSP_ENFORCE line, from when it was report-only, isn't read any more. To go back in an
+      # emergency: WEB_CSP_ENFORCE=false (deploy/README.md, "Security headers").
+      CSP_ENFORCE: ${WEB_CSP_ENFORCE:-true}
     ports:
       - "127.0.0.1:${WEB_PORT:-3010}:3000"
 
