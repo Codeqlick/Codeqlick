@@ -1,4 +1,3 @@
-import { spawn } from 'node:child_process';
 import { openAsBlob } from 'node:fs';
 import { lstat, mkdir, readdir, rm, rmdir, utimes, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
@@ -19,6 +18,7 @@ import {
 } from './plan.ts';
 import { checkoutFiles } from './checkout.ts';
 import { realFolderInside } from './realpath.ts';
+import { run } from './run.ts';
 
 /**
  * Codeqlick Cloud's build agent (architecture 8.4, decision 41). It asks the API for a build every
@@ -67,23 +67,6 @@ async function api(
     headers,
     body,
     signal: AbortSignal.timeout(120_000),
-  });
-}
-
-/** Runs a command, sending its output to `onOutput`; resolves with its exit code. */
-function run(
-  command: string,
-  args: string[],
-  options: { cwd?: string; onOutput: (text: string) => void; signal?: AbortSignal },
-): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd: options.cwd, stdio: ['ignore', 'pipe', 'pipe'] });
-    child.stdout.on('data', (data: Buffer) => options.onOutput(data.toString('utf8')));
-    child.stderr.on('data', (data: Buffer) => options.onOutput(data.toString('utf8')));
-    child.on('error', reject);
-    child.on('close', (code) => resolve(code ?? 1));
-    if (options.signal?.aborted) child.kill('SIGKILL');
-    options.signal?.addEventListener('abort', () => child.kill('SIGKILL'), { once: true });
   });
 }
 
@@ -305,8 +288,14 @@ async function build(job: Job): Promise<void> {
       ['-c', 'credential.helper=', 'fetch', '-q', '--depth', '1', 'origin', job.commit],
       ['checkout', '-q', 'FETCH_HEAD'],
     ]) {
-      if ((await run('git', args, { cwd: src, onOutput: output, signal: fetching })) !== 0)
-        throw new Error('The repository could not be fetched');
+      if ((await run('git', args, { cwd: src, onOutput: output, signal: fetching })) === 0)
+        continue;
+      if (canceled) throw new Canceled('Canceled');
+      throw new Error(
+        fetching.aborted
+          ? `The repository took longer than ${FETCH_TIMEOUT_MS / 60_000} minutes to be fetched`
+          : 'The repository could not be fetched',
+      );
     }
     // The token stays out of the container: the remote is removed before building.
     await run('git', ['remote', 'remove', 'origin'], { cwd: src, onOutput: () => undefined });
