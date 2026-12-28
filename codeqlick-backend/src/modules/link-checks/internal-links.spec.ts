@@ -30,7 +30,16 @@ describe('internalTarget', () => {
   });
 
   it('knows the platform’s pages on the website (the console’s short addresses)', () => {
-    for (const path of ['/es/docs', '/en/pricing', '/en/report', '/es/terms-of-use', '/en/cli']) {
+    for (const path of [
+      '/es/docs',
+      '/en/pricing',
+      '/en/report',
+      '/es/terms-of-use',
+      '/en/cli',
+      '/en/invite',
+      '/es/github/setup',
+      '/en/status-updates/confirm',
+    ]) {
       expect(target(path)).toEqual({ kind: 'page', exists: true });
     }
     // Behind a login or with a parameter: unknown, never broken.
@@ -38,15 +47,14 @@ describe('internalTarget', () => {
       '/es/console',
       '/es/console/acme/site',
       '/en/status/acme',
-      '/en/status-updates/confirm',
       '/es/analytics/cqa_x',
-      '/en/invite/x',
-      '/es/github/setup',
     ]) {
       expect(target(path)).toEqual({ kind: 'unknown' });
     }
     // A missing page stays missing, and a post called like one of them is a post.
-    expect(target('/en/consolex')).toEqual({ kind: 'page', exists: false });
+    for (const path of ['/en/consolex', '/en/invite/x', '/es/github', '/es/status-updates/x']) {
+      expect(target(path)).toEqual({ kind: 'page', exists: false });
+    }
     expect(target('/en/blog/console')).toEqual({ kind: 'post', slug: 'console', locale: 'EN' });
   });
 
