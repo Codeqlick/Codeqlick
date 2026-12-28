@@ -15,3 +15,10 @@ export function cspApp(host: string, pathname: string): string | null {
   if (app) return app;
   return isPlatformPath(pathname) ? 'cloud' : null;
 }
+
+/**
+ * Set by the proxy on a request it rewrote from the main host's short address of a platform page
+ * (`/es/console/…`), for the not-found page, which can't tell otherwise that it is the console's
+ * (architecture 6.3.1). The proxy deletes a visitor's own copy first.
+ */
+export const PLATFORM_PAGE_HEADER = 'x-platform-page';

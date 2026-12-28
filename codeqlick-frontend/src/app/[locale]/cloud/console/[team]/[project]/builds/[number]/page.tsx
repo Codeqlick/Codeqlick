@@ -9,7 +9,7 @@ import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { getCloudBuild, getCloudDeployment, listCloudProjects } from '@/lib/api/cloud';
 import { isApiError } from '@/lib/api/errors';
-import { addressHref, formatWhen, isProtected } from '@/lib/cloud';
+import { addressHref, formatWhen, isProtected, parseBuildNumber } from '@/lib/cloud';
 import { appPath } from '@/lib/webapp-request';
 import { cancelBuildAction, startBuildAction } from '../../../../../actions';
 import appUi from '@/components/layout/AppPage.module.css';
@@ -33,8 +33,8 @@ export default async function CloudBuildPage({ params }: PageProps) {
   const locale = resolveLocale(raw);
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: 'Cloud' });
-  const number = Number(rawNumber);
-  if (!Number.isInteger(number) || number < 1) notFound();
+  const number = parseBuildNumber(rawNumber);
+  if (number === null) notFound();
   let project;
   let build;
   try {

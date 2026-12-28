@@ -14,7 +14,7 @@ import { resolveLocale } from '@/i18n/locale';
 import { signupInvitation } from '@/lib/api/auth';
 import { getCurrentUser, safeNextPath } from '@/lib/auth/session';
 import { WEBAPPS } from '@/lib/webapps';
-import { homeAfterSignIn } from '@/lib/webapp-request';
+import { homeAfterSignIn, shortNext } from '@/lib/webapp-request';
 import { env } from '@/lib/env';
 import { firstParam } from '@/lib/format';
 import { pageMetadata } from '@/lib/seo';
@@ -57,7 +57,9 @@ export default async function RegisterPage({ params, searchParams }: PageProps) 
   const user = await getCurrentUser();
   const query = await searchParams;
   const next = safeNextPath(firstParam(query.next), locale);
-  if (user) redirect(next ?? (await homeAfterSignIn(locale, user.role)));
+  if (user) {
+    redirect((await shortNext(next, locale)) ?? (await homeAfterSignIn(locale, user.role)));
+  }
   const app = WEBAPPS.find((name) => name === firstParam(query.app));
   const sent = firstParam(query.sent);
   const token = firstParam(query.invitation);

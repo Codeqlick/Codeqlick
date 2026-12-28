@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { adminHeaders, API_URL, apiLogin, runTag, signIn } from './helpers';
+import { accountUrl, adminHeaders, API_URL, apiLogin, runTag, signIn } from './helpers';
 
 /**
  * The console on codeqlick.com (architecture 6.3.1, slice 2): the same pages as on the cloud host,
@@ -52,6 +52,8 @@ test.describe('the console on the main host', () => {
     expect(created.ok()).toBeTruthy();
     const userId = ((await created.json()) as { id: string }).id;
     const slug = `e2e-main-${tag}`;
+    // Project slugs are unique across Cloud: a retry must not meet the first run's.
+    const shop = `tienda-${tag}`;
 
     try {
       await signIn(page, user, '/es/console');
@@ -69,7 +71,7 @@ test.describe('the console on the main host', () => {
       const token = await apiLogin(request, user);
       const project = await request.post(`${API_URL}/cloud/teams/${slug}/projects`, {
         headers: { Authorization: `Bearer ${token}` },
-        data: { name: 'Tienda', slug: 'tienda' },
+        data: { name: 'Tienda', slug: shop },
       });
       expect(project.status()).toBe(201);
       await page.reload();
@@ -77,7 +79,7 @@ test.describe('the console on the main host', () => {
         .getByRole('link', { name: /Tienda/ })
         .first()
         .click();
-      await expect(page).toHaveURL(new RegExp(`/es/console/${slug}/tienda$`));
+      await expect(page).toHaveURL(new RegExp(`/es/console/${slug}/${shop}$`));
       await expect(page.getByRole('heading', { level: 1, name: 'Tienda' })).toBeVisible();
       // No link of the console points at the route's folder or at the old host.
       const hrefs = await page
@@ -88,7 +90,8 @@ test.describe('the console on the main host', () => {
         expect(href).not.toMatch(/\/\/cloud\./);
       }
 
-      // Sign out from the menu: the console asks for sign-in again.
+      // Sign out from the menu. It ends this host's session only (the account host's stays),
+      // so wait for the action to finish before looking at anything else.
       await page
         .getByRole('banner')
         .getByRole('button', { name: /^Menú — / })
@@ -97,6 +100,14 @@ test.describe('the console on the main host', () => {
         .getByRole('dialog', { name: 'Menú' })
         .getByRole('button', { name: 'Cerrar sesión' })
         .click();
+      await page.waitForURL(/\/es$/);
+      const mainCookies = await page.context().cookies(page.url());
+      expect(mainCookies.map((cookie) => cookie.name)).not.toContain('cq_at');
+      expect(mainCookies.map((cookie) => cookie.name)).not.toContain('cq_rt');
+
+      // With the account host's session still there, the console would sign in again by itself;
+      // clear it to see the sign-in page.
+      await page.context().clearCookies({ domain: new URL(accountUrl()).hostname });
       await page.goto(`/es/console/${slug}`);
       await expect(page).toHaveURL(/account\.[^/]+\/es\/login/);
     } finally {
@@ -119,9 +130,14 @@ test.describe('the console on the main host', () => {
     }
     const robots = await page.request.get('/robots.txt');
     const text = await robots.text();
-    for (const line of ['/*/console', '/*/cli', '/*/invite', '/*/github']) {
-      expect(text).toContain(`Disallow: ${line}`);
+    for (const name of ['console', 'cli', 'invite', 'github']) {
+      for (const prefix of ['', '/en', '/es']) {
+        expect(text).toContain(`Disallow: ${prefix}/${name}$`);
+      }
     }
+    // Exact forms: blog posts called like them stay listed.
+    expect(text).not.toContain('Disallow: /*/cli');
+    expect(text).not.toContain('Disallow: /*/github');
   });
 
   test('the cloud host keeps working as it always has', async ({ page, baseURL }) => {

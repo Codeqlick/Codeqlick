@@ -28,6 +28,13 @@ export function scoreTone(score: number): 'success' | 'warning' | 'danger' {
 }
 
 /** A date and time in Madrid, short: "12 nov 2026, 18:05". */
+/** A build's number from the address: digits only (`3.0`, `1e1` and ` 3` are no build), or null. */
+export function parseBuildNumber(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const number = Number(raw);
+  return Number.isSafeInteger(number) && number >= 1 ? number : null;
+}
+
 export function formatWhen(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale === 'es' ? 'es-ES' : 'en-GB', {
     timeZone: 'Europe/Madrid',

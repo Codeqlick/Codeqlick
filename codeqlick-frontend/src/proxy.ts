@@ -29,7 +29,7 @@ import {
   mainHostOf,
   routeAccount,
 } from './lib/account-host';
-import { cspApp } from './lib/csp-app';
+import { PLATFORM_PAGE_HEADER, cspApp } from './lib/csp-app';
 import { isStatusHost, routeStatus } from './lib/status-host';
 import { cspHeaders, makeNonce, type CspContext } from './lib/security-headers';
 import {
@@ -69,6 +69,7 @@ export default async function proxy(request: NextRequest) {
   // The page's language for `<html lang>` is the proxy's to say (`handle`): a visitor's own
   // header is dropped.
   request.headers.delete(PAGE_LANG_HEADER);
+  request.headers.delete(PLATFORM_PAGE_HEADER);
   // The Content Security Policy needs a fresh nonce per response (architecture 6.4); `next dev`
   // runs without one (it needs eval and its own socket).
   if (process.env.NODE_ENV !== 'production') return route(request);
@@ -230,6 +231,7 @@ async function route(request: NextRequest): Promise<NextResponse> {
     // back to it, not to the route it is rewritten to (architecture 6.3.1).
     const onMainHost = !isStatusHost(host) && !(sso && isAccountHost(host)) && !webappForHost(host);
     const visible = onMainHost && isPlatformPath(pathname) ? pathname : undefined;
+    if (visible) routed.headers.set(PLATFORM_PAGE_HEADER, '1');
     return rewritten(await handle(routed, visible), url, routed.headers);
   }
   return handle(request);
@@ -328,6 +330,10 @@ async function handle(request: NextRequest, visiblePath?: string): Promise<NextR
 
 export const config = {
   // Everything except API routes, Next internals and files with an extension (favicon.ico, ...).
-  // Anchored: a menu's slug such as `apio-verde` must still reach the proxy.
-  matcher: ['/((?!api(?:/|$)|site-draft(?:/|$)|_next(?:/|$)|_vercel(?:/|$)|.*\\..*).*)'],
+  // Anchored: a menu's slug such as `apio-verde` must still reach the proxy. A path under a
+  // language is always a page, dot or not (`/es/console/acme/site/builds/3.0`): it gets the
+  // policy and the session like any other.
+  matcher: [
+    '/((?!api(?:/|$)|site-draft(?:/|$)|_next(?:/|$)|_vercel(?:/|$)|(?!(?:en|es)(?:/|$)).*\\..*).*)',
+  ],
 };

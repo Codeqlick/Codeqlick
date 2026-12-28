@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import proxy, { config } from './proxy';
+import { decodeSsoCookie, landingPath } from './lib/sso';
 
 /** A browser's navigation to `path` on `host`, with its own Accept-Language. */
 function visit(host: string, path: string, language = 'en') {
@@ -286,11 +287,81 @@ describe('proxy: the console on the main host (architecture 6.3.1)', () => {
     expect(status.headers.get('location')).toBeNull();
   });
 
-  it('comes back to the short address after single sign-on, as the website’s client', async () => {
+  it('starts single sign-on as the website’s client, keeping the short address to come back to', async () => {
     const start = await visit('codeqlick.com', '/es/login?next=%2Fes%2Fconsole%2Facme');
     const location = new URL(start.headers.get('location')!);
     expect(location.origin).toBe('http://account.codeqlick.com');
     expect(location.searchParams.get('client')).toBe('site');
+    const cookie = /^cq_sso_[A-Za-z0-9_-]{16}=([^;]+)/.exec(start.headers.get('set-cookie')!)![1]!;
+    const kept = decodeSsoCookie(cookie);
+    expect(kept?.returnTo).toBe('/es/console/acme');
+    // And the callback lands there, not on the cloud host.
+    expect(landingPath('site', 'es', kept!.returnTo, 'CLIENT')).toBe('/es/console/acme');
+  });
+
+  it('tells the not-found page it is the console’s, with a header a visitor can’t send', async () => {
+    const console = await signedIn('codeqlick.com', '/es/console/nada');
+    expect(console.headers.get('x-middleware-request-x-platform-page')).toBe('1');
+    // A forged header on any other page is dropped.
+    const forged = await proxy(
+      new NextRequest('http://codeqlick.com/es/about', {
+        headers: { host: 'codeqlick.com', 'x-platform-page': '1' },
+      }),
+    );
+    expect(forged.headers.get('x-middleware-request-x-platform-page')).toBeNull();
+    const forgedRewrite = await proxy(
+      new NextRequest('http://meetings.codeqlick.com/es/rooms', {
+        headers: { host: 'meetings.codeqlick.com', 'x-platform-page': '1' },
+      }),
+    );
+    expect(forgedRewrite.headers.get('x-middleware-request-x-platform-page')).toBeNull();
+  });
+
+  it('keeps the query of GitHub’s return, with or without a locale', async () => {
+    const query = '?installation_id=123&setup_action=install&code=abc&state=xyz';
+    const bare = await visit('codeqlick.com', `/github/setup${query}`, 'es-ES,es;q=0.9');
+    expect(bare.headers.get('location')).toBe(`http://codeqlick.com/es/github/setup${query}`);
+    const english = await visit('codeqlick.com', `/github/setup${query}`);
+    expect(english.headers.get('location')).toBe(`http://codeqlick.com/en/github/setup${query}`);
+    const served = await signedIn('codeqlick.com', `/es/github/setup${query}`);
+    const target = new URL(served.headers.get('x-middleware-rewrite')!);
+    expect(target.pathname).toBe('/es/cloud/github/setup');
+    expect(target.search).toBe(query);
+  });
+
+  it('refreshes an expiring session through the main host’s rewrite', async () => {
+    const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const expired = `${part({ alg: 'none' })}.${part({ exp: Math.floor(Date.now() / 1000) - 60 })}.x`;
+    const fresh = `${part({ alg: 'none' })}.${part({ exp: Math.floor(Date.now() / 1000) + 900 })}.y`;
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ accessToken: fresh, refreshToken: 'rt-new', expiresIn: 900 }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const response = await proxy(
+        new NextRequest('http://codeqlick.com/es/console/acme?tab=git', {
+          headers: {
+            host: 'codeqlick.com',
+            cookie: `cq_at=${expired}; cq_rt=rt-old`,
+            'sec-fetch-dest': 'document',
+          },
+        }),
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(response.headers.get('location')).toBeNull();
+      expect(response.headers.get('x-middleware-rewrite')).toContain('/es/cloud/console/acme');
+      // The browser gets the new tokens, and the render sees them in its own request.
+      const cookies = response.headers.get('set-cookie') ?? '';
+      expect(cookies).toContain(`cq_at=${fresh}`);
+      expect(cookies).toContain('cq_rt=rt-new');
+      expect(response.headers.get('x-middleware-request-cookie') ?? '').toContain(fresh);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('keeps sending /{locale}/cloud/… to the cloud host, which does not send it back', async () => {
@@ -418,6 +489,56 @@ describe('proxy: which paths reach it', () => {
       '/robots.txt',
     ]) {
       expect(matches(path), path).toBe(false);
+    }
+  });
+
+  it('covers every path under a language, dot or not, and still skips real files', () => {
+    for (const path of [
+      '/es/cloud/console/acme/site/builds/3.0',
+      '/es/console/acme/site/builds/3.0',
+      '/en/portal/projects/1.0',
+      '/es/admin/leads/x.y',
+      '/en/blog/feed.xml',
+      '/es',
+    ]) {
+      expect(matches(path), path).toBe(true);
+    }
+    for (const path of [
+      '/favicon.ico',
+      '/robots.txt',
+      '/sitemap.xml',
+      '/.well-known/security.txt',
+      '/media/photo.webp',
+      '/menu-photo/m/x.jpg',
+      '/avatar/a.png',
+      '/es.json',
+      '/estilo.css',
+      '/llms.txt',
+    ]) {
+      expect(matches(path), path).toBe(false);
+    }
+  });
+
+  it('gives a dotted console, portal and admin path the policy and asks for sign-in', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      for (const path of [
+        '/es/console/acme/site/builds/3.0',
+        '/es/portal/projects/1.0',
+        '/en/admin/leads/x.y',
+      ]) {
+        expect(matches(path), path).toBe(true);
+        const response = await visit('codeqlick.com', path);
+        const login = new URL(response.headers.get('location')!);
+        expect(login.pathname, path).toMatch(/^\/(en|es)\/login$/);
+        expect(response.headers.get('content-security-policy'), path).toContain("'nonce-");
+      }
+      // The console's own host too.
+      const cloud = await visit('cloud.codeqlick.com', '/es/console/acme/site/builds/3.0');
+      expect(new URL(cloud.headers.get('location')!).pathname).toBe('/es/login');
+      expect(cloud.headers.get('content-security-policy')).toContain("'nonce-");
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

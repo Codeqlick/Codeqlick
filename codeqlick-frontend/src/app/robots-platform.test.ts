@@ -14,11 +14,17 @@ const disallow = async (host: string) => {
 describe('the platform in robots.txt (architecture 6.3.1)', () => {
   it('leaves the console and the account pages of the platform out on the main host', async () => {
     const paths = await disallow('codeqlick.com');
-    for (const path of ['/*/console', '/*/cli', '/*/invite', '/*/github', '/cli', '/invite']) {
-      expect(paths).toContain(path);
+    for (const name of ['console', 'cli', 'invite', 'github']) {
+      for (const prefix of ['', '/en', '/es']) {
+        for (const form of ['$', '/', '?']) expect(paths).toContain(`${prefix}/${name}${form}`);
+      }
     }
+    // Exact forms: no prefix that would also block `/es/blog/clientes-…` or `/en/blog/github-…`.
+    expect(paths).not.toContain('/*/cli');
+    expect(paths).not.toContain('/*/github');
+    expect(paths.filter((path) => path.includes('*') && /cli|github/.test(path))).toEqual([]);
     // The pages anyone can read stay listed.
-    for (const path of ['/*/docs', '/*/status', '/*/pricing', '/*/terms-of-use']) {
+    for (const path of ['/es/docs', '/es/status', '/es/pricing', '/es/terms-of-use']) {
       expect(paths).not.toContain(path);
     }
   });
@@ -26,7 +32,7 @@ describe('the platform in robots.txt (architecture 6.3.1)', () => {
   it('is as it was on the apps’ hosts, the console’s own included', async () => {
     for (const host of ['cloud.codeqlick.com', 'meetings.codeqlick.com']) {
       const paths = await disallow(host);
-      expect(paths).not.toContain('/*/console');
+      expect(paths).not.toContain('/es/console$');
       expect(paths).toContain('/*/admin');
     }
   });

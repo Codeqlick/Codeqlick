@@ -10,6 +10,7 @@ import {
   describeRebuild,
   envImportErrors,
   expiringInDays,
+  parseBuildNumber,
   filterFiles,
   formatBytes,
   formatSizeChange,
@@ -546,5 +547,15 @@ describe('scoreTone', () => {
     expect(scoreTone(50)).toBe('warning');
     expect(scoreTone(49)).toBe('danger');
     expect(scoreTone(0)).toBe('danger');
+  });
+});
+
+describe('parseBuildNumber', () => {
+  it('takes digits only', () => {
+    expect(parseBuildNumber('3')).toBe(3);
+    expect(parseBuildNumber('120')).toBe(120);
+    for (const raw of ['3.0', '1e1', ' 3', '3 ', '0', '-1', '+3', '0x10', '', '9007199254740993']) {
+      expect(parseBuildNumber(raw), raw).toBeNull();
+    }
   });
 });

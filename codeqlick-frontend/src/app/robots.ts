@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { headers } from 'next/headers';
+import { routing } from '@/i18n/routing';
 import { absoluteUrl } from '@/lib/seo';
 import { isStatusHost } from '@/lib/status-host';
 import { statusOrigin } from '@/lib/status-seo';
@@ -20,15 +21,14 @@ const ACCOUNT_PAGES = [
  * without the locale: nothing for a search engine. Only the main host: the console's own host
  * answers as it always has.
  */
-const PLATFORM_ACCOUNT_PAGES = [
-  '/*/console',
-  '/*/cli',
-  '/*/invite',
-  '/*/github',
-  '/cli',
-  '/invite',
-  '/github',
-];
+const PLATFORM_ACCOUNT_PAGES = ['console', 'cli', 'invite', 'github'].flatMap((name) =>
+  ['', ...routing.locales.map((locale) => `/${locale}`)].flatMap((prefix) => [
+    // Exact forms: a blog post called `clientes-…` or `github-…` stays listed.
+    `${prefix}/${name}$`,
+    `${prefix}/${name}/`,
+    `${prefix}/${name}?`,
+  ]),
+);
 
 /**
  * Menu's own routes, which are not public pages (architecture 4.20): the editor, the poster, the

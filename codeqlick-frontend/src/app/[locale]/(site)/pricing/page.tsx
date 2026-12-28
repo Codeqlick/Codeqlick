@@ -7,27 +7,11 @@ import { resolveLocale } from '@/i18n/locale';
 import { getPublicCloudPlan } from '@/lib/api/cloud';
 import { pageMetadata } from '@/lib/seo';
 import { signUpHref } from '@/lib/site';
-import { PlanTable, type PlanRow } from '@/app/[locale]/cloud/PlanTable';
+import { PlanTable, SUMMARY_ROWS } from '@/app/[locale]/cloud/PlanTable';
 import home from '../page.module.css';
 import services from '../services/services.module.css';
 
 type PageProps = { params: Promise<{ locale: string }> };
-
-/** The limits that decide a plan; the documentation has them all. */
-const ROWS: readonly PlanRow[] = [
-  'projectsPerTeam',
-  'storageBytesPerTeam',
-  'membersPerTeam',
-  'domainsPerProject',
-  'buildsPerMonth',
-  'databasesPerProject',
-  'databaseBytes',
-  'bucketsPerProject',
-  'bucketBytes',
-  'formSubmissionsPerMonth',
-  'monitorsPerTeam',
-  'analyticsEventsPerMonth',
-];
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveLocale((await params).locale);
@@ -62,15 +46,14 @@ export default async function PricingPage({ params }: PageProps) {
       <header className={`wrap ${services.header}`}>
         <div className={home.intro}>
           <p className="eyebrow">{t('eyebrow')}</p>
-          <h1 className={home.title}>{t('title')}</h1>
+          <h1 id="pricing-title" className={home.title}>
+            {t('title')}
+          </h1>
           <p className={home.lead}>{t('lead')}</p>
         </div>
       </header>
 
-      <section className={`wrap ${home.section}`} aria-labelledby="plans-title">
-        <h2 id="plans-title" className="visually-hidden">
-          {tPlan('compare')}
-        </h2>
+      <section className={`wrap ${home.section}`} aria-labelledby="pricing-title">
         {offer ? (
           <>
             <p>{t('plansLead')}</p>
@@ -78,7 +61,7 @@ export default async function PricingPage({ params }: PageProps) {
               t={tPlan}
               limits={offer.limits}
               price={offer.price}
-              rows={ROWS}
+              rows={SUMMARY_ROWS}
               locale={locale}
             />
             <p>
