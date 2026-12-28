@@ -110,7 +110,7 @@ function headerNameProblem(name: string): string | null {
   const lower = name.toLowerCase();
   if (ALLOWED.has(lower)) return null;
   if (CLOUD_OWN.has(lower)) {
-    return "not an allowed header: Codeqlick Cloud sets it and a deployment can't change it";
+    return "not an allowed header: Codeqlick sets it and a deployment can't change it";
   }
   if (BREAKING.has(lower)) {
     return 'not an allowed header: it would break the response or identify the site';
@@ -162,7 +162,7 @@ export function compilePattern(source: string): Pattern {
     source.startsWith('/__codeqlick/') ||
     source.startsWith('/__cq_')
   ) {
-    throw new PatternError("paths starting with /__codeqlick/ or /__cq_ are Codeqlick Cloud's own");
+    throw new PatternError("paths starting with /__codeqlick/ or /__cq_ are Codeqlick's own");
   }
   const parts = source.slice(1).split('/');
   const segments: Segment[] = [];
@@ -282,7 +282,7 @@ function redirectDestinationProblem(destination: string, pattern: Pattern): stri
 
 function rewriteDestinationProblem(destination: string, pattern: Pattern): string | null {
   if (!destination.startsWith('/') || destination.startsWith('//')) {
-    return 'must be a path inside the deployment starting with a single / (Cloud never proxies another address)';
+    return 'must be a path inside the deployment starting with a single / (Codeqlick never proxies another address)';
   }
   if (hasControl(destination) || destination.includes('\\')) {
     return 'must not contain control characters or backslashes';
@@ -292,7 +292,7 @@ function rewriteDestinationProblem(destination: string, pattern: Pattern): strin
   }
   for (const part of destination.split('/')) {
     if (part === '.' || part === '..') return 'must not contain . or .. segments';
-    if (part.startsWith('.cq-')) return 'paths starting with .cq- are reserved for Codeqlick Cloud';
+    if (part.startsWith('.cq-')) return 'paths starting with .cq- are reserved for Codeqlick';
   }
   return unknownParams(tokenize(destination), pattern);
 }

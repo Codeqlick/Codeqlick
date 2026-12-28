@@ -126,7 +126,7 @@ export interface InviteView {
 
 const DAY_MS = 86_400_000;
 
-/** Teams, members, invitations, usage and events of Codeqlick Cloud (architecture 4.13). */
+/** Teams, members, invitations, usage and events of Codeqlick (architecture 4.13). */
 @Injectable()
 export class CloudTeamsService {
   private readonly logger = new Logger(CloudTeamsService.name);
@@ -273,7 +273,7 @@ export class CloudTeamsService {
 
   private checkTerms(input: TermsInput): void {
     if (input.termsVersion !== CLOUD_TERMS_VERSION) {
-      throw new ConflictException('The Cloud terms changed: read them again');
+      throw new ConflictException('The terms of use changed: read them again');
     }
   }
 
@@ -658,7 +658,7 @@ export class CloudTeamsService {
     const { alone, lastOwner } = await this.repository.soleTeams(userId);
     if (lastOwner.length > 0) {
       throw new BadRequestException(
-        `Transfer the ownership of your Codeqlick Cloud teams first: ${lastOwner.join(', ')}`,
+        `Transfer the ownership of your Codeqlick teams first: ${lastOwner.join(', ')}`,
       );
     }
     return alone;

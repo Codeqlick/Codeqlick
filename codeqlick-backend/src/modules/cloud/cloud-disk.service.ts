@@ -61,7 +61,7 @@ export class CloudDiskService implements OnApplicationBootstrap, OnApplicationSh
   assertRoom(): void {
     if (this.full) {
       throw new HttpException(
-        'Codeqlick Cloud is short of space; try again later',
+        'Codeqlick is short of space; try again later',
         HttpStatus.INSUFFICIENT_STORAGE,
       );
     }

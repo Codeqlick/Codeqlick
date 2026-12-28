@@ -84,7 +84,7 @@ describe('Codeqlick Cloud token expiry emails (e2e)', () => {
     expect(mine()).toHaveLength(1);
     expect(mine()[0]).toMatchObject({
       to: ada,
-      subject: '2 of your Codeqlick Cloud tokens expire soon',
+      subject: '2 of your Codeqlick tokens expire soon',
     });
     expect(mine()[0]!.text).toContain('CI deploy');
     expect(mine()[0]!.text).toContain('Fresh');
@@ -105,7 +105,7 @@ describe('Codeqlick Cloud token expiry emails (e2e)', () => {
     expect(mine()).toHaveLength(1);
     expect(mine()[0]).toMatchObject({
       to: ada,
-      subject: 'Your Codeqlick Cloud token has expired',
+      subject: 'Your Codeqlick token has expired',
     });
     expect(mine()[0]!.text).toContain('CI deploy');
     expect(mine()[0]!.text).not.toContain('Forgotten');

@@ -77,7 +77,7 @@ describe('CloudBuilderWatchService', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
       to: 'team@example.com',
-      subject: '[codeqlick] El compilador de Cloud no responde',
+      subject: '[codeqlick] El servidor de compilación no responde',
     });
     expect(sent[0]?.text).toContain('systemctl status codeqlick-builder');
 
@@ -85,7 +85,7 @@ describe('CloudBuilderWatchService', () => {
     await watch.check(after(SILENT_MS + 2 * MINUTE));
     await watch.check(after(SILENT_MS + 3 * MINUTE));
     expect(sent).toHaveLength(2);
-    expect(sent[1]?.subject).toBe('[codeqlick] El compilador de Cloud vuelve a funcionar');
+    expect(sent[1]?.subject).toBe('[codeqlick] El servidor de compilación vuelve a funcionar');
   });
 
   it('tells a silence on top of a slow queue, and the end only once both are over', async () => {
@@ -93,10 +93,10 @@ describe('CloudBuilderWatchService', () => {
     queue = { queued: 2, running: 0, oldestWaitingAt: START };
     watch.seen(now);
     await watch.check(now);
-    expect(sent[0]?.subject).toBe('[codeqlick] Las compilaciones de Cloud esperan demasiado');
+    expect(sent[0]?.subject).toBe('[codeqlick] Las compilaciones esperan demasiado');
     await watch.check(after(WAITING_MS + SILENT_MS));
     expect(sent).toHaveLength(2);
-    expect(sent[1]?.subject).toBe('[codeqlick] El compilador de Cloud no responde');
+    expect(sent[1]?.subject).toBe('[codeqlick] El servidor de compilación no responde');
 
     // The agent is back but the queue isn't: nothing yet, and a new silence is told again.
     watch.seen(after(WAITING_MS + SILENT_MS + MINUTE));

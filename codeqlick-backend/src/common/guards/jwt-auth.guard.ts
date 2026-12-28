@@ -48,7 +48,9 @@ export class JwtAuthGuard implements CanActivate {
         context.getClass(),
       ]);
       if (!allowed || !this.apiTokens) {
-        throw new UnauthorizedException('API tokens can only be used on the Cloud API');
+        throw new UnauthorizedException(
+          'API tokens can only be used on the platform API (/v1/cloud)',
+        );
       }
       const user = await this.apiTokens.resolve(token, request.ip);
       if (!user) throw new UnauthorizedException('Invalid or expired API token');

@@ -40,7 +40,7 @@ const COPY: Record<PageLocale, Record<string, string>> = {
     mention: 'Mention…',
     placeholder: 'Write a comment',
     hint: 'Click anywhere on the page to leave a comment.',
-    noToken: 'Open the comments from the Codeqlick Cloud console.',
+    noToken: 'Open the comments from the Codeqlick console.',
     expired: 'This comments session has expired. Open it again from the console.',
     framed:
       "This site can't be shown in a frame. Allow SAMEORIGIN (X-Frame-Options) or 'self' (frame-ancestors) in codeqlick.json to comment on it.",
@@ -63,7 +63,7 @@ const COPY: Record<PageLocale, Record<string, string>> = {
     mention: 'Mencionar…',
     placeholder: 'Escribe un comentario',
     hint: 'Haz clic en cualquier punto de la página para comentar.',
-    noToken: 'Abre los comentarios desde la consola de Codeqlick Cloud.',
+    noToken: 'Abre los comentarios desde la consola de Codeqlick.',
     expired: 'Esta sesión de comentarios ha caducado. Vuelve a abrirla desde la consola.',
     framed:
       "Este sitio no se puede mostrar en un marco. Permite SAMEORIGIN (X-Frame-Options) o 'self' (frame-ancestors) en codeqlick.json para comentarlo.",

@@ -109,7 +109,7 @@ export function renderProtectionPage(input: ProtectionPageInput): string {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<title>${escapeHtml(copy.title)} · Codeqlick Cloud</title>
+<title>${escapeHtml(copy.title)} · Codeqlick</title>
 <style>${STYLE}</style>
 </head>
 <body>

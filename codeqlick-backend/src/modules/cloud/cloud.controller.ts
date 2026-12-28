@@ -164,7 +164,7 @@ export class CloudPublicController {
 }
 
 /**
- * Codeqlick Cloud for signed-in people (architecture 4.13). Routes marked @CloudApi() also take
+ * Codeqlick for signed-in people (architecture 4.13). Routes marked @CloudApi() also take
  * an API token; the rest (members, invitations, tokens, teams) need a session.
  */
 @ApiTags('cloud')

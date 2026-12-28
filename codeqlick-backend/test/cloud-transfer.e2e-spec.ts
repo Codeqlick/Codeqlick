@@ -283,7 +283,7 @@ describe('Codeqlick Cloud: moving a project to another team (e2e)', () => {
     });
     const told = sent.filter((m) => m.subject.includes('Shop'));
     expect(told.map((m) => m.to)).toEqual([grace.email]);
-    expect(told[0]!.subject).toBe('Ada ha movido Shop a Client en Codeqlick Cloud');
+    expect(told[0]!.subject).toBe('Ada ha movido Shop a Client en Codeqlick');
     expect(told[0]!.text).toContain(`/es/console/${clientSlug}/${slug}`);
 
     // Moving it back needs an owner of the client team: Ada is only an admin there.
