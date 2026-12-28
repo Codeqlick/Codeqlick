@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { ActionForm, FormInput, FormSelect, FormTextarea } from '@/components/app/ActionForm';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveLocale } from '@/i18n/locale';
+import { webappAlternates } from '@/lib/webapp-seo';
 import { reportAction } from '../actions';
 import appUi from '@/components/layout/AppPage.module.css';
 import styles from '../cloud.module.css';
@@ -15,7 +16,11 @@ const REASONS = ['PHISHING', 'MALWARE', 'ILLEGAL', 'COPYRIGHT', 'SEXUAL', 'SPAM'
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Cloud.report' });
-  return { title: t('metaTitle'), description: t('lead') };
+  return {
+    title: t('metaTitle'),
+    description: t('lead'),
+    alternates: webappAlternates('cloud', locale, '/report'),
+  };
 }
 
 /** The public abuse form for pages hosted on Codeqlick Cloud (architecture 4.13, DSA). */

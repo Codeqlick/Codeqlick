@@ -21,12 +21,13 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const title = t('metaTitle');
   const description = t('metaDescription');
   return {
-    // The console is on the website's own host (architecture 6.3.1). The layout sets no canonical:
-    // the pages that are public (docs, terms, a team's status page) set theirs, and the home page's
-    // would be wrong for the rest.
+    // The console is on the website's own host (architecture 6.3.1). The empty `alternates` drops
+    // the home page's canonical, which every page would inherit from the root layout; the public
+    // ones (docs, terms, the report form, a team's status page) set their own.
     metadataBase: new URL(webappOrigin('cloud')),
     title: { absolute: title, template: '%s · Codeqlick Cloud' },
     description,
+    alternates: {},
     openGraph: {
       type: 'website',
       siteName: 'Codeqlick Cloud',

@@ -128,6 +128,9 @@ test.describe('the console on the main host', () => {
       const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
       expect(canonical, path).toBe(`${new URL(page.url()).origin}${path}`);
     }
+    // The rest must not call themselves the home page: they have none.
+    await page.goto('/en/invite');
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
     const robots = await page.request.get('/robots.txt');
     const text = await robots.text();
     for (const name of ['console', 'cli', 'invite', 'github']) {
