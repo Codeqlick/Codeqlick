@@ -439,14 +439,14 @@ describe('Codeqlick Cloud builds from Git (e2e)', () => {
     await create({ gzip: true, file: bundle, cwd: dist, portable: true }, ['.']);
     // Without the token nothing of the upload reaches the disk.
     const uploads = () => readdir(join(tmpdir(), 'cloud-builds')).catch(() => []);
-    const kept = await uploads();
+    const uploadsBefore = await uploads();
     await request(server)
       .post(`/v1/cloud/builder/builds/${job.id as string}/finish`)
       .set({ Authorization: 'Bearer nope' })
       .field('status', 'succeeded')
       .attach('bundle', bundle)
       .expect(401);
-    expect(await uploads()).toEqual(kept);
+    expect(await uploads()).toEqual(uploadsBefore);
     await request(server)
       .post(`/v1/cloud/builder/builds/${job.id as string}/finish`)
       .set(builder)
