@@ -478,7 +478,7 @@ Owner's choice (2026-11-12): developer tools in the spirit of AWS, Vercel or Git
 | 1 | Console, teams, API tokens and CLI login; **static hosting** (deployments, previews, rollbacks); custom domains | No | The hosting domain (`CLOUD_HOSTING_DOMAIN`, decision 33) and its wildcard certificate (8.3) |
 | 1b | The platform's existing tools opened to developers: forms for static sites (`site-forms`), uptime and cron heartbeats with public status pages (`monitoring`), the website check as an API and a GitHub Action (`site-audits`) | No | Phase 1 |
 | 2 | Builds from Git (specified below, decisions 40–42 and 51); build notifications, web analytics and a key-value store (decisions 43–45); plans and billing through Stripe, managed PostgreSQL and S3-compatible object storage (decisions 46–48, for now on the production VPS) | Yes (builds) | Stripe live (decision 20); a build host (for now the production VPS, every build sandboxed by gVisor; a separate server once builds are frequent, decision 41); storage servers or OVH Object Storage |
-| 3 | Containers and apps (long-running processes, like Heroku or Render) | Yes | Several servers with microVM isolation and someone on call |
+| 3 | Containers and apps (long-running processes, like Heroku or Render) | Yes | For customers, several servers with microVM isolation and someone on call; the team's own apps come first (8.5, proposed) |
 
 Git hosting itself is left to GitHub (or a self-hosted Forgejo): developers already keep their code there, and phase 2 connects to it. Phases 2 and 3 are only outlined here; each gets its full spec before its code.
 
@@ -1088,7 +1088,7 @@ Owner's request (2026-11-13), roadmap item "Cloud: public documentation" (CQP-15
 #### Later phases (outline)
 
 - **Later for databases and storage:** their own servers with off-server backups; custom domains for public buckets.
-- **3 Apps:** containers from a Dockerfile, isolated in microVMs, on their own servers.
+- **3 Apps:** containers from a Dockerfile, isolated in microVMs, on their own servers. The team's own Node apps come first (8.5, proposed).
 
 ### 4.14 Newsletter (`modules/newsletter`)
 
@@ -3135,101 +3135,121 @@ Cloud serves files. This section specifies how it will also run programs: a Next
 
 **Scope of the first version**
 
-- Only the team's own projects: `CloudTeam.appsEnabled` (false by default) is set in Admin → Cloud. Everyone else keeps static hosting and sees no trace of apps.
-- Node servers (20, 22, 24) that listen on `PORT`. One instance per app.
-- Not included, each a later item: Dockerfiles and other languages, background workers and scheduled jobs, several instances, automatic scaling, persistent disks (files go to buckets, data to PostgreSQL), servers in other regions.
+- Only the team's own projects: `CloudTeam.appsEnabled` (false by default) is set in Admin → Cloud. Everyone else keeps static hosting and sees no trace of apps. Moving an app to a team without it answers `409`; switching it off, suspending or deleting the project stops its instances.
+- Node servers (20, 22, 24) that listen on `PORT` on every interface, not only `localhost`. One instance per app, deployed from Git: `codeqlick deploy` of a folder is refused for an app.
+- Not included, each a later item: Dockerfiles and other languages, background workers and scheduled jobs, several instances, several machines, automatic scaling, persistent disks (files go to buckets, data to PostgreSQL).
 
 **Isolation, and why customers come later**
 
-- An app runs for months with code we haven't read, so it needs more than a build does. Each instance is a container under gVisor (`runsc`, Systrap platform, which needs no hardware virtualisation), with no capabilities, `no-new-privileges`, a user without privileges, a read-only root, `/tmp` in memory and limits of memory, CPU and processes.
-- That is enough for our own code, not for strangers'. gVisor's production guide covers trusted applications and says it isn't meant for running untrusted code; it also offers no protection against hardware side channels. Firecracker (a small virtual machine per app) is the usual answer for strangers' code, and its guide recommends physical servers for production, not a VPS.
+- An app runs for months with code we haven't read, so it needs more than a build does. Each instance is a container under gVisor (`runsc`, Systrap platform, which needs no hardware virtualisation), with no capabilities, `no-new-privileges`, a user without privileges and limits of memory, CPU and processes.
+- That is enough for our own code, not for strangers'. gVisor's production guide only covers trusted applications and leaves untrusted code out, and gVisor doesn't protect against hardware side channels. Firecracker (a small virtual machine per app) is the usual answer for strangers' code, and its guide recommends physical servers for production, not a VPS.
 - **Gate:** opening apps to customers needs a physical server with a virtual machine per app, someone on call and an outside security review. The runner hides which sandbox it uses (`driver: gvisor | firecracker`), so projects don't change when it does.
 
 **Where it runs**
 
-- A machine of its own, never the production VPS: that one holds the platform's database, its backups, customers' databases and the builds, and an app that misbehaves must not reach them.
-- Only SSH and WireGuard are open on it. Nothing on it is unique: a setup script rebuilds it and the runner downloads what it needs again.
+- A machine of its own (x86-64, like the build host, so native modules match), never the production VPS: that one holds the platform's database, its backups, customers' databases and the builds.
 - Visitors keep entering through the production VPS's Nginx, which passes apps' requests on through WireGuard. Both machines should be in the same region.
+- **The tunnel is one-way:** only the production VPS opens connections, and only to Caddy's port. On the VPS, `wg0` accepts replies and drops everything else, in `INPUT` and in `DOCKER-USER` (ports published by Docker skip UFW); `AllowedIPs` is one address on each side. The runner calls the API at its public address, like the build agent.
+- On the apps' machine only SSH and WireGuard are open. Nothing on it is unique: a setup script rebuilds it and the runner downloads what it needs again.
+
+**Network of an app**
+
+- Docker's default bridge with traffic between containers off (`icc: false`) and no IPv6. Replies to connections that the host opens (Caddy, health checks) are accepted. Everything else from the bridge to the host, to private and link-local ranges and to the tunnel is dropped, and so is port 25, to stop spam. DNS goes to public resolvers.
+- Databases and buckets are reached at their public addresses over TLS, as from anywhere.
+
+**Disk of an app**
+
+- Each instance gets its own copy of the artifact, on a filesystem with a quota per instance. The folder is read-only except `.next/cache` and `.next/server`, where Next.js writes the pages it regenerates: 512 MB of writes, lost with each deployment.
+- `/tmp` is in memory and counts towards the app's memory. `HOME=/tmp`.
 
 **From a push to an artifact**
 
-- `CloudProject.kind` is `STATIC` (today's, the default) or `APP`. Detection proposes `APP` for Next.js without `output: 'export'` (which today gets a warning) and for a `package.json` with a `start` script and no known static framework; the person confirms it.
-- The same build agent does the work. After building, it removes the development dependencies with the project's package manager and packs the project folder. No image and no registry: the runner mounts that folder in the stock `node:<version>-bookworm-slim` image, the one it was built in, so native modules match.
-- Limits: 250 MB packed, 1 GB unpacked. The API stores the artifact with its SHA-256; it counts towards the team's storage and follows the same rules as static deployments (the last 20 kept).
-- Settings: start command (default `npm start`), health path (default `/`), release command (optional, for example `npx prisma migrate deploy`).
+- `CloudProject.kind` is `STATIC` (today's, the default) or `APP`. Detection proposes `APP` for Next.js without `output: 'export'` (which today gets a warning) and for a `package.json` with a `start` script and no known static framework; the person confirms it. With `output: 'standalone'`, for which `next start` doesn't work, it proposes that output's own `server.js` as the start command and says which folders the build must copy beside it.
+- The same build agent does the work. After building, **in the same sandboxed container**, it removes the development dependencies: `npm prune --omit=dev`, `pnpm prune --prod`, Yarn 1 `yarn install --production --frozen-lockfile`, Yarn 2 and later `yarn workspaces focus --production` with `nodeLinker: node-modules` (Plug'n'Play is refused with a clear message). What the start and release commands need must be in `dependencies` (the `prisma` CLI, for example); a setting keeps the development dependencies.
+- The whole checkout is packed, without `.git` and `.next/cache`, because workspaces keep their packages at its root. The app starts in its root folder. No image and no registry: the runner mounts it in the stock `node:<version>-bookworm-slim` image, the one it was built in.
+- **Its own upload route**, with its own Nginx location (260 MB, no buffering, 10 minutes). The API stores the file as it is, with its SHA-256, and never unpacks it: the checks of static sites (`index.html`, files, comparison) don't apply. Limits: 250 MB packed, 1 GB and 200,000 entries unpacked.
+- The runner unpacks it. Relative links that stay inside the folder are allowed; absolute links, links that leave it, hard links and devices are refused.
+- The packed size counts towards the team's storage. Apps keep the last 5 deployments, plus production and those kept by hand.
+- Settings: start command (default `npm start`), health path (default `/`), release command (optional, for example `npx prisma migrate deploy`). A deployment remembers the Node version and the commands it was built with, so going back to it doesn't start old modules on another Node.
 
 **The runner**
 
 - `codeqlick-runner/`: Node 24, no dependencies, a systemd service, like the build agent. It calls the API every 5 seconds (`POST /v1/cloud/runner/sync`, its own token): it sends the state of its instances and receives the list that should exist. There is no port to give it orders.
-- The API's database holds the truth and the runner makes the machine match it. When the API is down, what is running keeps running, from the runner's last list on disk.
-- The API watches the runner the way it watches the build server (4.13 "Watching the build server").
-- Caddy, on the runner's machine and only on the WireGuard address, sends each host to its container. The runner changes its routes through Caddy's local admin API, without cutting connections, so an update of the runner doesn't stop traffic.
+- When the API is down, what is running keeps running, from the runner's last list on disk. Apps with a password or with rules do depend on the API, as static sites do.
+- The API watches the runner the way it watches the build server (4.13).
+- Caddy, only on the WireGuard address, sends each host to its container. The runner changes its routes through Caddy's local admin API, with `stream_close_delay` so that a change doesn't cut everyone's WebSockets, and sends them all again when Caddy restarts. An update of the runner doesn't stop traffic.
 
-**Publishing, step by step**
+**Publishing**
+
+A project has one **serving** deployment (`productionDeploymentId`) and at most one **release** in progress. The runner's list always holds the serving one. The pointer changes only when the runner reports the traffic moved: unlike a static site, never when the upload ends. So a restart of the runner or the machine always brings back the version that worked.
 
 1. The runner downloads the artifact and checks its SHA-256.
-2. Production only: it runs the release command once per deployment, at most 10 minutes. If it fails, the release stops and the previous version stays.
-3. It starts the new instance beside the old one and asks for the health path until it answers below 500 three times in a row, within 60 seconds. If it doesn't, the release fails, with the instance's log in the console, and nothing changes for visitors.
-4. Caddy moves the traffic to the new instance.
-5. The old one gets `SIGTERM` and 30 seconds to finish its requests (Next.js recommends 10 to 30), then it is stopped.
+2. It runs the release command, at most 10 minutes, the first time a deployment is about to become production, by push or by promotion. It never runs for a build that the production lock keeps as a preview, nor for a deployment that was in production before. If it fails, the release stops.
+3. It starts the new instance beside the old one and asks for the health path, with the project's own host and `X-Forwarded-Proto: https`, every 2 seconds. It needs three answers in a row between 200 and 399, within 60 seconds. If it doesn't get them, the release fails, with the instance's log in the console.
+4. Caddy moves the traffic to the new instance, and the runner reports it.
+5. The old one gets `SIGTERM` and 30 seconds to finish its requests (Next.js recommends 10 to 30), then it is stopped. Containers run with an init that signals the whole process group, because `npm start` puts npm and a shell in front of the server.
 
-- **Rolling back** is publishing an earlier artifact, so it takes the same steps without building or running the release command. It takes seconds, not an instant, and it doesn't undo database migrations: the console says both.
-- **Crashes:** the runner starts the instance again after 1, 2, 4… up to 60 seconds. Five crashes in ten minutes email the team, through the project's notification channels.
-- **Previews** sleep after 15 minutes without requests and wake with the next one, which waits up to 30 seconds. Production doesn't sleep.
+- **What is promised:** Cloud never stops or replaces the previous version because of a failed release. What it can't do is undo a release command. Migrations must therefore work with the version already running: add first, remove in a later release. The console and the documentation say so.
+- A failed release is marked failed and isn't retried on its own. Releases of a project go one at a time, and a newer one replaces one still waiting.
+- Restarting, to apply variables for example, is steps 3 to 5 with the same artifact.
+- **Rolling back** is publishing an earlier artifact without the release command. It takes seconds, not an instant, and it doesn't undo migrations: the console says both.
+- **Crashes:** the runner starts the instance again after 1, 2, 4… up to 60 seconds. Five crashes in ten minutes tell the team through the project's notification channels.
+- **During a release** the old version, the new one and the release command share the database's connections (5 or 20): the documentation asks for a pool of at most a third.
+
+**Previews**
+
+- Until the last slice only production runs.
+- Then each branch's newest preview can run. It sleeps after 15 minutes without requests, and the next request wakes it and waits up to 30 seconds. A sleeping host's route points at the runner, which starts the instance without needing the API.
+- Any other deployment address answers "This version isn't running", with a way to publish it. An old production version is never woken with production's variables.
 
 **Addresses**
 
-- The same as today: `<slug>`, `<slug>--<short>` and `<slug>--b-<part>` on the hosting domain, and custom domains with their certificates.
-- For an app, `hosts/<label>` points to a folder that holds only an empty `.cq-app` file, written by the API and never taken from an upload. The hosting site and the `cq-site … cloud` sites pass the request to the runner's machine when that file exists, with the original host, the visitor's address and WebSocket upgrades.
-- The check that Nginx already makes (`/__cq_check`: password, redirects, headers) runs before, so protection and `codeqlick.json` keep working. Rewrites and `404.html` belong to the app itself.
-- If the app doesn't answer, visitors get a "This app isn't answering" page with a 502, in the look of today's pages.
-
-**Network**
-
-- An app reaches the internet and nothing else: not the host, not other apps, not private ranges (the build agent's firewall, extended) and not port 25, to stop spam.
-- Databases and buckets are reached at their public addresses over TLS, as from anywhere.
+- The same as today, custom domains included. For an app, `deployments/<id>/` holds only Cloud's markers: `.cq-app` and, when it has rules, `.cq-rules`, written by the API and never taken from an upload.
+- In the hosting site and the `cq-site … cloud` sites, every location that serves content (`/` and the hashed assets, which today end in a 404) tests `.cq-app` before `try_files` and jumps to `@cq_app`. That location **keeps `auth_request`**, unlike the other `@cq_*` ones, so the password, redirects and headers go on working, and sends the original `$request_uri`. Existing custom domains need `cq-site add` once more.
+- `@cq_app` takes bodies of up to 100 MB, doesn't buffer requests or answers (streaming, and no uploads written to the VPS's disk), waits 5 minutes and passes WebSocket upgrades.
+- Nginx overwrites `X-Forwarded-For`, removes `X-Codeqlick-Bypass` and ignores `X-Accel-Redirect` from the app. Caddy trusts `X-Forwarded-*` only from the tunnel's other end.
+- When the app doesn't answer, visitors get a "This app isn't answering" page with a 502, in the look of today's pages, from Caddy or from Nginx, whichever notices. The app's own errors pass through untouched. Rewrites and `404.html` belong to the app.
 
 **Variables**
 
-- `CloudEnvVar` gains `scope`: `BUILD` (today's, the default), `RUNTIME` or `BOTH`. They stay encrypted and write-only.
-- The runner gets them with each instance, writes them to a file only it can read and never logs them. Changing one offers to restart the app.
-- Given by Cloud: `PORT`, `NODE_ENV=production`, `CODEQLICK_URL`, `CODEQLICK_ENV` (`production` or `preview`) and `CODEQLICK_COMMIT`.
+- `CloudEnvVar` gains `scope`: `BUILD` (today's, the default), `RUNTIME` or `BOTH`. A name stays unique per project and branch, so it can't have one value to build and another to run. They stay encrypted and write-only.
+- The runner gets them with each instance and never logs them. Line breaks are kept (a private key has them), unlike in today's builds. Changing one offers to restart the app.
+- Given by Cloud, over any of the project's with the same name: `PORT`, `NODE_ENV=production`, `CODEQLICK_URL`, `CODEQLICK_ENV` (`production` or `preview`) and `CODEQLICK_COMMIT`.
 
 **Logs**
 
-- What the app prints goes to the API in batches, with the values of its variables masked as in builds. 7 days or 50 MB per project are kept, whichever comes first, and 200 lines a second at most.
+- What the app prints goes to the API in batches, with the values of its variables masked before cutting it into batches. 7 days or 50 MB per project are kept, whichever comes first, and 200 lines a second at most; the log says when lines were dropped.
+- They stay out of the platform's database backups, which last longer than 7 days. An app's log may hold visitors' data: the privacy policy gets a line.
 - Live in the console and with `codeqlick logs --follow`.
 
 **Limits of the first version**
 
 | | Per app |
 |---|---|
-| Memory | 512 MB, no swap |
+| Memory | 512 MB, `/tmp` included, no swap |
 | CPU | 0.5 guaranteed, up to 1 when the machine is idle |
 | Processes | 256 |
-| `/tmp` | 128 MB, in memory |
-| Next.js cache (`.next/cache`) | 512 MB, lost with each deployment |
 | Request | 100 MB of body, 5 minutes |
 
+- **Room on the machine:** at most two instances per core and never more memory than there is, always keeping one place free for a release in progress. With none left, a new app is refused and says so.
 - Next.js optimises images inside the app, within those 512 MB: the documentation says how to keep it under control.
 - Memory and hours used are measured from the first day, so a price can be decided with real figures. There is no price in this version.
 
 **Data and API**
 
-- New: `CloudRunner` (name, token hash, last contact, capacity), `CloudInstance` (deployment, runner, state, port, starts, last exit), `CloudAppLog`, and on the project `kind`, `startCommand`, `healthPath` and `releaseCommand`.
-- An app goes to the runner with the most free memory; with none free, the release fails and says so.
+- New: `CloudRunner` (name, token hash, last contact, capacity; one in this version), `CloudInstance` (deployment, state, port, starts, last exit), `CloudRelease` (deployment, step, outcome) and `CloudAppLog`; on the project `kind`, `startCommand`, `healthPath` and `releaseCommand`; on the deployment its kind, SHA-256, packed size, Node version and commands.
 - The routes go into section 5 with the first slice that needs them.
 
 **Slices, each one its own pull request and usable on its own**
 
-1. The machine: `deploy/runner/setup-runner.sh`, WireGuard, the firewall, and a check that an app reaches neither the host nor another app.
+1. The machine: `deploy/runner/setup-runner.sh`, the tunnel, the firewall and the disk quotas, with a check that an app reaches neither the host, nor another app, nor the production VPS, and that the apps' machine doesn't reach that VPS either.
 2. The runner and one hand-made instance, watched by the API.
-3. Artifacts from the build agent and detection.
-4. Publishing with health checks, addresses and rolling back.
+3. Artifacts from the build agent, their upload and detection.
+4. Publishing, addresses and rolling back.
 5. Variables, logs and the console.
 6. Previews that sleep, the CLI and the documentation.
 
-It is finished when a server-rendered Next.js site of ours with a database has run on it for two weeks, deployed only with pushes, and a test proves that a failed release never takes the previous version down.
+It is finished when a server-rendered Next.js site of ours with a database has run on it for two weeks, deployed only with pushes, and tests prove that the previous version keeps answering when the release command fails, when it works but the health check fails, and when the runner restarts after either; and that a slow request finishes during a release.
 
 **What the owner decides before the first slice:** the machine and its monthly cost (options and prices in the roadmap item), and that the first version is only for our own projects.
 
