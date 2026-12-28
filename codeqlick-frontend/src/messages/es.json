@@ -1,10 +1,10 @@
 {
   "Metadata": {
     "siteName": "Codeqlick",
-    "defaultTitle": "Codeqlick — Estudio de software y aplicaciones web",
-    "description": "Diseñamos y desarrollamos software a medida y aplicaciones web que ayudan a las empresas a trabajar mejor. Redefining information technology in society.",
+    "defaultTitle": "Codeqlick — Publica tu web con un push",
+    "description": "La plataforma para publicar webs desde GitHub, con vistas previas, dominios con HTTPS, PostgreSQL, almacenamiento y formularios. Plan gratuito.",
     "ogTitle": "Codeqlick — Redefining information technology in society",
-    "ogDescription": "Software a medida y aplicaciones web, desde la primera idea hasta el lanzamiento y más allá."
+    "ogDescription": "Publica tu web con un push. Vistas previas, dominios, PostgreSQL y almacenamiento en un sitio."
   },
   "Common": {
     "tagline": "Redefining information technology in society",
@@ -49,7 +49,13 @@
     "closeMenu": "Cerrar menú",
     "menu": "Menú",
     "about": "Nosotros",
-    "apps": "Apps"
+    "apps": "Apps",
+    "product": "Producto",
+    "pricing": "Precios",
+    "docs": "Documentación",
+    "signIn": "Entrar",
+    "startFree": "Empieza gratis",
+    "console": "Consola"
   },
   "LocaleSwitcher": {
     "label": "Idioma",
@@ -63,24 +69,106 @@
     "legal": "Aviso legal",
     "privacy": "Privacidad",
     "security": "Seguridad",
-    "explore": "Estudio",
-    "clients": "Clientes",
-    "contactTitle": "Hablemos",
     "websiteCheck": "Revisión gratuita de tu web",
-    "securityCheck": "Security check gratuito"
+    "securityCheck": "Security check gratuito",
+    "platform": "Plataforma",
+    "more": "Apps y herramientas",
+    "company": "Empresa",
+    "services": "Servicios a medida"
+  },
+  "Landing": {
+    "hero": {
+      "title": "Haz push.\nYa está en internet.",
+      "lead": "Codeqlick compila tu web, la publica con HTTPS y te da base de datos, almacenamiento y formularios. Tú solo programas.",
+      "primary": "Empieza gratis",
+      "secondary": "Leer la documentación",
+      "note": "Plan gratuito. Sin tarjeta."
+    },
+    "window": {
+      "connect": "Compilación",
+      "connectState": "Lista",
+      "preview": "Vista previa",
+      "previewState": "Lista",
+      "publish": "Producción",
+      "publishState": "En línea"
+    },
+    "frameworks": "Detecta tu framework y te propone la compilación",
+    "frameworksNote": "Next.js, Nuxt y SvelteKit, exportados como web estática.",
+    "how": {
+      "title": "Del repositorio a producción en tres pasos",
+      "lead": "No hay servidores que preparar ni nada que mantener.",
+      "connect": {
+        "title": "Conecta GitHub",
+        "body": "Elige un repositorio. Te proponemos la compilación y puedes cambiarla."
+      },
+      "preview": {
+        "title": "Revisa cada cambio",
+        "body": "Cada rama y cada pull request de tu repositorio tienen su propia dirección para verlos antes de publicar."
+      },
+      "publish": {
+        "title": "Publica con un push",
+        "body": "Lo que llega a tu rama principal se publica solo, con HTTPS y en tu dominio."
+      }
+    },
+    "product": {
+      "title": "Todo lo que tu web necesita, en un sitio",
+      "lead": "Aloja webs estáticas y aplicaciones de una sola página, y añade lo demás cuando te haga falta.",
+      "production": "Producción",
+      "preview": "Vista previa",
+      "previews": {
+        "title": "Vista previa de cada rama",
+        "body": "Comparte un enlace, recibe comentarios de tu equipo y publica cuando esté listo."
+      },
+      "rollback": {
+        "title": "Vuelta atrás al instante",
+        "body": "Si algo sale mal, la versión anterior vuelve en un segundo."
+      },
+      "database": {
+        "title": "PostgreSQL",
+        "body": "Una base de datos lista para conectar por TLS, con copia diaria."
+      },
+      "storage": {
+        "title": "Almacenamiento",
+        "body": "Buckets compatibles con S3, privados o públicos."
+      },
+      "domains": {
+        "title": "Tus dominios",
+        "body": "Añade el tuyo y nos encargamos del certificado HTTPS."
+      },
+      "forms": {
+        "title": "Formularios",
+        "body": "Recibe los envíos por email y en la consola, sin programar un backend."
+      },
+      "analytics": {
+        "title": "Analítica sin cookies",
+        "body": "Visitas, páginas y procedencia con un solo script."
+      },
+      "monitors": {
+        "title": "Monitores",
+        "body": "Te avisamos si tu web se cae, con página de estado pública."
+      }
+    },
+    "cli": {
+      "title": "¿Prefieres la terminal?",
+      "lead": "Inicia sesión, enlaza la carpeta y publica. Sirve también para tu propio CI."
+    },
+    "pricing": {
+      "title": "Empieza gratis, crece cuando quieras",
+      "lead": "Se paga por equipo, no por persona. Sin permanencia.",
+      "freeNote": "Para proyectos personales y para probar.",
+      "freeCta": "Empieza gratis",
+      "proNote": "al mes + IVA, por equipo. {total} con IVA ({vat} %).",
+      "proCta": "Empieza y pasa a PRO",
+      "compare": "Comparar los dos planes",
+      "terms": "Condiciones del plan PRO"
+    },
+    "final": {
+      "title": "Tu próxima web, a un push.",
+      "body": "Crea tu cuenta, conecta un repositorio y publica hoy."
+    }
   },
   "Home": {
-    "hero": {
-      "eyebrow": "Estudio de software y aplicaciones web",
-      "title": "Redefining information technology in society",
-      "sub": "En Codeqlick diseñamos y desarrollamos software a medida y aplicaciones web que ayudan a las empresas a trabajar mejor, desde la primera idea hasta el lanzamiento y más allá.",
-      "primary": "Empezar un proyecto",
-      "secondary": "Ver qué hacemos"
-    },
     "services": {
-      "eyebrow": "Servicios",
-      "title": "Lo que construimos",
-      "lead": "Productos digitales de principio a fin, pensados para tu negocio y hechos para durar.",
       "items": {
         "web": {
           "title": "Aplicaciones web",
@@ -106,8 +194,7 @@
           "title": "Mantenimiento y soporte",
           "body": "Monitorización, correcciones, actualizaciones de seguridad y mejora continua tras el lanzamiento."
         }
-      },
-      "learnMore": "Más información"
+      }
     },
     "process": {
       "eyebrow": "Proceso",
@@ -166,17 +253,6 @@
     "stack": {
       "eyebrow": "Trabajamos con",
       "label": "Tecnologías"
-    },
-    "work": {
-      "eyebrow": "Proyectos destacados",
-      "title": "Trabajo reciente",
-      "lead": "Algunos de los productos que hemos diseñado y desarrollado junto a nuestros clientes.",
-      "viewAll": "Ver todos los proyectos"
-    },
-    "contact": {
-      "title": "¿Tienes una idea? Hagámosla realidad.",
-      "body": "Cuéntanos tu proyecto y te responderemos en un plazo de dos días laborables.",
-      "cta": "Empezar un proyecto"
     },
     "testimonials": {
       "eyebrow": "Testimonios",
@@ -1726,8 +1802,15 @@
       "buttons": "Botones más pulsados",
       "buttonNames": {
         "cta-header": "Cabecera: Empezar un proyecto",
+        "cta-header-signup": "Cabecera: Empieza gratis",
+        "cta-header-signin": "Cabecera: Entrar",
         "cta-home-hero": "Portada: botón principal",
+        "cta-home-signup": "Portada: Empieza gratis",
+        "cta-home-docs": "Portada: documentación",
+        "cta-home-plan-free": "Portada: plan gratuito",
+        "cta-home-plan-pro": "Portada: plan PRO",
         "cta-home-bottom": "Portada: botón final",
+        "cta-home-signup-bottom": "Portada: Empieza gratis (final)",
         "cta-basic-website-top": "Web básica: pedir (arriba)",
         "cta-basic-website-bottom": "Web básica: pedir (abajo)"
       }
@@ -3735,11 +3818,11 @@
     "deleted": "Factura eliminada."
   },
   "Apps": {
-    "metaTitle": "Nuestras apps",
-    "metaDescription": "Las aplicaciones web que Codeqlick crea y mantiene por su cuenta, con tu misma cuenta de Codeqlick.",
-    "eyebrow": "Nuestras apps",
-    "title": "Lo que construimos para nosotros",
-    "lead": "Además de hacer webs y aplicaciones para nuestros clientes, creamos y mantenemos nuestras propias aplicaciones web. Entras a todas con tu cuenta de Codeqlick.",
+    "metaTitle": "Apps",
+    "metaDescription": "Menu, Citas y Meetings: herramientas sencillas para tu negocio, con tu cuenta de Codeqlick.",
+    "eyebrow": "Apps",
+    "title": "Herramientas para tu negocio",
+    "lead": "Funcionan en el navegador y las usas todas con tu cuenta de Codeqlick.",
     "listLabel": "Aplicaciones de Codeqlick",
     "meetings": {
       "title": "Meetings",
@@ -3753,17 +3836,14 @@
       "body": "Tu página de reservas con un enlace: publica tus horas libres y tus clientes eligen cita sin llamarte y sin cuenta. Con correos de confirmación, calendario y videollamada opcional.",
       "open": "Abrir Citas"
     },
-    "cloud": {
-      "title": "Codeqlick Cloud",
-      "badge": "Para developers",
-      "body": "Despliega webs estáticas con un push a GitHub o una orden: vistas previas, vuelta atrás al instante y tus dominios con HTTPS, además de PostgreSQL, almacenamiento, formularios y analítica. Plan gratuito.",
-      "open": "Abrir Cloud"
-    },
     "menu": {
       "title": "Menu",
       "badge": "Para negocios",
       "body": "Tu carta o catálogo en internet con un enlace y un código QR: precios, alérgenos con palabras, platos agotados con un toque y un cartel listo para imprimir. Gratis.",
       "open": "Abrir Menu"
+    },
+    "cloud": {
+      "title": "Codeqlick Cloud"
     }
   },
   "AppSwitcher": {

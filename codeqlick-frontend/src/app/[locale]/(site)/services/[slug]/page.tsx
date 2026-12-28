@@ -218,7 +218,7 @@ export default async function ServicePage({ params }: PageProps) {
               {t('processTitle')}
             </h2>
             <p>{t('processBody')}</p>
-            <Link href="/#process" className={styles.processLink}>
+            <Link href="/services#process" className={styles.processLink}>
               {t('processLink')} →
             </Link>
           </section>

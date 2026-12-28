@@ -1,6 +1,5 @@
 'use client';
 
-import NextLink from 'next/link';
 import { useEffect, useState } from 'react';
 import { Link, usePathname } from '@/i18n/navigation';
 import { buttonClassName } from '@/components/ui/buttonStyles';
@@ -11,11 +10,12 @@ import styles from './MobileNav.module.css';
 type Item = {
   href: string;
   label: string;
-  /** Already locale-prefixed (hash links). */ raw?: boolean;
+  /** A complete address (a section of the home page, another host), as a plain link. */
+  raw?: boolean;
 };
 
 /**
- * Menu button + panel shown below 720px. The text nav links are hidden at that width; below
+ * Menu button + panel shown below 1060px. The text nav links are hidden at that width; below
  * 480px the header's call to action is too, and lives at the end of this panel.
  */
 export function MobileNav({
@@ -25,7 +25,7 @@ export function MobileNav({
 }: {
   items: Item[];
   labels: { open: string; close: string; menu: string };
-  /** Main call to action, shown as a full-width button at the end of the panel. */
+  /** Main call to action (a complete address), shown as a full-width button at the end of the panel. */
   cta?: { href: string; label: string };
 }) {
   const pathname = usePathname();
@@ -71,9 +71,9 @@ export function MobileNav({
           {items.map((item) => (
             <li key={item.href}>
               {item.raw ? (
-                <NextLink href={item.href} className={styles.item} onClick={() => setOpen(false)}>
+                <a href={item.href} className={styles.item} onClick={() => setOpen(false)}>
                   {item.label}
-                </NextLink>
+                </a>
               ) : (
                 <Link
                   href={item.href}
@@ -89,9 +89,13 @@ export function MobileNav({
         <div className={styles.footer}>
           <LocaleSwitcher />
           {cta ? (
-            <Link href={cta.href} className={buttonClassName({ size: 'sm' })}>
+            <a
+              href={cta.href}
+              className={buttonClassName({ size: 'sm' })}
+              data-umami-event="cta-header-signup"
+            >
               {cta.label}
-            </Link>
+            </a>
           ) : null}
         </div>
       </div>

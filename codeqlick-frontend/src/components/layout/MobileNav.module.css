@@ -2,7 +2,7 @@
   display: none;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1060px) {
   .root {
     display: block;
   }
@@ -39,6 +39,9 @@
   border-bottom: 1px solid var(--color-line);
   box-shadow: var(--shadow-md);
   padding: 0.75rem var(--gutter) 1.25rem;
+  /* A phone on its side is shorter than the menu. */
+  max-height: calc(100dvh - var(--header-height));
+  overflow-y: auto;
 }
 
 .panel[hidden] {

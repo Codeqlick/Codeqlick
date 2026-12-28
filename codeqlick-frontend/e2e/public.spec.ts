@@ -4,8 +4,22 @@ test.describe('public site', () => {
   test('home, navigation and language switch', async ({ page }) => {
     await page.goto('/es');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Redefining information technology in society',
+      /Haz push\.\s+Ya está en internet\./,
     );
+    // The platform's own ways in.
+    const header = page.getByRole('navigation', { name: 'Principal' });
+    await expect(header.getByRole('link', { name: 'Entrar' })).toHaveAttribute(
+      'href',
+      '/es/cloud/console',
+    );
+    await expect(header.getByRole('link', { name: 'Empieza gratis' })).toHaveAttribute(
+      'href',
+      '/es/cloud/register?next=/es/cloud/console',
+    );
+    // The page is only about the platform: the apps and the studio are a link away.
+    const main = page.locator('#main');
+    await expect(main.locator('a[href="/es/menu"], a[href="/es/services"]')).toHaveCount(0);
+    await expect(header.getByRole('link', { name: 'Apps' })).toHaveAttribute('href', '/es/apps');
     await page.getByRole('navigation').getByRole('link', { name: 'Nosotros' }).first().click();
     await expect(page).toHaveURL(/\/es\/about$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
@@ -17,6 +31,17 @@ test.describe('public site', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Software that solves real problems',
     );
+  });
+
+  test('the page never scrolls sideways, whatever the width', async ({ page }) => {
+    for (const width of [360, 720, 768, 820, 1024, 1060, 1061, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/es');
+      const extra = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(extra, `at ${width}px`).toBeLessThanOrEqual(0);
+    }
   });
 
   test('frequently asked questions open and close', async ({ page }) => {
@@ -41,12 +66,7 @@ test.describe('public site', () => {
   test('the apps page lists Codeqlick’s apps only', async ({ page }) => {
     await page.goto('/en/apps');
     const apps = page.getByRole('region', { name: 'Codeqlick apps' });
-    await expect(apps.getByRole('heading', { level: 2 })).toHaveText([
-      'Meetings',
-      'Citas',
-      'Menu',
-      'Codeqlick Cloud',
-    ]);
+    await expect(apps.getByRole('heading', { level: 2 })).toHaveText(['Meetings', 'Citas', 'Menu']);
   });
 
   test('nothing of Neoqlick, Cruising, Swipe or Videochat is left in the pages or the sitemap', async ({

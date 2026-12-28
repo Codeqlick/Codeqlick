@@ -2,6 +2,8 @@ import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { Logo } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/Button';
+import { absoluteUrl } from '@/lib/seo';
+import { consoleHref, docsHref, signUpHref } from '@/lib/site';
 import { LocaleSwitcher } from './LocaleSwitcher';
 import { MobileNav } from './MobileNav';
 import { NavLinks } from './NavLinks';
@@ -12,13 +14,13 @@ export async function SiteHeader({ locale }: { locale: AppLocale }) {
   const tc = await getTranslations({ locale, namespace: 'Common' });
 
   const links = [
-    { href: '/services', label: t('services') },
-    { href: '/work', label: t('work') },
-    { href: '/blog', label: t('blog') },
+    { href: absoluteUrl(`/${locale}#product`), label: t('product'), raw: true },
+    { href: absoluteUrl(`/${locale}#pricing`), label: t('pricing'), raw: true },
+    { href: docsHref(locale), label: t('docs'), raw: true },
     { href: '/apps', label: t('apps') },
-    { href: '/about', label: t('about') },
-    { href: '/contact', label: t('contact') },
+    { href: '/blog', label: t('blog') },
   ];
+  const signIn = { href: consoleHref(locale), label: t('signIn'), raw: true };
 
   return (
     <header className={styles.header}>
@@ -27,13 +29,26 @@ export async function SiteHeader({ locale }: { locale: AppLocale }) {
         <nav className={styles.nav} aria-label={t('label')}>
           <NavLinks items={links} className={styles.link} />
           <LocaleSwitcher className={styles.desktopOnly} />
-          <Button href="/contact" size="sm" className={styles.cta} data-umami-event="cta-header">
-            {t('startProject')}
+          <a
+            href={signIn.href}
+            className={`${styles.signIn} ${styles.desktopOnly}`}
+            data-umami-event="cta-header-signin"
+          >
+            {signIn.label}
+          </a>
+          <Button
+            href={signUpHref(locale)}
+            external
+            size="sm"
+            className={styles.cta}
+            data-umami-event="cta-header-signup"
+          >
+            {t('startFree')}
           </Button>
           <MobileNav
             labels={{ open: t('openMenu'), close: t('closeMenu'), menu: t('menu') }}
-            items={links}
-            cta={{ href: '/contact', label: t('startProject') }}
+            items={[...links, signIn]}
+            cta={{ href: signUpHref(locale), label: t('startFree') }}
           />
         </nav>
       </div>

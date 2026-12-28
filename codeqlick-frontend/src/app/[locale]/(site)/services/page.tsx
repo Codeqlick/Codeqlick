@@ -6,6 +6,8 @@ import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { pageMetadata } from '@/lib/seo';
 import home from '../page.module.css';
+import { StudioStory } from '@/components/home/StudioStory';
+import { StudioTestimonials } from '@/components/home/StudioTestimonials';
 import { ContactCta } from './ContactCta';
 import { HubLinks } from './LocalLinks';
 import styles from './services.module.css';
@@ -65,6 +67,9 @@ export default async function ServicesPage({ params }: PageProps) {
           </ul>
         </div>
       </div>
+
+      <StudioStory locale={locale} />
+      <StudioTestimonials locale={locale} />
 
       <div className={`wrap ${home.section}`}>
         <HubLinks locale={locale} title={tl('nearYouTitle')} lead={tl('nearYouLead')} />
