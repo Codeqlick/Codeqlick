@@ -4,6 +4,7 @@ import type { AppConfigService } from '../../config/app-config.service.js';
 import type { MailService } from '../mail/mail.service.js';
 import type { CloudAuditsService } from './cloud-audits.service.js';
 import type { CloudCtx } from './cloud-caller.js';
+import type { CloudBuilderWatchService } from './cloud-builder-watch.service.js';
 import type { CloudBuildsRepository } from './cloud-builds.repository.js';
 import { CloudBuildsService } from './cloud-builds.service.js';
 import type { CloudDiskService } from './cloud-disk.service.js';
@@ -77,6 +78,7 @@ function setup(options: Setup = {}) {
     {} as CloudDiskService,
     {} as CloudAuditsService,
     {} as MailService,
+    {} as CloudBuilderWatchService,
   );
   const githubCalls = () =>
     repoAccess.mock.calls.length + listFolder.mock.calls.length + fileText.mock.calls.length;
