@@ -52,6 +52,21 @@ export async function GET(
   const saved = decodeSsoCookie(request.cookies.get(ssoCookieName(state))?.value);
   if (!saved || !safeEqual(saved.state, state)) return failed();
 
+  const protocol =
+    request.headers.get('x-forwarded-proto') === 'https' ? 'https:' : request.nextUrl.protocol;
+
+  // A flow started on the old host (cloud.…) before the switch: the console lives on the main
+  // host now (architecture 6.3.1), so no session is made here. The state is checked as always,
+  // the code is not exchanged (an unused code expires after 60 seconds and gives nothing: the
+  // session exists only once the code is exchanged) and the flow's cookie is cleared; the person
+  // lands on the main host, which signs them in through the account host without asking.
+  if (client === 'cloud') {
+    const landing = landingPath(client, locale, saved.returnTo, 'CLIENT');
+    const response = go(`${protocol}//${mainHostOf(host)}${landing}`);
+    response.cookies.delete(ssoCookieName(state));
+    return response;
+  }
+
   let tokens: AuthTokens;
   try {
     tokens = await exchangeSsoCode({ client, code, codeVerifier: saved.verifier });
@@ -59,12 +74,7 @@ export async function GET(
     return failed(saved.returnTo);
   }
 
-  const landing = landingPath(client, locale, saved.returnTo, tokens.user.role);
-  // A flow started on the old host (cloud.…) before the switch finishes here, and then the person
-  // lands on the main host, where the console lives now (architecture 6.3.1).
-  const protocol =
-    request.headers.get('x-forwarded-proto') === 'https' ? 'https:' : request.nextUrl.protocol;
-  const response = go(client === 'cloud' ? `${protocol}//${mainHostOf(host)}${landing}` : landing);
+  const response = go(landingPath(client, locale, saved.returnTo, tokens.user.role));
   setTokenCookies(response, tokens, isSecureCookieEnv());
   response.cookies.delete(ssoCookieName(state));
   return response;

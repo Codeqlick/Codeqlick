@@ -33,14 +33,30 @@ describe('single sign-on’s callback and the console’s move to codeqlick.com'
     });
   });
 
-  it('finishes a flow that started on the old host, and lands on the main host', async () => {
+  it('ends a flow that started on the old host on the main host, without making a session', async () => {
     const response = await callback('cloud.codeqlick.com', '/es/cloud/console/acme');
-    expect(state.exchange).toHaveBeenCalledWith(expect.objectContaining({ client: 'cloud' }));
     expect(response.headers.get('location')).toBe('https://codeqlick.com/es/console/acme');
-    // The session is set here (the flow ends), and the flow's own cookie is cleared.
+    // No code is exchanged and no session is set: an unused code expires and grants nothing.
+    expect(state.exchange).not.toHaveBeenCalled();
     const cookies = response.headers.get('set-cookie') ?? '';
-    expect(cookies).toContain('cq_at=at');
+    expect(cookies).not.toContain('cq_at=');
+    expect(cookies).not.toContain('cq_rt=');
+    // The flow's own cookie is cleared.
     expect(cookies).toMatch(new RegExp(`${ssoCookieName(STATE)}=;`));
+  });
+
+  it('still checks the state, and the way back, on the old host', async () => {
+    const wrong = await GET(
+      new NextRequest(`http://cloud.codeqlick.com/es/auth/callback?code=${CODE}&state=${STATE}`, {
+        headers: { host: 'cloud.codeqlick.com', 'x-forwarded-proto': 'https' },
+      }),
+      { params: Promise.resolve({ locale: 'es' }) },
+    );
+    expect(wrong.headers.get('location')).toMatch(/\/es\/auth\/failed/);
+    // A way back that is not a path of the site is dropped: the home page.
+    const evil = await callback('cloud.codeqlick.com', 'https://evil.example/x');
+    expect(evil.headers.get('location')).toBe('https://codeqlick.com/es');
+    expect(state.exchange).not.toHaveBeenCalled();
   });
 
   it('lands on the website’s home when nothing says where the flow started', async () => {
