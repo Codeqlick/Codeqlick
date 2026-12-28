@@ -11,13 +11,13 @@ import { localeOf } from './locales';
 const TEXTS: Record<AppLocale, { title: string; lead: string; link: string; lang: string }> = {
   en: {
     title: 'The console is now at codeqlick.com',
-    lead: 'Codeqlick lives at codeqlick.com, and this address no longer serves anything. Sign in there to find your teams, projects and the documentation.',
+    lead: 'This address is no longer in use. Sign in at codeqlick.com with the same account: your teams, projects and documentation are there.',
     link: 'Go to codeqlick.com',
     lang: 'en',
   },
   es: {
     title: 'La consola ya está en codeqlick.com',
-    lead: 'Codeqlick está en codeqlick.com y esta dirección ya no sirve nada. Inicia sesión allí para encontrar tus equipos, tus proyectos y la documentación.',
+    lead: 'Esta dirección ya no se usa. Entra en codeqlick.com con tu cuenta de siempre: allí están tus equipos, tus proyectos y la documentación.',
     link: 'Ir a codeqlick.com',
     lang: 'es',
   },
