@@ -497,9 +497,13 @@
 
 .top td:first-child,
 .top tbody th {
-  /* Wraps at spaces; a word is only cut when it is alone wider than the column. */
+  /* Paths, event names and keys have no spaces: the column shrinks and they are cut anywhere. */
+  overflow-wrap: anywhere;
+}
+
+/* A plan's limits are plain words: they wrap at spaces, never inside one. */
+.planTable tbody th {
   overflow-wrap: break-word;
-  hyphens: manual;
 }
 
 /* A row's name looks like any other cell. */

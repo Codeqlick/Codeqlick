@@ -1,9 +1,7 @@
 import type { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
-import type { CloudBilling, CloudPlanOffer } from '@/lib/api/cloud';
+import type { CloudPlanOffer } from '@/lib/api/cloud';
 import { formatBytes } from '@/lib/cloud';
-import { formatMoney } from '@/lib/format';
-import { withVat } from '@/lib/maintenance';
 import styles from './cloud.module.css';
 
 /** Every limit the plan page shows side by side, in this order. */
@@ -37,7 +35,7 @@ const BYTES = new Set<PlanRow>([
   'kvBytesPerProject',
 ]);
 
-/** The limits that decide a plan, for the landing and the pricing page; the documentation has them all. */
+/** The limits that decide a plan, for the pricing page; the documentation has them all. */
 export const SUMMARY_ROWS: readonly PlanRow[] = [
   'projectsPerTeam',
   'storageBytesPerTeam',
@@ -53,13 +51,12 @@ export const SUMMARY_ROWS: readonly PlanRow[] = [
   'analyticsEventsPerMonth',
 ];
 
-/** Both plans side by side, on the landing and on the team's plan page (architecture 4.13). */
+/** Both plans side by side, on the pricing page and on the team's plan page (architecture 4.13). */
 export function PlanTable({
   t,
   limits,
   locale,
   rows = PLAN_ROWS,
-  price = null,
   captionHidden = false,
 }: {
   /** Of `Cloud.plan`. */
@@ -67,8 +64,6 @@ export function PlanTable({
   limits: CloudPlanOffer['limits'];
   locale: AppLocale;
   rows?: readonly PlanRow[];
-  /** Adds the price as the last row. */
-  price?: CloudBilling['price'];
   /** The page's own heading names the table: the caption stays for screen readers only. */
   captionHidden?: boolean;
 }) {
@@ -78,12 +73,10 @@ export function PlanTable({
     const amount = limits[plan][key] ?? 0;
     return BYTES.has(key) ? formatBytes(amount, locale) : number.format(amount);
   };
-  const money = (cents: number) =>
-    formatMoney(cents, price?.currency.toUpperCase() ?? 'EUR', locale);
 
   return (
     <div className={styles.dnsWrap}>
-      <table className={styles.top}>
+      <table className={`${styles.top} ${styles.planTable}`}>
         <caption className={captionHidden ? 'visually-hidden' : undefined}>{t('compare')}</caption>
         <thead>
           <tr>
@@ -100,20 +93,6 @@ export function PlanTable({
               <td>{value(key, 'PRO')}</td>
             </tr>
           ))}
-          {price ? (
-            <tr>
-              <th scope="row">{t('priceRow')}</th>
-              <td>{money(0)}</td>
-              <td>
-                {t('monthly', { price: money(price.amount) })}
-                <br />
-                {t('withVat', {
-                  total: money(withVat(price.amount, price.vatPercent)),
-                  vat: price.vatPercent,
-                })}
-              </td>
-            </tr>
-          ) : null}
         </tbody>
       </table>
     </div>

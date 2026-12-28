@@ -19,7 +19,7 @@ vi.mock('next-intl/server', () => ({
 }));
 vi.mock('next/server', () => ({ connection: async () => undefined }));
 vi.mock('@/lib/api/cloud', () => ({ getPublicCloudPlan: api.offer }));
-// An async Server Component, shared with the home page (its own test is the home page's).
+// An async Server Component, shared with the home page (tested in Plans.test.tsx).
 vi.mock('@/components/home/Plans', () => ({
   Plans: ({ offer }: { offer: { price: { amount: number } } }) => (
     <p data-plans>plans: {offer.price.amount}</p>
@@ -61,7 +61,7 @@ describe('the pricing page (architecture 6.3.1)', () => {
       expect(table, locale).toBeGreaterThan(heading);
       expect(html, locale).toContain('<h2');
       // The price is in the cards: not a row of the table, and no loose line about the console.
-      expect(html.slice(table), locale).not.toContain(catalogues[locale].Cloud.plan.priceRow);
+      expect(html.slice(table), locale).not.toMatch(/€/);
       expect(html, locale).not.toMatch(/consola|from the console/);
     }
     expect(await render('es')).toContain('1 GB');

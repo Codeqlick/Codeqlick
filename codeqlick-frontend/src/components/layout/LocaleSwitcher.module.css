@@ -33,6 +33,14 @@
   color: var(--color-white);
 }
 
+/* The narrowest phones: the header's logo, languages and menu button fit in 320px. */
+@media (max-width: 350px) {
+  .option {
+    min-width: 2rem;
+    padding: 0 0.4rem;
+  }
+}
+
 /* EN | ES inside an app's menu drawer: touch-sized options. */
 .roomy {
   justify-self: start;

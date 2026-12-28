@@ -266,7 +266,7 @@ export default async function HomePage({ params }: PageProps) {
         </div>
         {offer ? (
           <>
-            <Plans offer={offer} locale={locale} signUp={signUp} />
+            <Plans offer={offer} locale={locale} signUp={signUp} page="home" />
             <p className={styles.links}>
               <a href={pricingHref(locale)}>{t('pricing.compare')}</a>
               <a href={termsHref(locale, CLOUD_PRO_TERMS_ANCHOR[locale])}>{t('pricing.terms')}</a>

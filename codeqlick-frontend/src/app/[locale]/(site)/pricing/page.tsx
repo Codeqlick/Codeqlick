@@ -55,8 +55,9 @@ export default async function PricingPage({ params }: PageProps) {
       <div className={`wrap ${styles.section}`}>
         {offer ? (
           <>
+            <h2 className="visually-hidden">{t('plans')}</h2>
             {/* The same cards as the home page. */}
-            <Plans offer={offer} locale={locale} signUp={signUpHref(locale)} />
+            <Plans offer={offer} locale={locale} signUp={signUpHref(locale)} page="pricing" />
             <p className={styles.links}>
               <a href={termsHref(locale, CLOUD_PRO_TERMS_ANCHOR[locale])}>{t('terms')}</a>
             </p>

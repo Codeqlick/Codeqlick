@@ -24,10 +24,13 @@ export async function Plans({
   offer,
   locale,
   signUp,
+  page,
 }: {
   offer: CloudPlanOffer;
   locale: AppLocale;
   signUp: string;
+  /** Where the cards are, for the statistics of their buttons. */
+  page: 'home' | 'pricing';
 }) {
   const t = await getTranslations({ locale, namespace: 'Landing.pricing' });
   const tp = await getTranslations({ locale, namespace: 'Cloud.plan' });
@@ -61,7 +64,7 @@ export async function Plans({
           external
           variant="outline"
           block
-          data-umami-event="cta-home-plan-free"
+          data-umami-event={`cta-${page}-plan-free`}
         >
           {t('freeCta')}
         </Button>
@@ -80,7 +83,7 @@ export async function Plans({
           </>
         ) : null}
         {list('PRO')}
-        <Button href={signUp} external block data-umami-event="cta-home-plan-pro">
+        <Button href={signUp} external block data-umami-event={`cta-${page}-plan-pro`}>
           {t('proCta')}
         </Button>
       </div>
