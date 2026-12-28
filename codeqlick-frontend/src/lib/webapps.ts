@@ -44,7 +44,6 @@ export const SITE_SECTIONS = [
   'legal',
   'newsletter',
   'portal',
-  'pricing',
   'privacy',
   'security',
   'security-check',
@@ -54,6 +53,14 @@ export const SITE_SECTIONS = [
   'website-check',
   'work',
 ];
+
+/**
+ * Pages that exist only on the main host (`app/[locale]/(site)`), and that no other host reads as
+ * its own or sends away: an app's host keeps serving a menu or a Citas page called `pricing`, and
+ * the account and status hosts treat the path like any unknown one. Kept in sync with the
+ * folders by a test, together with SITE_SECTIONS.
+ */
+export const MAIN_HOST_ONLY_SECTIONS = ['pricing'];
 
 /**
  * The platform's own sections (architecture 6.3.1): on the main host, `/{locale}/console/…`,

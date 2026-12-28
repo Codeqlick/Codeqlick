@@ -7,6 +7,7 @@ import { routeStatus } from './status-host';
 import {
   appHref,
   isPlatformPath,
+  MAIN_HOST_ONLY_SECTIONS,
   menuShortLink,
   PLATFORM_SECTIONS,
   routeWebapp,
@@ -104,7 +105,7 @@ describe('web apps on subdomains', () => {
       .filter((entry) => entry.isDirectory() && !entry.name.startsWith('('))
       .map((entry) => entry.name)
       .filter((name) => !WEBAPPS.some((app) => app === name) && !SHARED.includes(name));
-    expect(folders.toSorted()).toEqual([...SITE_SECTIONS].toSorted());
+    expect(folders.toSorted()).toEqual([...SITE_SECTIONS, ...MAIN_HOST_ONLY_SECTIONS].toSorted());
   });
 
   it('serves app pages asked for by IP address (Next.js calling itself)', () => {
@@ -186,6 +187,40 @@ describe('Menu short link (architecture 4.20)', () => {
     expect(routeWebapp('/es/menu/plan', 'codeqlick.com', 'https:')).toEqual({
       action: 'redirect',
       to: 'https://menu.codeqlick.com/es/plan',
+    });
+  });
+});
+
+describe('a page called pricing (architecture 6.3.1)', () => {
+  it('is the website’s on the main host only', () => {
+    expect(SITE_SECTIONS).not.toContain('pricing');
+    expect(routeWebapp('/es/pricing', 'codeqlick.com', 'https:')).toEqual({ action: 'pass' });
+  });
+
+  it('is still a menu’s and a Citas page’s own on their hosts', () => {
+    expect(routeWebapp('/es/pricing', 'menu.codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/menu/pricing',
+    });
+    expect(routeWebapp('/es/pricing', 'citas.codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/citas/pricing',
+    });
+    // The menu's short link, the one a printed QR carries.
+    expect(menuShortLink('/pricing')).toBe('pricing');
+    expect(routeWebapp('/pricing', 'menu.codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/en/menu/qr/short/pricing',
+    });
+  });
+
+  it('is an unknown path on the account and status hosts, like today', () => {
+    expect(routeAccount('/es/pricing', 'account.codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/account/pricing',
+    });
+    expect(routeStatus('/es/pricing', 'status.codeqlick.com', 'https:')).toEqual({
+      action: 'notfound',
     });
   });
 });
