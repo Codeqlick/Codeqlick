@@ -194,12 +194,12 @@ echo "Serving *.$DOMAIN."
 # The API's site (copied once from deploy/nginx/, then changed by certbot) needs the larger body
 # size for deployments: the same location block is added before each `location / {`.
 API_SITE=/etc/nginx/sites-available/api.codeqlick.com.conf
-if [ -f "$API_SITE" ] && ! grep -q 'v1/cloud/projects' "$API_SITE"; then
+if [ -f "$API_SITE" ] && ! grep -qE 'v1/cloud/(\(\?:)?projects' "$API_SITE"; then
   log "API site: uploads of up to 50 MB for deployments"
   cp "$API_SITE" "$API_SITE.bak"
   awk -v port="$API_PORT" '
     /^[[:space:]]*location \/ \{/ {
-      print "    location ~ ^/v1/cloud/projects/[^/]+/deployments$ {"
+      print "    location ~ ^/v1/cloud/(?:projects/[^/]+/deployments|builder/builds/[^/]+/finish)$ {"
       print "        client_max_body_size 55m;"
       print "        proxy_request_buffering off;"
       print "        proxy_read_timeout 300s;"
@@ -223,6 +223,8 @@ if [ -f "$API_SITE" ] && ! grep -q 'v1/cloud/projects' "$API_SITE"; then
     echo "Warning: Nginx rejected the change; add the block from deploy/nginx/api.codeqlick.com.conf by hand."
   fi
 fi
+# A site set up before builds from Git takes 50 MB only from the CLI.
+bash "$(dirname "$0")/api-uploads.sh"
 # The password-protection and edge-check routes are for the hosting sites' Nginx only (on
 # 127.0.0.1). A site that already blocks /v1/cloud/protection/ gets /v1/cloud/edge/ added to it.
 if [ -f "$API_SITE" ] && ! grep -qF 'cloud/(?:protection|edge)' "$API_SITE"; then

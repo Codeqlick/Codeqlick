@@ -282,9 +282,23 @@ async function build(job: Job): Promise<void> {
     if (bundle)
       form.set('bundle', await openAsBlob(bundle, { type: 'application/gzip' }), 'out.tar.gz');
     if (config) form.set('config', config);
-    await api(`/cloud/builder/builds/${job.id}/finish`, { form }).catch((e: unknown) =>
-      console.error(`build ${job.id}: finish failed: ${String(e)}`),
+    const response = await api(`/cloud/builder/builds/${job.id}/finish`, { form }).catch(
+      (e: unknown) => {
+        console.error(`build ${job.id}: finish failed: ${String(e)}`);
+        return null;
+      },
     );
+    // 409: canceled, or already finished. Anything else refused would leave the build running
+    // until the API gives it up as lost, without saying why.
+    if (!response || response.ok || response.status === 409) return;
+    console.error(`build ${job.id}: finish answered ${response.status}`);
+    if (bundle) {
+      throw new Error(
+        response.status === 413
+          ? 'The output folder is too large: at most 50 MB once compressed'
+          : `The output could not be uploaded (${response.status})`,
+      );
+    }
   };
 
   try {
