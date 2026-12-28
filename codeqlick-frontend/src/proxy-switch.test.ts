@@ -120,6 +120,10 @@ describe('the old console host redirects', () => {
       headers: { cookie, rsc: '1', 'next-router-prefetch': '1' },
     });
     expect(prefetch.headers.get('set-cookie') ?? '').not.toMatch(/cq_at=;/);
+    // A prefetch gets nothing to follow (a cross-origin redirect would make the router retry).
+    expect(prefetch.status).toBe(204);
+    expect(prefetch.headers.get('location')).toBeNull();
+    expect(prefetch.headers.get('cache-control')).toBe('no-store');
     const frame = await request(OLD, '/es/console', { dest: 'iframe', headers: { cookie } });
     expect(frame.headers.get('set-cookie') ?? '').not.toMatch(/cq_at=;/);
     const post = await request(OLD, '/es/console', { method: 'POST', headers: { cookie } });
@@ -173,6 +177,22 @@ describe('the old /{locale}/cloud/… addresses, on any host, in one hop', () =>
         }
       }
     }
+  });
+});
+
+describe('the old /{locale}/cloud/… addresses are redirected only for navigations', () => {
+  it('serves a form or an image sent to one, as the old host does', async () => {
+    const cookie = `cq_at=${token()}`;
+    for (const init of [
+      { method: 'POST', headers: { cookie } },
+      { dest: 'image', headers: { cookie } },
+    ]) {
+      const response = await request(MAIN, '/es/cloud/console/acme', init);
+      expect(response.headers.get('location')).toBeNull();
+      expect(response.status).toBe(200);
+    }
+    const navigation = await request(MAIN, '/es/cloud/console/acme');
+    expect(navigation.headers.get('location')).toBe(`http://${MAIN}/es/console/acme`);
   });
 });
 

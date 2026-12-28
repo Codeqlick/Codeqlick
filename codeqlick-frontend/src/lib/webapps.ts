@@ -252,7 +252,10 @@ export function routeWebapp(
 
   // The old `/{locale}/cloud/…` addresses are the short ones on this host, in one hop; the
   // landing (`/{locale}/cloud`) is the home page.
-  if (section === 'cloud' && !isIpHost(host)) {
+  // Only a navigation: a form or an image sent to the old address is just served (it is the same
+  // rule as the old host's).
+  if (section === 'cloud') {
+    if (isIpHost(host) || !redirectOld) return { action: 'pass' };
     return { action: 'redirect', to: mainPathOf(pathname), old: true };
   }
   const target = WEBAPPS.find((name) => name === section);

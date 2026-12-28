@@ -186,12 +186,16 @@ async function route(request: NextRequest): Promise<NextResponse> {
   // middle of, whose callback is served here too.
   const old = routeOldHost(pathname, host, protocol, navigation);
   if (old?.action === 'redirect') {
+    // A `Link`'s prefetch: nothing to prefetch (the page lives on another origin now), and a
+    // cross-origin redirect would only make the router try again and again, as the sign-in
+    // addresses below do. Clicking it is a real navigation, which redirects.
+    if (isPrefetch(request.headers)) {
+      return new NextResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+    }
     const target = new URL(old.to, `${protocol}//${host}`);
     target.search = search;
     const response = NextResponse.redirect(target, OLD_HOST_REDIRECT_STATUS);
-    if ((dest === 'document' || dest === null) && !isPrefetch(request.headers)) {
-      clearTokenCookies(response);
-    }
+    if (dest === 'document' || dest === null) clearTokenCookies(response);
     return response;
   }
   // Single sign-on (decision 108): signing in, up and recovering an account happen on the
