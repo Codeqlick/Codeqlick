@@ -79,7 +79,7 @@ const pink = paint(35);
 
 class UsageError extends Error {}
 
-const HELP = `${bold('codeqlick')} ${VERSION} — deploy static sites to Codeqlick Cloud
+const HELP = `${bold('codeqlick')} ${VERSION} — deploy static sites with Codeqlick
 
 Usage: codeqlick <command> [options]
 
@@ -202,7 +202,7 @@ Options:
   --team <slug>  --project <slug>   Override ${PROJECT_FILE} (or CODEQLICK_TEAM, CODEQLICK_PROJECT)
   -h, --help     -v, --version
 
-Environment: CODEQLICK_TOKEN (CI), CODEQLICK_API_URL. Docs: https://cloud.codeqlick.com/en/docs`;
+Environment: CODEQLICK_TOKEN (CI), CODEQLICK_API_URL. Docs: https://codeqlick.com/en/docs`;
 
 interface Options {
   team?: string;
@@ -372,7 +372,7 @@ async function whoami(): Promise<void> {
   for (const team of me.teams)
     console.log(`  ${team.slug}  ${dim(`${team.name} · ${team.role.toLowerCase()}`)}`);
   if (me.teams.length === 0)
-    console.log(dim('  No teams yet: create one at https://cloud.codeqlick.com'));
+    console.log(dim('  No teams yet: create one at https://codeqlick.com/en/console'));
 }
 
 async function init(): Promise<void> {
@@ -382,7 +382,7 @@ async function init(): Promise<void> {
   if (existing !== null && existing.trim() !== '') parseProjectText(existing);
   const me = await api.me();
   if (me.teams.length === 0)
-    throw new UsageError('Create a team first at https://cloud.codeqlick.com');
+    throw new UsageError('Create a team first at https://codeqlick.com/en/console');
   const file = await readProjectFile();
   me.teams.forEach((team, index) => console.log(`  ${index + 1}. ${team.slug} ${dim(team.name)}`));
   const pick = await ask('Team', file.team ?? me.teams[0]?.slug);
@@ -816,7 +816,7 @@ async function openSite(options: Options): Promise<void> {
 
 // ── Builds from Git ───────────────────────────────────────────────────────────────────────────
 
-const CONSOLE = 'https://cloud.codeqlick.com';
+const CONSOLE = 'https://codeqlick.com';
 const ENV_KEY = /^[A-Z_][A-Z0-9_]{0,63}$/;
 
 function showGit(settings: GitSettings): void {
@@ -856,7 +856,8 @@ const FRAMEWORKS: Record<Framework, string> = {
 const DETECT_NOTES: Record<DetectNote, string> = {
   'next-not-static': "Next.js needs output: 'export' in next.config to be served as static files.",
   'sveltekit-no-static-adapter': 'SvelteKit needs @sveltejs/adapter-static.',
-  'node-unsupported': "The repository asks for a Node version Cloud doesn't offer: check --node.",
+  'node-unsupported':
+    "The repository asks for a Node version Codeqlick doesn't offer: check --node.",
   'no-package-json':
     'No package.json in this folder: pick the right root folder (--root), or use codeqlick deploy for a site that needs no build.',
 };
@@ -923,7 +924,7 @@ async function git(action: string | undefined, name: string | undefined, options
   const installations = github.installations.filter((i) => !i.suspended);
   if (installations.length === 0) {
     throw new UsageError(
-      `Install the Codeqlick Cloud app on GitHub first (it needs the browser): ${consoleUrl}`,
+      `Install Codeqlick's GitHub app first (it needs the browser): ${consoleUrl}`,
     );
   }
   const wanted = name.toLowerCase();

@@ -51,7 +51,7 @@ test('the summary says what was found, then the notes', () => {
     [
       'Detected Next.js (package.json): build "npx next build", output out, Node 24 (engines in package.json)',
       "Note: Next.js needs output: 'export' in next.config to be served as static files.",
-      "Note: The repository asks for a Node version Cloud doesn't offer: check --node.",
+      "Note: The repository asks for a Node version Codeqlick doesn't offer: check --node.",
     ],
   );
   assert.deepEqual(
