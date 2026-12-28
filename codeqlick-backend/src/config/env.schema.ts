@@ -144,8 +144,8 @@ export const envSchema = z.object({
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.string().min(32).optional(),
   ),
-  /** The Cloud console, for links in emails and the CLI's sign-in page. */
-  CLOUD_URL: z.url().default('https://cloud.codeqlick.com'),
+  /** The console (on the website itself, architecture 6.3.1), for links in emails and the CLI's sign-in page. */
+  CLOUD_URL: z.url().default('https://codeqlick.com'),
   /** The API as browsers reach it: the form of a managed site posts to <this>/forms/:key. */
   PUBLIC_API_URL: z.url().default('https://api.codeqlick.com/v1'),
   /** OVH's API (the team's account), for domain availability, DNS and expiry; unset: off. */

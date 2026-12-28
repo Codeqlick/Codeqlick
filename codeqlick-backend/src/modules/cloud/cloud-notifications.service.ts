@@ -724,7 +724,7 @@ export class CloudNotificationsService {
     }
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      'User-Agent': 'Codeqlick-Cloud/1.0 (+https://cloud.codeqlick.com)',
+      'User-Agent': 'Codeqlick-Cloud/1.0 (+https://codeqlick.com)',
     };
     if (channel.kind === 'WEBHOOK') {
       headers['X-Codeqlick-Event'] = eventName;
