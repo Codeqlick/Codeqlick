@@ -1,3 +1,4 @@
+import { getScriptNonceFromHeaders } from 'next/dist/server/app-render/get-script-nonce-from-header';
 import { describe, expect, it } from 'vitest';
 import {
   cspHeaders,
@@ -106,12 +107,14 @@ describe('strictCsp', () => {
 
 describe('previousCsp', () => {
   it('keeps inline scripts but everything else of the strict policy', () => {
-    const policy = parse(previousCsp(context('citas')));
+    const policy = parse(previousCsp(context('citas'), 'abc'));
     expect(policy['script-src']).toEqual([
       "'self'",
       "'unsafe-inline'",
       'https://challenges.cloudflare.com',
     ]);
+    // Never in `script-src`: there a nonce turns `'unsafe-inline'` off and every page breaks.
+    expect(policy['script-src-attr']).toEqual(["'nonce-abc'"]);
     expect(policy['frame-ancestors']).toEqual(["'none'"]);
     expect(policy['report-uri']).toBeUndefined();
   });
@@ -123,6 +126,15 @@ describe('cspHeaders', () => {
     expect(headers['Content-Security-Policy']).toContain("'unsafe-inline'");
     expect(headers['Content-Security-Policy-Report-Only']).toContain("'nonce-abc'");
     expect(headers['Reporting-Endpoints']).toBe('csp="https://codeqlick.com/api/csp-report"');
+  });
+
+  it('gives Next.js the nonce of its scripts in both modes', () => {
+    // Next.js overwrites the request's policy with the response's enforced one before rendering,
+    // so this is what its scripts' nonce comes from.
+    for (const enforce of [false, true]) {
+      const enforced = cspHeaders(context(null), 'abc', enforce)['Content-Security-Policy'];
+      expect(getScriptNonceFromHeaders({ 'content-security-policy': enforced })).toBe('abc');
+    }
   });
 
   it('enforces the strict policy alone when switched on', () => {

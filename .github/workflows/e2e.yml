@@ -155,6 +155,26 @@ jobs:
           for i in $(seq 1 30); do curl -fs -o /dev/null http://localhost:3000/en && exit 0; sleep 2; done
           cat ../web.log; exit 1
 
+      # The browser tests run with the strict policy enforced. Report-only gives Next.js the nonce
+      # by another way, so here the same build runs in that mode and every script must have one.
+      - name: Scripts have the nonce in report-only mode too
+        working-directory: codeqlick-frontend/.next/standalone
+        env:
+          API_URL: http://localhost:4000/v1
+          SITE_URL: http://localhost:3009
+          CSP_ENFORCE: 'false'
+          PORT: '3009'
+          HOSTNAME: 0.0.0.0
+        run: |
+          node server.js > ../../../web-report-only.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          for i in $(seq 1 30); do curl -fs -o /tmp/page.html http://localhost:3009/en && break; sleep 2; done
+          total=$(grep -oE '<script[^>]*src="/_next/[^>]*>' /tmp/page.html | wc -l)
+          missing=$(grep -oE '<script[^>]*src="/_next/[^>]*>' /tmp/page.html | grep -vc 'nonce="[^"]' || true)
+          echo "Next.js scripts: $total, without a nonce: $missing"
+          [ "$total" -gt 0 ] && [ "$missing" -eq 0 ]
+
       - name: Install Chromium
         working-directory: codeqlick-frontend
         run: npx playwright install --with-deps chromium
