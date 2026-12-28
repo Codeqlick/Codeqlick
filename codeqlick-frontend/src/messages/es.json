@@ -3841,6 +3841,9 @@
       "badge": "Para negocios",
       "body": "Tu carta o catálogo en internet con un enlace y un código QR: precios, alérgenos con palabras, platos agotados con un toque y un cartel listo para imprimir. Gratis.",
       "open": "Abrir Menu"
+    },
+    "cloud": {
+      "title": "Codeqlick Cloud"
     }
   },
   "AppSwitcher": {

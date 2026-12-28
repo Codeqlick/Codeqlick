@@ -3841,6 +3841,9 @@
       "badge": "For businesses",
       "body": "Your menu or catalogue online with one link and a QR code: prices, allergens in words, sold-out dishes in one tap and a poster ready to print. Free.",
       "open": "Open Menu"
+    },
+    "cloud": {
+      "title": "Codeqlick Cloud"
     }
   },
   "AppSwitcher": {
