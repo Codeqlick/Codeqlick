@@ -167,6 +167,17 @@
       "body": "Create your account, connect a repository and publish today."
     }
   },
+  "Pricing": {
+    "metaTitle": "Pricing | Codeqlick",
+    "metaDescription": "Compare the Free and PRO plans of Codeqlick: what each includes and what PRO costs.",
+    "eyebrow": "Pricing",
+    "title": "Start for free, go PRO when you need more",
+    "lead": "You pay per team, not per person, with no minimum term. These are the limits of each plan.",
+    "plansLead": "The PRO plan is paid per team. Switch it on whenever you like from the console.",
+    "terms": "Terms of the PRO plan",
+    "start": "Start for free",
+    "unavailable": "The plans and their prices aren't available right now. Please try again in a few minutes."
+  },
   "Home": {
     "services": {
       "items": {

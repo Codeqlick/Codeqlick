@@ -16,6 +16,21 @@ const ACCOUNT_PAGES = [
 ];
 
 /**
+ * The console and the pages of an account on codeqlick.com (architecture 6.3.1), with and
+ * without the locale: nothing for a search engine. Only the main host: the console's own host
+ * answers as it always has.
+ */
+const PLATFORM_ACCOUNT_PAGES = [
+  '/*/console',
+  '/*/cli',
+  '/*/invite',
+  '/*/github',
+  '/cli',
+  '/invite',
+  '/github',
+];
+
+/**
  * Menu's own routes, which are not public pages (architecture 4.20): the editor, the poster, the
  * availability list, the plan page and the report form, short and with the route's name, in both
  * languages.
@@ -46,14 +61,21 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
       sitemap: `${statusOrigin()}/sitemap.xml`,
     };
   }
-  if (webappForHost((await headers()).get('host')) === 'menu') {
+  const app = webappForHost((await headers()).get('host'));
+  if (app === 'menu') {
     return {
       rules: [{ userAgent: '*', allow: '/', disallow: MENU_APP_PAGES }],
       sitemap: `${webappOrigin('menu')}/sitemap.xml`,
     };
   }
   return {
-    rules: [{ userAgent: '*', allow: '/', disallow: ACCOUNT_PAGES }],
+    rules: [
+      {
+        userAgent: '*',
+        allow: '/',
+        disallow: app ? ACCOUNT_PAGES : [...ACCOUNT_PAGES, ...PLATFORM_ACCOUNT_PAGES],
+      },
+    ],
     sitemap: absoluteUrl('/sitemap.xml'),
   };
 }

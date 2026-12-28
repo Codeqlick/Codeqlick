@@ -229,6 +229,134 @@ describe('proxy: Content Security Policy (architecture 6.4)', () => {
   });
 });
 
+describe('proxy: the console on the main host (architecture 6.3.1)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  /** A signed-in navigation: an access token that expires in an hour (the API checks it, not us). */
+  function signedIn(host: string, path: string) {
+    const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const token = `${part({ alg: 'none' })}.${part({ exp: Math.floor(Date.now() / 1000) + 3600 })}.x`;
+    return proxy(
+      new NextRequest(`http://${host}${path}`, {
+        headers: { host, cookie: `cq_at=${token}`, 'sec-fetch-dest': 'document' },
+      }),
+    );
+  }
+
+  const ADDRESSES = [
+    '/console',
+    '/console/acme/site',
+    '/docs',
+    '/report',
+    '/terms-of-use',
+    '/status/acme',
+    '/status-updates/confirm',
+    '/analytics/token',
+    '/cli',
+    '/invite',
+    '/github/setup',
+  ];
+
+  it('serves every address as its route, in both languages, keeping the query', async () => {
+    for (const host of ['codeqlick.com', 'localhost:3000']) {
+      for (const locale of ['en', 'es']) {
+        for (const address of ADDRESSES) {
+          for (const query of ['', '?tab=git&x=1']) {
+            const response = await signedIn(host, `/${locale}${address}${query}`);
+            expect(response.headers.get('location'), `${host}${address}`).toBeNull();
+            const rewrite = response.headers.get('x-middleware-rewrite')!;
+            const target = new URL(rewrite);
+            expect(target.pathname).toBe(`/${locale}/cloud${address}`);
+            expect(target.search).toBe(query);
+          }
+        }
+      }
+    }
+  });
+
+  it('asks a signed-out visitor to sign in and comes back to the short address', async () => {
+    for (const path of ['/es/console', '/es/console/acme/site', '/en/cli', '/en/invite']) {
+      const response = await visit('codeqlick.com', `${path}?code=ABCD-1234`);
+      const login = new URL(response.headers.get('location')!);
+      expect(login.pathname, path).toBe(`/${path.slice(1, 3)}/login`);
+      expect(login.searchParams.get('next')).toBe(`${path}?code=ABCD-1234`);
+    }
+    // The pages anyone can open stay public.
+    const status = await visit('codeqlick.com', '/es/status/acme');
+    expect(status.headers.get('location')).toBeNull();
+  });
+
+  it('comes back to the short address after single sign-on, as the website’s client', async () => {
+    const start = await visit('codeqlick.com', '/es/login?next=%2Fes%2Fconsole%2Facme');
+    const location = new URL(start.headers.get('location')!);
+    expect(location.origin).toBe('http://account.codeqlick.com');
+    expect(location.searchParams.get('client')).toBe('site');
+  });
+
+  it('keeps sending /{locale}/cloud/… to the cloud host, which does not send it back', async () => {
+    const away = await visit('codeqlick.com', '/es/cloud/console/acme?tab=git');
+    expect(away.headers.get('location')).toBe('http://cloud.codeqlick.com/es/console/acme?tab=git');
+    const there = await signedIn('cloud.codeqlick.com', '/es/console/acme?tab=git');
+    expect(there.headers.get('location')).toBeNull();
+    expect(new URL(there.headers.get('x-middleware-rewrite')!).pathname).toBe(
+      '/es/cloud/console/acme',
+    );
+  });
+
+  it('does not change where the cloud host sends a signed-out visitor', async () => {
+    const response = await visit('cloud.codeqlick.com', '/es/console');
+    const login = new URL(response.headers.get('location')!);
+    expect(login.origin).toBe('http://cloud.codeqlick.com');
+    expect(login.searchParams.get('next')).toBe('/es/cloud/console');
+  });
+
+  it('serves a menu and a Citas page called status, and a team called blog', async () => {
+    const menu = await visit('menu.codeqlick.com', '/es/status');
+    expect(new URL(menu.headers.get('x-middleware-rewrite')!).pathname).toBe('/es/menu/status');
+    const citas = await visit('citas.codeqlick.com', '/es/docs?x=1');
+    expect(new URL(citas.headers.get('x-middleware-rewrite')!).pathname).toBe('/es/citas/docs');
+    const team = await signedIn('codeqlick.com', '/es/console/blog');
+    expect(new URL(team.headers.get('x-middleware-rewrite')!).pathname).toBe(
+      '/es/cloud/console/blog',
+    );
+    const blog = await visit('codeqlick.com', '/es/blog');
+    expect(blog.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it('leaves the account host and the status host as they were', async () => {
+    const docs = await visit('status.codeqlick.com', '/es/docs');
+    expect(docs.headers.get('x-middleware-rewrite')).toMatch(/\/status-not-found$/);
+    const status = await visit('status.codeqlick.com', '/es/status/acme');
+    expect(status.headers.get('x-middleware-rewrite')).toMatch(/\/status-not-found$/);
+    const account = await visit('account.codeqlick.com', '/es/docs');
+    // Signed out, the account's own sign-in: its route is the account's, not the platform's.
+    expect(account.headers.get('location')).toBe(
+      'http://account.codeqlick.com/es/login?next=%2Fes%2Faccount%2Fdocs',
+    );
+  });
+
+  it('keeps the apps’ stricter image rule on the console and the public pages of the platform', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('CSP_ENFORCE', 'true');
+    const images = async (host: string, path: string) => {
+      const response = await proxy(
+        new NextRequest(`http://${host}${path}`, {
+          headers: { host, 'x-forwarded-proto': 'https', 'sec-fetch-dest': 'document' },
+        }),
+      );
+      return /img-src ([^;]+)/.exec(response.headers.get('content-security-policy')!)?.[1];
+    };
+    for (const path of ['/es/console', '/es/docs', '/es/status/acme', '/en/terms-of-use']) {
+      expect(await images('codeqlick.com', path), path).not.toContain('https:');
+    }
+    // The website keeps remote images (Markdown), and so do pages that only look alike.
+    for (const path of ['/es/blog', '/es/pricing', '/es', '/es/about']) {
+      expect(await images('codeqlick.com', path), path).toContain('https:');
+    }
+    expect(await images('cloud.codeqlick.com', '/es/console')).not.toContain('https:');
+  });
+});
+
 describe('proxy: the language of a menu’s page (architecture 4.20, 3d)', () => {
   /** The `x-page-lang` the render will see; undefined when it sees none. */
   async function pageLang(host: string, path: string, headers: Record<string, string> = {}) {

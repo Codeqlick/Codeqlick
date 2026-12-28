@@ -263,6 +263,22 @@ describe('single sign-on helpers (decision 108)', () => {
     expect(landingPath('cloud', 'en', '//evil.example', 'CLIENT')).toBe('/en');
   });
 
+  it('lands the website’s client on the console’s short address (architecture 6.3.1)', () => {
+    expect(landingPath('site', 'es', '/es/console/acme?tab=git', 'CLIENT')).toBe(
+      '/es/console/acme?tab=git',
+    );
+    expect(landingPath('site', 'es', '/es/cloud/console/acme?tab=git', 'CLIENT')).toBe(
+      '/es/console/acme?tab=git',
+    );
+    expect(landingPath('site', 'en', '/en/cloud/terms-of-use', 'ADMIN')).toBe('/en/terms-of-use');
+    // The old landing and other paths are not touched; an open redirect still isn't one.
+    expect(landingPath('site', 'en', '/en/cloud', 'CLIENT')).toBe('/en/cloud');
+    expect(landingPath('site', 'en', '/en/cloudy/x', 'CLIENT')).toBe('/en/cloudy/x');
+    expect(landingPath('site', 'en', '//evil.example', 'CLIENT')).toBe('/en/portal');
+    // The cloud host's own landing is the same as before.
+    expect(landingPath('cloud', 'es', '/es/cloud/console/acme', 'CLIENT')).toBe('/es/console/acme');
+  });
+
   it('routes the sign-in addresses of a client host', () => {
     const route = (path: string, host = 'meetings.codeqlick.com') => {
       const url = new URL(`https://${host}${path}`);
