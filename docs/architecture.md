@@ -478,7 +478,7 @@ Owner's choice (2026-11-12): developer tools in the spirit of AWS, Vercel or Git
 | 1 | Console, teams, API tokens and CLI login; **static hosting** (deployments, previews, rollbacks); custom domains | No | The hosting domain (`CLOUD_HOSTING_DOMAIN`, decision 33) and its wildcard certificate (8.3) |
 | 1b | The platform's existing tools opened to developers: forms for static sites (`site-forms`), uptime and cron heartbeats with public status pages (`monitoring`), the website check as an API and a GitHub Action (`site-audits`) | No | Phase 1 |
 | 2 | Builds from Git (specified below, decisions 40–42 and 51); build notifications, web analytics and a key-value store (decisions 43–45); plans and billing through Stripe, managed PostgreSQL and S3-compatible object storage (decisions 46–48, for now on the production VPS) | Yes (builds) | Stripe live (decision 20); a build host (for now the production VPS, every build sandboxed by gVisor; a separate server once builds are frequent, decision 41); storage servers or OVH Object Storage |
-| 3 | Containers and apps (long-running processes, like Heroku or Render) | Yes | For customers, several servers with microVM isolation and someone on call; the team's own apps come first (8.5, proposed) |
+| 3 | Containers and apps (long-running processes, like Heroku or Render) | Yes | For customers, several servers with microVM isolation and someone on call; the team's own apps come first (8.5, approved) |
 
 Git hosting itself is left to GitHub (or a self-hosted Forgejo): developers already keep their code there, and phase 2 connects to it. Phases 2 and 3 are only outlined here; each gets its full spec before its code.
 
@@ -1094,7 +1094,7 @@ Owner's request (2026-11-13), roadmap item "Cloud: public documentation" (CQP-15
 #### Later phases (outline)
 
 - **Later for databases and storage:** their own servers with off-server backups; custom domains for public buckets.
-- **3 Apps:** containers from a Dockerfile, isolated in microVMs, on their own servers. The team's own Node apps come first (8.5, proposed).
+- **3 Apps:** containers from a Dockerfile, isolated in microVMs, on their own servers. The team's own Node apps come first (8.5, approved).
 
 ### 4.14 Newsletter (`modules/newsletter`)
 
@@ -3137,7 +3137,7 @@ Builds from Git (section 4.13) run other people's code (their `npm install` scri
 - **The agent's token** is checked by a guard (`CloudBuilderGuard`), before the interceptor that writes an upload to disk, so a refused upload leaves nothing.
 - **Updating:** `sudo sh /srv/codeqlick/deploy/builder/update.sh` (`sudo /opt/codeqlick-builder/update.sh` on a build server of its own) takes `main` (from `/srv/codeqlick` on the production VPS, so after a deploy), makes the API's Nginx site accept the agent's uploads when it is on that machine (`deploy/api-uploads.sh`) and restarts the agent.
 
-### 8.5 Running apps (proposed 2026-12-28; no code until the owner approves it)
+### 8.5 Running apps (approved 2026-12-28; the first slice, the machine, is built)
 
 Cloud serves files. This section specifies how it will also run programs: a Next.js site with server rendering, an API, any Node server. The measure of success is that a push to GitHub puts a server-rendered Next.js app online in under five minutes, with its own address and variables and without touching a server.
 
@@ -3158,16 +3158,20 @@ Cloud serves files. This section specifies how it will also run programs: a Next
 - A machine of its own (x86-64, like the build host, so native modules match), never the production VPS: that one holds the platform's database, its backups, customers' databases and the builds.
 - Visitors keep entering through the production VPS's Nginx, which passes apps' requests on through WireGuard. Both machines should be in the same region.
 - **The tunnel is one-way:** only the production VPS opens connections, and only to Caddy's port. On the VPS, `wg0` accepts replies and drops everything else, in `INPUT` and in `DOCKER-USER` (ports published by Docker skip UFW); `AllowedIPs` is one address on each side. The runner calls the API at its public address, like the build agent.
-- On the apps' machine only SSH and WireGuard are open. Nothing on it is unique: a setup script rebuilds it and the runner downloads what it needs again.
+  - *As built:* the tunnel is `10.77.0.0/30` (VPS `10.77.0.1`, apps' machine `10.77.0.2`, WireGuard on UDP 51820) and Caddy listens on `10.77.0.2:8080`, plain HTTP inside the encrypted tunnel. The VPS's end is `deploy/runner/vps-tunnel.sh`, run by the owner there: it adds two chains of its own (`CQ-WG0-INPUT`, `CQ-WG0-FWD`) and one jump to each from the top of `INPUT` and `DOCKER-USER`, matching only `-i wg0`; it never flushes or replaces another chain and never touches Docker, because that server also hosts other projects and the build agent's firewall. A unit re-applies the jumps after Docker restarts, and `wg0` comes up only after them. `vps-tunnel.sh remove` undoes all of it. The VPS is the only side that has an `Endpoint` and a keep-alive, so the apps' machine never opens a connection through the tunnel, and its firewall accepts WireGuard only from the VPS's address.
+  - *Keys:* each machine generates its private key and keeps it (mode 600, never printed, never in the repository, which is public); only public keys travel, in three steps (apps' machine, VPS, apps' machine again). No pre-shared key, because that one would have to travel too.
+- On the apps' machine only SSH (and the replies to what it opened) and WireGuard are open; ICMP echo is allowed at a low rate. Nothing on it is unique: a setup script rebuilds it and the runner downloads what it needs again.
 
 **Network of an app**
 
 - Docker's default bridge with traffic between containers off (`icc: false`) and no IPv6. Replies to connections that the host opens (Caddy, health checks) are accepted. Everything else from the bridge to the host, to private and link-local ranges and to the tunnel is dropped, and so is port 25, to stop spam. DNS goes to public resolvers.
+  - *As built:* `deploy/runner/firewall.sh` owns three chains (`CQR-INPUT`, `CQR-FORWARD`, `CQR6-INPUT`), rebuilt in one atomic step and called first from `INPUT` and `DOCKER-USER`. A unit runs it before Docker starts (no app can start unprotected after a reboot) and again whenever Docker restarts. Traffic between containers is dropped by a rule as well as by `icc: false`, so the isolation doesn't rest on one setting; DNS is set in Docker's configuration to `1.1.1.1` and `9.9.9.9`, so a container never gets the host's local resolver; `live-restore` keeps containers running through a Docker restart.
 - Databases and buckets are reached at their public addresses over TLS, as from anywhere.
 
 **Disk of an app**
 
 - Each instance gets its own copy of the artifact, on a filesystem with a quota per instance. The folder is read-only except `.next/cache` and `.next/server`, where Next.js writes the pages it regenerates: 512 MB of writes, lost with each deployment.
+  - *As built:* a VPS has one disk and no spare partition, so the filesystem is an XFS image file (`/var/lib/codeqlick-runner.img`, sparse, 60% of the free space unless `--disk-gb` says otherwise) mounted at `/var/lib/codeqlick-runner` with project quotas. `codeqlick-runner-quota set <folder> <id> <MB>` gives a folder a hard limit on blocks and on inodes (default 250,000), also for files created later; the runner will call it. The 512 MB figure and the read-only folders are set by the runner, not by this slice.
 - `/tmp` is in memory and counts towards the app's memory. `HOME=/tmp`.
 
 **From a push to an artifact**
@@ -3253,7 +3257,7 @@ A release or a restart takes a copy of the variables when it starts, and the ser
 
 **Slices, each one its own pull request and usable on its own**
 
-1. The machine: `deploy/runner/setup-runner.sh`, the tunnel, the firewall and the disk quotas, with a check that an app reaches neither the host, nor another app, nor anything through the tunnel, and that the apps' machine can't open a connection through it either. The VPS's public services (the API, databases and buckets) stay reachable at their public addresses.
+1. The machine (built): `deploy/runner/setup-runner.sh`, the tunnel, the firewall and the disk quotas, with a check that an app reaches neither the host, nor another app, nor anything through the tunnel, and that the apps' machine can't open a connection through it either. The VPS's public services (the API, databases and buckets) stay reachable at their public addresses. The check (`check-runner.sh` on the apps' machine, `vps-tunnel.sh check` on the VPS) prints PASS or FAIL per line and exits non-zero on any failure; a check that could not run is a failure. Every "blocked" line has a control: the same destination answers when the host asks, so only a timeout (never a refusal, which means the packet arrived) counts as dropped, and the destinations are real listeners in stand-in network namespaces covering each private range, a public test address and port 25. Versions are pinned: Docker 29.10.2 and containerd from Docker's signed repository (the script checks the key's fingerprint), gVisor release 20261221.0 with its SHA-512, Caddy 2.11.9 with its SHA-256; Docker, containerd and Caddy are held with `apt-mark`, so their security updates are applied by hand by raising the pins. Only Ubuntu 24.04 on x86-64 is accepted. Steps in `deploy/README.md`.
 2. The runner and one hand-made instance, watched by the API.
 3. Artifacts from the build agent, their upload and detection.
 4. Publishing, addresses and rolling back.
@@ -3262,7 +3266,7 @@ A release or a restart takes a copy of the variables when it starts, and the ser
 
 It is finished when a server-rendered Next.js site of ours with a database has run on it for two weeks, deployed only with pushes, and tests prove that the previous version keeps answering when the release command fails, when it works but the health check fails, and when the machine restarts after either or after a wrong variable; and that a slow request finishes during a release.
 
-**What the owner decides before the first slice:** the machine and its monthly cost (options and prices in the roadmap item), and that the first version is only for our own projects.
+**Approved 2026-12-28:** the first version is only for the team's own projects, on a separate OVH VPS (Ubuntu, x86-64, about 4 cores and 8 GB) that the owner orders only when the machine's installation (slice 1) is ready.
 
 ## 9. Quality gates (CI)
 

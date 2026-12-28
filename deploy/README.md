@@ -767,6 +767,92 @@ script: add a read-only deploy key of that server to the repository, then
 `/etc/codeqlick-builder.env`, `sudo systemctl restart codeqlick-builder`, and on this VPS
 `sudo systemctl disable --now codeqlick-builder`.
 
+## Codeqlick Cloud: the apps' machine (architecture 8.5, slice 1)
+
+A machine of its own will run the team's apps in sandboxes. This slice only installs and proves
+the machine: Docker, gVisor, a firewall, disk quotas, Caddy and a WireGuard tunnel to this VPS.
+There is no runner yet. Nothing here changes the production stack or the other projects; the
+VPS's end of the tunnel (step 2) only adds firewall rules that match the `wg0` interface.
+
+**What to order** (only when you are ready to install it): an OVH VPS with **Ubuntu 24.04**,
+**x86-64**, about 4 vCPU and 8 GB, in the same region as this VPS, with your SSH key. Never run
+this on the production VPS (the script refuses). Write down its public IPv4 address.
+
+All steps use `sudo`. `<VPS-IP>` is this VPS's public IPv4 address, `<APPS-IP>` the new machine's.
+
+1. **On the new machine**: install everything and get its public key.
+
+   ```bash
+   git clone https://github.com/Codeqlick/Codeqlick.git /opt/codeqlick-runner
+   sudo sh /opt/codeqlick-runner/deploy/runner/setup-runner.sh --vps-ip <VPS-IP>
+   ```
+
+   It takes a few minutes and ends with a block of local checks (all PASS, "PARTIAL" because the
+   tunnel isn't there yet) and a line with **its public key**. Only SSH and WireGuard (from this
+   VPS's address) are open from this point on. Its private key stays on it and is never printed.
+
+2. **On this VPS**: the tunnel's end. It installs `wireguard-tools`, creates `wg0` with the address
+   `10.77.0.1` and the guard rules, and prints **this VPS's public key**. It refuses to continue if
+   a `wg0` or `10.77.0.0/30` is already in use here.
+
+   ```bash
+   sudo sh /srv/codeqlick/deploy/runner/vps-tunnel.sh install --runner-ip <APPS-IP> --runner-public-key <key from step 1>
+   ```
+
+   Docker is neither restarted nor reloaded, and no existing rule or chain is flushed or replaced.
+
+3. **On the new machine again**, with this VPS's key (idempotent; the tunnel isn't restarted):
+
+   ```bash
+   sudo sh /opt/codeqlick-runner/deploy/runner/setup-runner.sh --vps-ip <VPS-IP> --vps-public-key <key from step 2>
+   ```
+
+4. **Prove it**, one command on each machine. Every line must say PASS and the last line must say
+   `0 failed`; the exit status is non-zero otherwise, and a check that couldn't run counts as a
+   failure.
+
+   ```bash
+   # new machine (--with-docker-restart restarts Docker once and checks everything again)
+   sudo sh /opt/codeqlick-runner/deploy/runner/check-runner.sh --with-docker-restart
+   # this VPS
+   sudo sh /srv/codeqlick/deploy/runner/vps-tunnel.sh check --runner-ip <APPS-IP>
+   ```
+
+   What you should see: apps reach npm and public addresses (this VPS's `443` too) but time out
+   on the host, on another app, on every private range, on the tunnel and on port 25 (each with a
+   control that the destination does answer); the disk quota refuses a write over its limit; the
+   VPS's `wg0` takes only replies; the apps' machine can't open a connection through the tunnel
+   while this VPS answers at its public address.
+
+5. **Reboot the new machine** and run the first command of step 4 again (without
+   `--with-docker-restart`): the firewall, the tunnel, Caddy and the disk must come back on their
+   own. From a third computer, `nmap -Pn -p- <APPS-IP>` should show only SSH (and
+   `nmap -Pn -sU -p 51820 <APPS-IP>` nothing but `open|filtered`).
+
+What only the real machines prove: the firewall and the quota are tested here with throwaway
+network namespaces and an XFS image, never with Docker or gVisor, and the reboot and Docker-restart
+behaviour of the units needs the real systemd. If a line fails, read it: it says what it wanted and
+what it got.
+
+**The pieces.** Versions and checksums are pinned at the top of `setup-runner.sh` (Docker and
+containerd from Docker's signed repository, gVisor from its release bucket with SHA-512, Caddy with
+SHA-256); Docker, containerd and Caddy are held with `apt-mark`, so raise the pins by hand for
+security updates and re-run `setup-runner.sh` (it is safe to re-run). `codeqlick-runner-firewall`
+(unit `codeqlick-runner-firewall.service`, before Docker and after each Docker restart),
+`codeqlick-runner-quota set <folder> <id> <MB>` (XFS project quotas, mounted at
+`/var/lib/codeqlick-runner` from `/var/lib/codeqlick-runner.img`), Caddy on `10.77.0.2:8080` only,
+and `/etc/codeqlick-runner/runner.env` (no secrets). The size of the disk image is fixed when it
+is created (`--disk-gb`; the default is 60% of the free space).
+
+**How to undo.**
+
+- On this VPS: `sudo sh /srv/codeqlick/deploy/runner/vps-tunnel.sh remove` stops `wg0`, removes the
+  guard rules, the units and the configuration (the private key stays unless you add `--purge-key`);
+  `iptables-save` is then what it was before. Nothing else here was touched, so there is nothing
+  else to undo.
+- On the new machine: nothing depends on it yet; cancel the VPS in OVH's panel, or re-run the
+  scripts. `sudo systemctl disable --now wg-quick@wg0 caddy` takes the tunnel and Caddy down.
+
 ## Public documentation (docs.codeqlick.com)
 
 The documentation site (`codeqlick-docs/`, architecture 4.13 and decision 53) is a static site that

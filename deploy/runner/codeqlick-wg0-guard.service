@@ -1,0 +1,16 @@
+# Keeps the guard of wg0 in place on the production VPS (architecture 8.5). Installed by
+# deploy/runner/vps-tunnel.sh. It runs after Docker starts and again when Docker restarts
+# (PartOf: a restart of Docker restarts this unit, never the other way round), and it never
+# removes the rules when it stops.
+[Unit]
+Description=Codeqlick wg0 guard (replies only)
+After=docker.service network-pre.target
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/codeqlick-wg0-guard apply
+
+[Install]
+WantedBy=multi-user.target
