@@ -124,6 +124,12 @@ describe('the old console host redirects', () => {
     expect(prefetch.status).toBe(204);
     expect(prefetch.headers.get('location')).toBeNull();
     expect(prefetch.headers.get('cache-control')).toBe('no-store');
+    // The browser's own prefetch redirects (a click may use it) and clears nothing.
+    const speculative = await request(OLD, '/es/console', {
+      headers: { cookie, 'sec-purpose': 'prefetch' },
+    });
+    expect(speculative.status).toBe(307);
+    expect(speculative.headers.get('set-cookie') ?? '').not.toMatch(/cq_at=;/);
     const frame = await request(OLD, '/es/console', { dest: 'iframe', headers: { cookie } });
     expect(frame.headers.get('set-cookie') ?? '').not.toMatch(/cq_at=;/);
     const post = await request(OLD, '/es/console', { method: 'POST', headers: { cookie } });

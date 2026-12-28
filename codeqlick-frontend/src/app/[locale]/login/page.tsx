@@ -52,7 +52,7 @@ export default async function LoginPage({ params, searchParams }: PageProps) {
   const user = await getCurrentUser();
   const query = await searchParams;
   const accountHost = await onAccountHost();
-  // Came from the console (or a team's invitation): the new account goes back there.
+  // Came from the console or a team's invitation: confirming the new account ends in the console.
   const app = appOfAuthorizeNext(firstParam(query.next));
   const registerApp = app ? `&app=${app}` : '';
   if (user) {

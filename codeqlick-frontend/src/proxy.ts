@@ -189,13 +189,17 @@ async function route(request: NextRequest): Promise<NextResponse> {
     // A `Link`'s prefetch: nothing to prefetch (the page lives on another origin now), and a
     // cross-origin redirect would only make the router try again and again, as the sign-in
     // addresses below do. Clicking it is a real navigation, which redirects.
-    if (isPrefetch(request.headers)) {
+    if (request.headers.has('next-router-prefetch')) {
       return new NextResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
     }
     const target = new URL(old.to, `${protocol}//${host}`);
     target.search = search;
     const response = NextResponse.redirect(target, OLD_HOST_REDIRECT_STATUS);
-    if (dest === 'document' || dest === null) clearTokenCookies(response);
+    // The browser's own prefetch may be used for the click, so it redirects; nobody has opened the
+    // page yet, so it keeps the cookies.
+    if ((dest === 'document' || dest === null) && !isPrefetch(request.headers)) {
+      clearTokenCookies(response);
+    }
     return response;
   }
   // Single sign-on (decision 108): signing in, up and recovering an account happen on the

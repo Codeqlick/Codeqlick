@@ -262,8 +262,8 @@ export async function startSso(input: {
   if (input.register) query.set('screen', 'register');
   // A flow from the website that ends in the console (architecture 6.3.1), a sign-up or a sign-in
   // that may turn into one ("Create an account" on the sign-in page): the account site keeps it,
-  // so the confirmation email leads on to the console (or the team's invitation) and not to the
-  // client portal. `returnTo` may carry a query: `isPlatformPath` cuts it.
+  // so the confirmation email leads on to the console and not to the client portal (someone
+  // invited to a team opens the invitation's link again). `returnTo` may carry a query: `isPlatformPath` cuts it.
   if (input.client === 'site' && returnTo && isPlatformPath(returnTo)) query.set('app', 'cloud');
   return {
     url: `${input.protocol}//${accountHostFor(input.host)}/${input.locale}/authorize?${query}`,
