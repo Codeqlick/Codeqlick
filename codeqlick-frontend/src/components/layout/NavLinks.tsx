@@ -12,18 +12,25 @@ export function NavLinks({
   items,
   className,
 }: {
-  items: { href: string; label: string }[];
+  /** `raw`: a complete address (a section of the home page, another host), as a plain link. */
+  items: { href: string; label: string; raw?: boolean }[];
   className?: string;
 }) {
   const pathname = usePathname();
-  return items.map((item) => (
-    <Link
-      key={item.href}
-      href={item.href}
-      className={className}
-      aria-current={isActivePath(pathname, item.href) ? 'page' : undefined}
-    >
-      {item.label}
-    </Link>
-  ));
+  return items.map((item) =>
+    item.raw ? (
+      <a key={item.href} href={item.href} className={className}>
+        {item.label}
+      </a>
+    ) : (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={className}
+        aria-current={isActivePath(pathname, item.href) ? 'page' : undefined}
+      >
+        {item.label}
+      </Link>
+    ),
+  );
 }

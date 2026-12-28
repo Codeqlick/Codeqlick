@@ -3,8 +3,24 @@ import type { AppLocale } from '@/i18n/routing';
 import { Logo } from '@/components/brand/Logo';
 import { Link } from '@/i18n/navigation';
 import { legalOwner } from '@/lib/env';
-import { CONTACT_EMAIL, SOCIAL_LINKS } from '@/lib/site';
+import { CONTACT_EMAIL, consoleHref, docsHref, SOCIAL_LINKS } from '@/lib/site';
 import styles from './SiteFooter.module.css';
+
+function NavItems({ items }: { items: { href: string; label: string; raw?: boolean }[] }) {
+  return items.map((link) => (
+    <li key={link.href}>
+      {link.raw ? (
+        <a href={link.href} className={styles.link}>
+          {link.label}
+        </a>
+      ) : (
+        <Link href={link.href} className={styles.link}>
+          {link.label}
+        </Link>
+      )}
+    </li>
+  ));
+}
 
 export async function SiteFooter({ locale }: { locale: AppLocale }) {
   const t = await getTranslations({ locale, namespace: 'Footer' });
@@ -15,19 +31,39 @@ export async function SiteFooter({ locale }: { locale: AppLocale }) {
   // oxlint-disable-next-line react/purity
   const year = new Date().getFullYear();
 
-  const studio = [
-    { href: '/services', label: tn('services') },
-    { href: '/work', label: tn('work') },
-    { href: '/blog', label: tn('blog') },
-    { href: '/apps', label: tn('apps') },
-    { href: '/about', label: tn('about') },
-    { href: '/contact', label: tn('contact') },
-  ];
-  const clients = [
-    { href: '/basic-website', label: tw('footerLink') },
-    { href: '/website-check', label: t('websiteCheck') },
-    { href: '/security-check', label: t('securityCheck') },
-    { href: '/login', label: t('login') },
+  const columns = [
+    {
+      id: 'platform',
+      title: t('platform'),
+      links: [
+        { href: `/${locale}#product`, label: tn('product'), raw: true },
+        { href: `/${locale}#pricing`, label: tn('pricing'), raw: true },
+        { href: docsHref(locale), label: tn('docs'), raw: true },
+        { href: consoleHref(locale), label: tn('console'), raw: true },
+        { href: '/blog', label: tn('blog') },
+      ],
+    },
+    {
+      id: 'studio',
+      title: t('explore'),
+      links: [
+        { href: '/services', label: tn('services') },
+        { href: '/basic-website', label: tw('footerLink') },
+        { href: '/work', label: tn('work') },
+        { href: '/about', label: tn('about') },
+        { href: '/contact', label: tn('contact') },
+      ],
+    },
+    {
+      id: 'more',
+      title: t('more'),
+      links: [
+        { href: '/apps', label: tn('apps') },
+        { href: '/website-check', label: t('websiteCheck') },
+        { href: '/security-check', label: t('securityCheck') },
+        { href: '/login', label: t('login') },
+      ],
+    },
   ];
 
   return (
@@ -49,44 +85,21 @@ export async function SiteFooter({ locale }: { locale: AppLocale }) {
               </li>
             ))}
           </ul>
-        </div>
-
-        <nav className={styles.column} aria-labelledby="footer-studio">
-          <h2 id="footer-studio" className={styles.heading}>
-            {t('explore')}
-          </h2>
-          <ul className={styles.links}>
-            {studio.map((link) => (
-              <li key={link.href}>
-                <Link href={link.href} className={styles.link}>
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        <nav className={styles.column} aria-labelledby="footer-clients">
-          <h2 id="footer-clients" className={styles.heading}>
-            {t('clients')}
-          </h2>
-          <ul className={styles.links}>
-            {clients.map((link) => (
-              <li key={link.href}>
-                <Link href={link.href} className={styles.link}>
-                  {link.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-
-        <div className={styles.column}>
-          <h2 className={styles.heading}>{t('contactTitle')}</h2>
           <a href={`mailto:${CONTACT_EMAIL}`} className={styles.email}>
             {CONTACT_EMAIL}
           </a>
         </div>
+
+        {columns.map((column) => (
+          <nav key={column.id} className={styles.column} aria-labelledby={`footer-${column.id}`}>
+            <h2 id={`footer-${column.id}`} className={styles.heading}>
+              {column.title}
+            </h2>
+            <ul className={styles.links}>
+              <NavItems items={column.links} />
+            </ul>
+          </nav>
+        ))}
       </div>
 
       <div className={`wrap ${styles.bottom}`}>

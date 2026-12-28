@@ -1,60 +1,60 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { connection } from 'next/server';
 import { BrandSymbol } from '@/components/brand/Symbol';
-import { SERVICE_SLUGS, SERVICES, ServiceIcon } from '@/components/content/services';
-import { TestimonialQuote } from '@/components/content/TestimonialQuote';
-import { listPublishedReviews } from '@/lib/api/reviews';
+import { ServiceIcon } from '@/components/content/services';
+import { Plans } from '@/components/home/Plans';
+import styles from '@/components/home/landing.module.css';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { Button } from '@/components/ui/Button';
 import { buttonClassName } from '@/components/ui/buttonStyles';
-import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
-import { listPortfolio } from '@/lib/api/portfolio';
-import type { Locale, PortfolioSummary } from '@/lib/api/types';
+import { getPublicCloudPlan } from '@/lib/api/cloud';
+import { env } from '@/lib/env';
 import { absoluteUrl, localeAlternates } from '@/lib/seo';
-import { CONTACT_EMAIL, SITE_NAME, SOCIAL_LINKS, STACK, TAGLINE } from '@/lib/site';
-import styles from './page.module.css';
+import { CONTACT_EMAIL, docsHref, signUpHref, SITE_NAME, SOCIAL_LINKS, TAGLINE } from '@/lib/site';
+import home from './page.module.css';
 
-const STEPS = ['discovery', 'design', 'development', 'qa', 'launch', 'support'] as const;
-const VALUES = ['endToEnd', 'quality', 'transparent', 'modern'] as const;
+/** The frameworks the platform recognises in a repository (`cloud-detect.ts` in the API). */
+const FRAMEWORKS = [
+  'Astro',
+  'Next.js',
+  'Vite',
+  'React',
+  'Nuxt',
+  'SvelteKit',
+  'Gatsby',
+  'Docusaurus',
+  'Eleventy',
+];
+const STEPS = ['connect', 'preview', 'publish'] as const;
+const APPS = ['menu', 'citas', 'meetings'] as const;
 
-/** Decorative editor window from the approved design. It is code, so it is not translated. */
-function CodeWindow() {
-  return (
-    <div className={styles.visual} aria-hidden="true">
-      <div className={styles.code}>
-        <div className={styles.dots}>
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className={styles.comment}>{'// your-next-product.ts'}</div>
-        <div>
-          <span className={styles.keyword}>const</span> idea ={' '}
-          <span className={styles.keyword}>await</span> discover(you);
-        </div>
-        <div>
-          <span className={styles.keyword}>const</span> app = build(idea, {'{'}
-        </div>
-        <div className={styles.indent}>
-          quality: <span className={styles.literal}>&quot;high&quot;</span>,
-        </div>
-        <div className={styles.indent}>
-          sprints: <span className={styles.literal}>2</span> {'/* weeks */'}
-        </div>
-        <div>{'});'}</div>
-        <div className={styles.lastLine}>
-          ship(app);
-          <span className={styles.caret} />
-        </div>
-      </div>
-      <div className={styles.badge}>
-        <BrandSymbol size={62} ringColor="#FFFFFF" />
-      </div>
-    </div>
-  );
-}
+/** Icon paths (24×24, stroked), like the services'. */
+const ICONS = {
+  previews: (
+    <path d="M6 3v12M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9" />
+  ),
+  rollback: <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />,
+  database: (
+    <>
+      <ellipse cx="12" cy="5" rx="8" ry="3" />
+      <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
+    </>
+  ),
+  storage: <path d="M3 7l2-4h14l2 4v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 7h18M10 12h4" />,
+  domains: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
+    </>
+  ),
+  forms: <path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h4" />,
+  analytics: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+  monitors: <path d="M2 12h5l3-8 4 16 3-8h5" />,
+} satisfies Record<string, ReactNode>;
+const SMALL = ['database', 'storage', 'domains', 'forms', 'analytics', 'monitors'] as const;
 
 type PageProps = { params: Promise<{ locale: string }> };
 
@@ -63,39 +63,23 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return { alternates: localeAlternates(locale) };
 }
 
-/** The "Recent projects" section is optional: without published work (or API) it is left out. */
-async function featuredWork(locale: Locale): Promise<PortfolioSummary[]> {
-  try {
-    return (await listPortfolio({ locale, pageSize: 3 })).items;
-  } catch {
-    return [];
-  }
-}
-
-/** Case studies with a testimonial in this language; the section is left out without any. */
-async function testimonials(locale: Locale): Promise<PortfolioSummary[]> {
-  try {
-    return (await listPortfolio({ locale, pageSize: 3, testimonials: true })).items;
-  } catch {
-    return [];
-  }
-}
-
+/**
+ * codeqlick.com is the platform's home (architecture 6.2, "The home page"): what it does and what
+ * it costs. The other apps and the studio come last.
+ */
 export default async function HomePage({ params }: PageProps) {
   const locale = resolveLocale((await params).locale);
   setRequestLocale(locale);
   // Rendered per request, not at build time: the image is built without the API, and that
-  // prerender (no recent work) would be served until it revalidated. The API call stays cached.
+  // prerender (no prices) would be served until it revalidated. The API call stays cached.
   await connection();
-  const t = await getTranslations({ locale, namespace: 'Home' });
-  const tw = await getTranslations({ locale, namespace: 'Work' });
-  const [work, quotes, reviews] = await Promise.all([
-    featuredWork(locale),
-    testimonials(locale),
-    listPublishedReviews(locale, 3),
+  const [t, ta, offer] = await Promise.all([
+    getTranslations({ locale, namespace: 'Landing' }),
+    getTranslations({ locale, namespace: 'Apps' }),
+    getPublicCloudPlan(),
   ]);
-  // Case-study testimonials first, then clients' reviews: three at most.
-  const reviewQuotes = reviews.slice(0, Math.max(0, 3 - quotes.length));
+  const signUp = signUpHref(locale);
+  const address = `my-site.${env.CLOUD_HOSTING_DOMAIN}`;
 
   return (
     <>
@@ -111,188 +95,211 @@ export default async function HomePage({ params }: PageProps) {
           sameAs: SOCIAL_LINKS.map((link) => link.href),
         }}
       />
-      <section className={`wrap ${styles.hero}`}>
-        <div className={styles.heroText}>
-          <p className={styles.heroEyebrow}>{t('hero.eyebrow')}</p>
+
+      <section className={styles.hero}>
+        <div className={`wrap ${styles.heroInner}`}>
           <h1 className={styles.heroTitle}>{t('hero.title')}</h1>
-          <p className={styles.heroSub}>{t('hero.sub')}</p>
+          <p className={styles.heroLead}>{t('hero.lead')}</p>
           <div className={styles.actions}>
-            <Button href="/contact" size="lg" data-umami-event="cta-home-hero">
+            <Button href={signUp} size="lg" data-umami-event="cta-home-hero">
               {t('hero.primary')}
             </Button>
-            <a href="#services" className={buttonClassName({ variant: 'outline', size: 'lg' })}>
+            <a
+              href={docsHref(locale)}
+              className={buttonClassName({ variant: 'outline', size: 'lg' })}
+              data-umami-event="cta-home-docs"
+            >
               {t('hero.secondary')}
             </a>
           </div>
+          <p className={styles.note}>{t('hero.note')}</p>
+
+          <div className={styles.window} aria-hidden="true">
+            <div className={styles.windowBody}>
+              <div className={styles.bar}>
+                <span />
+                <span />
+                <span />
+                <span className={styles.address}>{address}</span>
+              </div>
+              <div className={styles.panes}>
+                <div className={styles.log}>
+                  <div>
+                    <span className={styles.accent}>$</span> git push origin main
+                  </div>
+                  <div className={styles.dim}>→ Astro</div>
+                  <div className={styles.dim}>→ npm run build</div>
+                  <div className={styles.dim}>→ HTTPS</div>
+                  <div>
+                    <span className={styles.accent}>✓</span> https://{address}
+                  </div>
+                </div>
+                <div className={styles.stages}>
+                  {STEPS.map((key) => (
+                    <div key={key} className={styles.stage}>
+                      {t(`window.${key}`)}
+                      <span className={styles.state}>{t(`window.${key}State`)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className={styles.symbol}>
+              <BrandSymbol size={48} ringColor="#FFFFFF" />
+            </div>
+          </div>
         </div>
-        <CodeWindow />
       </section>
 
-      <section id="services" className={styles.soft} aria-labelledby="services-title">
-        <div className={`wrap ${styles.section}`}>
-          <div className={styles.intro}>
-            <p className="eyebrow">{t('services.eyebrow')}</p>
-            <h2 id="services-title" className={styles.title}>
-              {t('services.title')}
-            </h2>
-            <p className={styles.lead}>{t('services.lead')}</p>
-          </div>
-          <ul className={styles.services}>
-            {SERVICES.map(({ key, icon }) => (
-              <li key={key} className={styles.service}>
-                <ServiceIcon icon={icon} className={styles.icon} />
-                <h3 className={styles.serviceTitle}>{t(`services.items.${key}.title`)}</h3>
-                <p className={styles.serviceBody}>{t(`services.items.${key}.body`)}</p>
-                <Link href={`/services/${SERVICE_SLUGS[key]}`} className={styles.more}>
-                  {t('services.learnMore')}
-                  <span className="visually-hidden"> — {t(`services.items.${key}.title`)}</span>
-                </Link>
-              </li>
+      <section className={styles.band} aria-labelledby="frameworks-title">
+        <div className={`wrap ${styles.frameworks}`}>
+          <h2 id="frameworks-title" className={styles.frameworksTitle}>
+            {t('frameworks')}
+          </h2>
+          <ul className={styles.names}>
+            {FRAMEWORKS.map((name) => (
+              <li key={name}>{name}</li>
             ))}
           </ul>
         </div>
       </section>
 
-      <section id="process" className={`wrap ${styles.section}`} aria-labelledby="process-title">
+      <section className={`wrap ${styles.section}`} aria-labelledby="how-title">
         <div className={styles.intro}>
-          <p className="eyebrow">{t('process.eyebrow')}</p>
-          <h2 id="process-title" className={styles.title}>
-            {t('process.title')}
+          <h2 id="how-title" className={styles.title}>
+            {t('how.title')}
           </h2>
-          <p className={styles.lead}>{t('process.lead')}</p>
+          <p className={styles.lead}>{t('how.lead')}</p>
         </div>
-        <ol className={styles.steps}>
+        <ol className={home.steps}>
           {STEPS.map((key, index) => (
-            <li key={key} className={styles.step}>
-              <span className={styles.stepNumber} aria-hidden="true">
+            <li key={key} className={home.step}>
+              <span className={home.stepNumber} aria-hidden="true">
                 {String(index + 1).padStart(2, '0')}
               </span>
-              <h3 className={styles.stepTitle}>{t(`process.steps.${key}.title`)}</h3>
-              <p className={styles.stepBody}>{t(`process.steps.${key}.body`)}</p>
+              <h3 className={home.stepTitle}>{t(`how.${key}.title`)}</h3>
+              <p className={home.stepBody}>{t(`how.${key}.body`)}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section id="why" className={styles.dark} aria-labelledby="why-title">
-        <div className={`wrap ${styles.why}`}>
-          <div className={styles.whyIntro}>
-            <p className={`eyebrow ${styles.eyebrowOnDark}`}>{t('why.eyebrow')}</p>
-            <h2 id="why-title" className={styles.title}>
-              {t('why.title')}
+      <div className={styles.surface}>
+        <section id="product" className={`wrap ${styles.section}`} aria-labelledby="product-title">
+          <div className={styles.intro}>
+            <h2 id="product-title" className={styles.title}>
+              {t('product.title')}
             </h2>
-            <p className={styles.leadOnDark}>{t('why.lead')}</p>
+            <p className={styles.lead}>{t('product.lead')}</p>
           </div>
-          <ul className={styles.values}>
-            {VALUES.map((key) => (
-              <li key={key} className={styles.value}>
-                <h3 className={styles.valueTitle}>{t(`why.values.${key}.title`)}</h3>
-                <p>{t(`why.values.${key}.body`)}</p>
+          <ul className={styles.bento}>
+            <li className={`${styles.cell} ${styles.wide}`}>
+              <ServiceIcon icon={ICONS.previews} className={styles.cellIcon} />
+              <h3 className={styles.cellTitle}>{t('product.previews.title')}</h3>
+              <p className={styles.cellBody}>{t('product.previews.body')}</p>
+              <div className={styles.rows} aria-hidden="true">
+                <div className={styles.row}>
+                  <span>main</span>
+                  <span className={styles.tag}>{t('product.production')}</span>
+                </div>
+                <div className={styles.row}>
+                  <span>new-header</span>
+                  <span className={styles.tag}>{t('product.preview')}</span>
+                </div>
+              </div>
+            </li>
+            <li className={`${styles.cell} ${styles.inkCell}`}>
+              <ServiceIcon icon={ICONS.rollback} className={styles.cellIcon} />
+              <h3 className={styles.cellTitle}>{t('product.rollback.title')}</h3>
+              <p className={styles.cellBody}>{t('product.rollback.body')}</p>
+              <div className={styles.rows} aria-hidden="true">
+                <div className={styles.row}>
+                  <span>
+                    <span className={styles.accent}>$</span> codeqlick rollback
+                  </span>
+                </div>
+              </div>
+            </li>
+            {SMALL.map((key) => (
+              <li key={key} className={styles.cell}>
+                <ServiceIcon icon={ICONS[key]} className={styles.cellIcon} />
+                <h3 className={styles.cellTitle}>{t(`product.${key}.title`)}</h3>
+                <p className={styles.cellBody}>{t(`product.${key}.body`)}</p>
               </li>
             ))}
           </ul>
+        </section>
+      </div>
+
+      <section className={styles.dark} aria-labelledby="cli-title">
+        <div className={`wrap ${styles.section} ${styles.split}`}>
+          <div className={styles.intro}>
+            <h2 id="cli-title" className={styles.title}>
+              {t('cli.title')}
+            </h2>
+            <p className={styles.lead}>{t('cli.lead')}</p>
+          </div>
+          <pre className={styles.terminal}>
+            <span className={styles.accent}>$ </span>npx @codeqlick/cli login{'\n'}
+            <span className={styles.accent}>$ </span>npx @codeqlick/cli init{'\n'}
+            <span className={styles.accent}>$ </span>npx @codeqlick/cli deploy dist --prod{'\n'}
+            <span className={styles.accent}>✓ </span>https://{address}
+          </pre>
         </div>
       </section>
 
-      <section className={`wrap ${styles.stack}`} aria-labelledby="stack-title">
-        <h2 id="stack-title" className={styles.stackLabel}>
-          {t('stack.eyebrow')}
-        </h2>
-        <ul className={styles.pills} aria-label={t('stack.label')}>
-          {STACK.map((name) => (
-            <li key={name} className={styles.pill}>
-              {name}
-            </li>
-          ))}
-        </ul>
+      <section id="pricing" className={`wrap ${styles.section}`} aria-labelledby="pricing-title">
+        <div className={styles.intro}>
+          <h2 id="pricing-title" className={styles.title}>
+            {t('pricing.title')}
+          </h2>
+          <p className={styles.lead}>{t('pricing.lead')}</p>
+        </div>
+        {offer ? <Plans offer={offer} locale={locale} signUp={signUp} /> : null}
+        <p>
+          <a href={`/${locale}/cloud#plans-title`}>{t('pricing.compare')}</a>
+        </p>
       </section>
 
-      {work.length > 0 ? (
-        <section className={`wrap ${styles.section} ${styles.work}`} aria-labelledby="work-title">
-          <div className={styles.intro}>
-            <p className="eyebrow">{t('work.eyebrow')}</p>
-            <h2 id="work-title" className={styles.title}>
-              {t('work.title')}
-            </h2>
-            <p className={styles.lead}>{t('work.lead')}</p>
-          </div>
-          <ul className={`${styles.services} ${styles.workGrid}`}>
-            {work.map((item) => (
-              <li key={item.slug} className={`${styles.service} ${styles.workItem}`}>
-                <h3 className={styles.serviceTitle}>{item.title}</h3>
-                <p className={styles.serviceBody}>{item.summary}</p>
-                <Link href={`/work/${item.slug}`} className={styles.more}>
-                  {tw('viewCase')}
-                  <span className="visually-hidden"> — {item.title}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <div>
-            <Button href="/work" variant="outline">
-              {t('work.viewAll')}
-            </Button>
-          </div>
-        </section>
-      ) : null}
-
-      {quotes.length + reviewQuotes.length > 0 ? (
-        <section
-          className={`wrap ${styles.section} ${styles.testimonials}`}
-          aria-labelledby="testimonials-title"
-        >
-          <div className={styles.intro}>
-            <p className="eyebrow">{t('testimonials.eyebrow')}</p>
-            <h2 id="testimonials-title" className={styles.title}>
-              {t('testimonials.title')}
-            </h2>
-          </div>
-          <ul className={styles.testimonialList}>
-            {quotes.map((item) =>
-              item.testimonial ? (
-                <li key={item.slug}>
-                  <TestimonialQuote
-                    testimonial={item.testimonial}
-                    className={styles.testimonialCard}
-                  >
-                    <Link href={`/work/${item.slug}`} className={styles.more}>
-                      {tw('viewCase')}
-                      <span className="visually-hidden"> — {item.title}</span>
-                    </Link>
-                  </TestimonialQuote>
-                </li>
-              ) : null,
-            )}
-            {reviewQuotes.map((review) => (
-              <li key={`${review.author}-${review.quote.slice(0, 20)}`}>
-                <TestimonialQuote testimonial={review} className={styles.testimonialCard} />
+      <div className={`wrap ${styles.secondary}`}>
+        <section className={styles.panel} aria-labelledby="apps-title">
+          <h2 id="apps-title" className={styles.panelTitle}>
+            {t('apps.title')}
+          </h2>
+          <ul className={styles.apps}>
+            {APPS.map((key) => (
+              <li key={key} className={styles.app}>
+                <a href={`/${locale}/${key}`} data-umami-event={`cta-home-${key}`}>
+                  {ta(`${key}.title`)}
+                </a>
+                <span>{t(`apps.${key}`)}</span>
               </li>
             ))}
           </ul>
         </section>
-      ) : null}
+        <section className={`${styles.panel} ${styles.blush}`} aria-labelledby="studio-title">
+          <h2 id="studio-title" className={styles.panelTitle}>
+            {t('studio.title')}
+          </h2>
+          <p>{t('studio.body')}</p>
+          <Button href="/services" variant="outline" data-umami-event="cta-home-studio">
+            {t('studio.cta')}
+          </Button>
+        </section>
+      </div>
 
-      <section className={styles.ctaSection} aria-labelledby="cta-title">
-        <div className={styles.cta}>
-          <div className={styles.ctaText}>
-            <h2 id="cta-title" className={styles.ctaTitle}>
-              {t('contact.title')}
+      <section className={home.ctaSection} aria-labelledby="cta-title">
+        <div className={home.cta}>
+          <div className={home.ctaText}>
+            <h2 id="cta-title" className={home.ctaTitle}>
+              {t('final.title')}
             </h2>
-            <p className={styles.ctaBody}>{t('contact.body')}</p>
+            <p className={home.ctaBody}>{t('final.body')}</p>
           </div>
-          <div className={styles.ctaActions}>
-            <Button
-              href="/contact"
-              variant="ink"
-              size="lg"
-              block
-              data-umami-event="cta-home-bottom"
-            >
-              {t('contact.cta')}
+          <div className={home.ctaActions}>
+            <Button href={signUp} variant="ink" size="lg" block data-umami-event="cta-home-bottom">
+              {t('hero.primary')}
             </Button>
-            <a href={`mailto:${CONTACT_EMAIL}`} className={styles.ctaEmail}>
-              {CONTACT_EMAIL}
-            </a>
           </div>
         </div>
       </section>

@@ -60,8 +60,20 @@
   color: var(--color-fuchsia-dark);
 }
 
-.nav .cta {
+.nav .cta,
+.signIn {
   white-space: nowrap;
+}
+
+.signIn {
+  color: var(--color-ink);
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+
+.signIn:hover {
+  color: var(--color-fuchsia);
 }
 
 .actions {
@@ -70,7 +82,8 @@
   gap: 0.75rem;
 }
 
-@media (max-width: 720px) {
+/* The whole menu needs about 1025px in Spanish. */
+@media (max-width: 1060px) {
   .link,
   .desktopOnly {
     display: none;

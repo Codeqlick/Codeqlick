@@ -1,121 +1,5 @@
-/* Landing page, following the approved "Codeqlick Website" design. */
-
-/* Hero */
-.hero {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4rem;
-  padding-top: 6rem;
-  padding-bottom: 5rem;
-}
-
-.heroText {
-  flex: 999 1 30rem;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1.75rem;
-}
-
-.heroEyebrow {
-  font-family: var(--font-family-mono);
-  font-size: 0.85rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-fuchsia);
-}
-
-.heroTitle {
-  font-size: var(--text-display);
-  line-height: 1.02;
-  letter-spacing: -0.035em;
-}
-
-.heroSub {
-  font-size: 1.25rem;
-  color: var(--color-slate);
-  max-width: 34rem;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.visual {
-  flex: 1 1 22rem;
-  min-width: 0;
-  position: relative;
-  padding: 1.5rem 0 2.5rem;
-}
-
-.code {
-  background: var(--color-ink);
-  border-radius: var(--radius-lg);
-  padding: 1.5rem 1.75rem 2rem;
-  font-family: var(--font-family-mono);
-  font-size: 0.95rem;
-  line-height: 1.9;
-  color: var(--color-code-text);
-  overflow-x: auto;
-  white-space: nowrap;
-}
-
-.dots {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 1.25rem;
-}
-
-.dots span {
-  width: 11px;
-  height: 11px;
-  border-radius: 6px;
-  background: var(--color-code-dot);
-}
-
-.comment {
-  color: var(--color-code-comment);
-}
-
-.keyword {
-  color: var(--color-fuchsia-light);
-}
-
-.literal {
-  color: var(--color-white);
-}
-
-.indent {
-  padding-left: 1.5rem;
-}
-
-.lastLine {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.caret {
-  width: 9px;
-  height: 1.2rem;
-  background: var(--color-fuchsia);
-}
-
-.badge {
-  position: absolute;
-  right: -0.75rem;
-  bottom: 0;
-  width: 6.5rem;
-  height: 6.5rem;
-  border-radius: 26px;
-  background: var(--color-fuchsia);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
+/* Blocks shared by the public pages, from the approved "Codeqlick Website" design. The home page
+   has its own styles in components/home/landing.module.css. */
 
 /* Sections */
 .section {
@@ -371,20 +255,6 @@ h1.title {
   font-size: 0.9rem;
 }
 
-/* Recent work: not part of the static design, shown only once case studies are published. */
-.work {
-  padding-top: 1.5rem;
-}
-
-/* auto-fill keeps empty tracks, so one or two case studies stay card-sized instead of stretching. */
-.workGrid {
-  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
-}
-
-.workItem {
-  border: 1px solid var(--color-line);
-}
-
 .more {
   margin-top: auto;
   padding-top: var(--space-2);
@@ -509,23 +379,4 @@ h1.title {
 /* The global fuchsia focus ring would disappear on the fuchsia panel. */
 .ctaActions a:focus-visible {
   outline-color: var(--color-white);
-}
-
-@media (max-width: 480px) {
-  .actions > * {
-    flex: 1 1 100%;
-  }
-
-  .hero {
-    gap: 2.5rem;
-    padding-top: 3.5rem;
-    padding-bottom: 3.5rem;
-  }
-
-  .badge {
-    right: 0;
-    width: 5rem;
-    height: 5rem;
-    border-radius: 20px;
-  }
 }

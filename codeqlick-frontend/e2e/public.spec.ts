@@ -4,7 +4,25 @@ test.describe('public site', () => {
   test('home, navigation and language switch', async ({ page }) => {
     await page.goto('/es');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Redefining information technology in society',
+      /Haz push\.\s+Ya está en internet\./,
+    );
+    // The platform's own ways in, then the other apps and the studio.
+    const header = page.getByRole('navigation', { name: 'Principal' });
+    await expect(header.getByRole('link', { name: 'Entrar' })).toHaveAttribute(
+      'href',
+      '/es/cloud/console',
+    );
+    await expect(header.getByRole('link', { name: 'Empieza gratis' })).toHaveAttribute(
+      'href',
+      '/es/register?next=/es/cloud/console',
+    );
+    await expect(page.getByRole('link', { name: 'Menu', exact: true })).toHaveAttribute(
+      'href',
+      '/es/menu',
+    );
+    await expect(page.getByRole('link', { name: 'Conoce el estudio' })).toHaveAttribute(
+      'href',
+      '/es/services',
     );
     await page.getByRole('navigation').getByRole('link', { name: 'Nosotros' }).first().click();
     await expect(page).toHaveURL(/\/es\/about$/);
@@ -17,6 +35,17 @@ test.describe('public site', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Software that solves real problems',
     );
+  });
+
+  test('the page never scrolls sideways, whatever the width', async ({ page }) => {
+    for (const width of [360, 720, 768, 820, 1024, 1060, 1061, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/es');
+      const extra = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(extra, `at ${width}px`).toBeLessThanOrEqual(0);
+    }
   });
 
   test('frequently asked questions open and close', async ({ page }) => {
