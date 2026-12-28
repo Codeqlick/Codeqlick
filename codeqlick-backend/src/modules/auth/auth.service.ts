@@ -449,7 +449,11 @@ export class AuthService {
         existing,
         {
           // Their app's (or the website's) sign-in: it goes through the account host and back.
-          login: `${input.app ? this.config.webappUrl(input.app) : site}/${linkLocale}/login`,
+          // Cloud's console is on the website itself (architecture 6.3.1): its sign-in comes back to it.
+          login:
+            input.app === 'cloud'
+              ? `${this.config.cloudUrl}/${linkLocale}/login?next=/${linkLocale}/console`
+              : `${input.app ? this.config.webappUrl(input.app) : site}/${linkLocale}/login`,
           reset: `${linkBase}/${linkLocale}/forgot-password`,
         },
         mailLocale,
