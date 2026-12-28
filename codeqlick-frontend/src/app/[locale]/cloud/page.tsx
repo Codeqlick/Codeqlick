@@ -16,7 +16,7 @@ type PageProps = { params: Promise<{ locale: string }> };
 
 type Feature = { title: string; body: string };
 
-/** The limits that decide a plan; the plan page and the documentation have them all. */
+/** The limits that decide a plan; the documentation has them all. */
 const ROWS: readonly PlanRow[] = [
   'projectsPerTeam',
   'storageBytesPerTeam',

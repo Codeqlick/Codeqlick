@@ -495,8 +495,14 @@
   border-bottom: 1px solid var(--color-line);
 }
 
-.top td:first-child {
+.top td:first-child,
+.top tbody th {
   overflow-wrap: anywhere;
+}
+
+/* A row's name looks like any other cell. */
+.top tbody th {
+  font-weight: 400;
 }
 
 .top th:not(:first-child),

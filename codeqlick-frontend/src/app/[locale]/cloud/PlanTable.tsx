@@ -75,14 +75,14 @@ export function PlanTable({
         <tbody>
           {rows.map((key) => (
             <tr key={key}>
-              <td>{t(`limits.${key}`)}</td>
+              <th scope="row">{t(`limits.${key}`)}</th>
               <td>{value(key, 'FREE')}</td>
               <td>{value(key, 'PRO')}</td>
             </tr>
           ))}
           {price ? (
             <tr>
-              <td>{t('priceRow')}</td>
+              <th scope="row">{t('priceRow')}</th>
               <td>{money(0)}</td>
               <td>
                 {t('monthly', { price: money(price.amount) })}

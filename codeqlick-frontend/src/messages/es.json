@@ -3756,7 +3756,7 @@
     "cloud": {
       "title": "Codeqlick Cloud",
       "badge": "Para developers",
-      "body": "Despliega webs estáticas con un push a GitHub o una orden: vistas previas, vuelta atrás al instante y tus dominios con HTTPS, con PostgreSQL, almacenamiento, formularios y analítica. Plan gratuito.",
+      "body": "Despliega webs estáticas con un push a GitHub o una orden: vistas previas, vuelta atrás al instante y tus dominios con HTTPS, además de PostgreSQL, almacenamiento, formularios y analítica. Plan gratuito.",
       "open": "Abrir Cloud"
     },
     "menu": {
@@ -4329,16 +4329,16 @@
         "Equipos de hasta 10 personas"
       ],
       "howTitle": "Tres órdenes",
-      "howGit": "¿Prefieres Git? Conecta el repositorio en la consola: cada push a tu rama principal se publica y cada pull request tiene su vista previa.",
+      "howGit": "¿Prefieres Git? Conecta el repositorio en la consola: cada push a tu rama principal se publica, y las demás ramas y sus pull requests tienen vista previa.",
       "publishTitle": "Publica sin preparar servidores",
       "publish": [
         {
           "title": "Compilaciones desde Git",
-          "body": "Conecta un repositorio de GitHub. Detectamos el framework, lo compilamos y lo publicamos en cada push."
+          "body": "Conecta un repositorio de GitHub. Detectamos el framework, lo compilamos y lo desplegamos en cada push."
         },
         {
           "title": "Vista previa de todo",
-          "body": "Cada despliegue responde en su propia dirección: comparte un cambio y recibe comentarios antes de publicarlo."
+          "body": "Cada despliegue responde en su propia dirección: comparte un cambio antes de publicarlo y coméntalo con tu equipo."
         },
         {
           "title": "Vuelta atrás al instante",
@@ -4349,7 +4349,7 @@
           "body": "Añade un dominio, demuestra que es tuyo con un registro TXT y apúntalo aquí. El certificado es automático."
         },
         {
-          "title": "Webs estáticas y de una página",
+          "title": "Webs estáticas y SPA",
           "body": "React, Vue, Astro, Vite, Next.js exportado… Un 200.html sirve todas las rutas; tu 404.html, las que no existen."
         }
       ],
@@ -4357,7 +4357,7 @@
       "services": [
         {
           "title": "PostgreSQL gestionado",
-          "body": "Crea una base de datos desde la consola y conéctate por TLS con cualquier cliente, con copias de seguridad diarias."
+          "body": "Crea una base de datos desde la consola y conéctate por TLS con cualquier cliente. Hacemos una copia diaria y la guardamos 7 días."
         },
         {
           "title": "Almacenamiento de archivos",

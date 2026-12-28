@@ -4329,16 +4329,16 @@
         "Teams of up to 10 people"
       ],
       "howTitle": "Three commands",
-      "howGit": "Prefer Git? Connect the repository in the console: every push to your main branch is published and every pull request gets its preview.",
+      "howGit": "Prefer Git? Connect the repository in the console: every push to your main branch is published, and your other branches and their pull requests get a preview.",
       "publishTitle": "Publish without setting up servers",
       "publish": [
         {
           "title": "Builds from Git",
-          "body": "Connect a GitHub repository. We detect the framework, build it and publish it on every push."
+          "body": "Connect a GitHub repository. We detect the framework, build it and deploy it on every push."
         },
         {
           "title": "Previews for everything",
-          "body": "Each deployment answers at its own address: share a change and get comments before publishing it."
+          "body": "Each deployment answers at its own address: share a change before publishing it and comment on it with your team."
         },
         {
           "title": "Instant rollbacks",
@@ -4357,7 +4357,7 @@
       "services": [
         {
           "title": "Managed PostgreSQL",
-          "body": "Create a database from the console and connect over TLS with any client, with daily backups."
+          "body": "Create a database from the console and connect over TLS with any client. We make a daily copy and keep it for 7 days."
         },
         {
           "title": "File storage",
@@ -5479,7 +5479,7 @@
       },
       "priceRow": "Price",
       "monthly": "{price} a month + VAT",
-      "withVat": "{total} with VAT ({vat} %)"
+      "withVat": "{total} with VAT ({vat}%)"
     },
     "databases": {
       "lead": "PostgreSQL 18 databases for this project, reachable from your apps, servers and CI over TLS.",
