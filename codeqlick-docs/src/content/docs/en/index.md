@@ -1,11 +1,11 @@
 ---
-title: Codeqlick Cloud documentation
-description: Codeqlick Cloud hosts your static sites and adds forms, analytics, a key-value store, databases and storage. See what you get and what is free.
+title: Codeqlick documentation
+description: Codeqlick hosts your static sites and adds forms, analytics, a key-value store, databases and storage. See what you get and what is free.
 group: start
 order: 1
 ---
 
-Codeqlick Cloud is a set of developer tools for web projects. You build your site, deploy it from your terminal or from Git, and add services to it without running a server yourself.
+Codeqlick is a set of developer tools for web projects. You build your site, deploy it from your terminal or from Git, and add services to it without running a server yourself.
 
 ## What you get
 

@@ -1,6 +1,6 @@
 ---
 title: Builds from Git
-description: Connect a GitHub repository to a Codeqlick Cloud project. Every push is built and published, and pull requests get their own preview address.
+description: Connect a GitHub repository to a Codeqlick project. Every push is built and published, and pull requests get their own preview address.
 group: hosting
 order: 7
 ---
@@ -10,7 +10,7 @@ Connect a GitHub repository to a project and Codeqlick builds and deploys it on 
 ## Connect GitHub
 
 1. Open the project's **Git** tab in the [console](https://codeqlick.com/en/console) and press **Connect GitHub**. Only team owners and admins can do this.
-2. Install the _Codeqlick Cloud_ GitHub app on the repositories you choose. Installing happens in your browser.
+2. Install the Codeqlick GitHub app (it is named _Codeqlick Cloud_ on GitHub) on the repositories you choose. Installing happens in your browser.
 3. Choose the repository and the **production branch**.
 
 The app can read your code and write commit statuses and pull request comments. It can't change your code.

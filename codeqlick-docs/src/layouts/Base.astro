@@ -24,7 +24,7 @@ interface Props {
 const { title, description, lang, alternates = [], search = false, notFound = false } = Astro.props;
 const fullTitle = !title
   ? SITE_NAME
-  : title.includes('Codeqlick Cloud')
+  : title.includes('Codeqlick')
     ? title
     : `${title} · ${SITE_NAME}`;
 const canonical = notFound ? undefined : new URL(Astro.url.pathname, Astro.site).toString();

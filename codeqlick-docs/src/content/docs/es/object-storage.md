@@ -1,6 +1,6 @@
 ---
 title: Almacenamiento de objetos
-description: Crea buckets compatibles con S3 para un proyecto de Codeqlick Cloud, genera claves de acceso, comparte archivos en buckets públicos y define reglas CORS.
+description: Crea buckets compatibles con S3 para un proyecto de Codeqlick, genera claves de acceso, comparte archivos en buckets públicos y define reglas CORS.
 group: services
 order: 17
 ---
@@ -9,7 +9,7 @@ Un proyecto puede tener buckets compatibles con S3 para subidas, copias de segur
 
 ## Crea un bucket
 
-En la pestaña **Almacenamiento** del proyecto, crea un bucket. Un nombre tiene de 3 a 63 letras minúsculas, dígitos y guiones, y es único en todo Codeqlick Cloud. Los administradores del proyecto crean y borran buckets.
+En la pestaña **Almacenamiento** del proyecto, crea un bucket. Un nombre tiene de 3 a 63 letras minúsculas, dígitos y guiones, y es único en todo Codeqlick. Los administradores del proyecto crean y borran buckets.
 
 ```sh
 curl -X POST "https://api.codeqlick.com/v1/cloud/projects/<project-id>/buckets" \

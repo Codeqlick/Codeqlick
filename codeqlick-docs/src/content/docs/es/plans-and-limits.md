@@ -1,11 +1,11 @@
 ---
 title: Planes y límites
-description: Los límites del plan gratuito de Codeqlick Cloud y lo que amplía el plan PRO en alojamiento, compilaciones, formularios, monitores, analítica y datos.
+description: Los límites del plan gratuito de Codeqlick y lo que amplía el plan PRO en alojamiento, compilaciones, formularios, monitores, analítica y datos.
 group: reference
 order: 20
 ---
 
-Codeqlick Cloud tiene un plan gratuito y un plan PRO. Cada equipo tiene un plan. Todos los límites de abajo son por equipo, salvo que una fila diga otra cosa.
+Codeqlick tiene un plan gratuito y un plan PRO. Cada equipo tiene un plan. Todos los límites de abajo son por equipo, salvo que una fila diga otra cosa.
 
 ## Límites
 

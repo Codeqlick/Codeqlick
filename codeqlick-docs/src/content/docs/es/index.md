@@ -1,11 +1,11 @@
 ---
-title: Documentación de Codeqlick Cloud
-description: Codeqlick Cloud aloja tus webs estáticas y añade formularios, analítica, clave-valor, bases de datos y almacenamiento. Descubre qué incluye y qué es gratis.
+title: Documentación de Codeqlick
+description: Codeqlick aloja tus webs estáticas y añade formularios, analítica, clave-valor, bases de datos y almacenamiento. Descubre qué incluye y qué es gratis.
 group: start
 order: 1
 ---
 
-Codeqlick Cloud es un conjunto de herramientas para desarrolladores de proyectos web. Compilas tu web, la despliegas desde tu terminal o desde Git y le añades servicios sin tener que gestionar un servidor.
+Codeqlick es un conjunto de herramientas para desarrolladores de proyectos web. Compilas tu web, la despliegas desde tu terminal o desde Git y le añades servicios sin tener que gestionar un servidor.
 
 ## Qué incluye
 

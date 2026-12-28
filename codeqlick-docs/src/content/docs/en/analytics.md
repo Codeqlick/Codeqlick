@@ -5,7 +5,7 @@ group: services
 order: 14
 ---
 
-Codeqlick Cloud counts the visits to your project without cookies, without local storage and without sending your visitors to anyone else. The report is in the console, the CLI and the API.
+Codeqlick counts the visits to your project without cookies, without local storage and without sending your visitors to anyone else. The report is in the console, the CLI and the API.
 
 ## Turn it on
 
@@ -66,4 +66,4 @@ The report has the totals (visitors and page views), a series by hour for `24h` 
 
 ## Privacy
 
-You decide to measure your site, so you are the controller of the data. Codeqlick processes the events for you, as the Cloud terms say.
+You decide to measure your site, so you are the controller of the data. Codeqlick processes the events for you, as the terms of use say.

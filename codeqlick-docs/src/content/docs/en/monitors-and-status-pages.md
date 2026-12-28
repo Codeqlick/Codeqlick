@@ -79,4 +79,4 @@ Your visitors can also get your notices by email. An admin or owner turns on **V
 
 The console lists your subscribers with masked addresses (`j***@e***.com`), the counts against your plan's limit, and lets you delete one or all of them.
 
-Your team is the controller of these addresses and Codeqlick processes them on its behalf, as the Cloud terms explain. The form shows your team's name and links Codeqlick's privacy policy.
+Your team is the controller of these addresses and Codeqlick processes them on its behalf, as the terms of use explain. The form shows your team's name and links Codeqlick's privacy policy.

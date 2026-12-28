@@ -1,11 +1,11 @@
 ---
 title: API tokens and CI
-description: Create an API token for scripts and CI, send it to the Codeqlick Cloud API, and deploy from GitHub Actions with CODEQLICK_TOKEN.
+description: Create an API token for scripts and CI, send it to the Codeqlick API, and deploy from GitHub Actions with CODEQLICK_TOKEN.
 group: reference
 order: 19
 ---
 
-An API token lets a script or a CI job use Codeqlick Cloud as you, without a browser sign-in.
+An API token lets a script or a CI job use Codeqlick as you, without a browser sign-in.
 
 ## Create a token
 

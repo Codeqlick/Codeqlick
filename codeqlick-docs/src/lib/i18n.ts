@@ -5,7 +5,7 @@ export type Lang = (typeof LANGS)[number];
 export const GROUPS = ['start', 'hosting', 'services', 'reference'] as const;
 export type Group = (typeof GROUPS)[number];
 
-export const SITE_NAME = 'Codeqlick Cloud docs';
+export const SITE_NAME = 'Codeqlick docs';
 
 export const otherLang = (lang: Lang): Lang => (lang === 'en' ? 'es' : 'en');
 
@@ -54,7 +54,7 @@ export const ui: Record<Lang, Strings> = {
     searchEmpty: 'No results',
     searchCount: '{n} results',
     copyAnchor: 'Link to this section',
-    footer: 'Codeqlick Cloud documentation',
+    footer: 'Codeqlick documentation',
     homeLabel: 'codeqlick Docs, start page',
   },
   es: {
@@ -79,7 +79,7 @@ export const ui: Record<Lang, Strings> = {
     searchEmpty: 'Sin resultados',
     searchCount: '{n} resultados',
     copyAnchor: 'Enlace a esta sección',
-    footer: 'Documentación de Codeqlick Cloud',
+    footer: 'Documentación de Codeqlick',
     homeLabel: 'codeqlick Docs, página de inicio',
   },
 };

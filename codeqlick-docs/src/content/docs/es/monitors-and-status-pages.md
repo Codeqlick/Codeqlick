@@ -79,4 +79,4 @@ Tus visitantes también pueden recibir tus avisos por correo. Un administrador o
 
 La consola lista tus suscriptores con las direcciones ocultas en parte (`j***@e***.com`), el total frente al límite de tu plan, y te deja borrar uno o todos.
 
-Tu equipo es el responsable del tratamiento de estas direcciones y Codeqlick las trata en su nombre, como explican las condiciones de Cloud. El formulario muestra el nombre de tu equipo y enlaza la política de privacidad de Codeqlick.
+Tu equipo es el responsable del tratamiento de estas direcciones y Codeqlick las trata en su nombre, como explican las condiciones de uso. El formulario muestra el nombre de tu equipo y enlaza la política de privacidad de Codeqlick.
