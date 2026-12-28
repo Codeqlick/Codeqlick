@@ -5,9 +5,10 @@ import { describe, expect, it } from 'vitest';
 /**
  * The platform is called Codeqlick, not "Codeqlick Cloud" (architecture 6.3.1, "The name"). This
  * fails when the old name comes back into anything a person reads: the messages, the legal pages
- * and documentation, the API's emails, comments and statuses, the CLI's output and README, the
+ * and documentation, the API's emails, comments and statuses, the
  * documentation site and the public pages of hosted sites. Names kept on purpose are listed here
- * with the reason; each one must still exist, so the list cannot rot.
+ * with the reason; each one must still exist, so the list cannot rot. The CLI's texts are not
+ * scanned here: they go out in the CLI's own release and its pull request adds them to this list.
  */
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 
@@ -88,11 +89,6 @@ const EXCEPTIONS: { file: string; line: string; why: string }[] = [
     line: 'un estado llamado `Codeqlick Cloud`',
     why: "the commit status' context",
   },
-  {
-    file: 'codeqlick-cli/src/cli.ts',
-    line: 'it is called “Codeqlick Cloud” there',
-    why: "the GitHub App's name, which GitHub shows",
-  },
 ];
 
 const OLD_NAME = /Codeqlick Cloud/i;
@@ -113,17 +109,11 @@ function readable(): string[] {
   const roots = [
     'codeqlick-frontend/src',
     'codeqlick-backend/src',
-    'codeqlick-cli/src',
     'codeqlick-docs/src',
     'codeqlick-builder/src',
     'deploy/cloud/pages',
   ];
-  const files = [
-    'codeqlick-cli/README.md',
-    'codeqlick-docs/README.md',
-    'codeqlick-cli/package.json',
-    'codeqlick-builder/package.json',
-  ];
+  const files = ['codeqlick-docs/README.md', 'codeqlick-builder/package.json'];
   for (const root of roots) {
     for (const path of walk(join(ROOT, root)))
       files.push(relative(ROOT, path).split(sep).join('/'));
