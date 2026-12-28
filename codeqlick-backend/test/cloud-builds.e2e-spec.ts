@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import * as argon2 from 'argon2';
 import { createHmac, randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, readlink, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, readlink, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
@@ -466,6 +466,16 @@ describe('Codeqlick Cloud builds from Git (e2e)', () => {
     await writeFile(join(dist, 'index.html'), '<h1>built</h1>');
     const bundle = join(tmpdir(), `cq-build-${randomUUID()}.tar.gz`);
     await create({ gzip: true, file: bundle, cwd: dist, portable: true }, ['.']);
+    // Without the token nothing of the upload reaches the disk.
+    const uploads = () => readdir(join(tmpdir(), 'cloud-builds')).catch(() => []);
+    const uploadsBefore = await uploads();
+    await request(server)
+      .post(`/v1/cloud/builder/builds/${job.id as string}/finish`)
+      .set({ Authorization: 'Bearer nope' })
+      .field('status', 'succeeded')
+      .attach('bundle', bundle)
+      .expect(401);
+    expect(await uploads()).toEqual(uploadsBefore);
     await request(server)
       .post(`/v1/cloud/builder/builds/${job.id as string}/finish`)
       .set(builder)

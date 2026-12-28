@@ -755,7 +755,10 @@ journalctl -u codeqlick-builder -f        # "claiming builds from … (runtime: 
 It clones the agent from `/srv/codeqlick` into `/opt/codeqlick-builder`, copies
 `CLOUD_BUILDER_TOKEN` from `.env` into `/etc/codeqlick-builder.env`, and starts the agent only
 after a sandboxed container has reached npm and failed to reach the host. To update the agent
-after a deploy that changes it: `sudo /opt/codeqlick-builder/update.sh`.
+after a deploy that changes it, with no build running: `sudo sh /srv/codeqlick/deploy/builder/update.sh` (on a build server of its
+own, `sudo /opt/codeqlick-builder/update.sh`).
+It also lets the agent upload sites of up to 50 MB through the API's Nginx site
+(`deploy/api-uploads.sh`); read its output, a warning there doesn't stop the update.
 
 **Moving to a dedicated server** later (2 vCPU, 4 GB, 40 GB, Ubuntu, only SSH open) is the same
 script: add a read-only deploy key of that server to the repository, then
