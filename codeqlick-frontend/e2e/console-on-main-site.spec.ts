@@ -118,7 +118,7 @@ test.describe('the console on the main host', () => {
     }
   });
 
-  test('the public pages of the platform open on the main host, with their canonical on the console’s host', async ({
+  test('the public pages of the platform open on the main host, with their canonical there too', async ({
     page,
   }) => {
     for (const path of ['/es/docs', '/es/terms-of-use', '/en/report']) {
@@ -126,7 +126,7 @@ test.describe('the console on the main host', () => {
       expect(response?.status(), path).toBe(200);
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
-      expect(canonical, path).toMatch(/^https?:\/\/cloud\./);
+      expect(canonical, path).toBe(`${new URL(page.url()).origin}${path}`);
     }
     const robots = await page.request.get('/robots.txt');
     const text = await robots.text();
@@ -140,13 +140,30 @@ test.describe('the console on the main host', () => {
     expect(text).not.toContain('Disallow: /*/github');
   });
 
-  test('the cloud host keeps working as it always has', async ({ page, baseURL }) => {
+  test('the old cloud host redirects to the same address on the main host', async ({
+    page,
+    baseURL,
+  }) => {
     const cloud = (baseURL ?? '').replace('://', '://cloud.');
-    const response = await page.goto(`${cloud}/es`);
-    expect(response?.status()).toBe(200);
-    await expect(page).toHaveURL(/\/\/cloud\.[^/]+\/es$/);
-    // The old address with the folder's name still goes to the short one, on its own host.
-    await page.goto(`${cloud}/es/cloud/docs`);
-    await expect(page).toHaveURL(/\/\/cloud\.[^/]+\/es\/docs$/);
+    const main = new URL(baseURL ?? 'http://localhost:3000');
+    await page.goto(`${cloud}/es/docs?x=1`);
+    await expect(page).toHaveURL(`${main.origin}/es/docs?x=1`);
+    // Without a language, and the home page.
+    await page.goto(`${cloud}/es`);
+    await expect(page).toHaveURL(`${main.origin}/es`);
+    // The old address with the folder's name goes to the short one in one hop, never through the
+    // old host (its landing is the home page).
+    const hops: string[] = [];
+    page.on('response', (response) => {
+      if (response.status() >= 300 && response.status() < 400) hops.push(response.url());
+    });
+    await page.goto(`${main.origin}/es/cloud/docs`);
+    await expect(page).toHaveURL(`${main.origin}/es/docs`);
+    expect(hops).toHaveLength(1);
+    await page.goto(`${main.origin}/es/cloud`);
+    await expect(page).toHaveURL(`${main.origin}/es`);
+    // robots.txt lets search engines follow the redirects.
+    const robots = await page.request.get(`${cloud}/robots.txt`);
+    expect(await robots.text()).not.toContain('Disallow: /');
   });
 });

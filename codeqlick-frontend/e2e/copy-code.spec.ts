@@ -3,13 +3,11 @@ import { expect, test } from '@playwright/test';
 /*
  * Copy button on code blocks (architecture 6.2): code blocks in posts, case studies and the
  * Cloud docs get a "Copy" button that puts the block's text on the clipboard and says "Copied" for
- * 2 seconds. The Cloud docs are static content (src/content/cloud-docs.ts) on Cloud's own host,
- * cloud.localhost, which browsers treat as a secure context, so the Clipboard API is there.
+ * 2 seconds. The Cloud docs are static content (src/content/cloud-docs.ts) on the website itself
+ * (architecture 6.3.1; localhost), which browsers treat as a secure context, so the Clipboard API is there.
  */
 function cloudUrl(baseURL: string | undefined): string {
-  const url = new URL(baseURL ?? 'http://localhost:3001');
-  url.hostname = `cloud.${url.hostname}`;
-  return url.origin;
+  return new URL(baseURL ?? 'http://localhost:3001').origin;
 }
 
 test('the Cloud docs copy a code block to the clipboard', async ({ page, context, baseURL }) => {

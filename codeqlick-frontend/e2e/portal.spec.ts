@@ -3,6 +3,7 @@ import { adminHeaders, API_URL, asAdmin, runTag, signIn } from './helpers';
 
 test('the client comments on and approves an update, and the team answers', async ({
   browser,
+  watch,
   request,
   baseURL,
 }) => {
@@ -43,7 +44,9 @@ test('the client comments on and approves an update, and the team answers', asyn
 
   try {
     // The client signs in, sees the project, comments and approves.
-    const clientPage = await (await browser.newContext()).newPage();
+    const clientContext = await browser.newContext();
+    await watch(clientContext);
+    const clientPage = await clientContext.newPage();
     await signIn(clientPage, client);
     // The portal home leads with what waits on them, linked to where it is done.
     await clientPage.goto('/es/portal');
@@ -72,6 +75,7 @@ test('the client comments on and approves an update, and the team answers', asyn
 
     // The team sees it in the admin panel and answers in the same thread.
     const adminContext = await browser.newContext();
+    await watch(adminContext);
     await asAdmin(adminContext, baseURL ?? 'http://localhost:3001');
     const adminPage = await adminContext.newPage();
     await adminPage.goto(`/es/admin/projects/${projectId}`);

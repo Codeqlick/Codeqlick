@@ -30,6 +30,7 @@ test('every admin section opens', async ({ page, context, baseURL }) => {
 test('the team publishes a blog post and visitors read it', async ({
   page,
   context,
+  watch,
   baseURL,
   request,
 }) => {
@@ -52,6 +53,7 @@ test('the team publishes a blog post and visitors read it', async ({
     await expect(page).not.toHaveURL(/\/new$/);
 
     const visitor = await context.browser()!.newPage({ baseURL });
+    await watch(visitor.context());
     await visitor.goto(`/es/blog/${slug}`);
     await expect(
       visitor.getByRole('heading', { level: 1, name: `Publicar en viernes ${tag}` }),
@@ -72,6 +74,7 @@ test('the team publishes a blog post and visitors read it', async ({
 test("a post's old address redirects to its new slug", async ({
   page,
   context,
+  watch,
   baseURL,
   request,
 }) => {
@@ -118,6 +121,7 @@ test("a post's old address redirects to its new slug", async ({
     expect(movedImage.headers()['location']).toMatch(new RegExp(`/es/blog/${newSlug}/og$`));
 
     const visitor = await context.browser()!.newPage({ baseURL });
+    await watch(visitor.context());
     await visitor.goto(`/en/blog/${oldSlug}`);
     await expect(visitor).toHaveURL(new RegExp(`/en/blog/${newSlug}$`));
     await expect(

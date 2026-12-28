@@ -44,18 +44,22 @@ test('signing in once on the account host opens the website and the apps without
   // The flow's state cookie is gone once used.
   expect(siteCookies.some((cookie) => cookie.name.startsWith('cq_sso_'))).toBe(false);
 
-  // An app's host: its protected console opens straight away.
-  const cloud = (baseURL ?? '').replace('://', '://cloud.');
-  await page.goto(`${cloud}/es/console`);
-  await expect(page).toHaveURL(/cloud\.[^/]+\/es\/console$/);
+  // The console is on the website itself: it opens straight away with that session, and the old
+  // host redirects to it (architecture 6.3.1).
+  await page.goto('/es/console');
+  await expect(page).toHaveURL(/\/es\/console$/);
   await expect(page.getByLabel('Contraseña', { exact: true })).toHaveCount(0);
+  const old = (baseURL ?? '').replace('://', '://cloud.');
+  await page.goto(`${old}/es/console`);
+  await expect(page).toHaveURL(
+    new RegExp(`^${(baseURL ?? '').replace(/[.]/g, '\\.')}/es/console$`),
+  );
 
   // The account's security page lists one session per host of this browser.
   await page.goto(accountUrl('/es/security'));
   const sessions = page.getByRole('region', { name: 'Sesiones abiertas' });
   await expect(sessions.getByText(/· Cuenta de Codeqlick/)).toBeVisible();
   await expect(sessions.getByText(/· codeqlick\.com/)).toBeVisible();
-  await expect(sessions.getByText(/· Cloud/)).toBeVisible();
 
   // A forged callback (unknown state) is refused without signing anyone in.
   await page.context().clearCookies();
