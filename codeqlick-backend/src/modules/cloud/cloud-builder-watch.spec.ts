@@ -2,37 +2,33 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/app-config.service.js';
 import type { MailMessage, MailService } from '../mail/mail.service.js';
 import { CloudBuilderWatchService } from './cloud-builder-watch.service.js';
-import { builderProblems, builderState, SILENT_MS, WAITING_MS } from './cloud-builder-watch.js';
+import { builderProblem, builderState, SILENT_MS, WAITING_MS } from './cloud-builder-watch.js';
 import type { CloudBuildsRepository } from './cloud-builds.repository.js';
 
 const START = new Date('2026-12-28T10:00:00Z');
 const after = (ms: number) => new Date(START.getTime() + ms);
 const MINUTE = 60_000;
 
-describe('builderProblems', () => {
+describe('builderProblem', () => {
   const base = { startedAt: START, lastSeenAt: null, oldestWaitingAt: null };
 
   it('counts the silence from the start until an agent calls', () => {
-    expect(builderProblems({ ...base, now: after(SILENT_MS - 1) })).toEqual([]);
-    expect(builderProblems({ ...base, now: after(SILENT_MS) })).toEqual(['silent']);
+    expect(builderProblem({ ...base, now: after(SILENT_MS - 1) })).toBeNull();
+    expect(builderProblem({ ...base, now: after(SILENT_MS) })).toBe('silent');
   });
 
   it('counts it from the last call afterwards', () => {
     const lastSeenAt = after(MINUTE);
-    expect(builderProblems({ ...base, lastSeenAt, now: after(SILENT_MS) })).toEqual([]);
-    expect(builderProblems({ ...base, lastSeenAt, now: after(SILENT_MS + MINUTE) })).toEqual([
-      'silent',
-    ]);
+    expect(builderProblem({ ...base, lastSeenAt, now: after(SILENT_MS) })).toBeNull();
+    expect(builderProblem({ ...base, lastSeenAt, now: after(SILENT_MS + MINUTE) })).toBe('silent');
   });
 
   it('finds a build that waits too long even when the agent answers', () => {
     const now = after(WAITING_MS);
-    expect(builderProblems({ ...base, lastSeenAt: now, oldestWaitingAt: START, now })).toEqual([
+    expect(builderProblem({ ...base, lastSeenAt: now, oldestWaitingAt: START, now })).toBe(
       'waiting',
-    ]);
-    expect(builderProblems({ ...base, lastSeenAt: now, oldestWaitingAt: after(1), now })).toEqual(
-      [],
     );
+    expect(builderProblem({ ...base, lastSeenAt: now, oldestWaitingAt: after(1), now })).toBeNull();
   });
 
   it('gives one word for the panel, the worst first', () => {
@@ -92,7 +88,7 @@ describe('CloudBuilderWatchService', () => {
     expect(sent[1]?.subject).toBe('[codeqlick] El compilador de Cloud vuelve a funcionar');
   });
 
-  it('emails again when a second problem joins, and the end only once both are over', async () => {
+  it('tells a silence on top of a slow queue, and the end only once both are over', async () => {
     const now = after(WAITING_MS);
     queue = { queued: 2, running: 0, oldestWaitingAt: START };
     watch.seen(now);
@@ -114,6 +110,13 @@ describe('CloudBuilderWatchService', () => {
     await watch.check(after(WAITING_MS + 3 * SILENT_MS));
     expect(sent).toHaveLength(4);
     expect(sent[3]?.subject).toContain('vuelve a funcionar');
+  });
+
+  it('does not email the queue that a silent agent leaves behind', async () => {
+    await watch.check(after(SILENT_MS));
+    queue = { queued: 1, running: 0, oldestWaitingAt: after(SILENT_MS) };
+    await watch.check(after(SILENT_MS + WAITING_MS));
+    expect(sent).toHaveLength(1);
   });
 
   it('tries again when the email fails, and never throws', async () => {

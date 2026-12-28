@@ -421,6 +421,22 @@ describe('Codeqlick Cloud builds from Git (e2e)', () => {
       oldestWaitingAt: null,
     });
     const job = claimed.body.build;
+    // A build that has run for longer than any plan allows no longer excuses its team's queue.
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+    const queuedBuild = await prisma.cloudBuild.findFirstOrThrow({
+      where: { projectId, status: 'QUEUED' },
+    });
+    const runningBuild = await prisma.cloudBuild.findUniqueOrThrow({ where: { id: job.id } });
+    await prisma.cloudBuild.update({
+      where: { id: queuedBuild.id },
+      data: { queuedAt: hoursAgo(3) },
+    });
+    await prisma.cloudBuild.update({ where: { id: job.id }, data: { startedAt: hoursAgo(1) } });
+    expect(await watch.report()).toMatchObject({ state: 'waiting', running: 1 });
+    await prisma.cloudBuild.update({
+      where: { id: job.id },
+      data: { startedAt: runningBuild.startedAt },
+    });
     expect(job).toMatchObject({
       commit: sha(1),
       outputDir: 'build',
@@ -460,6 +476,18 @@ describe('Codeqlick Cloud builds from Git (e2e)', () => {
     expect(await readFile(join(root, 'hosts', `bp-${tag}`, 'index.html'), 'utf8')).toBe(
       '<h1>built</h1>',
     );
+    // Queued three hours ago, but its team's build has only just ended: the server isn't late.
+    const { finishedAt } = await prisma.cloudBuild.findUniqueOrThrow({ where: { id: job.id } });
+    expect(await watch.report()).toMatchObject({
+      state: 'ok',
+      queued: 1,
+      running: 0,
+      oldestWaitingAt: finishedAt!.toISOString(),
+    });
+    await prisma.cloudBuild.update({
+      where: { id: queuedBuild.id },
+      data: { queuedAt: queuedBuild.queuedAt },
+    });
     const first = await request(server)
       .get(`/v1/cloud/projects/${projectId}/builds/1`)
       .set(auth)

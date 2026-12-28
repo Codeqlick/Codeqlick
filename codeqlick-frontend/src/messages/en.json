@@ -5816,10 +5816,12 @@
         "waiting": "The queue is slow",
         "silent": "Not answering"
       },
-      "lastSeen": "Last contact",
+      "lastSeen": "Last contact: {when}",
+      "waitingSince": "A build has waited for the server since: {when}",
+      "offHelp": "CLOUD_BUILDER_TOKEN is missing: builds from Git don't work and nobody watches them.",
       "running": "Building now",
       "queued": "In the queue",
-      "help": "It emails when it hasn't answered for 5 minutes or a build has waited over 30 minutes for the server, and again when it is fixed."
+      "help": "The team gets an email when the server hasn't answered for 5 minutes or a build has waited over 45 for it, and another when it is fixed."
     },
     "disk": {
       "title": "Server disk",

@@ -157,16 +157,16 @@ const madridTime = (date: Date) =>
 /** To the team: the build server stopped or its queue is stuck, or it is over (decision 167). */
 export function cloudBuilderEmail(input: {
   to: string;
-  /** Empty when everything is working again. */
-  problems: Array<'silent' | 'waiting'>;
+  /** Null when everything is working again. */
+  problem: 'silent' | 'waiting' | null;
   lastSeenAt: Date | null;
   queued: number;
   oldestWaitingAt: Date | null;
   adminUrl: string;
   siteUrl: string;
 }): MailMessage {
-  const over = input.problems.length === 0;
-  const silent = input.problems.includes('silent');
+  const over = input.problem === null;
+  const silent = input.problem === 'silent';
   const title = over
     ? 'El compilador de Cloud vuelve a funcionar'
     : silent
@@ -177,7 +177,7 @@ export function cloudBuilderEmail(input: {
     : [
         silent
           ? 'Lleva más de 5 minutos sin llamar a la API. Mientras siga así, nadie puede desplegar desde Git.'
-          : 'Hay una compilación que lleva más de 30 minutos esperando al servidor.',
+          : 'Hay una compilación que lleva más de 45 minutos esperando al servidor.',
         'En el servidor, mira su estado con «systemctl status codeqlick-builder» y sus mensajes con «journalctl -u codeqlick-builder -n 100». Para reiniciarlo: «sudo systemctl restart codeqlick-builder».',
       ];
   return {

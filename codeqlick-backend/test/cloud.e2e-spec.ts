@@ -258,6 +258,7 @@ describe('Codeqlick Cloud (e2e)', () => {
     const build = await request(server).get('/v1/admin/cloud/builder').set(adminAuth).expect(200);
     expect(build.body).toMatchObject({ queued: expect.any(Number), running: expect.any(Number) });
     await request(server).get('/v1/admin/cloud/builder').set(tokenAuth).expect(401);
+    await request(server).get('/v1/admin/cloud/builder').set(mateAuth).expect(403);
 
     const v1 = await bundle({ 'index.html': '<h1>v1</h1>', 'assets/app.js': 'console.log(1)' });
     const preview = await request(server)

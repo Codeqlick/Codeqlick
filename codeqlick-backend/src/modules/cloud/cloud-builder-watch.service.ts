@@ -7,11 +7,12 @@ import {
 import { AppConfigService } from '../../config/app-config.service.js';
 import { MailService } from '../mail/mail.service.js';
 import {
-  builderProblems,
+  builderProblem,
   builderState,
   type BuilderProblem,
   type BuilderReading,
   type BuilderState,
+  WAITING_MS,
 } from './cloud-builder-watch.js';
 import { CloudBuildsRepository } from './cloud-builds.repository.js';
 import { cloudBuilderEmail } from './cloud-emails.js';
@@ -32,8 +33,8 @@ export class CloudBuilderWatchService implements OnApplicationBootstrap, OnAppli
   private readonly logger = new Logger(CloudBuilderWatchService.name);
   private startedAt = new Date();
   private lastSeenAt: Date | null = null;
-  /** The problems already emailed; empty while all is well. */
-  private readonly alerted = new Set<BuilderProblem>();
+  /** The problem the team knows of; null while all is well. */
+  private alerted: BuilderProblem | null = null;
   private timer?: NodeJS.Timeout;
   private checking = false;
 
@@ -59,7 +60,7 @@ export class CloudBuilderWatchService implements OnApplicationBootstrap, OnAppli
   }
 
   private async read(now: Date): Promise<BuilderReading & { queued: number; running: number }> {
-    const queue = await this.builds.queue();
+    const queue = await this.builds.queue(new Date(now.getTime() - WAITING_MS));
     return { ...queue, now, startedAt: this.startedAt, lastSeenAt: this.lastSeenAt };
   }
 
@@ -80,18 +81,18 @@ export class CloudBuilderWatchService implements OnApplicationBootstrap, OnAppli
     this.checking = true;
     try {
       const reading = await this.read(now);
-      const problems = builderProblems(reading);
-      const isNew = problems.some((problem) => !this.alerted.has(problem));
-      if (!isNew && (problems.length > 0 || this.alerted.size === 0)) {
-        // One of two is over: it is told again if it comes back, and the end once both are.
-        for (const old of this.alerted) if (!problems.includes(old)) this.alerted.delete(old);
+      const problem = builderProblem(reading);
+      if (problem === this.alerted) return;
+      if (problem === 'waiting' && this.alerted === 'silent') {
+        // The agent is back with a long queue: not news, and a new silence will be.
+        this.alerted = problem;
         return;
       }
-      if (isNew) this.logger.error(`Cloud's build server: ${problems.join(', ')}`);
+      if (problem) this.logger.error(`Cloud's build server: ${problem}`);
       await this.mail.send(
         cloudBuilderEmail({
           to: this.config.leadsNotifyTo,
-          problems,
+          problem,
           lastSeenAt: reading.lastSeenAt,
           queued: reading.queued,
           oldestWaitingAt: reading.oldestWaitingAt,
@@ -100,8 +101,7 @@ export class CloudBuilderWatchService implements OnApplicationBootstrap, OnAppli
         }),
       );
       // Only once it is sent: a failed email is tried again the next minute.
-      this.alerted.clear();
-      for (const problem of problems) this.alerted.add(problem);
+      this.alerted = problem;
     } catch (error) {
       this.logger.error(`The build server's check failed: ${String(error)}`);
     } finally {

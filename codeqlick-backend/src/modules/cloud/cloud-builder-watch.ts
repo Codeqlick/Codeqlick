@@ -6,8 +6,11 @@
 const MINUTE = 60_000;
 /** An idle agent calls every 5 s and a busy one every 30 s at most. */
 export const SILENT_MS = 5 * MINUTE;
-/** The longest a build may wait for the server, not counting its own team's turn. */
-export const WAITING_MS = 30 * MINUTE;
+/**
+ * The longest a build may wait for the server (its own team's turn doesn't count), and the longest
+ * one may run: every plan's build ends within 30 minutes.
+ */
+export const WAITING_MS = 45 * MINUTE;
 
 export type BuilderProblem = 'silent' | 'waiting';
 export type BuilderState = 'off' | 'unknown' | 'ok' | BuilderProblem;
@@ -17,21 +20,20 @@ export interface BuilderReading {
   /** When the API started: the count begins there until an agent calls. */
   startedAt: Date;
   lastSeenAt: Date | null;
-  /** The oldest queued build whose team has none running. */
+  /** Since when the build that has waited longest for the server could have started. */
   oldestWaitingAt: Date | null;
 }
 
-export function builderProblems(input: BuilderReading): BuilderProblem[] {
-  const problems: BuilderProblem[] = [];
+/** The worst problem: a silent agent also makes builds wait. */
+export function builderProblem(input: BuilderReading): BuilderProblem | null {
   const now = input.now.getTime();
-  if (now - (input.lastSeenAt ?? input.startedAt).getTime() >= SILENT_MS) problems.push('silent');
+  if (now - (input.lastSeenAt ?? input.startedAt).getTime() >= SILENT_MS) return 'silent';
   if (input.oldestWaitingAt && now - input.oldestWaitingAt.getTime() >= WAITING_MS) {
-    problems.push('waiting');
+    return 'waiting';
   }
-  return problems;
+  return null;
 }
 
-/** One word for the admin panel: the worst problem first. */
 export function builderState(input: BuilderReading): BuilderState {
-  return builderProblems(input)[0] ?? (input.lastSeenAt ? 'ok' : 'unknown');
+  return builderProblem(input) ?? (input.lastSeenAt ? 'ok' : 'unknown');
 }

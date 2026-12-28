@@ -87,17 +87,23 @@ async function Builder({ locale }: { locale: AppLocale }) {
         {t('title')}{' '}
         <Badge tone={BUILDER_TONES[builder.state]}>{t(`states.${builder.state}`)}</Badge>
       </h2>
-      {builder.state === 'off' ? null : (
-        <StatGrid>
-          <Stat
-            value={builder.lastSeenAt ? formatDateTime(builder.lastSeenAt, locale) : '—'}
-            label={t('lastSeen')}
-          />
-          <Stat value={builder.running} label={t('running')} />
-          <Stat value={builder.queued} label={t('queued')} />
-        </StatGrid>
+      {builder.state === 'off' ? (
+        <p className={styles.muted}>{t('offHelp')}</p>
+      ) : (
+        <>
+          <StatGrid>
+            <Stat value={builder.running} label={t('running')} />
+            <Stat value={builder.queued} label={t('queued')} />
+          </StatGrid>
+          <p>
+            {t('lastSeen', { when: formatDateTime(builder.lastSeenAt, locale) })}
+            {builder.oldestWaitingAt
+              ? ` · ${t('waitingSince', { when: formatDateTime(builder.oldestWaitingAt, locale) })}`
+              : ''}
+          </p>
+          <p className={styles.muted}>{t('help')}</p>
+        </>
       )}
-      <p className={styles.muted}>{t('help')}</p>
     </section>
   );
 }
