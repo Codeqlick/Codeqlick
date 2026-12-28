@@ -720,7 +720,7 @@ GitHub App**:
 | Subscribe to events | Push · Pull request (installation events are always sent) |
 | Where can it be installed | Any account |
 
-**After the console moved to codeqlick.com** (owner's step, right after the switch is deployed): change the two fields above of the App already created to these values in its settings page on GitHub. The old host answers `410` and redirects nothing, so installing the App from GitHub fails until it is done. No `.env` step is left: the API reads the console's address from `CONSOLE_URL` (default `https://codeqlick.com`) and ignores an older `CLOUD_URL` line of `/srv/codeqlick/.env`.
+**After the console moved to codeqlick.com** (done on 2026-12-29, before the switch): the two fields above of the App already created were changed to these values in its settings page on GitHub (the second is called "Redirect URI" there now). The old host answers `410` and redirects nothing, so installing the App from GitHub would fail with the old ones. No `.env` step is left: the API reads the console's address from `CONSOLE_URL` (default `https://codeqlick.com`) and ignores an older `CLOUD_URL` line of `/srv/codeqlick/.env`.
 
 Then: note the **App ID** and the **Client ID**, generate a **client secret** and a **private key**
 (a `.pem` file), and add to `/srv/codeqlick/.env`:
