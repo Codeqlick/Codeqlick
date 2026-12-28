@@ -100,10 +100,12 @@ function cspContext(request: NextRequest): CspContext {
 }
 
 /**
- * Adds the policy to the response and hands the nonce to the render: Next.js reads it from the
- * request's `Content-Security-Policy` (its own scripts) and the layouts from `x-nonce`. Request
- * headers reach the render only through the override list, so the nonce joins the list the
- * response already has (a refreshed session's cookie, a rewrite) or one made of every header.
+ * Adds the policy to the response and hands the nonce to the render: the layouts read it from
+ * `x-nonce` and Next.js, for its own scripts, from the request's `Content-Security-Policy`. Before
+ * rendering, Next.js copies the response's headers over the request's, so what it reads is the
+ * policy enforced in the response: both policies carry the nonce (`previousCsp`). Request headers
+ * reach the render only through the override list, so the nonce joins the list the response
+ * already has (a refreshed session's cookie, a rewrite) or one made of every header.
  */
 function withCsp(
   response: NextResponse,
