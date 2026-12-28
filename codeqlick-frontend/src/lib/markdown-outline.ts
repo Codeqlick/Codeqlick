@@ -33,7 +33,14 @@ function plainText(node: Nodes): string {
 }
 
 /** Ids the page layouts already use: a heading with one of them is numbered instead. */
-const RESERVED_IDS = ['main', 'app-main', 'mobile-nav-panel', 'footer-studio', 'footer-clients'];
+const RESERVED_IDS = [
+  'main',
+  'app-main',
+  'mobile-nav-panel',
+  'footer-platform',
+  'footer-studio',
+  'footer-more',
+];
 
 type AnchoredHeading = { depth: 2 | 3; id: string; text: string };
 

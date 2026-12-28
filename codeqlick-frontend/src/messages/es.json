@@ -71,8 +71,6 @@
     "privacy": "Privacidad",
     "security": "Seguridad",
     "explore": "Estudio",
-    "clients": "Clientes",
-    "contactTitle": "Hablemos",
     "websiteCheck": "Revisión gratuita de tu web",
     "securityCheck": "Security check gratuito",
     "platform": "Plataforma",
@@ -94,7 +92,8 @@
       "publish": "Producción",
       "publishState": "En línea"
     },
-    "frameworks": "Detecta tu framework y lo configura",
+    "frameworks": "Detecta tu framework y te propone la compilación",
+    "frameworksNote": "Next.js, Nuxt y SvelteKit, exportados como web estática.",
     "how": {
       "title": "Del repositorio a producción en tres pasos",
       "lead": "No hay servidores que preparar ni nada que mantener.",
@@ -104,7 +103,7 @@
       },
       "preview": {
         "title": "Revisa cada cambio",
-        "body": "Cada rama y cada pull request tienen su propia dirección para verlos antes de publicar."
+        "body": "Cada rama y cada pull request de tu repositorio tienen su propia dirección para verlos antes de publicar."
       },
       "publish": {
         "title": "Publica con un push",
@@ -160,7 +159,8 @@
       "freeCta": "Empieza gratis",
       "proNote": "al mes + IVA, por equipo. {total} con IVA ({vat} %).",
       "proCta": "Empieza y pasa a PRO",
-      "compare": "Comparar todos los límites"
+      "compare": "Comparar los dos planes",
+      "terms": "Condiciones del plan PRO"
     },
     "apps": {
       "title": "También de Codeqlick",
@@ -1813,7 +1813,10 @@
       "buttons": "Botones más pulsados",
       "buttonNames": {
         "cta-header": "Cabecera: Empezar un proyecto",
+        "cta-header-signup": "Cabecera: Empieza gratis",
+        "cta-header-signin": "Cabecera: Entrar",
         "cta-home-hero": "Portada: botón principal",
+        "cta-home-signup": "Portada: Empieza gratis",
         "cta-home-docs": "Portada: documentación",
         "cta-home-plan-free": "Portada: plan gratuito",
         "cta-home-plan-pro": "Portada: plan PRO",
@@ -1822,6 +1825,7 @@
         "cta-home-meetings": "Portada: Meetings",
         "cta-home-studio": "Portada: estudio",
         "cta-home-bottom": "Portada: botón final",
+        "cta-home-signup-bottom": "Portada: Empieza gratis (final)",
         "cta-basic-website-top": "Web básica: pedir (arriba)",
         "cta-basic-website-bottom": "Web básica: pedir (abajo)"
       }

@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { Logo } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/Button';
+import { absoluteUrl } from '@/lib/seo';
 import { consoleHref, docsHref, signUpHref } from '@/lib/site';
 import { LocaleSwitcher } from './LocaleSwitcher';
 import { MobileNav } from './MobileNav';
@@ -13,8 +14,8 @@ export async function SiteHeader({ locale }: { locale: AppLocale }) {
   const tc = await getTranslations({ locale, namespace: 'Common' });
 
   const links = [
-    { href: `/${locale}#product`, label: t('product'), raw: true },
-    { href: `/${locale}#pricing`, label: t('pricing'), raw: true },
+    { href: absoluteUrl(`/${locale}#product`), label: t('product'), raw: true },
+    { href: absoluteUrl(`/${locale}#pricing`), label: t('pricing'), raw: true },
     { href: docsHref(locale), label: t('docs'), raw: true },
     { href: '/apps', label: t('apps') },
     { href: '/services', label: t('studio') },
@@ -29,14 +30,19 @@ export async function SiteHeader({ locale }: { locale: AppLocale }) {
         <nav className={styles.nav} aria-label={t('label')}>
           <NavLinks items={links} className={styles.link} />
           <LocaleSwitcher className={styles.desktopOnly} />
-          <a href={signIn.href} className={`${styles.signIn} ${styles.desktopOnly}`}>
+          <a
+            href={signIn.href}
+            className={`${styles.signIn} ${styles.desktopOnly}`}
+            data-umami-event="cta-header-signin"
+          >
             {signIn.label}
           </a>
           <Button
             href={signUpHref(locale)}
+            external
             size="sm"
             className={styles.cta}
-            data-umami-event="cta-header"
+            data-umami-event="cta-header-signup"
           >
             {t('startFree')}
           </Button>

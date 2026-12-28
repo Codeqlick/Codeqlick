@@ -25,7 +25,7 @@ export function MobileNav({
 }: {
   items: Item[];
   labels: { open: string; close: string; menu: string };
-  /** Main call to action, shown as a full-width button at the end of the panel. */
+  /** Main call to action (a complete address), shown as a full-width button at the end of the panel. */
   cta?: { href: string; label: string };
 }) {
   const pathname = usePathname();
@@ -89,9 +89,13 @@ export function MobileNav({
         <div className={styles.footer}>
           <LocaleSwitcher />
           {cta ? (
-            <Link href={cta.href} className={buttonClassName({ size: 'sm' })}>
+            <a
+              href={cta.href}
+              className={buttonClassName({ size: 'sm' })}
+              data-umami-event="cta-header-signup"
+            >
               {cta.label}
-            </Link>
+            </a>
           ) : null}
         </div>
       </div>

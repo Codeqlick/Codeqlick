@@ -71,8 +71,6 @@
     "privacy": "Privacy",
     "security": "Security",
     "explore": "Studio",
-    "clients": "Clients",
-    "contactTitle": "Let's talk",
     "websiteCheck": "Free website check",
     "securityCheck": "Free Security check",
     "platform": "Platform",
@@ -94,7 +92,8 @@
       "publish": "Production",
       "publishState": "Live"
     },
-    "frameworks": "It detects your framework and sets it up",
+    "frameworks": "It detects your framework and suggests the build",
+    "frameworksNote": "Next.js, Nuxt and SvelteKit, exported as static sites.",
     "how": {
       "title": "From repository to production in three steps",
       "lead": "No servers to set up and nothing to maintain.",
@@ -104,7 +103,7 @@
       },
       "preview": {
         "title": "Review every change",
-        "body": "Every branch and pull request gets its own address, so you see it before publishing."
+        "body": "Every branch and pull request in your repository gets its own address, so you see it before publishing."
       },
       "publish": {
         "title": "Publish with a push",
@@ -160,7 +159,8 @@
       "freeCta": "Start for free",
       "proNote": "a month + VAT, per team. {total} with VAT ({vat}%).",
       "proCta": "Start and go PRO",
-      "compare": "Compare every limit"
+      "compare": "Compare both plans",
+      "terms": "Terms of the PRO plan"
     },
     "apps": {
       "title": "Also from Codeqlick",
@@ -1813,7 +1813,10 @@
       "buttons": "Most clicked buttons",
       "buttonNames": {
         "cta-header": "Header: Start a project",
+        "cta-header-signup": "Header: Start for free",
+        "cta-header-signin": "Header: Sign in",
         "cta-home-hero": "Home: main button",
+        "cta-home-signup": "Home: Start for free",
         "cta-home-docs": "Home: documentation",
         "cta-home-plan-free": "Home: free plan",
         "cta-home-plan-pro": "Home: PRO plan",
@@ -1822,6 +1825,7 @@
         "cta-home-meetings": "Home: Meetings",
         "cta-home-studio": "Home: studio",
         "cta-home-bottom": "Home: final button",
+        "cta-home-signup-bottom": "Home: Start for free (end)",
         "cta-basic-website-top": "Basic website: request (top)",
         "cta-basic-website-bottom": "Basic website: request (bottom)"
       }

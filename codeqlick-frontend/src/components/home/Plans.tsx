@@ -56,7 +56,13 @@ export async function Plans({
         <p className={styles.price}>{money(0)}</p>
         <p className={styles.priceNote}>{t('freeNote')}</p>
         {list('FREE')}
-        <Button href={signUp} variant="outline" block data-umami-event="cta-home-plan-free">
+        <Button
+          href={signUp}
+          external
+          variant="outline"
+          block
+          data-umami-event="cta-home-plan-free"
+        >
           {t('freeCta')}
         </Button>
       </div>
@@ -74,7 +80,7 @@ export async function Plans({
           </>
         ) : null}
         {list('PRO')}
-        <Button href={signUp} block data-umami-event="cta-home-plan-pro">
+        <Button href={signUp} external block data-umami-event="cta-home-plan-pro">
           {t('proCta')}
         </Button>
       </div>

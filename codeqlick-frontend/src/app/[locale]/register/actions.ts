@@ -198,6 +198,11 @@ export async function confirmSignupAction(
   }
   await setAuthCookies(tokens);
   const app = formApp(formData);
-  if (app) redirect(webappUrl(app, siteLocale(locale), '/login'));
+  if (app) {
+    const language = siteLocale(locale);
+    // On the platform a new account goes straight to work; the other apps start at their home.
+    const next = app === 'cloud' ? `?next=${encodeURIComponent(`/${language}/cloud/console`)}` : '';
+    redirect(webappUrl(app, language, `/login${next}`));
+  }
   redirect(await homeAfterSignIn(locale, tokens.user.role));
 }

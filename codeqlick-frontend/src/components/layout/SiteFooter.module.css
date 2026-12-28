@@ -5,7 +5,7 @@
   color: var(--color-slate);
 }
 
-/* Brand, two link columns and contact; they stack on narrow screens. */
+/* Brand and contact, then three link columns; they stack on narrow screens. */
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));

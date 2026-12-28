@@ -14,7 +14,7 @@ test.describe('public site', () => {
     );
     await expect(header.getByRole('link', { name: 'Empieza gratis' })).toHaveAttribute(
       'href',
-      '/es/register?next=/es/cloud/console',
+      '/es/cloud/register?next=/es/cloud/console',
     );
     await expect(page.getByRole('link', { name: 'Menu', exact: true })).toHaveAttribute(
       'href',

@@ -9,6 +9,7 @@ import styles from '@/components/home/landing.module.css';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { Button } from '@/components/ui/Button';
 import { buttonClassName } from '@/components/ui/buttonStyles';
+import { CLOUD_PRO_TERMS_ANCHOR } from '@/content/legal/anchors';
 import { resolveLocale } from '@/i18n/locale';
 import { getPublicCloudPlan } from '@/lib/api/cloud';
 import { env } from '@/lib/env';
@@ -101,7 +102,7 @@ export default async function HomePage({ params }: PageProps) {
           <h1 className={styles.heroTitle}>{t('hero.title')}</h1>
           <p className={styles.heroLead}>{t('hero.lead')}</p>
           <div className={styles.actions}>
-            <Button href={signUp} size="lg" data-umami-event="cta-home-hero">
+            <Button href={signUp} external size="lg" data-umami-event="cta-home-signup">
               {t('hero.primary')}
             </Button>
             <a
@@ -161,6 +162,7 @@ export default async function HomePage({ params }: PageProps) {
               <li key={name}>{name}</li>
             ))}
           </ul>
+          <p className={styles.note}>{t('frameworksNote')}</p>
         </div>
       </section>
 
@@ -255,10 +257,23 @@ export default async function HomePage({ params }: PageProps) {
           </h2>
           <p className={styles.lead}>{t('pricing.lead')}</p>
         </div>
-        {offer ? <Plans offer={offer} locale={locale} signUp={signUp} /> : null}
-        <p>
-          <a href={`/${locale}/cloud#plans-title`}>{t('pricing.compare')}</a>
-        </p>
+        {offer ? (
+          <>
+            <Plans offer={offer} locale={locale} signUp={signUp} />
+            <p className={styles.links}>
+              <a href={`/${locale}/cloud#plans-title`}>{t('pricing.compare')}</a>
+              <a href={`/${locale}/cloud/terms-of-use#${CLOUD_PRO_TERMS_ANCHOR[locale]}`}>
+                {t('pricing.terms')}
+              </a>
+            </p>
+          </>
+        ) : (
+          <div>
+            <Button href={signUp} external data-umami-event="cta-home-plan-free">
+              {t('hero.primary')}
+            </Button>
+          </div>
+        )}
       </section>
 
       <div className={`wrap ${styles.secondary}`}>
@@ -297,7 +312,14 @@ export default async function HomePage({ params }: PageProps) {
             <p className={home.ctaBody}>{t('final.body')}</p>
           </div>
           <div className={home.ctaActions}>
-            <Button href={signUp} variant="ink" size="lg" block data-umami-event="cta-home-bottom">
+            <Button
+              href={signUp}
+              external
+              variant="ink"
+              size="lg"
+              block
+              data-umami-event="cta-home-signup-bottom"
+            >
               {t('hero.primary')}
             </Button>
           </div>

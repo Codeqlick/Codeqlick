@@ -2,6 +2,27 @@ import { expect, test } from '@playwright/test';
 import { accountUrl, linkIn, mailTo, runTag } from './helpers';
 import { testPng } from './images';
 
+test('"Start for free" on the home page ends in the console', async ({ page }) => {
+  const tag = runTag();
+  const email = `e2e-start-${tag}@codeqlick.test`;
+
+  await page.goto('/es');
+  await page.locator('#main').getByRole('link', { name: 'Empieza gratis' }).first().click();
+  await page.getByLabel('Nombre', { exact: true }).fill(`Grace ${tag}`);
+  await page.getByLabel('Nombre de usuario').fill(`grace_${tag}`);
+  await page.getByLabel('Correo electrónico').fill(email);
+  await page.getByLabel('Contraseña', { exact: true }).fill(`signup-pass-${tag}-0`);
+  await page.getByLabel('Repite la contraseña').fill(`signup-pass-${tag}-0`);
+  await page.getByLabel(/He leído y acepto/).check();
+  await page.getByRole('button', { name: 'Crear mi cuenta' }).click();
+  await expect(page.getByRole('heading', { name: 'Revisa tu correo' })).toBeVisible();
+
+  const mail = await mailTo(email, /Confirma/);
+  await page.goto(linkIn(mail, accountUrl('/es/register/confirm')));
+  await page.getByRole('button', { name: 'Confirmar y entrar' }).click();
+  await page.waitForURL(/\/\/cloud\.[^/]+\/es\/console/);
+});
+
 test('a visitor signs up, confirms their email and lands in the portal', async ({ page }) => {
   const tag = runTag();
   const email = `e2e-signup-${tag}@codeqlick.test`;
