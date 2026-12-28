@@ -57,19 +57,41 @@ for p in $CQ_SSH_PORTS; do
 "
 done
 
-# ensure_first CMD CHAIN TARGET: the jump to TARGET is the first rule of CHAIN and appears once.
-# A new jump goes in at position 1 first and only then are older copies removed, so there is no
-# moment without it (Docker or the build tools may have put rules above an older copy).
+# ensure_first CMD CHAIN RULE...: the jump described by RULE is the first rule of CHAIN and appears
+# once. One transaction of CMD-restore deletes every existing copy by content and inserts the jump
+# at position 1, so there is no moment without it, and nothing is ever deleted by position (the
+# build agent's firewall or Docker may insert rules at any moment, and a number read a moment ago
+# would then point at somebody else's rule). When the copies change between the read and the
+# commit the whole transaction is refused and left undone; it is counted again and retried a few
+# times, and then the script fails loudly with the old rule still in place.
 ensure_first() {
   cmd=$1
   chain=$2
-  target=$3
-  want="-A $chain -j $target"
-  [ "$($cmd -w -S "$chain" | sed -n 2p)" = "$want" ] || $cmd -w -I "$chain" 1 -j "$target"
-  while [ "$($cmd -w -S "$chain" | grep -cxF -- "$want")" -gt 1 ]; do
-    # Line 1 of -S is the chain's header, so rule N is line N+1; delete the lowest copy.
-    n=$($cmd -w -S "$chain" | grep -nxF -- "$want" | tail -n 1 | cut -d: -f1)
-    $cmd -w -D "$chain" $((n - 1))
+  shift 2
+  want="-A $chain $*"
+  tries=0
+  while :; do
+    rules=$($cmd -w -S "$chain")
+    copies=$(printf '%s\n' "$rules" | grep -cxF -- "$want" || true)
+    if [ "$copies" = 1 ] && [ "$(printf '%s\n' "$rules" | sed -n 2p)" = "$want" ]; then
+      return 0
+    fi
+    {
+      echo "*filter"
+      i=0
+      while [ "$i" -lt "$copies" ]; do
+        echo "-D $chain $*"
+        i=$((i + 1))
+      done
+      echo "-I $chain 1 $*"
+      echo "COMMIT"
+    } | "$cmd-restore" -w --noflush 2>/dev/null && return 0
+    tries=$((tries + 1))
+    if [ "$tries" -ge 5 ]; then
+      echo "Could not put the jump '$*' first in $chain after $tries tries (the chain keeps changing); the old rules are unchanged." >&2
+      return 1
+    fi
+    sleep 1
   done
 }
 
@@ -108,8 +130,8 @@ RULES
 # DOCKER-USER is Docker's own chain for rules like these. Docker creates it when it starts and
 # only makes sure it is called first; creating it here (before Docker starts at boot) is safe.
 iptables -w -n -L DOCKER-USER >/dev/null 2>&1 || iptables -w -N DOCKER-USER
-ensure_first iptables INPUT CQR-INPUT
-ensure_first iptables DOCKER-USER CQR-FORWARD
+ensure_first iptables INPUT -j CQR-INPUT
+ensure_first iptables DOCKER-USER -j CQR-FORWARD
 
 # IPv6: Docker has none here (no addresses on the bridge); the host answers SSH and the
 # neighbour and router messages IPv6 needs, and nothing else.
@@ -126,6 +148,6 @@ if command -v ip6tables-restore >/dev/null 2>&1; then
 ${ssh6}-A CQR6-INPUT -j DROP
 COMMIT
 RULES
-  ensure_first ip6tables INPUT CQR6-INPUT
+  ensure_first ip6tables INPUT -j CQR6-INPUT
 fi
 echo "Firewall of the apps' machine applied."

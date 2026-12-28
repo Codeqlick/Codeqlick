@@ -13,6 +13,7 @@
 #                          is created with no peer and this machine's public key is printed; a
 #                          re-run without it keeps the peer already configured)
 #   --disk-gb N            size of the filesystem for apps' disks (default: 60% of the free space)
+#   --allow-downgrade      install a pinned version older than the installed one (otherwise it stops)
 #
 # What it sets up, safe to re-run: Docker (pinned, signed repository) with the default bridge
 # closed to traffic between containers and without IPv6; gVisor (runsc, Systrap platform; pinned,
@@ -97,11 +98,13 @@ valid_key() {
 VPS_IP=''
 VPS_KEY=''
 DISK_GB=''
+ALLOW_DOWNGRADE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --vps-ip) [ $# -ge 2 ] || usage; VPS_IP=$2; shift 2 ;;
     --vps-public-key) [ $# -ge 2 ] || usage; VPS_KEY=$2; shift 2 ;;
     --disk-gb) [ $# -ge 2 ] || usage; DISK_GB=$2; shift 2 ;;
+    --allow-downgrade) ALLOW_DOWNGRADE=1; shift ;;
     *) usage ;;
   esac
 done
@@ -196,9 +199,20 @@ fi
 # hold (which only keeps unattended upgrades away) is lifted for that one install and put back.
 have_dv=$(dpkg-query -W -f='${Version}' docker-ce 2>/dev/null || true)
 have_cv=$(dpkg-query -W -f='${Version}' containerd.io 2>/dev/null || true)
+# An installed version newer than the pin means somebody upgraded by hand (or the pin went back):
+# stop instead of silently downgrading a Docker that runs apps.
+downgrade=""
+[ "$ALLOW_DOWNGRADE" != 1 ] || downgrade="--allow-downgrades"
+newer() { [ -n "$1" ] && dpkg --compare-versions "$1" gt "$2"; }
+if [ "$ALLOW_DOWNGRADE" != 1 ]; then
+  if newer "$have_dv" "$dv" || newer "$have_cv" "$cv"; then
+    die "Installed docker-ce ${have_dv:-none} / containerd.io ${have_cv:-none} is newer than the pins ($dv, $cv). Raise the pins, or pass --allow-downgrade to go back."
+  fi
+fi
 if [ "$have_dv" != "$dv" ] || [ "$have_cv" != "$cv" ]; then
   echo "Installing docker-ce $dv and containerd.io $cv (installed: ${have_dv:-none}, ${have_cv:-none})"
-  apt-get install -y -qq --allow-change-held-packages --allow-downgrades "docker-ce=$dv" "docker-ce-cli=$dv" "containerd.io=$cv" >/dev/null
+  # shellcheck disable=SC2086
+  apt-get install -y -qq --allow-change-held-packages $downgrade "docker-ce=$dv" "docker-ce-cli=$dv" "containerd.io=$cv" >/dev/null
 fi
 apt-mark hold docker-ce docker-ce-cli containerd.io >/dev/null
 
@@ -264,6 +278,8 @@ systemctl restart codeqlick-runner-firewall.service
 
 log "Filesystem with quotas: $MNT"
 if [ ! -f "$IMG" ]; then
+  # A leftover of a stopped run would count as used space: remove it first.
+  rm -f "$IMG.new"
   avail=$(df -BG --output=avail /var/lib | tail -n 1 | tr -dc '0-9')
   [ -n "$avail" ] || die "Could not read the free space of /var/lib."
   if [ -z "$DISK_GB" ]; then
@@ -274,14 +290,13 @@ if [ ! -f "$IMG" ]; then
   [ "$DISK_GB" -le $((avail - 5)) ] || die "--disk-gb $DISK_GB does not fit: $avail GB are free and 5 GB must stay free for the system."
   # Built under another name and moved into place, so a stopped run never leaves a half-made image
   # where the next run would trust it. The space is really reserved (not sparse).
-  rm -f "$IMG.new"
   fallocate -l "${DISK_GB}G" "$IMG.new"
   chmod 600 "$IMG.new"
   mkfs.xfs -q -L cqapps "$IMG.new"
   mv "$IMG.new" "$IMG"
   echo "Created $IMG (${DISK_GB} GB)."
 fi
-install -d -m 0755 "$MNT"
+[ -d "$MNT" ] || install -d -m 0755 "$MNT"
 if ! mountpoint -q "$MNT"; then
   # While the image isn't mounted, an immutable empty folder keeps anything from being written to
   # the system disk under that name.
@@ -347,6 +362,9 @@ systemctl enable "wg-quick@$WG_IF" >/dev/null 2>&1
 log "Caddy $CADDY_VERSION (only on $TUNNEL_RUNNER:$CADDY_PORT)"
 caddy_changed=0
 have_caddy=$(dpkg-query -W -f='${Version}' caddy 2>/dev/null || true)
+if [ "$ALLOW_DOWNGRADE" != 1 ] && newer "$have_caddy" "$CADDY_VERSION"; then
+  die "Installed Caddy $have_caddy is newer than the pin ($CADDY_VERSION). Raise the pin, or pass --allow-downgrade to go back."
+fi
 case "$have_caddy" in
   "$CADDY_VERSION" | "$CADDY_VERSION"-*) ;;
   *)
@@ -359,7 +377,8 @@ case "$have_caddy" in
     POLICY_RC=1
     printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
     chmod 0755 /usr/sbin/policy-rc.d
-    apt-get install -y -qq --allow-change-held-packages --allow-downgrades "$WORK/caddy.deb" >/dev/null || die "Installing Caddy failed."
+    # shellcheck disable=SC2086
+    apt-get install -y -qq --allow-change-held-packages $downgrade -o Dpkg::Options::=--force-confold "$WORK/caddy.deb" >/dev/null || die "Installing Caddy failed."
     rm -f /usr/sbin/policy-rc.d
     POLICY_RC=0
     rm -rf "$WORK"

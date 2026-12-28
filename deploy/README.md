@@ -827,8 +827,8 @@ All steps use `sudo`. `<VPS-IP>` is this VPS's public IPv4 address, `<APPS-IP>` 
 
    What you should see: apps reach npm and public addresses (this VPS's `443` too) but time out
    on the host, on another app, on every private range, on the tunnel and on port 25 (each with a
-   control that the destination does answer); a port that Docker publishes on this VPS (the
-   platform's PostgreSQL, `5432`, or the one in `CQ_CHECK_DOCKER_PORT`) answers at its public address
+   control that the destination does answer); a port that Docker publishes on this VPS
+   (`cloud-pg`, the teams' databases, on `5432`, or the one in `CQ_CHECK_DOCKER_PORT`) answers at its public address
    and is closed through the tunnel; the disk quota refuses a write over its limit; the
    VPS's `wg0` takes only replies; the apps' machine can't open a connection through the tunnel
    while this VPS answers at its public address.
@@ -852,6 +852,10 @@ security updates and re-run `setup-runner.sh` (it is safe to re-run). `codeqlick
 `/var/lib/codeqlick-runner` from `/var/lib/codeqlick-runner.img`), Caddy on `10.77.0.2:8080` only,
 and `/etc/codeqlick-runner/runner.env` (no secrets). The size of the disk image is fixed when it
 is created (`--disk-gb`; the default is 60% of the free space, reserved at once).
+
+**Updating** (new pins, a new version of the scripts): on the new machine `sudo git -C /opt/codeqlick-runner pull`, then run `setup-runner.sh` again with the same options (it keeps the peer, upgrades Docker, containerd, gVisor and Caddy to the pins, and stops if an installed version is newer than its pin unless you pass `--allow-downgrade`). On this VPS the scripts come with the deploy; run `vps-tunnel.sh install` again with the same arguments to renew the guard.
+
+**Do not disable IPv6 in the kernel** (`ipv6.disable=1`, `net.ipv6.conf.all.disable_ipv6`) on the new machine: the firewall also fills the IPv6 chains, its script then fails, and Docker, which refuses to start without it, stops with it.
 
 **How to undo.**
 

@@ -143,6 +143,8 @@ DROPIN
   systemctl enable codeqlick-wg0-guard.service
   # restart, not start: a guard that was already active (and a stale copy of its script) is applied again.
   systemctl restart codeqlick-wg0-guard.service
+  # Enabled in both cases: a tunnel that was brought up by hand must also come back after a reboot.
+  systemctl enable "wg-quick@$IF"
   if ip link show "$IF" >/dev/null 2>&1; then
     # Already up: apply the new peer without taking the interface down.
     strip=$(mktemp)
@@ -150,7 +152,7 @@ DROPIN
     wg syncconf "$IF" "$strip"
     rm -f "$strip"
   else
-    systemctl enable --now "wg-quick@$IF"
+    systemctl start "wg-quick@$IF"
   fi
 
   pub=$(wg pubkey <"$KEY")

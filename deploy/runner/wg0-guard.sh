@@ -19,20 +19,41 @@ set -eu
 IF=${CQ_WG_IF:-wg0}
 case "$IF" in *[!a-zA-Z0-9_.-]*) echo "Bad interface name: $IF" >&2; exit 1 ;; esac
 
-# ensure_first CMD CHAIN MATCH...: the jump is the first rule of CHAIN and appears once. A new
-# jump goes in at position 1 first and only then are older copies removed, so there is no moment
-# without the rule (something that runs later, like the build agent's firewall, may have put
-# its own rules above an older copy).
+# ensure_first CMD CHAIN RULE...: the jump described by RULE is the first rule of CHAIN and appears
+# once. One transaction of CMD-restore deletes every existing copy by content and inserts the jump
+# at position 1, so there is no moment without it, and nothing is ever deleted by position (the
+# build agent's firewall or Docker may insert rules at any moment, and a number read a moment ago
+# would then point at somebody else's rule). When the copies change between the read and the
+# commit the whole transaction is refused and left undone; it is counted again and retried a few
+# times, and then the script fails loudly with the old rule still in place.
 ensure_first() {
   cmd=$1
   chain=$2
   shift 2
   want="-A $chain $*"
-  [ "$($cmd -w -S "$chain" | sed -n 2p)" = "$want" ] || $cmd -w -I "$chain" 1 "$@"
-  while [ "$($cmd -w -S "$chain" | grep -cxF -- "$want")" -gt 1 ]; do
-    # Line 1 of -S is the chain's header, so rule N is line N+1; delete the lowest copy.
-    n=$($cmd -w -S "$chain" | grep -nxF -- "$want" | tail -n 1 | cut -d: -f1)
-    $cmd -w -D "$chain" $((n - 1))
+  tries=0
+  while :; do
+    rules=$($cmd -w -S "$chain")
+    copies=$(printf '%s\n' "$rules" | grep -cxF -- "$want" || true)
+    if [ "$copies" = 1 ] && [ "$(printf '%s\n' "$rules" | sed -n 2p)" = "$want" ]; then
+      return 0
+    fi
+    {
+      echo "*filter"
+      i=0
+      while [ "$i" -lt "$copies" ]; do
+        echo "-D $chain $*"
+        i=$((i + 1))
+      done
+      echo "-I $chain 1 $*"
+      echo "COMMIT"
+    } | "$cmd-restore" -w --noflush 2>/dev/null && return 0
+    tries=$((tries + 1))
+    if [ "$tries" -ge 5 ]; then
+      echo "Could not put the jump '$*' first in $chain after $tries tries (the chain keeps changing); the old rules are unchanged." >&2
+      return 1
+    fi
+    sleep 1
   done
 }
 

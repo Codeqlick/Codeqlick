@@ -92,9 +92,11 @@ finish() {
 }
 
 # rules_above_guard CMD CHAIN IF: the rules of CHAIN above our first CQ-WG0 jump that could let
-# a packet of IF through: a rule whose interface matches don't exclude IF and whose target isn't
-# DROP, REJECT or RETURN (a jump to another chain counts: it might accept). Rules of other
-# interfaces (`-i lo`, `-i docker0 ... -j DROP`) are ignored. Prints nothing when it's safe.
+# a packet of IF skip the guard or through it: a rule whose interface matches don't exclude IF
+# and whose target isn't DROP or REJECT. Only those two end the packet's journey above the guard:
+# RETURN leaves the chain without reaching it, ACCEPT lets the packet in, and a jump to another
+# chain might do either. Rules of other interfaces (`-i lo`, `-i docker0 ... -j DROP`) are ignored.
+# Prints nothing when it's safe.
 rules_above_guard() {
   "$1" -w -S "$2" 2>/dev/null | awk -v ifc="$3" '
     function hit(v, neg,   base) {
@@ -113,6 +115,6 @@ rules_above_guard() {
         else if (t[k] == "-j" || t[k] == "-g") { j = t[k + 1] }
         bang = 0
       }
-      if (j != "" && j != "DROP" && j != "REJECT" && j != "RETURN" && hit(i, ineg) && hit(o, oneg)) print $0
+      if (j != "" && j != "DROP" && j != "REJECT" && hit(i, ineg) && hit(o, oneg)) print $0
     }'
 }

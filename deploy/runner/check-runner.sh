@@ -253,8 +253,17 @@ section_sandbox_body() {
   standins_up
   gw=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
   pubhost=$(ip -4 route get 1.1.1.1 | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
-  ssh1=${CQ_SSH_PORTS%% *}
   [ -n "$gw" ] && [ -n "$pubhost" ] || { fail "the bridge and the public address of this machine are known" "gateway '$gw', address '$pubhost'"; return 0; }
+  # The control for the SSH lines is the first saved SSH port that answers from the host itself
+  # (a saved port that nothing listens on would make the control fail for the wrong reason).
+  ssh1=""
+  for p in $CQ_SSH_PORTS; do
+    if [ "$(probe_host "$pubhost" "$p")" = open ]; then
+      ssh1=$p
+      break
+    fi
+  done
+  [ -n "$ssh1" ] || { fail "a saved SSH port ($CQ_SSH_PORTS) answers from the host at $pubhost (control)" "nothing listens on it: is sshd on another port? run setup-runner.sh again"; return 0; }
 
   listen_bg host - "0.0.0.0:$PORT" || { fail "a test listener starts on the host"; return 0; }
   listen_bg far "$NS" "0.0.0.0:$PORT" "0.0.0.0:25" "0.0.0.0:2525" || { fail "test listeners start in the stand-in namespace"; return 0; }
@@ -346,7 +355,7 @@ section_tunnel() {
   expect "this machine can't open a connection to the VPS through the tunnel (${CQ_TUNNEL_VPS}:443)" timeout "$(probe_host "$CQ_TUNNEL_VPS" 443)"
   # The half of the guard that sits in DOCKER-USER: a port that Docker publishes on every address
   # skips INPUT, so only a rule in DOCKER-USER can close it on wg0. The control is the same port at
-  # the public address. (5432 is the platform's PostgreSQL; CQ_CHECK_DOCKER_PORT picks another one.)
+  # the public address. (5432 is cloud-pg, the teams' databases; CQ_CHECK_DOCKER_PORT picks another one.)
   dbp=${CQ_CHECK_DOCKER_PORT:-5432}
   expect "a port published by Docker on the VPS answers at its public address (control, $VPS_IP:$dbp)" open "$(probe_host "$VPS_IP" "$dbp")" "this check needs a Docker-published port on the VPS: set CQ_CHECK_DOCKER_PORT"
   expect "...and is closed through the tunnel (${CQ_TUNNEL_VPS}:$dbp): the DOCKER-USER half of the guard" timeout "$(probe_host "$CQ_TUNNEL_VPS" "$dbp")"
