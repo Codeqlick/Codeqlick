@@ -169,7 +169,10 @@ No dependencies; Node 20 or later. Full docs: https://codeqlick.com/en/docs
 
 ## Changes
 
-- **0.7.0**: the platform is just Codeqlick. The console, the documentation and the links the CLI prints are at `codeqlick.com`; `cloud.codeqlick.com` is going away, so update to keep its links working. Signing in with an older version still works. The command, the package and the API are unchanged.
+- **0.7.0**: the platform is just Codeqlick, at `codeqlick.com`. The console and documentation links the
+  CLI prints go there; `cloud.codeqlick.com` is going away, so update to keep them working. The
+  sign-in link comes from the API, so signing in works with any version. The command, the package
+  and the API are unchanged.
 
 ## Development
 
