@@ -53,6 +53,7 @@ import { CloudAuditsRepository } from './cloud-audits.repository.js';
 import { CloudAuditsService } from './cloud-audits.service.js';
 import { CloudProductionChecksService } from './cloud-production-checks.service.js';
 import { CloudBuildsController, CloudBuildsPublicController } from './cloud-builds.controller.js';
+import { CloudBuilderWatchService } from './cloud-builder-watch.service.js';
 import { CloudBuildsRepository } from './cloud-builds.repository.js';
 import { CloudBuildsService } from './cloud-builds.service.js';
 import { GithubClient } from './github.client.js';
@@ -164,6 +165,7 @@ import { CloudTransferService } from './cloud-transfer.service.js';
     CloudSurfaceService,
     CloudBuildsRepository,
     CloudBuildsService,
+    CloudBuilderWatchService,
     CloudDeployHooksRepository,
     CloudDeployHooksService,
     CloudNotificationsRepository,

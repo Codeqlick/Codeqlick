@@ -5807,6 +5807,20 @@
     "close": "Close",
     "note": "Note (optional)",
     "closedNote": "Closed {when}: {note}",
+    "builder": {
+      "title": "Build server",
+      "states": {
+        "off": "Not set up",
+        "unknown": "Waiting for its first contact",
+        "ok": "Working",
+        "waiting": "The queue is slow",
+        "silent": "Not answering"
+      },
+      "lastSeen": "Last contact",
+      "running": "Building now",
+      "queued": "In the queue",
+      "help": "It emails when it hasn't answered for 5 minutes or a build has waited over 30 minutes for the server, and again when it is fixed."
+    },
     "disk": {
       "title": "Server disk",
       "states": {

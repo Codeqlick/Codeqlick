@@ -407,6 +407,29 @@ export class CloudBuildsRepository {
     return rows[0]?.status ?? null;
   }
 
+  /** The queue as a whole; `oldestWaitingAt` leaves out builds waiting for their own team's turn. */
+  async queue(): Promise<{ queued: number; running: number; oldestWaitingAt: Date | null }> {
+    const rows = await this.prisma.$queryRaw<
+      Array<{ queued: number; running: number; oldest: Date | null }>
+    >`
+      SELECT
+        count(*) FILTER (WHERE b.status = 'QUEUED')::int AS queued,
+        count(*) FILTER (WHERE b.status = 'RUNNING')::int AS running,
+        min(b.queued_at) FILTER (
+          WHERE b.status = 'QUEUED' AND NOT EXISTS (
+            SELECT 1 FROM cloud_builds r JOIN cloud_projects rp ON rp.id = r.project_id
+            WHERE r.status = 'RUNNING' AND rp.team_id = p.team_id)) AS oldest
+      FROM cloud_builds b
+      JOIN cloud_projects p ON p.id = b.project_id
+      WHERE b.status IN ('QUEUED', 'RUNNING')`;
+    const row = rows[0];
+    return {
+      queued: row?.queued ?? 0,
+      running: row?.running ?? 0,
+      oldestWaitingAt: row?.oldest ?? null,
+    };
+  }
+
   stale(before: Date): Promise<BuildWithProject[]> {
     return this.prisma.cloudBuild.findMany({
       where: { status: 'RUNNING', heartbeatAt: { lt: before } },

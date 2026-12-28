@@ -14,6 +14,7 @@ import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import type { AppLocale } from '@/i18n/routing';
 import {
+  adminCloudBuilder,
   adminCloudDisk,
   adminCloudProjects,
   adminCloudReports,
@@ -67,6 +68,40 @@ async function Disk({ locale }: { locale: AppLocale }) {
   );
 }
 
+const BUILDER_TONES = {
+  off: 'neutral',
+  unknown: 'neutral',
+  ok: 'success',
+  waiting: 'warning',
+  silent: 'danger',
+} as const;
+
+/** Whether the build server answers, and its queue (decision 167). */
+async function Builder({ locale }: { locale: AppLocale }) {
+  const t = await getTranslations({ locale, namespace: 'AdminCloud.builder' });
+  const builder = await adminCloudBuilder().catch(() => null);
+  if (!builder) return null;
+  return (
+    <section className={styles.stack} aria-labelledby="builder-title">
+      <h2 id="builder-title" className={styles.panelTitle}>
+        {t('title')}{' '}
+        <Badge tone={BUILDER_TONES[builder.state]}>{t(`states.${builder.state}`)}</Badge>
+      </h2>
+      {builder.state === 'off' ? null : (
+        <StatGrid>
+          <Stat
+            value={builder.lastSeenAt ? formatDateTime(builder.lastSeenAt, locale) : '—'}
+            label={t('lastSeen')}
+          />
+          <Stat value={builder.running} label={t('running')} />
+          <Stat value={builder.queued} label={t('queued')} />
+        </StatGrid>
+      )}
+      <p className={styles.muted}>{t('help')}</p>
+    </section>
+  );
+}
+
 /** Admin → Cloud (architecture 4.13): teams, projects (suspend, lift) and abuse reports. */
 export default async function AdminCloudPage({ params, searchParams }: PageProps) {
   const locale = resolveLocale((await params).locale);
@@ -82,6 +117,7 @@ export default async function AdminCloudPage({ params, searchParams }: PageProps
   return (
     <div className={styles.stack}>
       <PageHeader title={t('title')} lead={t('lead')} />
+      <Builder locale={locale} />
       <Disk locale={locale} />
       <Tabs
         variant="segmented"

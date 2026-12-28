@@ -15,6 +15,7 @@ import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { CloudDiskService } from '../src/modules/cloud/cloud-disk.service.js';
 import { CloudAuditsService } from '../src/modules/cloud/cloud-audits.service.js';
+import { CloudBuilderWatchService } from '../src/modules/cloud/cloud-builder-watch.service.js';
 import { CloudBuildsService } from '../src/modules/cloud/cloud-builds.service.js';
 import { CLOUD_TERMS_VERSION } from '../src/modules/cloud/cloud-plans.js';
 import { LOCKED_BUILD_LOG_LINE } from '../src/modules/cloud/cloud-production-lock.js';
@@ -402,11 +403,23 @@ describe('Codeqlick Cloud builds from Git (e2e)', () => {
       .set({ Authorization: 'Bearer nope' })
       .send({ builder: 'b1' })
       .expect(401);
+    // The watch (decision 167): a refused call isn't a contact; both builds wait for the server.
+    const watch = app.get(CloudBuilderWatchService);
+    const unseen = await watch.report();
+    expect(unseen).toMatchObject({ state: 'unknown', lastSeenAt: null, queued: 2, running: 0 });
+    expect(unseen.oldestWaitingAt).not.toBeNull();
     const claimed = await request(server)
       .post('/v1/cloud/builder/claim')
       .set(builder)
       .send({ builder: 'b1' })
       .expect(200);
+    // The claim was a contact, and the other build now waits for its own team, not the server.
+    expect(await watch.report()).toMatchObject({
+      state: 'ok',
+      queued: 1,
+      running: 1,
+      oldestWaitingAt: null,
+    });
     const job = claimed.body.build;
     expect(job).toMatchObject({
       commit: sha(1),
