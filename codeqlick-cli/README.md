@@ -1,6 +1,6 @@
 # @codeqlick/cli
 
-Deploy static sites to [Codeqlick Cloud](https://cloud.codeqlick.com) from your terminal or CI.
+Deploy static sites with [Codeqlick](https://codeqlick.com) from your terminal or CI.
 
 ```sh
 npx @codeqlick/cli login            # approve it in the browser
@@ -165,7 +165,11 @@ other key stays as it was, and a file that isn't valid JSON is never overwritten
 In CI, set `CODEQLICK_TOKEN` (a token from the console) and keep `codeqlick.json` in the
 repository, or pass `--team` and `--project` (`CODEQLICK_TEAM`, `CODEQLICK_PROJECT`).
 
-No dependencies; Node 20 or later. Full docs: https://cloud.codeqlick.com/en/docs
+No dependencies; Node 20 or later. Full docs: https://codeqlick.com/en/docs
+
+## Changes
+
+- **0.7.0**: the platform is just Codeqlick. The console, the documentation and the links the CLI prints are at `codeqlick.com`; `cloud.codeqlick.com` is going away, so update to keep its links working. Signing in with an older version still works. The command, the package and the API are unchanged.
 
 ## Development
 
