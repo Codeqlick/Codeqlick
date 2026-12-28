@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { accountUrl, adminHeaders, API_URL, apiLogin, runTag, signIn } from './helpers';
 
 /**

@@ -19,7 +19,8 @@ export default async function RootNotFound() {
   const t = await getTranslations({ locale, namespace: 'Common' });
   // On the host of Cloud, Citas or Meetings the 404 keeps the app's frame (architecture 6.6).
   // On the main host, the console's short addresses (`/es/console/…`) are Cloud's pages: the
-  // proxy says so in a header a visitor can't send (it deletes theirs).
+  // proxy says so in a header it sets itself (it deletes a visitor's own first, on every path it
+  // handles; the paths its matcher skips are files, which never render this page).
   const platform = (await headers()).get(PLATFORM_PAGE_HEADER) === '1';
   const app = platform ? 'cloud' : await requestWebapp();
 

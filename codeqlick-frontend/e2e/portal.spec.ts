@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { adminHeaders, API_URL, asAdmin, runTag, signIn } from './helpers';
 
 test('the client comments on and approves an update, and the team answers', async ({

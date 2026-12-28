@@ -28,7 +28,14 @@ describe('lookUpSlug', () => {
     expect(result).toEqual({ status: 'missing' });
   });
 
-  it('rethrows errors other than 404', async () => {
+  it('is missing for a slug the API refuses as malformed (400), not an error', async () => {
+    const invalid = () => Promise.reject(new ApiError(400, { title: 'Bad Request' }));
+    await expect(lookUpSlug('a_b', invalid, invalid)).resolves.toEqual({ status: 'missing' });
+    await expect(lookUpSlug('a_b', invalid, notFound)).resolves.toEqual({ status: 'missing' });
+    await expect(lookUpSlug('a_b', notFound, invalid)).resolves.toEqual({ status: 'missing' });
+  });
+
+  it('rethrows errors other than 404 and 400', async () => {
     const down = new ApiError(503, { title: 'API unreachable' });
     await expect(lookUpSlug('x', () => Promise.reject(down), notFound)).rejects.toBe(down);
     await expect(lookUpSlug('x', notFound, () => Promise.reject(down))).rejects.toBe(down);

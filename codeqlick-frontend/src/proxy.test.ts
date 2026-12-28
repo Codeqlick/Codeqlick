@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import proxy, { config } from './proxy';
@@ -489,6 +491,46 @@ describe('proxy: which paths reach it', () => {
       '/robots.txt',
     ]) {
       expect(matches(path), path).toBe(false);
+    }
+  });
+
+  it('covers a page whatever its name holds: a dot, an encoded language', () => {
+    for (const path of [
+      '/%65s/cloud/console/acme/site/builds/3.0',
+      '/%65n/console/acme',
+      '/x.y/about',
+      '/es/about/x.y',
+      '/es.json/',
+      '/robots.txt/x',
+      '/apio-bar',
+    ]) {
+      expect(matches(path), path).toBe(true);
+    }
+  });
+
+  it('skips the folders that hold files, all of them: public/ and the file route handlers', () => {
+    const publicFolders = readdirSync(fileURLToPath(new URL('../public/', import.meta.url)), {
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+    expect(publicFolders.toSorted()).toEqual(['demos', 'email', 'og-fonts', 'presets']);
+    for (const folder of [...publicFolders, 'media', 'menu-photo', 'avatar', '.well-known']) {
+      expect(matches(`/${folder}/some/file.png`), folder).toBe(false);
+      expect(matches(`/${folder}/file`), folder).toBe(false);
+    }
+    // Single-segment files of the root.
+    for (const file of [
+      'favicon.ico',
+      'favicon.svg',
+      'robots.txt',
+      'sitemap.xml',
+      'llms.txt',
+      'indexnow-key.txt',
+      'manifest.webmanifest',
+      'og-image.png',
+    ]) {
+      expect(matches(`/${file}`), file).toBe(false);
     }
   });
 

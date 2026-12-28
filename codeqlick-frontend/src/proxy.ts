@@ -329,11 +329,13 @@ async function handle(request: NextRequest, visiblePath?: string): Promise<NextR
 }
 
 export const config = {
-  // Everything except API routes, Next internals and files with an extension (favicon.ico, ...).
-  // Anchored: a menu's slug such as `apio-verde` must still reach the proxy. A path under a
-  // language is always a page, dot or not (`/es/console/acme/site/builds/3.0`): it gets the
-  // policy and the session like any other.
+  // Skipped: API routes, Next internals, the draft previews, a file at the root (`favicon.ico`,
+  // `robots.txt`: one segment with a dot) and the folders that only hold files (`public/`, the
+  // route handlers for media, avatars and menu photos, `.well-known`). Everything else is a page,
+  // whatever its name holds (a dot, an encoded locale): it gets the policy and the session.
+  // Anchored: a menu's slug such as `apio-verde` must still reach the proxy. The matcher has to
+  // be a literal, so the list of folders is written here and tested against `public/`.
   matcher: [
-    '/((?!api(?:/|$)|site-draft(?:/|$)|_next(?:/|$)|_vercel(?:/|$)|(?!(?:en|es)(?:/|$)).*\\..*).*)',
+    '/((?!api(?:/|$)|site-draft(?:/|$)|_next(?:/|$)|_vercel(?:/|$)|\\.well-known/|(?:media|menu-photo|avatar|demos|presets|email|og-fonts)/|[^/]*\\.[^/]*$).*)',
   ],
 };
