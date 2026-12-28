@@ -22,7 +22,7 @@ import { safeNextPath, setAuthCookies } from '@/lib/auth/session';
 import { siteLocale } from '@/i18n/routing';
 import { webappUrl } from '@/lib/webapp-seo';
 import { WEBAPPS, type Webapp } from '@/lib/webapps';
-import { homeAfterSignIn, requestWebapp } from '@/lib/webapp-request';
+import { homeAfterSignIn, requestWebapp, shortNext } from '@/lib/webapp-request';
 import { formString, zodFieldErrors, type FormState } from '@/lib/forms';
 import { registerSchema } from '@/lib/schemas/auth';
 import { isValidUsername, normalizeUsername, usernameReason } from '@/lib/username';
@@ -127,7 +127,7 @@ export async function registerAction(_previous: FormState, formData: FormData): 
     }
     await setAuthCookies(tokens);
     redirect(
-      safeNextPath(formData.get('next'), locale) ??
+      (await shortNext(safeNextPath(formData.get('next'), locale), locale)) ??
         (await homeAfterSignIn(locale, tokens.user.role)),
     );
   }

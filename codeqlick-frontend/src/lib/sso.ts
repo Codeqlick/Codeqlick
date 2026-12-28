@@ -277,7 +277,13 @@ export function landingPath(
   role: 'ADMIN' | 'CLIENT',
 ): string {
   const path = safeReturnPath(returnTo, locale);
-  if (client === 'site') return path ?? `/${locale}/${role === 'ADMIN' ? 'admin' : 'portal'}`;
+  if (client === 'site') {
+    if (!path) return `/${locale}/${role === 'ADMIN' ? 'admin' : 'portal'}`;
+    // The console is on the main host too (architecture 6.3.1): its pages, written with the
+    // route's folder (`/cloud/console/x`), come back as the short address.
+    const rest = path.slice(locale.length + 1);
+    return rest.startsWith('/cloud/') ? `/${locale}${publicPath('cloud', rest)}` : path;
+  }
   if (!path) return `/${locale}`;
   const rest = path.slice(locale.length + 1);
   return `/${locale}${publicPath(client as Webapp, rest)}`;

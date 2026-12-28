@@ -2,6 +2,7 @@ import { hasLocale } from 'next-intl';
 import { SITE_LOCALES } from '@/i18n/routing';
 import { downloadCloudBuildLog, listCloudProjects } from '@/lib/api/cloud';
 import { isApiError } from '@/lib/api/errors';
+import { parseBuildNumber } from '@/lib/cloud';
 import { redirectTo } from '@/lib/redirect';
 
 type Params = { locale: string; team: string; project: string; number: string };
@@ -12,8 +13,8 @@ type Params = { locale: string; team: string; project: string; number: string };
  */
 export async function GET(_request: Request, { params }: { params: Promise<Params> }) {
   const { locale, team, project: slug, number: rawNumber } = await params;
-  const number = Number(rawNumber);
-  if (!hasLocale(SITE_LOCALES, locale) || !Number.isInteger(number) || number < 1) {
+  const number = parseBuildNumber(rawNumber);
+  if (!hasLocale(SITE_LOCALES, locale) || number === null) {
     return new Response('Not found', { status: 404 });
   }
   const signIn = () => redirectTo(`/${locale}/login`);

@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { routeAccount } from './account-host';
+import { routeStatus } from './status-host';
 import {
   appHref,
+  isPlatformPath,
+  MAIN_HOST_ONLY_SECTIONS,
   menuShortLink,
+  PLATFORM_SECTIONS,
   routeWebapp,
+  shortAppForHost,
   SITE_SECTIONS,
   switcherApps,
   WEBAPPS,
@@ -99,7 +105,7 @@ describe('web apps on subdomains', () => {
       .filter((entry) => entry.isDirectory() && !entry.name.startsWith('('))
       .map((entry) => entry.name)
       .filter((name) => !WEBAPPS.some((app) => app === name) && !SHARED.includes(name));
-    expect(folders.toSorted()).toEqual([...SITE_SECTIONS].toSorted());
+    expect(folders.toSorted()).toEqual([...SITE_SECTIONS, ...MAIN_HOST_ONLY_SECTIONS].toSorted());
   });
 
   it('serves app pages asked for by IP address (Next.js calling itself)', () => {
@@ -182,5 +188,230 @@ describe('Menu short link (architecture 4.20)', () => {
       action: 'redirect',
       to: 'https://menu.codeqlick.com/es/plan',
     });
+  });
+});
+
+describe('a page called pricing (architecture 6.3.1)', () => {
+  it('is the website’s on the main host only', () => {
+    expect(SITE_SECTIONS).not.toContain('pricing');
+    expect(routeWebapp('/es/pricing', 'codeqlick.com', 'https:')).toEqual({ action: 'pass' });
+  });
+
+  it('is still a menu’s and a Citas page’s own on their hosts', () => {
+    expect(routeWebapp('/es/pricing', 'menu.codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/menu/pricing',
+    });
+    expect(routeWebapp('/es/pricing', 'citas.codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/citas/pricing',
+    });
+    // The menu's short link, the one a printed QR carries.
+    expect(menuShortLink('/pricing')).toBe('pricing');
+    expect(routeWebapp('/pricing', 'menu.codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/en/menu/qr/short/pricing',
+    });
+  });
+
+  it('is an unknown path on the account and status hosts, like today', () => {
+    expect(routeAccount('/es/pricing', 'account.codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/account/pricing',
+    });
+    expect(routeStatus('/es/pricing', 'status.codeqlick.com', 'https:')).toEqual({
+      action: 'notfound',
+    });
+  });
+});
+
+describe('the platform on the main host (architecture 6.3.1)', () => {
+  /** Every address of the section's table, with its rest after the locale. */
+  const ADDRESSES = [
+    '/console',
+    '/console/acme',
+    '/console/acme/site',
+    '/console/tokens',
+    '/docs',
+    '/report',
+    '/terms-of-use',
+    '/status/acme',
+    '/status-updates/confirm',
+    '/status-updates/unsubscribe',
+    '/analytics/some-token',
+    '/cli',
+    '/invite',
+    '/github/setup',
+  ];
+  const LOCALES = ['en', 'es'];
+  const HOSTS = [
+    ['localhost:3000', 'http:'],
+    ['codeqlick.com', 'https:'],
+    ['www.codeqlick.com', 'https:'],
+    ['127.0.0.1:3000', 'http:'],
+    ['[::1]:3000', 'http:'],
+  ] as const;
+
+  it('serves every address as the route of the platform, in both languages, on every main host', () => {
+    for (const [host, protocol] of HOSTS) {
+      for (const locale of LOCALES) {
+        for (const address of ADDRESSES) {
+          expect(routeWebapp(`/${locale}${address}`, host, protocol), `${host}${address}`).toEqual({
+            action: 'rewrite',
+            to: `/${locale}/cloud${address}`,
+          });
+        }
+      }
+    }
+  });
+
+  it('keeps the query to the proxy, which clones the URL: only the path is decided here', () => {
+    expect(routeWebapp('/es/console/acme/site', 'codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/cloud/console/acme/site',
+    });
+    expect(routeWebapp('/es/console/', 'codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/cloud/console/',
+    });
+  });
+
+  it('leaves the paths without a locale to next-intl, which adds it first', () => {
+    for (const path of ['/cli', '/invite', '/github/setup', '/console']) {
+      expect(routeWebapp(path, 'codeqlick.com', 'https:'), path).toEqual({ action: 'pass' });
+    }
+  });
+
+  it('is exactly the folders of the platform, and none of them is a section of the site', () => {
+    const root = fileURLToPath(new URL('../app/[locale]/cloud/', import.meta.url));
+    const folders = readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+    expect(folders.toSorted()).toEqual([...PLATFORM_SECTIONS].toSorted());
+    for (const section of PLATFORM_SECTIONS) {
+      expect(SITE_SECTIONS, section).not.toContain(section);
+      expect(
+        WEBAPPS.some((app) => app === section),
+        section,
+      ).toBe(false);
+    }
+  });
+
+  it('leaves the website’s own pages alone, and a team called like one is the console’s', () => {
+    expect(routeWebapp('/es/blog', 'codeqlick.com', 'https:')).toEqual({ action: 'pass' });
+    expect(routeWebapp('/es/pricing', 'codeqlick.com', 'https:')).toEqual({ action: 'pass' });
+    expect(routeWebapp('/es/console/blog', 'codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/cloud/console/blog',
+    });
+    expect(routeWebapp('/es/console/blog/services', 'codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/cloud/console/blog/services',
+    });
+    expect(routeWebapp('/es/blog/console', 'codeqlick.com', 'https:')).toEqual({ action: 'pass' });
+  });
+
+  it('keeps sending /{locale}/cloud/… to the cloud host, and the cloud host never sends it back', () => {
+    expect(routeWebapp('/es/cloud/console/acme', 'codeqlick.com', 'https:')).toEqual({
+      action: 'redirect',
+      to: 'https://cloud.codeqlick.com/es/console/acme',
+    });
+    expect(routeWebapp('/es/cloud', 'codeqlick.com', 'https:')).toEqual({
+      action: 'redirect',
+      to: 'https://cloud.codeqlick.com/es',
+    });
+    // The cloud host answers its short address itself: no loop.
+    expect(routeWebapp('/es/console/acme', 'cloud.codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/cloud/console/acme',
+    });
+    expect(routeWebapp('/es/cloud/console/acme', 'cloud.codeqlick.com', 'https:')).toEqual({
+      action: 'redirect',
+      to: '/es/console/acme',
+    });
+    // Next.js calling itself by IP is served as it is.
+    expect(routeWebapp('/es/cloud/console/acme', '127.0.0.1:3000', 'http:')).toEqual({
+      action: 'pass',
+    });
+  });
+
+  it('does not change the cloud host', () => {
+    for (const locale of LOCALES) {
+      for (const address of ADDRESSES) {
+        expect(routeWebapp(`/${locale}${address}`, 'cloud.codeqlick.com', 'https:')).toEqual({
+          action: 'rewrite',
+          to: `/${locale}/cloud${address}`,
+        });
+      }
+    }
+    expect(routeWebapp('/es', 'cloud.codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/cloud',
+    });
+    expect(routeWebapp('/es/login', 'cloud.codeqlick.com', 'https:')).toEqual({ action: 'pass' });
+    expect(routeWebapp('/es/blog', 'cloud.codeqlick.com', 'https:')).toEqual({
+      action: 'redirect',
+      to: 'https://codeqlick.com/es/blog',
+    });
+  });
+
+  it('leaves a menu and a Citas page called like a platform address to their apps', () => {
+    for (const name of ['status', 'docs', 'report', 'cli', 'invite', 'console']) {
+      expect(routeWebapp(`/es/${name}`, 'menu.codeqlick.com', 'https:'), name).toEqual({
+        action: 'rewrite',
+        to: `/es/menu/${name}`,
+      });
+      expect(routeWebapp(`/es/${name}`, 'citas.codeqlick.com', 'https:'), name).toEqual({
+        action: 'rewrite',
+        to: `/es/citas/${name}`,
+      });
+      expect(routeWebapp(`/en/${name}`, 'meetings.codeqlick.com', 'https:'), name).toEqual({
+        action: 'rewrite',
+        to: `/en/meetings/${name}`,
+      });
+    }
+    expect(routeWebapp('/es/status/hoy', 'menu.codeqlick.com', 'https:')).toEqual({
+      action: 'rewrite',
+      to: '/es/menu/status/hoy',
+    });
+  });
+
+  it('leaves the account host and the status host as they were', () => {
+    for (const address of ['/docs', '/status/acme', '/console', '/report']) {
+      // The account host has no such pages: its own 404, as before.
+      expect(routeAccount(`/es${address}`, 'account.codeqlick.com', 'https:')).toEqual({
+        action: 'rewrite',
+        to: `/es/account${address}`,
+      });
+      // The status host answers anything but its page with the 404.
+      expect(routeStatus(`/es${address}`, 'status.codeqlick.com', 'https:')).toEqual({
+        action: 'notfound',
+      });
+    }
+  });
+
+  it('writes the console’s links as short addresses on the main host and on the cloud host', () => {
+    expect(shortAppForHost('codeqlick.com')).toBe('cloud');
+    expect(shortAppForHost('www.codeqlick.com')).toBe('cloud');
+    expect(shortAppForHost('localhost:3000')).toBe('cloud');
+    expect(shortAppForHost('127.0.0.1:3000')).toBe('cloud');
+    expect(shortAppForHost('cloud.codeqlick.com')).toBe('cloud');
+    expect(shortAppForHost('menu.codeqlick.com')).toBe('menu');
+    expect(shortAppForHost('account.codeqlick.com')).toBeNull();
+    expect(shortAppForHost('status.codeqlick.com')).toBeNull();
+    expect(shortAppForHost(null)).toBe('cloud');
+    expect(appHref('cloud', '/cloud/console/acme/site?tab=git')).toBe('/console/acme/site?tab=git');
+    expect(appHref('cloud', '/cloud/terms-of-use#plan-pro')).toBe('/terms-of-use#plan-pro');
+    expect(appHref('cloud', '/cloud')).toBe('/');
+    expect(appHref('cloud', '/blog')).toBe('/blog');
+  });
+
+  it('knows the platform’s paths in both forms', () => {
+    expect(isPlatformPath('/es/console')).toBe(true);
+    expect(isPlatformPath('/en/cloud/console/acme')).toBe(true);
+    expect(isPlatformPath('/en/status/acme')).toBe(true);
+    expect(isPlatformPath('/en/pricing')).toBe(false);
+    expect(isPlatformPath('/en')).toBe(false);
+    expect(isPlatformPath('/cli')).toBe(false);
   });
 });

@@ -29,6 +29,7 @@ import {
   mainHostOf,
   routeAccount,
 } from './lib/account-host';
+import { PLATFORM_PAGE_HEADER, cspApp } from './lib/csp-app';
 import { isStatusHost, routeStatus } from './lib/status-host';
 import { cspHeaders, makeNonce, type CspContext } from './lib/security-headers';
 import {
@@ -40,7 +41,14 @@ import {
 } from './lib/sso';
 import { localeOf } from './lib/locales';
 import { PAGE_LANG_HEADER, isMenuPagePath, translationQuery } from './lib/menu';
-import { WEBAPPS, routeWebapp, webappForHost, webappHost, type WebappRoute } from './lib/webapps';
+import {
+  WEBAPPS,
+  isPlatformPath,
+  routeWebapp,
+  webappForHost,
+  webappHost,
+  type WebappRoute,
+} from './lib/webapps';
 
 const i18nRouting = createMiddleware(routing);
 
@@ -61,6 +69,7 @@ export default async function proxy(request: NextRequest) {
   // The page's language for `<html lang>` is the proxy's to say (`handle`): a visitor's own
   // header is dropped.
   request.headers.delete(PAGE_LANG_HEADER);
+  request.headers.delete(PLATFORM_PAGE_HEADER);
   // The Content Security Policy needs a fresh nonce per response (architecture 6.4); `next dev`
   // runs without one (it needs eval and its own socket).
   if (process.env.NODE_ENV !== 'production') return route(request);
@@ -75,7 +84,7 @@ function cspContext(request: NextRequest): CspContext {
   const { host, protocol } = visitorAddress(request);
   // The account host (decision 108) and the status host (decision 151) are kinds of their own,
   // named like an app's first label.
-  const app = isAccountHost(host) ? 'account' : isStatusHost(host) ? 'status' : webappForHost(host);
+  const app = cspApp(host, request.nextUrl.pathname);
   const mainHost = mainHostOf(host);
   const sockets = [process.env.MEETINGS_WS_URL].flatMap((url) => {
     try {
@@ -218,7 +227,12 @@ async function route(request: NextRequest): Promise<NextResponse> {
     const url = request.nextUrl.clone();
     url.pathname = webapp.to;
     const routed = new NextRequest(url, request);
-    return rewritten(await handle(routed), url, routed.headers);
+    // On the main host the console's address is the short one (`/es/console`): signing in comes
+    // back to it, not to the route it is rewritten to (architecture 6.3.1).
+    const onMainHost = !isStatusHost(host) && !(sso && isAccountHost(host)) && !webappForHost(host);
+    const visible = onMainHost && isPlatformPath(pathname) ? pathname : undefined;
+    if (visible) routed.headers.set(PLATFORM_PAGE_HEADER, '1');
+    return rewritten(await handle(routed, visible), url, routed.headers);
   }
   return handle(request);
 }
@@ -259,8 +273,10 @@ function rewritten(response: NextResponse, url: URL, requestHeaders: Headers): N
 }
 
 /** Locale routing, session refresh and protected pages for a request (its route's path). */
-async function handle(request: NextRequest): Promise<NextResponse> {
+async function handle(request: NextRequest, visiblePath?: string): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
+  // Where a sign-in sends the person back to: the address they asked for.
+  const back = visiblePath ?? pathname;
   const locale = protectedPathLocale(pathname);
   // Meetings take guests: an expiring session is refreshed, but nobody is sent to sign in.
   const optional = !locale && isOptionalSessionPath(pathname);
@@ -283,7 +299,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
   if (!refreshToken) {
     if (stillValid || !locale) return i18nRouting(request);
-    return NextResponse.redirect(loginRedirectUrl(request.url, locale, pathname, search));
+    return NextResponse.redirect(loginRedirectUrl(request.url, locale, back, search));
   }
 
   // Refresh FIRST, so the request seen by next-intl (and the render) already has the new token.
@@ -296,7 +312,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
   if (!tokens) {
     if (stillValid) return i18nRouting(request);
     const response = locale
-      ? NextResponse.redirect(loginRedirectUrl(request.url, locale, pathname, search))
+      ? NextResponse.redirect(loginRedirectUrl(request.url, locale, back, search))
       : i18nRouting(request);
     clearTokenCookies(response);
     return response;
@@ -313,7 +329,13 @@ async function handle(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  // Everything except API routes, Next internals and files with an extension (favicon.ico, ...).
-  // Anchored: a menu's slug such as `apio-verde` must still reach the proxy.
-  matcher: ['/((?!api(?:/|$)|site-draft(?:/|$)|_next(?:/|$)|_vercel(?:/|$)|.*\\..*).*)'],
+  // Skipped: API routes, Next internals, the draft previews, a file at the root (`favicon.ico`,
+  // `robots.txt`: one segment with a dot) and the folders that only hold files (`public/`, the
+  // route handlers for media, avatars and menu photos, `.well-known`). Everything else is a page,
+  // whatever its name holds (a dot, an encoded locale): it gets the policy and the session.
+  // Anchored: a menu's slug such as `apio-verde` must still reach the proxy. The matcher has to
+  // be a literal, so the list of folders is written here and tested against `public/`.
+  matcher: [
+    '/((?!api(?:/|$)|site-draft(?:/|$)|_next(?:/|$)|_vercel(?:/|$)|\\.well-known/|(?:media|menu-photo|avatar|demos|presets|email|og-fonts)/|[^/]*\\.[^/]*$).*)',
+  ],
 };

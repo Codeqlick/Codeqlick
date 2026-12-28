@@ -54,6 +54,40 @@ export const SITE_SECTIONS = [
   'work',
 ];
 
+/**
+ * Pages that exist only on the main host (`app/[locale]/(site)`), and that no other host reads as
+ * its own or sends away: an app's host keeps serving a menu or a Citas page called `pricing`, and
+ * the account and status hosts treat the path like any unknown one. Kept in sync with the
+ * folders by a test, together with SITE_SECTIONS.
+ */
+export const MAIN_HOST_ONLY_SECTIONS = ['pricing'];
+
+/**
+ * The platform's own sections (architecture 6.3.1): on the main host, `/{locale}/console/…`,
+ * `/docs`, `/report`… are the routes `/{locale}/cloud/…` (the folder keeps its name; the proxy
+ * rewrites). A list of its own and not part of SITE_SECTIONS: that one takes addresses away from
+ * the apps' hosts, where a menu or a Citas page may be called `status` or `docs`. Kept in sync
+ * with the folders of `app/[locale]/cloud` by a test.
+ */
+export const PLATFORM_SECTIONS = [
+  'analytics',
+  'cli',
+  'console',
+  'docs',
+  'github',
+  'invite',
+  'report',
+  'status',
+  'status-updates',
+  'terms-of-use',
+];
+
+/** Whether a path is one of the platform's pages, in either form (`/es/console`, `/es/cloud/…`). */
+export function isPlatformPath(pathname: string): boolean {
+  const section = localeOf(pathname)?.section;
+  return section !== undefined && (section === 'cloud' || PLATFORM_SECTIONS.includes(section));
+}
+
 /** Menu's own routes (architecture 4.20): never read as a menu's short link. */
 const MENU_ROUTES = [
   'editar',
@@ -100,6 +134,18 @@ export function webappHost(app: Webapp, mainHost: string): string {
   return `${app}.${mainHost.replace(/^www\./, '')}`;
 }
 
+/**
+ * The app whose short addresses a host's links use: the app of an app's host, `cloud` on the main
+ * host and on an IP address (the platform's sections are the main host's, section 6.3.1), none on
+ * the account host and the status host, which have routes of their own.
+ */
+export function shortAppForHost(host: string | null | undefined): Webapp | null {
+  const app = webappForHost(host);
+  if (app) return app;
+  const first = host?.split(':')[0]?.split('.')[0]?.toLowerCase();
+  return first === 'account' || first === 'status' ? null : 'cloud';
+}
+
 /** `127.0.0.1:3000`, `[::1]:3000`: hosts that can't have a subdomain. */
 function isIpHost(host: string): boolean {
   const name = host.startsWith('[') ? host : (host.split(':')[0] ?? '');
@@ -120,7 +166,8 @@ export type WebappRoute =
  *   pages are served as they are, the site's other sections go to the main host, and the old
  *   addresses with the app's name (`/{locale}/<app>/…`) are sent to the short ones. `redirectOld` is false for requests that aren't navigations
  *   (images, form posts): those are served without a round trip;
- * - on the main host: the app's pages are sent to its host, without the app's name.
+ * - on the main host: the app's pages are sent to its host, without the app's name, except the
+ *   platform's own sections (`PLATFORM_SECTIONS`), which are rewritten to `/{locale}/cloud/…`.
  * Paths without a locale are left to next-intl, which adds it first.
  */
 export function routeWebapp(
@@ -157,6 +204,9 @@ export function routeWebapp(
   }
 
   const target = WEBAPPS.find((name) => name === section);
+  if (!target && PLATFORM_SECTIONS.includes(section)) {
+    return { action: 'rewrite', to: `/${locale}/cloud${rest === '/' ? '' : rest}` };
+  }
   // An IP address has no subdomains: Next.js's own requests to itself (127.0.0.1) are served.
   if (!target || isIpHost(host)) return { action: 'pass' };
   const to = `/${locale}${publicPath(target, rest)}`;

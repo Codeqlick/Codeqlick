@@ -5,6 +5,8 @@ import { SiteFooter } from '@/components/layout/SiteFooter';
 import { SiteHeader } from '@/components/layout/SiteHeader';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { localeOrDefault } from '@/i18n/locale';
+import { headers } from 'next/headers';
+import { PLATFORM_PAGE_HEADER } from '@/lib/csp-app';
 import { requestWebapp } from '@/lib/webapp-request';
 import { NotFoundContent } from './[locale]/(site)/NotFoundContent';
 import { fontVariables } from './fonts';
@@ -16,7 +18,11 @@ export default async function RootNotFound() {
   const locale = localeOrDefault(await getLocale());
   const t = await getTranslations({ locale, namespace: 'Common' });
   // On the host of Cloud, Citas or Meetings the 404 keeps the app's frame (architecture 6.6).
-  const app = await requestWebapp();
+  // On the main host, the console's short addresses (`/es/console/…`) are Cloud's pages: the
+  // proxy says so in a header it sets itself (it deletes a visitor's own first, on every path it
+  // handles; the paths its matcher skips are files, which never render this page).
+  const platform = (await headers()).get(PLATFORM_PAGE_HEADER) === '1';
+  const app = platform ? 'cloud' : await requestWebapp();
 
   return (
     <html lang={locale} className={fontVariables}>

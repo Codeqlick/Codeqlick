@@ -9,28 +9,12 @@ import { getCurrentUser } from '@/lib/auth/session';
 import { cloudDocsUrl } from '@/lib/cloud-docs-url';
 import { env } from '@/lib/env';
 import appUi from '@/components/layout/AppPage.module.css';
-import { PlanTable, type PlanRow } from './PlanTable';
+import { PlanTable, SUMMARY_ROWS } from './PlanTable';
 import styles from './cloud.module.css';
 
 type PageProps = { params: Promise<{ locale: string }> };
 
 type Feature = { title: string; body: string };
-
-/** The limits that decide a plan; the documentation has them all. */
-const ROWS: readonly PlanRow[] = [
-  'projectsPerTeam',
-  'storageBytesPerTeam',
-  'membersPerTeam',
-  'domainsPerProject',
-  'buildsPerMonth',
-  'databasesPerProject',
-  'databaseBytes',
-  'bucketsPerProject',
-  'bucketBytes',
-  'formSubmissionsPerMonth',
-  'monitorsPerTeam',
-  'analyticsEventsPerMonth',
-];
 
 /** cloud.codeqlick.com: what Codeqlick Cloud does, both plans and the way in. */
 export default async function CloudLandingPage({ params }: PageProps) {
@@ -118,7 +102,7 @@ export default async function CloudLandingPage({ params }: PageProps) {
               t={tPlan}
               limits={offer.limits}
               price={offer.price}
-              rows={ROWS}
+              rows={SUMMARY_ROWS}
               locale={locale}
             />
           </div>

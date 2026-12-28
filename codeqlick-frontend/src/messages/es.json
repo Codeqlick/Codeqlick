@@ -167,6 +167,17 @@
       "body": "Crea tu cuenta, conecta un repositorio y publica hoy."
     }
   },
+  "Pricing": {
+    "metaTitle": "Precios",
+    "metaDescription": "Compara los planes Gratis y PRO: qué incluye cada uno y cuánto cuesta PRO.",
+    "eyebrow": "Precios",
+    "title": "Empieza gratis, pasa a PRO cuando necesites más",
+    "lead": "Se paga por equipo, no por persona, y sin permanencia. Estos son los límites de cada plan.",
+    "plansLead": "Activa PRO cuando quieras desde la consola.",
+    "terms": "Condiciones del plan PRO",
+    "start": "Empieza gratis",
+    "unavailable": "Los planes y sus precios no están disponibles ahora mismo. Inténtalo de nuevo en unos minutos."
+  },
   "Home": {
     "services": {
       "items": {

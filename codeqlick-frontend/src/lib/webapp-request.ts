@@ -3,11 +3,20 @@ import { headers } from 'next/headers';
 import type { Role } from '@/lib/api/types';
 import { homeForRole } from '@/lib/auth/session';
 import { ACCOUNT, isAccountHost } from '@/lib/account-host';
-import { publicPath, webappForHost, type Webapp } from '@/lib/webapps';
+import { publicPath, shortAppForHost, webappForHost, type Webapp } from '@/lib/webapps';
 
 /** The web app whose host this request came to (meetings.codeqlick.com → meetings), or null. */
 export async function requestWebapp(): Promise<Webapp | null> {
   return webappForHost((await headers()).get('host'));
+}
+
+/**
+ * The app whose short addresses this request's links use: an app's own host, and the platform
+ * (`cloud`) on the main host, where `/{locale}/console` is the route `/{locale}/cloud/console`
+ * (architecture 6.3.1). Not the account host or the status host, which have their own routes.
+ */
+export async function requestShortApp(): Promise<Webapp | null> {
+  return shortAppForHost((await headers()).get('host'));
 }
 
 /**
@@ -34,7 +43,7 @@ export async function appPath(path: string, locale: string): Promise<string> {
     const rest = path.slice(locale.length + ACCOUNT.length + 2);
     if (rest === '' || rest.startsWith('/') || rest.startsWith('?')) return `/${locale}${rest}`;
   }
-  const app = await requestWebapp();
+  const app = await requestShortApp();
   if (!app || !path.startsWith(`/${locale}/`)) return path;
   return `/${locale}${publicPath(app, path.slice(locale.length + 1))}`;
 }

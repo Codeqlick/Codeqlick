@@ -37,6 +37,22 @@ const BYTES = new Set<PlanRow>([
   'kvBytesPerProject',
 ]);
 
+/** The limits that decide a plan, for the landing and the pricing page; the documentation has them all. */
+export const SUMMARY_ROWS: readonly PlanRow[] = [
+  'projectsPerTeam',
+  'storageBytesPerTeam',
+  'membersPerTeam',
+  'domainsPerProject',
+  'buildsPerMonth',
+  'databasesPerProject',
+  'databaseBytes',
+  'bucketsPerProject',
+  'bucketBytes',
+  'formSubmissionsPerMonth',
+  'monitorsPerTeam',
+  'analyticsEventsPerMonth',
+];
+
 /** Both plans side by side, on the landing and on the team's plan page (architecture 4.13). */
 export function PlanTable({
   t,

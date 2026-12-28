@@ -10,7 +10,7 @@ import { cloudDocsUrl } from '@/lib/cloud-docs-url';
 import { WebappProvider } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { getCurrentUser } from '@/lib/auth/session';
-import { requestWebapp } from '@/lib/webapp-request';
+import { requestShortApp } from '@/lib/webapp-request';
 import { webappAlternates, webappOrigin, webappPath } from '@/lib/webapp-seo';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
@@ -45,7 +45,8 @@ export default async function CloudLayout({ children, params }: LayoutProps) {
   setRequestLocale(locale);
   const user = await getCurrentUser();
   const docsHref = cloudDocsUrl(locale);
-  const webapp = (await requestWebapp()) === 'cloud' ? 'cloud' : null;
+  // On cloud.codeqlick.com and on the main host (`/console`), links are the short addresses.
+  const webapp = (await requestShortApp()) === 'cloud' ? 'cloud' : null;
 
   return (
     <ClientMessages extra={APP_NAMESPACES.cloud}>
