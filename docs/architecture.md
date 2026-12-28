@@ -3129,6 +3129,110 @@ Builds from Git (section 4.13) run other people's code (their `npm install` scri
 - **Setup:** `deploy/builder/setup-builder.sh` (root) installs Git, Node 24 and gVisor (Docker too when missing), registers the `runsc` runtime with a Docker **reload** (never a restart: running containers keep running), creates the user, the agent from this repository (on the production VPS it clones `/srv/codeqlick`, so no deploy key is needed, and copies `CLOUD_BUILDER_TOKEN` from its `.env`), the firewall and the service, then checks that a sandboxed container reaches npm but not the host. Steps in `deploy/README.md`.
 - **Updating:** `sudo /opt/codeqlick-builder/update.sh` pulls `main` (from `/srv/codeqlick` on the production VPS, so after a deploy) and restarts the agent.
 
+### 8.5 Running apps (proposed 2026-12-28; no code until the owner approves it)
+
+Cloud serves files. This section specifies how it will also run programs: a Next.js site with server rendering, an API, any Node server. The measure of success is that a push to GitHub puts a server-rendered Next.js app online in under five minutes, with its own address and variables and without touching a server.
+
+**Scope of the first version**
+
+- Only the team's own projects: `CloudTeam.appsEnabled` (false by default) is set in Admin → Cloud. Everyone else keeps static hosting and sees no trace of apps.
+- Node servers (20, 22, 24) that listen on `PORT`. One instance per app.
+- Not included, each a later item: Dockerfiles and other languages, background workers and scheduled jobs, several instances, automatic scaling, persistent disks (files go to buckets, data to PostgreSQL), servers in other regions.
+
+**Isolation, and why customers come later**
+
+- An app runs for months with code we haven't read, so it needs more than a build does. Each instance is a container under gVisor (`runsc`, Systrap platform, which needs no hardware virtualisation), with no capabilities, `no-new-privileges`, a user without privileges, a read-only root, `/tmp` in memory and limits of memory, CPU and processes.
+- That is enough for our own code, not for strangers'. gVisor's production guide covers trusted applications and says it isn't meant for running untrusted code; it also offers no protection against hardware side channels. Firecracker (a small virtual machine per app) is the usual answer for strangers' code, and its guide recommends physical servers for production, not a VPS.
+- **Gate:** opening apps to customers needs a physical server with a virtual machine per app, someone on call and an outside security review. The runner hides which sandbox it uses (`driver: gvisor | firecracker`), so projects don't change when it does.
+
+**Where it runs**
+
+- A machine of its own, never the production VPS: that one holds the platform's database, its backups, customers' databases and the builds, and an app that misbehaves must not reach them.
+- Only SSH and WireGuard are open on it. Nothing on it is unique: a setup script rebuilds it and the runner downloads what it needs again.
+- Visitors keep entering through the production VPS's Nginx, which passes apps' requests on through WireGuard. Both machines should be in the same region.
+
+**From a push to an artifact**
+
+- `CloudProject.kind` is `STATIC` (today's, the default) or `APP`. Detection proposes `APP` for Next.js without `output: 'export'` (which today gets a warning) and for a `package.json` with a `start` script and no known static framework; the person confirms it.
+- The same build agent does the work. After building, it removes the development dependencies with the project's package manager and packs the project folder. No image and no registry: the runner mounts that folder in the stock `node:<version>-bookworm-slim` image, the one it was built in, so native modules match.
+- Limits: 250 MB packed, 1 GB unpacked. The API stores the artifact with its SHA-256; it counts towards the team's storage and follows the same rules as static deployments (the last 20 kept).
+- Settings: start command (default `npm start`), health path (default `/`), release command (optional, for example `npx prisma migrate deploy`).
+
+**The runner**
+
+- `codeqlick-runner/`: Node 24, no dependencies, a systemd service, like the build agent. It calls the API every 5 seconds (`POST /v1/cloud/runner/sync`, its own token): it sends the state of its instances and receives the list that should exist. There is no port to give it orders.
+- The API's database holds the truth and the runner makes the machine match it. When the API is down, what is running keeps running, from the runner's last list on disk.
+- The API watches the runner the way it watches the build server (4.13 "Watching the build server").
+- Caddy, on the runner's machine and only on the WireGuard address, sends each host to its container. The runner changes its routes through Caddy's local admin API, without cutting connections, so an update of the runner doesn't stop traffic.
+
+**Publishing, step by step**
+
+1. The runner downloads the artifact and checks its SHA-256.
+2. Production only: it runs the release command once per deployment, at most 10 minutes. If it fails, the release stops and the previous version stays.
+3. It starts the new instance beside the old one and asks for the health path until it answers below 500 three times in a row, within 60 seconds. If it doesn't, the release fails, with the instance's log in the console, and nothing changes for visitors.
+4. Caddy moves the traffic to the new instance.
+5. The old one gets `SIGTERM` and 30 seconds to finish its requests (Next.js recommends 10 to 30), then it is stopped.
+
+- **Rolling back** is publishing an earlier artifact, so it takes the same steps without building or running the release command. It takes seconds, not an instant, and it doesn't undo database migrations: the console says both.
+- **Crashes:** the runner starts the instance again after 1, 2, 4… up to 60 seconds. Five crashes in ten minutes email the team, through the project's notification channels.
+- **Previews** sleep after 15 minutes without requests and wake with the next one, which waits up to 30 seconds. Production doesn't sleep.
+
+**Addresses**
+
+- The same as today: `<slug>`, `<slug>--<short>` and `<slug>--b-<part>` on the hosting domain, and custom domains with their certificates.
+- For an app, `hosts/<label>` points to a folder that holds only an empty `.cq-app` file, written by the API and never taken from an upload. The hosting site and the `cq-site … cloud` sites pass the request to the runner's machine when that file exists, with the original host, the visitor's address and WebSocket upgrades.
+- The check that Nginx already makes (`/__cq_check`: password, redirects, headers) runs before, so protection and `codeqlick.json` keep working. Rewrites and `404.html` belong to the app itself.
+- If the app doesn't answer, visitors get a "This app isn't answering" page with a 502, in the look of today's pages.
+
+**Network**
+
+- An app reaches the internet and nothing else: not the host, not other apps, not private ranges (the build agent's firewall, extended) and not port 25, to stop spam.
+- Databases and buckets are reached at their public addresses over TLS, as from anywhere.
+
+**Variables**
+
+- `CloudEnvVar` gains `scope`: `BUILD` (today's, the default), `RUNTIME` or `BOTH`. They stay encrypted and write-only.
+- The runner gets them with each instance, writes them to a file only it can read and never logs them. Changing one offers to restart the app.
+- Given by Cloud: `PORT`, `NODE_ENV=production`, `CODEQLICK_URL`, `CODEQLICK_ENV` (`production` or `preview`) and `CODEQLICK_COMMIT`.
+
+**Logs**
+
+- What the app prints goes to the API in batches, with the values of its variables masked as in builds. 7 days or 50 MB per project are kept, whichever comes first, and 200 lines a second at most.
+- Live in the console and with `codeqlick logs --follow`.
+
+**Limits of the first version**
+
+| | Per app |
+|---|---|
+| Memory | 512 MB, no swap |
+| CPU | 0.5 guaranteed, up to 1 when the machine is idle |
+| Processes | 256 |
+| `/tmp` | 128 MB, in memory |
+| Next.js cache (`.next/cache`) | 512 MB, lost with each deployment |
+| Request | 100 MB of body, 5 minutes |
+
+- Next.js optimises images inside the app, within those 512 MB: the documentation says how to keep it under control.
+- Memory and hours used are measured from the first day, so a price can be decided with real figures. There is no price in this version.
+
+**Data and API**
+
+- New: `CloudRunner` (name, token hash, last contact, capacity), `CloudInstance` (deployment, runner, state, port, starts, last exit), `CloudAppLog`, and on the project `kind`, `startCommand`, `healthPath` and `releaseCommand`.
+- An app goes to the runner with the most free memory; with none free, the release fails and says so.
+- The routes go into section 5 with the first slice that needs them.
+
+**Slices, each one its own pull request and usable on its own**
+
+1. The machine: `deploy/runner/setup-runner.sh`, WireGuard, the firewall, and a check that an app reaches neither the host nor another app.
+2. The runner and one hand-made instance, watched by the API.
+3. Artifacts from the build agent and detection.
+4. Publishing with health checks, addresses and rolling back.
+5. Variables, logs and the console.
+6. Previews that sleep, the CLI and the documentation.
+
+It is finished when a server-rendered Next.js site of ours with a database has run on it for two weeks, deployed only with pushes, and a test proves that a failed release never takes the previous version down.
+
+**What the owner decides before the first slice:** the machine and its monthly cost (options and prices in the roadmap item), and that the first version is only for our own projects.
+
 ## 9. Quality gates (CI)
 
 Each app has its own workflow, triggered by changes in its folder:
