@@ -224,7 +224,8 @@ if [ -f "$API_SITE" ] && ! grep -qE 'v1/cloud/(\(\?:)?projects' "$API_SITE"; the
   fi
 fi
 # A site set up before builds from Git takes 50 MB only from the CLI.
-bash "$(dirname "$0")/api-uploads.sh"
+bash deploy/api-uploads.sh ||
+  echo "Warning: the API site still takes only 2 MB from the build agent (above)."
 # The password-protection and edge-check routes are for the hosting sites' Nginx only (on
 # 127.0.0.1). A site that already blocks /v1/cloud/protection/ gets /v1/cloud/edge/ added to it.
 if [ -f "$API_SITE" ] && ! grep -qF 'cloud/(?:protection|edge)' "$API_SITE"; then

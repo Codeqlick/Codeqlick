@@ -13,6 +13,7 @@ import {
   Req,
   Res,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -33,6 +34,7 @@ import {
 import type { Paginated } from '../../common/types/paginated.js';
 import { attachmentDisposition } from '../projects/project-file-name.js';
 import { Caller, type CloudCtx } from './cloud-caller.js';
+import { CloudBuilderGuard } from './cloud-builder.guard.js';
 import { MAX_UPLOAD_BYTES } from './cloud-plans.js';
 import {
   buildParamSchema,
@@ -101,42 +103,40 @@ export class CloudBuildsPublicController {
   }
 
   @Post('builder/claim')
+  @UseGuards(CloudBuilderGuard)
   @SkipThrottle()
   async claim(
-    @Headers('authorization') authorization: string | undefined,
     @Body({ schema: claimSchema }) body: ClaimInput,
     @Res() res: Response,
   ): Promise<void> {
-    this.builds.checkBuilder(authorization);
     const build: ClaimedBuild | null = await this.builds.claim(body.builder);
     if (build) res.status(200).json({ build });
     else res.status(204).end();
   }
 
   @Post('builder/builds/:id/log')
+  @UseGuards(CloudBuilderGuard)
   @SkipThrottle()
   @HttpCode(HttpStatus.NO_CONTENT)
   async log(
-    @Headers('authorization') authorization: string | undefined,
     @Param({ schema: builderBuildParamSchema }) params: BuilderBuildParam,
     @Body() body: { text?: unknown },
   ): Promise<void> {
-    this.builds.checkBuilder(authorization);
     await this.builds.log(params.id, typeof body?.text === 'string' ? body.text : '');
   }
 
   @Post('builder/builds/:id/heartbeat')
+  @UseGuards(CloudBuilderGuard)
   @SkipThrottle()
   @HttpCode(HttpStatus.NO_CONTENT)
   async heartbeat(
-    @Headers('authorization') authorization: string | undefined,
     @Param({ schema: builderBuildParamSchema }) params: BuilderBuildParam,
   ): Promise<void> {
-    this.builds.checkBuilder(authorization);
     await this.builds.heartbeat(params.id);
   }
 
   @Post('builder/builds/:id/finish')
+  @UseGuards(CloudBuilderGuard)
   @SkipThrottle()
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseInterceptors(
@@ -146,12 +146,10 @@ export class CloudBuildsPublicController {
     }),
   )
   async finish(
-    @Headers('authorization') authorization: string | undefined,
     @Param({ schema: builderBuildParamSchema }) params: BuilderBuildParam,
     @Body({ schema: finishSchema }) body: FinishInput,
     @UploadedFile() file: { path: string } | undefined,
   ): Promise<void> {
-    this.builds.checkBuilder(authorization);
     await this.builds.finish(params.id, body, file?.path);
   }
 }
