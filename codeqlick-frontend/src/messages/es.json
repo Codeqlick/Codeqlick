@@ -5807,6 +5807,22 @@
     "close": "Cerrar",
     "note": "Nota (opcional)",
     "closedNote": "Cerrada {when}: {note}",
+    "builder": {
+      "title": "Servidor de compilación",
+      "states": {
+        "off": "Sin configurar",
+        "unknown": "Esperando su primer contacto",
+        "ok": "Funciona",
+        "waiting": "La cola va lenta",
+        "silent": "No responde"
+      },
+      "lastSeen": "Último contacto: {when}",
+      "waitingSince": "Una compilación espera al servidor desde: {when}",
+      "offHelp": "Falta CLOUD_BUILDER_TOKEN: las compilaciones desde Git no funcionan y nadie las vigila.",
+      "running": "Compilando ahora",
+      "queued": "En cola",
+      "help": "El equipo recibe un email si el servidor pasa 5 minutos sin responder o si una compilación lo espera más de 45, y otro cuando se arregla."
+    },
     "disk": {
       "title": "Disco del servidor",
       "states": {

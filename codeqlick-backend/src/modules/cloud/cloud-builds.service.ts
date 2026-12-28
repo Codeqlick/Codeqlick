@@ -49,6 +49,7 @@ import {
   nextConfigFile,
   type DetectedSettings,
 } from './cloud-detect.js';
+import { CloudBuilderWatchService } from './cloud-builder-watch.service.js';
 import {
   CloudBuildsRepository,
   type BuildWithProject,
@@ -206,6 +207,7 @@ export class CloudBuildsService implements OnApplicationBootstrap, OnApplication
     private readonly disk: CloudDiskService,
     private readonly audits: CloudAuditsService,
     private readonly mail: MailService,
+    private readonly watch: CloudBuilderWatchService,
   ) {
     this.box = new SecretBox(config.credentialsSecret, 'cloud-env-v1');
     this.stateKey = createHmac('sha256', config.jwtAccessSecret)
@@ -1093,6 +1095,7 @@ export class CloudBuildsService implements OnApplicationBootstrap, OnApplication
     if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
       throw new UnauthorizedException('Bad builder token');
     }
+    this.watch.seen();
   }
 
   async claim(builder: string): Promise<ClaimedBuild | null> {
