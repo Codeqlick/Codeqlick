@@ -52,7 +52,7 @@ const barePage: AuditInputs = {
   } as AuditInputs['page'],
 };
 
-describe('Codeqlick Cloud website check API (e2e)', () => {
+describe('Codeqlick website check API (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
 

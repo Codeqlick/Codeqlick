@@ -359,9 +359,11 @@ export function routeSignIn(
 }
 
 /**
- * The app a sign-in address of the account site was started for (`app=` of an authorize address,
- * the way back the sign-in page carries as `next`), so "Create an account" goes on to it. Null for
- * anything else, a client-portal sign-in included.
+ * The app a sign-in address of the account site was started for (the way back the sign-in page
+ * carries as `next`), so "Create an account" goes on to it: the `app=` of an authorize address
+ * (the console, from the website) or else its `client` when that is one of the apps (someone who
+ * signs in from Meetings' own sign-in ends in Meetings). Null for anything else, the website's
+ * client-portal sign-in included.
  */
 export function appOfAuthorizeNext(next: string | null | undefined): Webapp | null {
   if (!next) return null;
@@ -374,5 +376,6 @@ export function appOfAuthorizeNext(next: string | null | undefined): Webapp | nu
   if (url.origin !== 'http://account.invalid' || !/^\/(?:en|es)\/authorize$/.test(url.pathname)) {
     return null;
   }
-  return WEBAPPS.find((name) => name === url.searchParams.get('app')) ?? null;
+  const named = (key: string) => WEBAPPS.find((name) => name === url.searchParams.get(key));
+  return named('app') ?? named('client') ?? null;
 }

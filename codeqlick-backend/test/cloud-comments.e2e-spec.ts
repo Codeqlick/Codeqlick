@@ -29,7 +29,7 @@ const terms = { acceptTerms: true, termsVersion: CLOUD_TERMS_VERSION };
 const KEY = 'cd'.repeat(32);
 const SHORT_ID = 'c0ffee12';
 
-describe('Codeqlick Cloud preview comments (e2e)', () => {
+describe('Codeqlick preview comments (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let root: string;

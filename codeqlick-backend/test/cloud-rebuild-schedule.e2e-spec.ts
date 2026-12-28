@@ -48,7 +48,7 @@ const github = {
   upsertComment: vi.fn(() => Promise.resolve(1n)),
 };
 
-describe('Codeqlick Cloud scheduled rebuilds (e2e)', () => {
+describe('Codeqlick scheduled rebuilds (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let root: string;

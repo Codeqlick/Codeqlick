@@ -74,7 +74,7 @@ services:
       SITE_BUILDER_URL: http://site-builder:4100
       SITE_BUILDER_TOKEN: dev-site-builder-token
       PUBLIC_API_URL: http://localhost:${API_PORT:-4000}/v1
-      # Codeqlick Cloud (architecture 4.13): deployments are unpacked inside the container (nothing
+      # Codeqlick (architecture 4.13): deployments are unpacked inside the container (nothing
       # serves them locally); the console is the website itself, on localhost.
       CLOUD_HOSTING_DOMAIN: ${CLOUD_HOSTING_DOMAIN:-cloud.localhost}
       # Managed databases locally: the dev database's server plays cloud-pg (connect on DB_PORT).

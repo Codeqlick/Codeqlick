@@ -21,7 +21,7 @@ const luis = { email: `e2e-ct-luis-${tag}@codeqlick.test`, password };
 const terms = { acceptTerms: true, termsVersion: CLOUD_TERMS_VERSION };
 const DAY_MS = 86_400_000;
 
-describe('Codeqlick Cloud: moving a project to another team (e2e)', () => {
+describe('Codeqlick: moving a project to another team (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   const sent: MailMessage[] = [];

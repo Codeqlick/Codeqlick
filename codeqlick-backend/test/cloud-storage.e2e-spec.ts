@@ -27,7 +27,7 @@ const password = 'cloud-storage-password-1';
 const owner = { email: `e2e-cs-owner-${tag}@codeqlick.test`, password };
 const terms = { acceptTerms: true, termsVersion: CLOUD_TERMS_VERSION };
 
-describe('Codeqlick Cloud object storage (e2e)', () => {
+describe('Codeqlick object storage (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   /** The fake Garage's buckets: objects and quota. */

@@ -12,7 +12,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 const tag = randomUUID().slice(0, 8);
 const slugOf = (name: string) => `badge-${name}-${tag}`;
 
-describe('Codeqlick Cloud README badges (e2e)', () => {
+describe('Codeqlick README badges (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let teamId: string;

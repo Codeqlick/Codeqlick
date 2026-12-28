@@ -26,7 +26,7 @@ const KEY = 'ab'.repeat(32);
 const SITE_PASSWORD = 'show-the-client-1';
 const SHORT_ID = 'a1b2c3d4';
 
-describe('Codeqlick Cloud protection bypass for automation (e2e)', () => {
+describe('Codeqlick protection bypass for automation (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let root: string;

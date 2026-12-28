@@ -492,7 +492,7 @@ It exits 1 while something needs a look, so it can run from a cron job or CI.
 
 - the public site and API (through Nginx and TLS);
 - the Docker health of `db`, `api`, `web`, `backup`, `umami` and `site-builder`, plus `cloud-pg` and `cloud-storage` when `COMPOSE_PROFILES` includes `cloud-data` (`backup` is unhealthy without a dump from the last two days);
-- disk use (alerts at 85 %, `MONITOR_DISK_LIMIT`). Below `CLOUD_DISK_MIN_GB` free (15 GB) Codeqlick Cloud also stops growing on its own: architecture 4.13 "Disk guard";
+- disk use (alerts at 85 %, `MONITOR_DISK_LIMIT`). Below `CLOUD_DISK_MIN_GB` free (15 GB) Codeqlick also stops growing on its own: architecture 4.13 "Disk guard";
 - the TLS certificates (alerts at 14 days left).
 
 It emails `ALERT_TO` (in production `admin@codeqlick.com`; default: `LEADS_NOTIFY_TO`) through the site's SMTP account with `curl`. The email uses the same branded design as the client emails: the API image builds it (`dist/scripts/monitor-email.js`, with `docker compose run`, so even with the API stopped). If Docker can't build it, a plain-text email goes instead. It writes only when the result changes, with no reminders in between. A problem must show up in two checks in a row (10 minutes) before the alert email goes out, so a deploy's restart doesn't trigger one. A "Resolved" email follows when everything is back. State and a log of alerts live in `~/.codeqlick-monitor/`.
@@ -697,7 +697,7 @@ availability comes from RDAP (unknown for `.es`) and clients point their DNS the
 The portal shows clients the NIC handle and the IP. Each change OVH's API makes to a zone is in
 the admin activity log; MX and other records are never touched.
 
-## Codeqlick Cloud: builds from Git
+## Codeqlick: builds from Git
 
 Builds from Git (architecture 4.13, 8.4) need a GitHub App and the build agent, which for now
 runs on this VPS with every build sandboxed (decision 41). Until both exist, the Git tab says it
@@ -710,7 +710,7 @@ GitHub App**:
 
 | Setting | Value |
 |---|---|
-| Name | `Codeqlick Cloud` (its slug, e.g. `codeqlick-cloud`, goes in `GITHUB_APP_SLUG`) |
+| Name | `Codeqlick Cloud` (the App's name stays: it is what GitHub shows on the commit statuses; its slug, e.g. `codeqlick-cloud`, goes in `GITHUB_APP_SLUG`) |
 | Homepage URL | `https://codeqlick.com` |
 | Callback URL | `https://codeqlick.com/github/setup` |
 | Request user authorization (OAuth) during installation | **on** |
@@ -766,7 +766,7 @@ script: add a read-only deploy key of that server to the repository, then
 `/etc/codeqlick-builder.env`, `sudo systemctl restart codeqlick-builder`, and on this VPS
 `sudo systemctl disable --now codeqlick-builder`.
 
-## Codeqlick Cloud: the apps' machine (architecture 8.5, slice 1)
+## Codeqlick: the apps' machine (architecture 8.5, slice 1)
 
 A machine of its own will run the team's apps in sandboxes. This slice only installs and proves
 the machine: Docker, gVisor, a firewall, disk quotas, Caddy and a WireGuard tunnel to this VPS.
@@ -868,7 +868,7 @@ is created (`--disk-gb`; the default is 60% of the free space, reserved at once)
 ## Public documentation (docs.codeqlick.com)
 
 The documentation site (`codeqlick-docs/`, architecture 4.13 and decision 53) is a static site that
-Codeqlick Cloud itself builds and hosts, from this repository. The Deploy workflow doesn't touch
+Codeqlick itself builds and hosts, from this repository. The Deploy workflow doesn't touch
 it, and `.github/workflows/docs.yml` only gates pull requests. Until the steps below are done
 nothing changes: the console keeps its own `/docs` page. Run them once, in order, after the pull
 request is merged and deployed:
@@ -876,7 +876,7 @@ request is merged and deployed:
 1. **Create the project.** In the console (codeqlick.com/en/console) open the Codeqlick team and create
    a project with the slug `codeqlick-docs` (`docs` itself is reserved).
 2. **Connect the repository.** In the project's Git tab connect this repository (the GitHub App
-   must be installed on it, see "Codeqlick Cloud: builds from Git") and set: root folder
+   must be installed on it, see "Codeqlick: builds from Git") and set: root folder
    `codeqlick-docs`, install `npm ci`, build `npm run build`, output `dist`, Node 24, production
    branch `main`, "build other branches" off and "build pull requests" off (CI already builds
    every pull request; a Cloud preview for each would only cost builds).
@@ -935,7 +935,7 @@ It points `@` and `www` at the server through OVH's API (replacing OVH's parking
 the rest stay), adds the Nginx site `redirect-<domain>.conf` and gets the certificate for both
 names. Safe to run again; if the names don't resolve here yet, run it again a few minutes later.
 
-## Codeqlick Cloud
+## Codeqlick: hosting
 
 Developers' static sites (architecture 4.13 and 8.3) are served from `/srv/codeqlick/cloud`
 under a hosting domain of their own (`CLOUD_HOSTING_DOMAIN`, decision 33: never codeqlick.com).
@@ -1108,12 +1108,12 @@ To try it locally with Codeqlick's test mode: put its test secret key (`sk_test_
 localhost:4000/v1/payments/stripe`, whose `whsec_…` goes in the `.env` as `STRIPE_WEBHOOK_SECRET`.
 Card `4242 4242 4242 4242`, any future date and CVC.
 
-### Codeqlick Cloud's PRO plan (Stripe)
+### The PRO plan (Stripe)
 
 Teams pay PRO through a Stripe subscription (architecture 4.13 "Plans and billing", decision 46),
 with the same account and keys as above. It is off until `STRIPE_CLOUD_PRO_PRICE_ID` is set too:
 
-1. Product catalogue → Add product "Codeqlick Cloud PRO" with a **recurring monthly** price
+1. Product catalogue → Add product "Codeqlick PRO" (a product created as "Codeqlick Cloud PRO" can be renamed: nothing reads the name) with a **recurring monthly** price
    (before VAT: the API adds the "IVA" tax rate). Copy the price's id (`price_…`).
 2. Settings → Billing → Customer portal: activate it, allow updating payment methods, viewing
    invoices and canceling **at the end of the period**.
@@ -1161,7 +1161,7 @@ page. To switch the plan on, in **live mode** of Codeqlick's account:
    the subscription or mark it unpaid, not leave it past due (the terms say the plan ends). The
    setting is shared with Cloud PRO and the maintenance plan.
 
-### Codeqlick Cloud's databases (cloud-pg)
+### Managed databases (cloud-pg)
 
 Managed PostgreSQL for projects (architecture 4.13 "Databases", decision 47) runs, for now, on
 this server in its own container, `cloud-pg` (not the platform's `db`), published on port 5432
@@ -1283,7 +1283,7 @@ shown once. They are dumped daily to `backups/cloud-pg/` (7 days). To restore on
 `docker compose -f docker-compose.prod.yml exec -T cloud-pg pg_restore -U cqadmin --clean
 --if-exists -d cq_… < backups/cloud-pg/cq_…-<date>.dump`.
 
-### Codeqlick Cloud's object storage (Garage)
+### Object storage (Garage)
 
 S3-compatible buckets for projects (architecture 4.13 "Object storage", decision 48) are served,
 for now on this server, by [Garage](https://garagehq.deuxfleurs.fr/) in the `cloud-storage`

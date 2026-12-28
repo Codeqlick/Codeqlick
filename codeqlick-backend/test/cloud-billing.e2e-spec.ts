@@ -45,7 +45,7 @@ function signed(type: string, object: Record<string, unknown>) {
   };
 }
 
-describe('Codeqlick Cloud PRO plan (e2e)', () => {
+describe('Codeqlick PRO plan (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   const sent: MailMessage[] = [];

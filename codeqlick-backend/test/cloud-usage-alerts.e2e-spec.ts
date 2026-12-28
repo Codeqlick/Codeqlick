@@ -21,7 +21,7 @@ const coOwner = { email: `e2e-cu-co-${tag}@codeqlick.test`, password };
 const admin = { email: `e2e-cu-admin-${tag}@codeqlick.test`, password };
 const terms = { acceptTerms: true, termsVersion: CLOUD_TERMS_VERSION };
 
-describe('Codeqlick Cloud usage alerts (e2e)', () => {
+describe('Codeqlick usage alerts (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let alerts: CloudUsageAlertsService;

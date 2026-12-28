@@ -55,7 +55,7 @@ const password = 'cloud-monitors-password-1';
 const owner = { email: `e2e-cm-owner-${tag}@codeqlick.test`, password };
 const MINUTE = 60_000;
 
-describe('Codeqlick Cloud monitors and status pages (e2e)', () => {
+describe('Codeqlick monitors and status pages (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: InstanceType<typeof PrismaService>;
   const sent: Array<{ to: string; subject: string }> = [];

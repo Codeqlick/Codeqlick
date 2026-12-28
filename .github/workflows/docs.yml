@@ -18,7 +18,7 @@ concurrency:
 permissions:
   contents: read
 
-# Gate only: Codeqlick Cloud builds and publishes the site itself from main (Builds from Git).
+# Gate only: Codeqlick builds and publishes the site itself from main (Builds from Git).
 jobs:
   site:
     name: Documentation site

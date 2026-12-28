@@ -11,7 +11,7 @@
 #
 #   cq-site add <domain> static <dir>    serve a built static site (<dir>: /srv/codeqlick/sites/<name>/current)
 #   cq-site add <domain> proxy <port>    proxy to a container on 127.0.0.1:<port> (5000-5999)
-#   cq-site add <domain> cloud <slug>    a Codeqlick Cloud project's production (/srv/codeqlick/cloud/hosts/<slug>)
+#   cq-site add <domain> cloud <slug>    a Codeqlick project's production (/srv/codeqlick/cloud/hosts/<slug>)
 #   cq-site remove <domain>              unpublish it and delete its certificate
 #   cq-site list                         the sites it manages
 set -euo pipefail

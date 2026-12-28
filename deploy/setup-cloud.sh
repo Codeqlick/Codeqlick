@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# One-time setup of Codeqlick Cloud's hosting (architecture 8.3, deploy/README.md "Codeqlick
-# Cloud"). Run it from /srv/codeqlick as a user with sudo, once the hosting domain is registered
+# One-time setup of the platform's hosting (architecture 8.3, deploy/README.md "Codeqlick:
+# hosting"). Run it from /srv/codeqlick as a user with sudo, once the hosting domain is registered
 # at OVH with the team's account:
 #
 #   sudo ./deploy/setup-cloud.sh codeqlick.app

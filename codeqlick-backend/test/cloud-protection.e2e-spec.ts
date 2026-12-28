@@ -46,7 +46,7 @@ function accessCookie(res: {
   return { value: header.split(';')[0]!.slice('__Host-cq_access='.length), header };
 }
 
-describe('Codeqlick Cloud password protection (e2e)', () => {
+describe('Codeqlick password protection (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let root: string;

@@ -286,6 +286,13 @@ describe('single sign-on helpers (decision 108)', () => {
     // The client portal's, and anything that is not an authorize address, carry nothing.
     expect(appOfAuthorizeNext(authorize(''))).toBeNull();
     expect(appOfAuthorizeNext(authorize('&app=admin'))).toBeNull();
+    // An app's own sign-in (its client) ends in that app; the website's `client=site` does not.
+    const from = (client: string) => `/es/authorize?client=${client}&state=${'s'.repeat(43)}`;
+    expect(appOfAuthorizeNext(from('meetings'))).toBe('meetings');
+    expect(appOfAuthorizeNext(from('menu'))).toBe('menu');
+    expect(appOfAuthorizeNext(from('site'))).toBeNull();
+    expect(appOfAuthorizeNext(from('admin'))).toBeNull();
+    expect(appOfAuthorizeNext(from('meetings') + '&app=cloud')).toBe('cloud');
     expect(appOfAuthorizeNext('/es/console?app=cloud')).toBeNull();
     expect(appOfAuthorizeNext('https://evil.example/es/authorize?app=cloud')).toBeNull();
     expect(appOfAuthorizeNext('//evil.example/es/authorize?app=cloud')).toBeNull();

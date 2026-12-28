@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes Codeqlick Cloud's object storage at https://s3.<hosting domain> (architecture 4.13
+# Publishes the platform's object storage at https://s3.<hosting domain> (architecture 4.13
 # "Object storage", decision 48): installs the Nginx site in front of Garage (the cloud-storage
 # service, which listens on 127.0.0.1:3900, and its website endpoint for public buckets on
 # 127.0.0.1:3902, decision 111) and reloads Nginx. Idempotent: run it again after a change.

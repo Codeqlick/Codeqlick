@@ -21,7 +21,7 @@ const password = 'cloud-env-import-password-1';
 const owner = { email: `e2e-ei-owner-${tag}@codeqlick.test`, password };
 const mate = { email: `e2e-ei-mate-${tag}@codeqlick.test`, password };
 
-describe('Codeqlick Cloud: importing a .env file (e2e)', () => {
+describe('Codeqlick: importing a .env file (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let box: SecretBox;

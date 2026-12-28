@@ -63,7 +63,7 @@ const RULES = {
   headers: [{ source: '/*', headers: { 'content-security-policy': "default-src 'self'" } }],
 };
 
-describe('Codeqlick Cloud codeqlick.json rules (e2e)', () => {
+describe('Codeqlick codeqlick.json rules (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let root: string;
