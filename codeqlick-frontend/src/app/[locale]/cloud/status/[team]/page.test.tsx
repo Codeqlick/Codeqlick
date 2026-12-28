@@ -35,11 +35,11 @@ describe('a team’s public status page', () => {
     state.get.mockReset().mockResolvedValue(status);
   });
 
-  it('is canonical on the console’s host for an ordinary team', async () => {
+  it('is canonical on the website for an ordinary team', async () => {
     const meta = await generateMetadata({ params });
-    expect(meta.alternates?.canonical).toBe('https://cloud.codeqlick.com/en/status/acme');
+    expect(meta.alternates?.canonical).toBe('https://codeqlick.com/en/status/acme');
     expect(meta.alternates?.languages).toMatchObject({
-      es: 'https://cloud.codeqlick.com/es/status/acme',
+      es: 'https://codeqlick.com/es/status/acme',
     });
     expect(meta.description).toBe('Hello');
   });

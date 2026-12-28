@@ -51,7 +51,7 @@ describe('the status host (decision 151)', () => {
     });
     expect(routeStatus('/en/cloud', 'status.localhost:3000', 'http:')).toEqual({
       action: 'redirect',
-      to: 'http://localhost:3000/en/cloud',
+      to: 'http://localhost:3000/en',
     });
   });
 

@@ -13,7 +13,7 @@ import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { signupInvitation } from '@/lib/api/auth';
 import { getCurrentUser, safeNextPath } from '@/lib/auth/session';
-import { WEBAPPS } from '@/lib/webapps';
+import { WEBAPPS, isPlatformPath } from '@/lib/webapps';
 import { homeAfterSignIn, shortNext } from '@/lib/webapp-request';
 import { env } from '@/lib/env';
 import { firstParam } from '@/lib/format';
@@ -60,7 +60,10 @@ export default async function RegisterPage({ params, searchParams }: PageProps) 
   if (user) {
     redirect((await shortNext(next, locale)) ?? (await homeAfterSignIn(locale, user.role)));
   }
-  const app = WEBAPPS.find((name) => name === firstParam(query.app));
+  // A sign-up that goes on to the console (from the website's own address) is Cloud's.
+  const app =
+    WEBAPPS.find((name) => name === firstParam(query.app)) ??
+    (next && isPlatformPath(next) ? 'cloud' : undefined);
   const sent = firstParam(query.sent);
   const token = firstParam(query.invitation);
   const invited = token ? await signupInvitation(token).catch(() => null) : null;

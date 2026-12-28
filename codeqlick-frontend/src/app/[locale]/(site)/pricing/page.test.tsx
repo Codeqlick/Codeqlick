@@ -65,9 +65,9 @@ describe('the pricing page (architecture 6.3.1)', () => {
     }
   });
 
-  it('is not indexed until the console’s switch, and has its own canonical', async () => {
+  it('is indexed (the switch is done) and has its own canonical', async () => {
     const metadata = await generateMetadata({ params: Promise.resolve({ locale: 'es' }) });
-    expect(metadata.robots).toEqual({ index: false, follow: false });
+    expect(metadata.robots).toBeUndefined();
     expect(metadata.alternates?.canonical).toBe('/es/pricing');
   });
 

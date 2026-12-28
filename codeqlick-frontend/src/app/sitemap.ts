@@ -9,7 +9,7 @@ import { listMenuSitemap } from '@/lib/api/menus';
 import { listPosts } from '@/lib/api/posts';
 import { getCalculator } from '@/lib/api/calculator';
 import { getBookingSlots } from '@/lib/api/bookings';
-import { legalOwner } from '@/lib/env';
+import { env, legalOwner } from '@/lib/env';
 import { menuLanguageAddresses, menuLocale } from '@/lib/menu';
 import { absoluteUrl } from '@/lib/seo';
 import { isStatusHost } from '@/lib/status-host';
@@ -31,6 +31,9 @@ const STATIC_PATHS = [
   '/blog',
   '/about',
   '/apps',
+  '/pricing',
+  '/terms-of-use',
+  ...(env.CLOUD_DOCS_URL ? [] : ['/docs']),
   '/contact',
   '/security',
   ...(legalOwner ? ['/legal', '/privacy'] : []),
@@ -75,6 +78,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
   }
   const app = webappForHost(host);
+  // The old console host only redirects (architecture 6.3.1): nothing to list.
+  if (app === 'cloud') return [];
   // Menu's host lists its home and every indexable menu, once, in the menu's own language
   // (architecture 4.20); its translations are alternates of that entry.
   if (app === 'menu') {

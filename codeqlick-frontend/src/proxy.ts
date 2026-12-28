@@ -42,8 +42,10 @@ import {
 import { localeOf } from './lib/locales';
 import { PAGE_LANG_HEADER, isMenuPagePath, translationQuery } from './lib/menu';
 import {
+  OLD_HOST_REDIRECT_STATUS,
   WEBAPPS,
   isPlatformPath,
+  routeOldHost,
   routeWebapp,
   webappForHost,
   webappHost,
@@ -172,7 +174,26 @@ async function route(request: NextRequest): Promise<NextResponse> {
   // is this one's, Next.js serves a rewrite by fetching the route from itself.
   const dest = request.headers.get('sec-fetch-dest');
   const navigation =
-    request.method === 'GET' && dest !== 'image' && request.headers.get('host') === host;
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    dest !== 'image' &&
+    request.headers.get('host') === host;
+  // The old host, cloud.codeqlick.com, only redirects (architecture 6.3.1), before anything else
+  // (not even a sign-in starts there). It clears the host's own session cookies on the way, but
+  // only on a page being opened (not a prefetch, a frame or a request of a tab that is still
+  // using them): a form or Server Action sent from a tab that was already open is still served
+  // for two weeks, and needs its session. Pending single sign-on flows (`cq_sso_*`) are left to
+  // expire by themselves (10 minutes): clearing them would break a flow another tab is in the
+  // middle of, whose callback is served here too.
+  const old = routeOldHost(pathname, host, protocol, navigation);
+  if (old?.action === 'redirect') {
+    const target = new URL(old.to, `${protocol}//${host}`);
+    target.search = search;
+    const response = NextResponse.redirect(target, OLD_HOST_REDIRECT_STATUS);
+    if ((dest === 'document' || dest === null) && !isPrefetch(request.headers)) {
+      clearTokenCookies(response);
+    }
+    return response;
+  }
   // Single sign-on (decision 108): signing in, up and recovering an account happen on the
   // account host; every other host starts the flow or sends the page there. Staging has no
   // account host and turns it off (ACCOUNT_SSO=false).
@@ -219,7 +240,7 @@ async function route(request: NextRequest): Promise<NextResponse> {
   if (webapp.action === 'redirect') {
     const target = new URL(webapp.to, `${protocol}//${host}`);
     target.search = search;
-    return NextResponse.redirect(target);
+    return NextResponse.redirect(target, webapp.old ? OLD_HOST_REDIRECT_STATUS : undefined);
   }
   if (webapp.action === 'rewrite') {
     // On an app's host, /es/room is the route /es/meetings/room (on the account host, /es/security
@@ -336,6 +357,6 @@ export const config = {
   // Anchored: a menu's slug such as `apio-verde` must still reach the proxy. The matcher has to
   // be a literal, so the list of folders is written here and tested against `public/`.
   matcher: [
-    '/((?!api(?:/|$)|site-draft(?:/|$)|_next(?:/|$)|_vercel(?:/|$)|\\.well-known/|(?:media|menu-photo|avatar|demos|presets|email|og-fonts)/|[^/]*\\.[^/]*$).*)',
+    '/((?!api(?:/|$)|site-draft(?:/|$)|_next(?:/|$)|_vercel(?:/|$)|\\.well-known/|(?:media|menu-photo|avatar|demos|presets|og-fonts)/|email/.*\\.[^/]*$|[^/]*\\.[^/]*$).*)',
   ],
 };

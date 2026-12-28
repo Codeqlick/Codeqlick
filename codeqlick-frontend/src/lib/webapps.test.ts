@@ -311,16 +311,20 @@ describe('the platform on the main host (architecture 6.3.1)', () => {
     expect(routeWebapp('/es/blog/console', 'codeqlick.com', 'https:')).toEqual({ action: 'pass' });
   });
 
-  it('keeps sending /{locale}/cloud/… to the cloud host, and the cloud host never sends it back', () => {
+  it('sends /{locale}/cloud/… to the short address on the main host, in one hop', () => {
+    // Changed by the switch (architecture 6.3.1): it used to go to the cloud host.
     expect(routeWebapp('/es/cloud/console/acme', 'codeqlick.com', 'https:')).toEqual({
       action: 'redirect',
-      to: 'https://cloud.codeqlick.com/es/console/acme',
+      to: '/es/console/acme',
+      old: true,
     });
+    // The landing is gone: its address is the home page.
     expect(routeWebapp('/es/cloud', 'codeqlick.com', 'https:')).toEqual({
       action: 'redirect',
-      to: 'https://cloud.codeqlick.com/es',
+      to: '/es',
+      old: true,
     });
-    // The cloud host answers its short address itself: no loop.
+    // On the old host itself too, without ever leaving for another host first (no chain).
     expect(routeWebapp('/es/console/acme', 'cloud.codeqlick.com', 'https:')).toEqual({
       action: 'rewrite',
       to: '/es/cloud/console/acme',
@@ -328,6 +332,7 @@ describe('the platform on the main host (architecture 6.3.1)', () => {
     expect(routeWebapp('/es/cloud/console/acme', 'cloud.codeqlick.com', 'https:')).toEqual({
       action: 'redirect',
       to: '/es/console/acme',
+      old: true,
     });
     // Next.js calling itself by IP is served as it is.
     expect(routeWebapp('/es/cloud/console/acme', '127.0.0.1:3000', 'http:')).toEqual({

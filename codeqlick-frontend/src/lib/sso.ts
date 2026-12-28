@@ -18,7 +18,7 @@
 import { ACCOUNT, accountHostFor, isAccountHost, mainHostOf } from './account-host';
 import { isStatusHost } from './status-host';
 import { localeOf } from './locales';
-import { WEBAPPS, publicPath, webappForHost, type Webapp } from './webapps';
+import { WEBAPPS, isPlatformPath, publicPath, webappForHost, type Webapp } from './webapps';
 
 /** The hosts that get sessions from the account host: the website and every web app. */
 export const SSO_CLIENTS = ['site', ...WEBAPPS] as const;
@@ -260,6 +260,11 @@ export async function startSso(input: {
     code_challenge_method: 'S256',
   });
   if (input.register) query.set('screen', 'register');
+  // A sign-up from the website that ends in the console (architecture 6.3.1): the account site
+  // keeps that, so the confirmation email leads on to the console and not to the client portal.
+  if (input.register && input.client === 'site' && returnTo && isPlatformPath(returnTo)) {
+    query.set('app', 'cloud');
+  }
   return {
     url: `${input.protocol}//${accountHostFor(input.host)}/${input.locale}/authorize?${query}`,
     cookie: { name: ssoCookieName(state), value: encodeSsoCookie({ state, verifier, returnTo }) },

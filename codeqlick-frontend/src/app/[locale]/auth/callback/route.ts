@@ -1,6 +1,7 @@
 import { hasLocale } from 'next-intl';
 import { NextResponse, type NextRequest } from 'next/server';
 import { routing } from '@/i18n/routing';
+import { mainHostOf } from '@/lib/account-host';
 import { exchangeSsoCode } from '@/lib/api/auth';
 import type { AuthTokens } from '@/lib/api/types';
 import { isSecureCookieEnv, setTokenCookies } from '@/lib/auth/refresh';
@@ -58,7 +59,12 @@ export async function GET(
     return failed(saved.returnTo);
   }
 
-  const response = go(landingPath(client, locale, saved.returnTo, tokens.user.role));
+  const landing = landingPath(client, locale, saved.returnTo, tokens.user.role);
+  // A flow started on the old host (cloud.…) before the switch finishes here, and then the person
+  // lands on the main host, where the console lives now (architecture 6.3.1).
+  const protocol =
+    request.headers.get('x-forwarded-proto') === 'https' ? 'https:' : request.nextUrl.protocol;
+  const response = go(client === 'cloud' ? `${protocol}//${mainHostOf(host)}${landing}` : landing);
   setTokenCookies(response, tokens, isSecureCookieEnv());
   response.cookies.delete(ssoCookieName(state));
   return response;

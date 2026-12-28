@@ -201,7 +201,7 @@ export async function confirmSignupAction(
   if (app) {
     const language = siteLocale(locale);
     // On the platform a new account goes straight to work; the other apps start at their home.
-    const next = app === 'cloud' ? `?next=${encodeURIComponent(`/${language}/cloud/console`)}` : '';
+    const next = app === 'cloud' ? `?next=${encodeURIComponent(`/${language}/console`)}` : '';
     redirect(webappUrl(app, language, `/login${next}`));
   }
   redirect(await homeAfterSignIn(locale, tokens.user.role));

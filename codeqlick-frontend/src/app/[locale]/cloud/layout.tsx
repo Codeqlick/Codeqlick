@@ -11,7 +11,7 @@ import { WebappProvider } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { getCurrentUser } from '@/lib/auth/session';
 import { requestShortApp } from '@/lib/webapp-request';
-import { webappAlternates, webappOrigin, webappPath } from '@/lib/webapp-seo';
+import { webappOrigin } from '@/lib/webapp-seo';
 
 type LayoutProps = { children: ReactNode; params: Promise<{ locale: string }> };
 
@@ -21,17 +21,17 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const title = t('metaTitle');
   const description = t('metaDescription');
   return {
-    // Relative URLs (canonical) resolve on Cloud's own host.
+    // The console is on the website's own host (architecture 6.3.1). The layout sets no canonical:
+    // the pages that are public (docs, terms, a team's status page) set theirs, and the home page's
+    // would be wrong for the rest.
     metadataBase: new URL(webappOrigin('cloud')),
     title: { absolute: title, template: '%s · Codeqlick Cloud' },
     description,
-    alternates: webappAlternates('cloud', locale),
     openGraph: {
       type: 'website',
       siteName: 'Codeqlick Cloud',
       title,
       description,
-      url: webappPath('cloud', locale),
       locale: locale === 'es' ? 'es_ES' : 'en_US',
     },
   };
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
 
 export const viewport: Viewport = { themeColor: '#ffffff' };
 
-/** Codeqlick Cloud's own frame (cloud.codeqlick.com, architecture 4.13): light colours, no site header. */
+/** Codeqlick Cloud's own frame (the console on codeqlick.com, architecture 4.13): light colours, no site header. */
 export default async function CloudLayout({ children, params }: LayoutProps) {
   const locale = resolveLocale((await params).locale);
   setRequestLocale(locale);

@@ -10,7 +10,7 @@
  */
 import { mainHostOf } from './account-host';
 import { localeOf } from './locales';
-import { SITE_SECTIONS, WEBAPPS, type WebappRoute } from './webapps';
+import { SITE_SECTIONS, WEBAPPS, mainPathOf, type WebappRoute } from './webapps';
 
 /** The status host's first label. */
 export const STATUS = 'status';
@@ -60,10 +60,10 @@ export function routeStatus(
   // Sign-in and sign-up leave this host (it has no single sign-on client): the main host starts
   // the normal flow. The proxy keeps the query.
   if (section === 'login' || section === 'register') {
-    return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${pathname}` };
+    return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${mainPathOf(pathname)}` };
   }
   if (SITE_SECTIONS.includes(section) || WEBAPPS.some((app) => app === section)) {
-    return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${pathname}` };
+    return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${mainPathOf(pathname)}` };
   }
   return { action: 'notfound' };
 }

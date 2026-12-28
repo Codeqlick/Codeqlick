@@ -157,8 +157,51 @@ export type WebappRoute =
   | { action: 'pass' }
   /** Serve this route (a path) while the browser keeps its address. */
   | { action: 'rewrite'; to: string }
-  /** Send the browser elsewhere: a path on this host, or a full URL. */
-  | { action: 'redirect'; to: string };
+  /**
+   * Send the browser elsewhere: a path on this host, or a full URL. `old` marks the redirects of
+   * the console's move to codeqlick.com (architecture 6.3.1), which answer with
+   * `OLD_HOST_REDIRECT_STATUS`.
+   */
+  | { action: 'redirect'; to: string; old?: true };
+
+/**
+ * The status of the old host's redirects and of the old `/{locale}/cloud/…` addresses: `307` for
+ * the first two weeks after the switch, so browsers don't remember it if we have to go back, then
+ * `308` (architecture 6.3.1). The one place to change.
+ */
+export const OLD_HOST_REDIRECT_STATUS: 307 | 308 = 307;
+
+/**
+ * The address on the main host of a path that names the route's folder: `/es/cloud/console/x` is
+ * `/es/console/x` and `/es/cloud` is `/es` (the landing is the home page). Other paths are left
+ * as they are. One hop: the old addresses never go through another host first.
+ */
+export function mainPathOf(pathname: string): string {
+  const prefix = localeOf(pathname);
+  if (prefix?.section !== 'cloud') return pathname;
+  const rest = pathname.slice(prefix.locale.length + 1);
+  const short = publicPath('cloud', rest);
+  return `/${prefix.locale}${short === '/' ? '' : short}`;
+}
+
+/**
+ * The old host, cloud.codeqlick.com (architecture 6.3.1): every navigation goes to the same path
+ * and query on the main host. Not what isn't a navigation (`redirectOld` false: a form sent from a
+ * tab that was already open, an image), and not single sign-on's own pages (`/{locale}/auth/…`),
+ * so a flow started on this host before the switch finishes here and its callback then sends the
+ * person on to the main host. Null: this isn't for it.
+ */
+export function routeOldHost(
+  pathname: string,
+  host: string,
+  protocol: string,
+  redirectOld: boolean,
+): WebappRoute | null {
+  if (!redirectOld || webappForHost(host) !== 'cloud') return null;
+  if (localeOf(pathname)?.section === 'auth') return null;
+  const mainHost = host.slice('cloud.'.length);
+  return { action: 'redirect', to: `${protocol}//${mainHost}${mainPathOf(pathname)}`, old: true };
+}
 
 /**
  * Where a request goes, for web apps:
@@ -194,15 +237,24 @@ export function routeWebapp(
     if (SHARED_PAGES.includes(section)) return { action: 'pass' };
     if (section === app) {
       if (!redirectOld) return { action: 'pass' };
-      return { action: 'redirect', to: `/${locale}${publicPath(app, rest)}` };
+      return {
+        action: 'redirect',
+        to: `/${locale}${publicPath(app, rest)}`,
+        ...(app === 'cloud' ? { old: true as const } : {}),
+      };
     }
     if (SITE_SECTIONS.includes(section) || WEBAPPS.some((name) => name === section)) {
       const mainHost = host.slice(app.length + 1);
-      return { action: 'redirect', to: `${protocol}//${mainHost}${pathname}` };
+      return { action: 'redirect', to: `${protocol}//${mainHost}${mainPathOf(pathname)}` };
     }
     return { action: 'rewrite', to: `/${locale}/${app}${rest === '/' ? '' : rest}` };
   }
 
+  // The old `/{locale}/cloud/…` addresses are the short ones on this host, in one hop; the
+  // landing (`/{locale}/cloud`) is the home page.
+  if (section === 'cloud' && !isIpHost(host)) {
+    return { action: 'redirect', to: mainPathOf(pathname), old: true };
+  }
   const target = WEBAPPS.find((name) => name === section);
   if (!target && PLATFORM_SECTIONS.includes(section)) {
     return { action: 'rewrite', to: `/${locale}/cloud${rest === '/' ? '' : rest}` };

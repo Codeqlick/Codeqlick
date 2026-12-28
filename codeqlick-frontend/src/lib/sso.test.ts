@@ -247,6 +247,30 @@ describe('single sign-on helpers (decision 108)', () => {
     expect(decodeSsoCookie(open.cookie.value)?.returnTo).toBe('');
   });
 
+  it('carries a sign-up that ends in the console, so the email leads there and not to the portal', async () => {
+    const fromWebsite = async (next: string | null, register = true) =>
+      new URL(
+        (
+          await startSso({
+            client: 'site',
+            host: 'codeqlick.com',
+            protocol: 'https:',
+            locale: 'es',
+            next,
+            register,
+          })
+        ).url,
+      );
+    expect((await fromWebsite('/es/console')).searchParams.get('app')).toBe('cloud');
+    expect((await fromWebsite('/es/cloud/console')).searchParams.get('app')).toBe('cloud');
+    // Anything else keeps its way: the client portal, a sign-in, no way back at all.
+    expect((await fromWebsite('/es/portal')).searchParams.get('app')).toBeNull();
+    expect((await fromWebsite('/es/console', false)).searchParams.get('app')).toBeNull();
+    expect((await fromWebsite(null)).searchParams.get('app')).toBeNull();
+    // And the flow still comes back to the console on the main host.
+    expect(landingPath('site', 'es', '/es/console', 'CLIENT')).toBe('/es/console');
+  });
+
   it('refuses a tampered cookie', () => {
     expect(decodeSsoCookie(undefined)).toBeNull();
     expect(decodeSsoCookie('not-base64-json')).toBeNull();

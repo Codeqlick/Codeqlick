@@ -6,7 +6,7 @@ import { CLOUD_PRO_TERMS_ANCHOR } from '@/content/legal/anchors';
 import { resolveLocale } from '@/i18n/locale';
 import { getPublicCloudPlan } from '@/lib/api/cloud';
 import { pageMetadata } from '@/lib/seo';
-import { signUpHref } from '@/lib/site';
+import { signUpHref, termsHref } from '@/lib/site';
 import { PlanTable, SUMMARY_ROWS } from '@/app/[locale]/cloud/PlanTable';
 import home from '../page.module.css';
 import services from '../services/services.module.css';
@@ -16,13 +16,11 @@ type PageProps = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Pricing' });
-  // Not indexed until the switch of the console's address (architecture 6.3.1, slice 3).
   return pageMetadata({
     locale,
     path: '/pricing',
     title: t('metaTitle'),
     description: t('metaDescription'),
-    noindex: true,
   });
 }
 
@@ -65,9 +63,7 @@ export default async function PricingPage({ params }: PageProps) {
               locale={locale}
             />
             <p>
-              <a href={`/${locale}/cloud/terms-of-use#${CLOUD_PRO_TERMS_ANCHOR[locale]}`}>
-                {t('terms')}
-              </a>
+              <a href={termsHref(locale, CLOUD_PRO_TERMS_ANCHOR[locale])}>{t('terms')}</a>
             </p>
           </>
         ) : (
