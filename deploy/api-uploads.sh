@@ -12,7 +12,8 @@ NEW='location ~ ^/v1/cloud/(?:projects/[^/]+/deployments|builder/builds/[^/]+/fi
 [ -f "$API_SITE" ] || exit 0
 if grep -qF "$NEW" "$API_SITE"; then
   # Reloaded too: an earlier run may have stopped between the change and the reload.
-  nginx -t -q && systemctl reload nginx
+  nginx -t -q || { echo "Nginx's configuration has errors; not reloaded." >&2; exit 1; }
+  systemctl reload nginx
   echo "API site: builds of up to 50 MB already accepted."
   exit 0
 fi

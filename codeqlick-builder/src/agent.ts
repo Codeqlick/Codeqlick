@@ -53,7 +53,7 @@ class Canceled extends Error {}
 
 async function api(
   path: string,
-  init: { method?: string; json?: unknown; form?: FormData } = {},
+  init: { method?: string; json?: unknown; form?: FormData; timeoutMs?: number } = {},
 ): Promise<Response> {
   const headers: Record<string, string> = { Authorization: `Bearer ${TOKEN}` };
   let body: string | FormData | undefined;
@@ -66,7 +66,7 @@ async function api(
     method: init.method ?? 'POST',
     headers,
     body,
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(init.timeoutMs ?? 120_000),
   });
 }
 
@@ -272,12 +272,14 @@ async function build(job: Job): Promise<void> {
     if (bundle)
       form.set('bundle', await openAsBlob(bundle, { type: 'application/gzip' }), 'out.tar.gz');
     if (config) form.set('config', config);
-    const response = await api(`/cloud/builder/builds/${job.id}/finish`, { form }).catch(
-      (e: unknown) => {
-        console.error(`build ${job.id}: finish failed: ${String(e)}`);
-        return null;
-      },
-    );
+    // As long as Nginx waits: the answer comes once the site is unpacked and published.
+    const response = await api(`/cloud/builder/builds/${job.id}/finish`, {
+      form,
+      timeoutMs: 300_000,
+    }).catch((e: unknown) => {
+      console.error(`build ${job.id}: finish failed: ${String(e)}`);
+      return null;
+    });
     // 409: canceled, or already finished. Anything else refused would leave the build running
     // until the API gives it up as lost, without saying why.
     if (response?.ok || response?.status === 409) return;
