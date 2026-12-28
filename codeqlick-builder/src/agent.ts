@@ -82,9 +82,13 @@ function run(
     child.stderr.on('data', (data: Buffer) => options.onOutput(data.toString('utf8')));
     child.on('error', reject);
     child.on('close', (code) => resolve(code ?? 1));
+    if (options.signal?.aborted) child.kill('SIGKILL');
     options.signal?.addEventListener('abort', () => child.kill('SIGKILL'), { once: true });
   });
 }
+
+/** The longest a repository may take to be fetched. */
+const FETCH_TIMEOUT_MS = 10 * 60_000;
 
 /** The least space an entry takes: build code could otherwise fill the disk with empty files. */
 const MIN_ENTRY_BYTES = 4096;
@@ -257,9 +261,12 @@ async function build(job: Job): Promise<void> {
   };
   const flusher = setInterval(() => void flush(), 2_000);
   const beat = setInterval(() => {
-    void api(`/cloud/builder/builds/${job.id}/heartbeat`).then((r) => {
-      if (r.status === 409) canceled = true;
-    });
+    // A network error is only a missed beat: unhandled, it would end the agent and the build.
+    void api(`/cloud/builder/builds/${job.id}/heartbeat`)
+      .then((r) => {
+        if (r.status === 409) canceled = true;
+      })
+      .catch(() => undefined);
   }, 30_000);
   let settled = false;
   const stop = new AbortController();
@@ -290,13 +297,15 @@ async function build(job: Job): Promise<void> {
   try {
     await mkdir(src, { recursive: true, mode: 0o700 });
     output(`$ git fetch ${job.commit.slice(0, 7)}\n`);
+    // Beats go on while git hangs, so nobody else would stop it.
+    const fetching = AbortSignal.any([stop.signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]);
     for (const args of [
       ['init', '-q'],
       ['remote', 'add', 'origin', job.cloneUrl],
       ['-c', 'credential.helper=', 'fetch', '-q', '--depth', '1', 'origin', job.commit],
       ['checkout', '-q', 'FETCH_HEAD'],
     ]) {
-      if ((await run('git', args, { cwd: src, onOutput: output })) !== 0)
+      if ((await run('git', args, { cwd: src, onOutput: output, signal: fetching })) !== 0)
         throw new Error('The repository could not be fetched');
     }
     // The token stays out of the container: the remote is removed before building.
