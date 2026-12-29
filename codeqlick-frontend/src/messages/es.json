@@ -74,7 +74,9 @@
     "platform": "Plataforma",
     "more": "Apps y herramientas",
     "company": "Empresa",
-    "services": "Servicios a medida"
+    "services": "Servicios a medida",
+    "platformTerms": "Condiciones de uso de la plataforma",
+    "report": "Denunciar una página"
   },
   "Landing": {
     "hero": {

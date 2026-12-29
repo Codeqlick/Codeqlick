@@ -2553,6 +2553,8 @@ A section with no visible item is left out.
 
 Codeqlick is the platform (section 6.2 "The home page"), so its console belongs on its own domain, as Vercel's does. Today a person who presses "Start for free" on codeqlick.com ends on cloud.codeqlick.com, in a product with another name. The goal: one site, one name, one session. Since the owner's decision of 2026-12-29 the old links are not kept alive: the old host answers `410` and nothing redirects.
 
+**One frame per kind of page.** The platform's public pages (`/docs`, `/report`, `/terms-of-use`) wear the website's frame, the same component as the home page and pricing (`SiteFrame`: skip link, `SiteHeader`, `main#main`, `SiteFooter`, the page at `--wrap` with the site's spacing), so a visitor sees one header and one footer across the website; they carry no analytics tracker, which only the website's own layout adds. The console, `/cli`, `/invite`, `/github`, a team's `/status/…`, `/status-updates/…` and the shared `/analytics/…` keep the console's frame (`AppFrame` with `AppHeader` and `AppFooter`). In the route folder these are two route groups, `(public)` and `(console)`, which are not part of an address; `cloud/layout.tsx` keeps what both share (metadata, messages, the short addresses). The header marks Pricing and Documentation as the current section (`aria-current`), and the website's footer links to the platform terms and the report form. A browser test compares the header's and footer's links across the home page, pricing, docs, report and terms.
+
 **Addresses.** Everything keeps its path and only the host changes, so every old address has one new one (and the old ones answer `410`, they are not forwarded):
 
 | Today, on cloud.codeqlick.com | On codeqlick.com |

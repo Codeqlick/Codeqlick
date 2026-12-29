@@ -12,6 +12,8 @@ type Item = {
   label: string;
   /** A complete address (a section of the home page, another host), as a plain link. */
   raw?: boolean;
+  /** The page it is the section of (`/pricing`), so a plain link is marked as the current one. */
+  current?: string;
 };
 
 /**
@@ -71,7 +73,14 @@ export function MobileNav({
           {items.map((item) => (
             <li key={item.href}>
               {item.raw ? (
-                <a href={item.href} className={styles.item} onClick={() => setOpen(false)}>
+                <a
+                  href={item.href}
+                  className={styles.item}
+                  onClick={() => setOpen(false)}
+                  aria-current={
+                    item.current && isActivePath(pathname, item.current) ? 'page' : undefined
+                  }
+                >
                   {item.label}
                 </a>
               ) : (

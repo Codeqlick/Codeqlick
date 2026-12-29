@@ -12,14 +12,22 @@ export function NavLinks({
   items,
   className,
 }: {
-  /** `raw`: a complete address (a section of the home page, another host), as a plain link. */
-  items: { href: string; label: string; raw?: boolean }[];
+  /**
+   * `raw`: a complete address (a section of the home page, another host), as a plain link;
+   * `current`: the page it is the section of (`/pricing`), so a plain link is marked too.
+   */
+  items: { href: string; label: string; raw?: boolean; current?: string }[];
   className?: string;
 }) {
   const pathname = usePathname();
   return items.map((item) =>
     item.raw ? (
-      <a key={item.href} href={item.href} className={className}>
+      <a
+        key={item.href}
+        href={item.href}
+        className={className}
+        aria-current={item.current && isActivePath(pathname, item.current) ? 'page' : undefined}
+      >
         {item.label}
       </a>
     ) : (

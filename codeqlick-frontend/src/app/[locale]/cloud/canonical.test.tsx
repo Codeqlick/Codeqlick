@@ -15,7 +15,7 @@ vi.mock('@/lib/webapp-request', () => ({ requestShortApp: async () => 'cloud' })
 vi.mock('./actions', () => ({ reportAction: async () => undefined }));
 
 const layout = await import('./layout');
-const report = await import('./report/page');
+const report = await import('./(public)/report/page');
 const params = Promise.resolve({ locale: 'en' });
 
 describe('canonical addresses of the console', () => {

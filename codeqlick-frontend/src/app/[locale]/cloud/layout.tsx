@@ -2,14 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { APP_NAMESPACES, ClientMessages } from '@/i18n/ClientMessages';
-import { AppHeader } from '@/components/layout/AppHeader';
-import { AppFrame } from '@/components/layout/AppFrame';
-import { AppFooter } from '@/components/layout/AppFooter';
-import { cloudMenu } from '@/lib/app-menus';
-import { cloudDocsUrl } from '@/lib/cloud-docs-url';
 import { WebappProvider } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
-import { getCurrentUser } from '@/lib/auth/session';
 import { requestShortApp } from '@/lib/webapp-request';
 import { webappOrigin } from '@/lib/webapp-seo';
 
@@ -40,32 +34,19 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
 
 export const viewport: Viewport = { themeColor: '#ffffff' };
 
-/** The console's own frame (on codeqlick.com, architecture 4.13): light colours, no site header. */
+/**
+ * What every page of the platform shares: the messages it needs and the short links on the main
+ * host. The frame is each group's own: `(console)` the console's, `(public)` the website's.
+ */
 export default async function CloudLayout({ children, params }: LayoutProps) {
   const locale = resolveLocale((await params).locale);
   setRequestLocale(locale);
-  const user = await getCurrentUser();
-  const docsHref = cloudDocsUrl(locale);
   // On the main host (`/console`) links are the short addresses.
   const webapp = (await requestShortApp()) === 'cloud' ? 'cloud' : null;
 
   return (
     <ClientMessages extra={APP_NAMESPACES.cloud}>
-      <WebappProvider app={webapp}>
-        <AppFrame
-          header={
-            <AppHeader
-              app="cloud"
-              locale={locale}
-              config={cloudMenu(locale, { signedIn: Boolean(user) }, docsHref)}
-              user={user}
-            />
-          }
-          footer={<AppFooter app="cloud" locale={locale} docsHref={docsHref} />}
-        >
-          {children}
-        </AppFrame>
-      </WebappProvider>
+      <WebappProvider app={webapp}>{children}</WebappProvider>
     </ClientMessages>
   );
 }

@@ -128,6 +128,16 @@ export async function SiteFooter({ locale }: { locale: AppLocale }) {
               {t('security')}
             </Link>
           </li>
+          <li>
+            <Link href="/terms-of-use" className={styles.link}>
+              {t('platformTerms')}
+            </Link>
+          </li>
+          <li>
+            <Link href="/report" className={styles.link}>
+              {t('report')}
+            </Link>
+          </li>
         </ul>
       </div>
     </footer>

@@ -74,7 +74,9 @@
     "platform": "Platform",
     "more": "Apps and tools",
     "company": "Company",
-    "services": "Custom services"
+    "services": "Custom services",
+    "platformTerms": "Platform terms of use",
+    "report": "Report a page"
   },
   "Landing": {
     "hero": {
