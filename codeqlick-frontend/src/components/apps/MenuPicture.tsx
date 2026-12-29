@@ -1,9 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 import type { AppLocale } from '@/i18n/routing';
 import { QrMark } from './QrMark';
+import type { ExampleItem } from './example';
 import styles from './AppPictures.module.css';
-
-type Item = { name: string; price: string };
 
 /** The allergens of the three example dishes, by the keys of `Menu.allergens`. */
 const ALLERGENS = [['gluten', 'eggs'], ['gluten'], ['gluten', 'molluscs']] as const;
@@ -24,7 +23,7 @@ export async function MenuPicture({ locale, address }: { locale: AppLocale; addr
     getTranslations({ locale, namespace: 'Menu.allergens' }),
     getTranslations({ locale, namespace: 'Products.pic' }),
   ]);
-  const items = t.raw('pic.items') as Item[];
+  const items = t.raw('pic.items') as ExampleItem[];
   const categories = t.raw('pic.categories') as string[];
   const host = new URL(address).host;
   return (

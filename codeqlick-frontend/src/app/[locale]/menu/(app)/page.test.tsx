@@ -29,7 +29,7 @@ vi.mock('@/lib/env', () => ({
   legalOwner: { name: 'Owner' },
 }));
 vi.mock('@/lib/webapp-seo', () => ({
-  webappAlternates: () => ({}),
+  webappHomeMetadata: () => ({}),
   webappOrigin: () => 'https://menu.codeqlick.example',
 }));
 // The async parts of the landing have their own tests (components/apps).

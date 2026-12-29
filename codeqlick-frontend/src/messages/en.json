@@ -7094,7 +7094,7 @@
         },
         {
           "q": "What if I change my menu’s link?",
-          "a": "You can change it whenever you like. The old link sends people to the new one for 180 days, so the posters you printed keep working while you replace them. After that, print the new poster."
+          "a": "You can change it whenever you like, up to 3 times in 30 days. The old link sends people to the new one for 180 days, so the posters you printed keep working while you replace them. After that, print the new poster."
         },
         {
           "q": "Can customers order or pay from the page?",
@@ -7106,10 +7106,10 @@
         },
         {
           "q": "What do you keep about the people who see my menu?",
-          "a": "Nothing on the page: no cookies, no analytics and no third-party scripts. Like any web server, ours keeps a log of requests for 14 days."
+          "a": "The page uses no analytics or advertising cookies and no third-party scripts. The server notes visitors’ IP addresses in a technical log that is deleted after 14 days."
         }
       ],
-      "faqPaid": "If you need more, there is an optional paid plan with more menus and photos and without “Made with Codeqlick”. The plans table above has the details, and you can cancel it whenever you like.",
+      "faqPaid": "If you need more, there is an optional paid plan with more menus and photos and without “Made with Codeqlick”. The plans table on this page has the details, and you can cancel it whenever you like.",
       "pic": {
         "business": "Example Café",
         "hours": "Mon–Sat 8:00–16:00",
@@ -7164,11 +7164,11 @@
       "faq": [
         {
           "q": "Do my clients need an account?",
-          "a": "No. They give a name and an email, and a phone number if you ask for it. They can also leave a note."
+          "a": "No. They give a name and an email. The phone number is optional, unless you ask for it. They can also leave a note."
         },
         {
           "q": "What if my client can’t come?",
-          "a": "They cancel from the link in their email (a past appointment can’t be cancelled). You can also cancel from your list. Either way, both of you get an email."
+          "a": "They cancel from the link in their email (a past appointment can’t be cancelled). You can also cancel from your list. Either way, we email the other person."
         },
         {
           "q": "Can the appointment be a video call?",
@@ -7176,7 +7176,7 @@
         },
         {
           "q": "Do you send reminders?",
-          "a": "Yes. About 24 hours before, your client gets an email with the time, the place and the video link, if there is one. If they booked with less than a day to spare, they only get the confirmation."
+          "a": "Yes. About 24 hours before, your client gets an email with the time, the place and the video link, if there is one. If they booked with a little over a day to spare, or less, they only get the confirmation."
         },
         {
           "q": "Does it connect to my calendar?",
@@ -7191,7 +7191,7 @@
         "owner": "Ana Example",
         "service": "Haircut",
         "slug": "example-hair",
-        "counts": [5, 6, 3, 4],
+        "counts": [6, 5, 3, 4],
         "times": ["10:00", "10:30", "11:00", "11:30", "16:00", "16:30"]
       }
     },
@@ -7232,11 +7232,11 @@
         },
         {
           "q": "How many people fit?",
-          "a": "Up to 6 at once, you included. Someone who tries to join a full room is told it is full."
+          "a": "Up to 6 at once, you included. With the waiting room on, someone who tries to join a full room finds out when they go in."
         },
         {
           "q": "Do you record the meeting?",
-          "a": "No. We record no video or voice, and the chat is not saved: it is gone when you leave. The only thing we note is when the room was last used."
+          "a": "No. We record no video or voice, and the chat is not saved: it is gone when you leave. We keep the room’s name, its settings and when it was last used. Like any website, the server keeps a technical log of connections."
         },
         {
           "q": "Is the video private?",

@@ -59,6 +59,15 @@ for (const { app, es, en } of APPS) {
       await expect(page.locator('main section[aria-labelledby="examples"] li')).toHaveCount(3);
       await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
       await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(3);
+      // A shared link previews the app, not the platform.
+      await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+        'content',
+        new RegExp('^https?://' + app + '\\.[^/]+/' + locale + '$'),
+      );
+      await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+        'content',
+        /— Codeqlick$/,
+      );
 
       // The FAQ data is the visible text.
       const data = await page.evaluate(() => {

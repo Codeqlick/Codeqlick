@@ -12,7 +12,7 @@ import { resolveLocale } from '@/i18n/locale';
 import { listMeetingRooms, type MeetingRoom } from '@/lib/api/meetings';
 import { getCurrentUser } from '@/lib/auth/session';
 import { env } from '@/lib/env';
-import { webappAlternates, webappOrigin } from '@/lib/webapp-seo';
+import { webappHomeMetadata, webappOrigin } from '@/lib/webapp-seo';
 import { createRoomAction, deleteRoomAction, joinByCodeAction, toggleLobbyAction } from './actions';
 import hero from '@/components/apps/AppHero.module.css';
 import appUi from '@/components/layout/AppPage.module.css';
@@ -22,11 +22,12 @@ type PageProps = { params: Promise<{ locale: string }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveLocale((await params).locale);
+  const t = await getTranslations({ locale, namespace: 'Meetings' });
   // The home is the one page of the app that search engines list, with both languages.
-  return {
-    alternates: webappAlternates('meetings', locale),
-    robots: { index: true, follow: true },
-  };
+  return webappHomeMetadata('meetings', locale, {
+    title: `${t('metaTitle')} — Codeqlick`,
+    description: t('metaDescription'),
+  });
 }
 
 /** This host's public origin (behind Nginx the request says http). */

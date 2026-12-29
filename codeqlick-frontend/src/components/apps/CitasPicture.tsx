@@ -2,10 +2,9 @@ import { getTranslations } from 'next-intl/server';
 import { ExampleFrame } from '@/components/products/ExampleFrame';
 import pictures from '@/components/products/pictures.module.css';
 import type { AppLocale } from '@/i18n/routing';
+import { dayFormatter, EXAMPLE_DAYS, weekdayFormatter } from './example';
 import styles from './AppPictures.module.css';
 
-/** Days of the example, as the booking page labels them (short weekday, day, month). */
-const DAYS = [1, 2, 3, 4].map((day) => new Date(Date.UTC(2027, 2, day)));
 const PICKED_DAY = 0;
 const PICKED_TIME = 2;
 
@@ -22,12 +21,7 @@ export async function CitasPicture({ locale, host }: { locale: AppLocale; host: 
   ]);
   const counts = t.raw('pic.counts') as number[];
   const times = t.raw('pic.times') as string[];
-  const day = new Intl.DateTimeFormat(locale === 'es' ? 'es-ES' : 'en-GB', {
-    timeZone: 'UTC',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
+  const day = dayFormatter(locale);
   return (
     <figure className={styles.figure}>
       <div className={styles.stage}>
@@ -40,7 +34,7 @@ export async function CitasPicture({ locale, host }: { locale: AppLocale; host: 
             </p>
             <p className={styles.legend}>{tp('dayQuestion')}</p>
             <div className={styles.days}>
-              {DAYS.map((date, index) => (
+              {EXAMPLE_DAYS.map((date, index) => (
                 <span
                   key={date.toISOString()}
                   className={`${styles.day} ${index === PICKED_DAY ? styles.picked : ''}`}
@@ -62,6 +56,21 @@ export async function CitasPicture({ locale, host }: { locale: AppLocale; host: 
                   {time}
                 </span>
               ))}
+            </div>
+            <p className={styles.chosen}>
+              {tp('chosen', {
+                when: `${weekdayFormatter(locale).format(EXAMPLE_DAYS[PICKED_DAY]!)}, ${times[PICKED_TIME] ?? ''}`,
+              })}
+            </p>
+            <div className={styles.fields}>
+              <span className={styles.field}>
+                <span>{tp('name')}</span>
+                <span className={styles.box} />
+              </span>
+              <span className={styles.field}>
+                <span>{tp('email')}</span>
+                <span className={styles.box} />
+              </span>
             </div>
             <div className={pictures.actions}>
               <span className={`${pictures.button} ${pictures.hot}`}>{tp('book')}</span>

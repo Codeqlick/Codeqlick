@@ -17,7 +17,7 @@ import {
 } from '@/lib/api/citas';
 import { getCurrentUser } from '@/lib/auth/session';
 import { env } from '@/lib/env';
-import { webappAlternates, webappOrigin } from '@/lib/webapp-seo';
+import { webappHomeMetadata, webappOrigin } from '@/lib/webapp-seo';
 import { cancelAppointmentAction, deletePageAction, togglePageAction } from './actions';
 import hero from '@/components/apps/AppHero.module.css';
 import appUi from '@/components/layout/AppPage.module.css';
@@ -30,8 +30,12 @@ type PageProps = {
 
 export async function generateMetadata({ params }: Pick<PageProps, 'params'>): Promise<Metadata> {
   const locale = resolveLocale((await params).locale);
+  const t = await getTranslations({ locale, namespace: 'Citas' });
   // The home is the one page of the app that search engines list, with both languages.
-  return { alternates: webappAlternates('citas', locale), robots: { index: true, follow: true } };
+  return webappHomeMetadata('citas', locale, {
+    title: `${t('metaTitle')} — Codeqlick`,
+    description: t('metaDescription'),
+  });
 }
 
 /** This host's public origin (behind Nginx the request says http). */

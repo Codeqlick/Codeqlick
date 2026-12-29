@@ -503,3 +503,78 @@
 .miniRow .soldTag {
   margin: 0 0 0 0.3rem;
 }
+
+/* On phones the names wrap to two lines: more room, so the caption never covers an avatar. */
+@media (max-width: 30rem) {
+  .tile {
+    height: 8.25rem;
+  }
+
+  .avatar {
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-bottom: 1.5rem;
+  }
+}
+
+/* Citas: what the booking page shows once a time is picked, and its two first fields. */
+.chosen {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-fuchsia-dark);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-weight: 600;
+}
+
+.box {
+  display: block;
+  height: 2rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+/* Meetings: a screen being shared, as a small window of the page behind it. */
+.sharedScreen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 58%;
+  padding: 0.5rem 0.6rem;
+  margin-bottom: 1.1rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-white);
+}
+
+.sharedScreen i {
+  display: block;
+  height: 0.3rem;
+  border-radius: 2px;
+  background: var(--color-line-strong);
+}
+
+.sharedScreen i:first-child {
+  width: 45%;
+  background: var(--color-fuchsia);
+}
+
+@media (max-width: 30rem) {
+  .sharedScreen {
+    margin-bottom: 1.75rem;
+  }
+
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

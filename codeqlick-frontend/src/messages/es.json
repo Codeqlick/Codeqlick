@@ -7096,7 +7096,7 @@
         },
         {
           "q": "¿Y si cambio el enlace de mi carta?",
-          "a": "Puedes cambiarlo cuando quieras. El enlace antiguo lleva al nuevo durante 180 días, así que los carteles que ya imprimiste siguen funcionando mientras los cambias. Pasado ese tiempo, imprime el cartel nuevo."
+          "a": "Puedes cambiarlo cuando quieras, hasta 3 veces en 30 días. El enlace antiguo lleva al nuevo durante 180 días, así que los carteles que ya imprimiste siguen funcionando mientras los cambias. Pasado ese tiempo, imprime el cartel nuevo."
         },
         {
           "q": "¿Pueden mis clientes pedir o pagar desde la página?",
@@ -7108,10 +7108,10 @@
         },
         {
           "q": "¿Qué guardáis de quien mira mi carta?",
-          "a": "Nada en la página: no usa cookies, ni análisis, ni scripts de terceros. Como cualquier servidor web, el nuestro guarda un registro de las visitas durante 14 días."
+          "a": "La página no usa cookies de análisis ni de publicidad, ni scripts de terceros. El servidor anota la dirección IP de las visitas en un registro técnico que se borra a los 14 días."
         }
       ],
-      "faqPaid": "Si necesitas más, hay un plan de pago opcional con más cartas y más fotos y sin «Hecho con Codeqlick». La tabla de planes de más arriba tiene los datos, y puedes cancelarlo cuando quieras.",
+      "faqPaid": "Si necesitas más, hay un plan de pago opcional con más cartas y más fotos y sin «Hecho con Codeqlick». La tabla de planes de esta página tiene los datos, y puedes cancelarlo cuando quieras.",
       "pic": {
         "business": "Café Ejemplo",
         "hours": "Lun–sáb 8:00–16:00",
@@ -7166,11 +7166,11 @@
       "faq": [
         {
           "q": "¿Mis clientes necesitan una cuenta?",
-          "a": "No. Dan su nombre y su correo, y su teléfono si tú se lo pides. También pueden dejar una nota."
+          "a": "No. Dan su nombre y su correo. El teléfono es opcional, salvo que tú lo pidas. También pueden dejar una nota."
         },
         {
           "q": "¿Y si mi cliente no puede ir?",
-          "a": "Cancela desde el enlace de su correo (una cita que ya pasó no se puede cancelar). Tú también puedes cancelar desde tu lista. En los dos casos, os llega un correo a los dos."
+          "a": "Cancela desde el enlace de su correo (una cita que ya pasó no se puede cancelar). Tú también puedes cancelar desde tu lista. En los dos casos, avisamos por correo a la otra persona."
         },
         {
           "q": "¿La cita puede ser por videollamada?",
@@ -7178,7 +7178,7 @@
         },
         {
           "q": "¿Enviáis recordatorios?",
-          "a": "Sí. Unas 24 horas antes, tu cliente recibe un correo con la hora, el lugar y el enlace de la videollamada, si hay. Si reservó con menos de un día de margen, solo recibe la confirmación."
+          "a": "Sí. Unas 24 horas antes, tu cliente recibe un correo con la hora, el lugar y el enlace de la videollamada, si hay. Si reservó con poco más de un día de margen, o menos, solo recibe la confirmación."
         },
         {
           "q": "¿Se conecta con mi calendario?",
@@ -7193,7 +7193,7 @@
         "owner": "Ana Ejemplo",
         "service": "Corte de pelo",
         "slug": "peluqueria-ejemplo",
-        "counts": [5, 6, 3, 4],
+        "counts": [6, 5, 3, 4],
         "times": ["10:00", "10:30", "11:00", "11:30", "16:00", "16:30"]
       }
     },
@@ -7234,11 +7234,11 @@
         },
         {
           "q": "¿Cuántas personas caben?",
-          "a": "Hasta 6 a la vez, contigo incluido. A quien intente entrar en una sala llena se le avisa de que está llena."
+          "a": "Hasta 6 a la vez, contigo incluido. Con la sala de espera activada, quien intenta entrar en una sala llena lo sabe al pasar."
         },
         {
           "q": "¿Grabáis la reunión?",
-          "a": "No. No grabamos vídeo ni voz, y el chat no se guarda: desaparece al salir. Lo único que anotamos es cuándo se usó la sala por última vez."
+          "a": "No. No grabamos vídeo ni voz, y el chat no se guarda: desaparece al salir. De la sala guardamos su nombre, sus ajustes y cuándo se usó por última vez. Como en cualquier web, el servidor guarda un registro técnico de las conexiones."
         },
         {
           "q": "¿Es privado el vídeo?",

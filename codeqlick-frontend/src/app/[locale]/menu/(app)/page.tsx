@@ -15,7 +15,7 @@ import { menuPlanTermsHref } from '@/lib/app-menus';
 import { getCurrentUser } from '@/lib/auth/session';
 import { env, legalOwner } from '@/lib/env';
 import { shortLink, type MenuLimits, type MenuPlanView, type MenuSummary } from '@/lib/menu';
-import { webappAlternates, webappOrigin } from '@/lib/webapp-seo';
+import { webappHomeMetadata, webappOrigin } from '@/lib/webapp-seo';
 import { deleteMenuAction, toggleMenuAction } from '../actions';
 import hero from '@/components/apps/AppHero.module.css';
 import appUi from '@/components/layout/AppPage.module.css';
@@ -29,8 +29,12 @@ type PageProps = {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveLocale((await params).locale);
+  const t = await getTranslations({ locale, namespace: 'Menu' });
   // The home is the one page of the app that search engines list, with both languages.
-  return { alternates: webappAlternates('menu', locale), robots: { index: true, follow: true } };
+  return webappHomeMetadata('menu', locale, {
+    title: `${t('metaTitle')} — Codeqlick`,
+    description: t('metaDescription'),
+  });
 }
 
 /** menu.codeqlick.com: what it is and, signed in, the person's menu with its QR and poster. */

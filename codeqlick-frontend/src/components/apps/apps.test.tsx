@@ -137,6 +137,32 @@ describe('the text under each app’s header', () => {
     expect(without).not.toContain(en.AppPages.menu.faqPaid);
   });
 
+  it('shows as many free times for the picked day as the picture lists, and never a month or year', async () => {
+    for (const locale of LOCALES) {
+      const c = catalogues[locale].AppPages.citas.pic;
+      expect(c.counts[0]).toBe(c.times.length);
+      const html = text(
+        renderToStaticMarkup(await CitasPicture({ locale, host: 'citas.codeqlick.com' })),
+      );
+      const pub = catalogues[locale].Citas.public;
+      expect(html).toContain(pub.name);
+      expect(html).toContain(pub.email);
+      expect(html).toMatch(
+        locale === 'es' ? /Has elegido: lunes, 11:00/ : /You picked: Monday, 11:00/,
+      );
+      expect(html).not.toMatch(/2027|marzo|March| mar\b| Mar\b/);
+    }
+  });
+
+  it('draws the room’s dock with the people button and a shared screen', async () => {
+    const html = text(
+      renderToStaticMarkup(await MeetingsPicture({ locale: 'es', host: 'meetings.codeqlick.com' })),
+    );
+    expect(html).toContain(es.Meetings.room.peopleTitle);
+    expect(html).toContain('sharedScreen');
+    expect(html).not.toContain('>IV<');
+  });
+
   it('calls the examples what they are, not customers', () => {
     expect(en.AppPages.examplesTitle).toBe('Who it’s for');
     expect(es.AppPages.examplesTitle).toBe('Para quién es');

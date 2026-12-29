@@ -1,15 +1,9 @@
 import { getTranslations } from 'next-intl/server';
 import { ExampleFrame } from '@/components/products/ExampleFrame';
 import pictures from '@/components/products/pictures.module.css';
+import { initials } from '@/lib/avatar';
 import type { AppLocale } from '@/i18n/routing';
 import styles from './AppPictures.module.css';
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toLocaleUpperCase())
-    .join('');
 
 /**
  * Meetings's picture (architecture 6.2, slice 3): a call as the room draws it, with its title, the
@@ -48,7 +42,15 @@ export async function MeetingsPicture({ locale, host }: { locale: AppLocale; hos
             <div className={styles.grid}>
               {people.map((name, index) => (
                 <div key={name} className={styles.tile}>
-                  <span className={styles.avatar}>{initials(name)}</span>
+                  {index === 3 ? (
+                    <span className={styles.sharedScreen}>
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  ) : (
+                    <span className={styles.avatar}>{initials(name)}</span>
+                  )}
                   <span className={styles.caption}>
                     <span>{index === 0 ? `${name} (${tr('you')})` : name}</span>
                     {index === 2 ? <span className={styles.mark}>{tr('muted')}</span> : null}
@@ -64,6 +66,7 @@ export async function MeetingsPicture({ locale, host }: { locale: AppLocale; hos
               <span className={pictures.button}>{tr('cameraOff')}</span>
               <span className={pictures.button}>{tr('share')}</span>
               <span className={pictures.button}>{tr('chat')}</span>
+              <span className={pictures.button}>{tr('peopleTitle')}</span>
               <span className={`${pictures.button} ${styles.leave}`}>{tr('leave')}</span>
             </div>
           </div>

@@ -1,15 +1,10 @@
 import { getTranslations } from 'next-intl/server';
+import { initials } from '@/lib/avatar';
 import type { AppLocale } from '@/i18n/routing';
+import { dayFormatter, EXAMPLE_DAYS, type ExampleItem } from './example';
 import styles from './AppPictures.module.css';
 
 type App = 'menu' | 'citas' | 'meetings';
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toLocaleUpperCase())
-    .join('');
 
 /**
  * The small picture on each card of `/apps` (architecture 6.2, slice 3): the same example data as
@@ -25,7 +20,7 @@ export async function AppMini({ app, locale }: { app: App; locale: AppLocale }) 
 
   if (app === 'menu') {
     const tv = await getTranslations({ locale, namespace: 'Menu.view' });
-    const items = t.raw('pic.items') as { name: string; price: string }[];
+    const items = t.raw('pic.items') as ExampleItem[];
     return (
       <div className={styles.mini} aria-hidden="true">
         {tag}
@@ -51,20 +46,18 @@ export async function AppMini({ app, locale }: { app: App; locale: AppLocale }) 
   if (app === 'citas') {
     const tp = await getTranslations({ locale, namespace: 'Citas.public' });
     const times = (t.raw('pic.times') as string[]).slice(0, 4);
-    const day = new Intl.DateTimeFormat(locale === 'es' ? 'es-ES' : 'en-GB', {
-      timeZone: 'UTC',
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-    });
+    const day = dayFormatter(locale);
     return (
       <div className={styles.mini} aria-hidden="true">
         {tag}
         <p className={styles.bookTitle}>{t('pic.service')}</p>
         <div className={styles.days}>
-          {[1, 2, 3].map((n) => (
-            <span key={n} className={`${styles.day} ${n === 1 ? styles.picked : ''}`}>
-              {day.format(new Date(Date.UTC(2027, 2, n)))}
+          {EXAMPLE_DAYS.slice(0, 3).map((date, index) => (
+            <span
+              key={date.toISOString()}
+              className={`${styles.day} ${index === 0 ? styles.picked : ''}`}
+            >
+              {day.format(date)}
             </span>
           ))}
         </div>
