@@ -62,8 +62,6 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     };
   }
   const app = webappForHost((await headers()).get('host'));
-  // The old console host only redirects (architecture 6.3.1): let crawlers follow every redirect.
-  if (app === 'cloud') return { rules: [{ userAgent: '*', allow: '/' }] };
   if (app === 'menu') {
     return {
       rules: [{ userAgent: '*', allow: '/', disallow: MENU_APP_PAGES }],

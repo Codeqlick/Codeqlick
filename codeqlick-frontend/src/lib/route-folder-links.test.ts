@@ -38,6 +38,20 @@ describe('nothing of ours points to the console’s route folder', () => {
     expect(stray).toEqual([]);
   });
 
+  it('hands no internal path to a plain form or link, which nothing shortens', () => {
+    const stray: string[] = [];
+    for (const file of walk(SRC)) {
+      const source = readFileSync(file, 'utf8');
+      // `base`, `pathname` and `path` hold `/cloud/console/…` in the console's pages.
+      const native =
+        /<(?:form|a)\b[^>]*?\b(?:action|href)=(?:\{(?:props\.)?(?:base|pathname|path)\b|\{`\$\{(?:props\.)?(?:base|pathname|path)\b|["'{`]+\/cloud\b)[^>]*/g;
+      for (const [found] of source.matchAll(native)) {
+        stray.push(`${file.slice(SRC.length + 1)}: ${found.replace(/\s+/g, ' ')}`);
+      }
+    }
+    expect(stray).toEqual([]);
+  });
+
   it('gives the short address for any path of the folder, on every host', async () => {
     vi.resetModules();
     vi.doMock('next/headers', () => ({

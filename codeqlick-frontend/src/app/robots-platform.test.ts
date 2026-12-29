@@ -34,9 +34,4 @@ describe('the platform in robots.txt (architecture 6.3.1)', () => {
     expect(paths).not.toContain('/es/console$');
     expect(paths).toContain('/*/admin');
   });
-
-  it('lets search engines follow every redirect of the old console host', async () => {
-    state.host = 'cloud.codeqlick.com';
-    expect((await robots()).rules).toEqual([{ userAgent: '*', allow: '/' }]);
-  });
 });

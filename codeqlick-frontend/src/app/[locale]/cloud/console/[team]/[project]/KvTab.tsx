@@ -74,7 +74,8 @@ export async function KvTab(props: Props) {
         </div>
       </div>
 
-      <form className={styles.inline} action={props.base} method="get">
+      {/* No `action`: a plain form isn't shortened as `Link` is, and the page's own address is right. */}
+      <form className={styles.inline} method="get">
         <input type="hidden" name="tab" value="kv" />
         <FormInput
           name="prefix"

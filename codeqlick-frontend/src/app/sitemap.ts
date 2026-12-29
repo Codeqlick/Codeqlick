@@ -78,8 +78,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }));
   }
   const app = webappForHost(host);
-  // The old console host only redirects (architecture 6.3.1): nothing to list.
-  if (app === 'cloud') return [];
   // Menu's host lists its home and every indexable menu, once, in the menu's own language
   // (architecture 4.20); its translations are alternates of that entry.
   if (app === 'menu') {
