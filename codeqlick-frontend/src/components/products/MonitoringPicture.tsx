@@ -16,12 +16,17 @@ function Bars() {
   );
 }
 
-/** The team's Monitors list beside the public status page it feeds. */
+/** The team's Monitors list (monitors belong to the team, not to a project) beside the public status page it feeds. */
 export async function MonitoringPicture({ locale, compact }: PictureProps) {
   const t = await getTranslations({ locale, namespace: 'Cloud' });
   const tp = await getTranslations({ locale, namespace: 'Products' });
   return (
-    <ExampleFrame crumb={t('monitors.title')} example={tp('pic.example')} compact={compact}>
+    <ExampleFrame
+      crumb={t('monitors.title')}
+      scope="my-team"
+      example={tp('pic.example')}
+      compact={compact}
+    >
       <div className={compact ? undefined : styles.split}>
         <div className={styles.col}>
           <div className={styles.card}>

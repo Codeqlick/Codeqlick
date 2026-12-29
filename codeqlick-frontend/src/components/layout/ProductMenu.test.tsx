@@ -63,7 +63,8 @@ const panel = () => host.querySelector<HTMLElement>('div[id]')!;
 describe('the header’s Product menu (architecture 6.2)', () => {
   it('is a link to the list of products until the page runs: without JavaScript it still works', () => {
     const html = renderToString(menu());
-    expect(html).toContain('<a href="/products" class="link">Product</a>');
+    // The router's link adds the language (the mock puts `/es` before the path).
+    expect(html).toContain('<a href="/es/products" data-client-link="" class="link">Product</a>');
     expect(html).not.toContain('<button');
     expect(html).not.toContain('Hosting');
   });
@@ -148,5 +149,66 @@ describe('the header’s Product menu (architecture 6.2)', () => {
       '/es/products',
     ]);
     expect(renderToString(menu(true))).toContain('<a href="/es/products" class="link">Product</a>');
+  });
+
+  const mouseClick = () => {
+    act(() => {
+      button().dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }),
+      );
+      button().dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    });
+  };
+
+  it('after a mouse click, Enter or Space (a click with no pointer) still closes it', () => {
+    show();
+    mouseClick();
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+    // A second mouse click keeps it open under the pointer.
+    mouseClick();
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+    // The keyboard's click has `detail` 0.
+    act(() => button().click());
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+    act(() => button().click());
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('closes on a tap or click outside, which WebKit gives no blur for', () => {
+    show();
+    act(() => button().click());
+    // A tap inside doesn't close it.
+    act(() => {
+      panel()
+        .querySelector('a')!
+        .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    });
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+    act(() => {
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    });
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('ignores a blur that goes nowhere: the link under a click in WebKit is not lost', () => {
+    show();
+    act(() => button().click());
+    act(() => {
+      host.firstElementChild!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    });
+    expect(button().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('marks "See all products" only on the list itself, not on a product', () => {
+    const seeAll = () =>
+      [...panel().querySelectorAll('a[aria-current="page"]')].map((a) => a.getAttribute('href'));
+    nav.pathname = '/products';
+    show();
+    act(() => button().click());
+    expect(seeAll()).toEqual(['/es/products']);
+    nav.pathname = '/products/forms';
+    act(() => root.render(menu()));
+    act(() => button().click());
+    expect(seeAll()).toEqual(['/es/products/forms']);
   });
 });

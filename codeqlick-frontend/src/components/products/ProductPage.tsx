@@ -9,7 +9,7 @@ import type { AppLocale } from '@/i18n/routing';
 import type { CloudPlanOffer } from '@/lib/api/cloud';
 import { formatBytes } from '@/lib/cloud';
 import { env } from '@/lib/env';
-import { productDocsHref } from '@/lib/product-docs';
+import { limitsDocsHref, productDocsHref } from '@/lib/product-docs';
 import { absoluteUrl } from '@/lib/seo';
 import { pricingHref, signUpHref } from '@/lib/site';
 import styles from './ProductPage.module.css';
@@ -24,6 +24,7 @@ const BYTES = new Set([
   'databaseBytes',
   'bucketBytes',
   'kvBytesPerProject',
+  'uploadBytes',
 ]);
 
 const FENCE: Record<ProductDef['slug'], string> = {
@@ -120,7 +121,6 @@ export async function ProductPage({
             <li aria-current="page">{name}</li>
           </ol>
         </nav>
-        <p className="eyebrow">{t('eyebrow')}</p>
         <h1 className={styles.title}>{tp('title')}</h1>
         <p className={styles.lead}>{tp('lead')}</p>
         <div className={styles.buttons}>
@@ -190,30 +190,42 @@ export async function ProductPage({
         {limits.length > 0 ? (
           <>
             <p className={styles.note}>{t('limitsLead')}</p>
-            <ul className={styles.limits}>
-              {limits.map((row) => (
-                <li key={row.key} className={styles.limit}>
-                  <p className={styles.limitName}>{tl(`limits.${row.key}`)}</p>
-                  <dl className={styles.limitValues}>
-                    <div>
-                      <dt>{t('limitsFree')}</dt>
-                      <dd>{row.free}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('limitsPro')}</dt>
-                      <dd>{row.pro}</dd>
-                    </div>
-                  </dl>
-                </li>
-              ))}
-            </ul>
+            <table className={styles.limitsTable}>
+              <thead>
+                <tr>
+                  <th scope="col">{t('limitsName')}</th>
+                  <th scope="col">{t('limitsFree')}</th>
+                  <th scope="col">{t('limitsPro')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {limits.map((row) => (
+                  <tr key={row.key}>
+                    <th scope="row">
+                      {row.key === 'uploadBytes' ? t('uploadLabel') : tl(`limits.${row.key}`)}
+                    </th>
+                    <td>{row.free}</td>
+                    <td>{row.pro}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </>
         ) : (
           <p className={styles.note}>{t('limitsOff')}</p>
         )}
-        <a className={styles.link} href={pricingHref(locale)}>
-          {t('limitsPricing')}
-        </a>
+        <p className={styles.atLimit}>
+          <strong>{t('atLimitTitle')}</strong> {tp('atLimit')}
+        </p>
+        {limits.length > 0 ? (
+          <a className={styles.link} href={pricingHref(locale)}>
+            {t('limitsPricing')}
+          </a>
+        ) : (
+          <a className={styles.link} href={limitsDocsHref(locale)}>
+            {t('limitsDocs')}
+          </a>
+        )}
       </section>
 
       <section className={`wrap ${styles.section}`} aria-labelledby="good">

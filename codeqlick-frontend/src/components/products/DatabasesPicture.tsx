@@ -7,7 +7,7 @@ import type { PictureProps } from './types';
 
 const USED = 12 * 1024 * 1024;
 
-/** The project's Databases tab: the connection and the usage, then the key-value store. */
+/** The project's Databases tab: a database with its usage and its connection string. */
 export async function DatabasesPicture({ locale, compact, domain, free }: PictureProps) {
   const t = await getTranslations({ locale, namespace: 'Cloud' });
   const tp = await getTranslations({ locale, namespace: 'Products' });
@@ -42,25 +42,6 @@ export async function DatabasesPicture({ locale, compact, domain, free }: Pictur
         </div>
         {compact ? null : <p className={styles.small}>{t('databases.passwordHelp')}</p>}
       </article>
-      {compact ? null : (
-        <article className={styles.card}>
-          <p className={styles.title}>{tp('pic.kvTitle')}</p>
-          <ul className={styles.list}>
-            <li>
-              <span className={styles.mono}>config:theme</span>
-              <span className={styles.mono}>{'{"dark":true}'}</span>
-            </li>
-            <li>
-              <span className={styles.mono}>visits</span>
-              <span className={styles.mono}>1280</span>
-            </li>
-            <li>
-              <span className={styles.mono}>public:flags</span>
-              <span className={styles.mono}>{'{"beta":false}'}</span>
-            </li>
-          </ul>
-        </article>
-      )}
     </ExampleFrame>
   );
 }

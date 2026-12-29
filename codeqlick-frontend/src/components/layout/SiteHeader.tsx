@@ -33,8 +33,20 @@ export async function SiteHeader({ locale, plain }: { locale: AppLocale; plain?:
     raw: plain,
     current: '/products',
     children: [
-      ...products.map(({ href, name, raw, current }) => ({ href, label: name, raw, current })),
-      { href: productsHref, label: tp('menu.seeAll'), raw: plain, current: undefined },
+      ...products.map(({ href, name, raw, current }) => ({
+        href,
+        label: name,
+        raw,
+        current,
+        exact: true,
+      })),
+      {
+        href: productsHref,
+        label: tp('menu.seeAll'),
+        raw: plain,
+        current: '/products',
+        exact: true,
+      },
     ],
   };
   const links = [

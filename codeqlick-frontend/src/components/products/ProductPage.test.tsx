@@ -1,7 +1,7 @@
 import { createTranslator } from 'use-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { PRODUCTS } from '@/content/products';
+import { LIMITS_DOCS, PRODUCTS } from '@/content/products';
 import type { CloudPlanOffer } from '@/lib/api/cloud';
 import en from '@/messages/en.json';
 import es from '@/messages/es.json';
@@ -95,20 +95,22 @@ describe('a product page (architecture 6.2)', () => {
     };
     const html = await render('monitoring', 'en', some);
     expect(html).toContain(catalogues.en.Cloud.plan.limits.monitorsPerTeam);
-    expect(html).toMatch(/>7<\/dd>/);
-    expect(html).toMatch(/>70<\/dd>/);
+    expect(html).toMatch(/<td>7<\/td>/);
+    expect(html).toMatch(/<td>70<\/td>/);
     // Hosting needs more limits than this offer has: none of them is written by hand.
     const hosting = await render('hosting', 'en', some);
-    expect(hosting).not.toContain('<dl');
+    expect(hosting).not.toContain('<table');
     expect(hosting).toContain(catalogues.en.Products.limitsOff);
   });
 
-  it('without the offer it shows no numbers and points to the pricing page', async () => {
+  it('without the offer it shows no numbers and points to the documentation’s limits', async () => {
     for (const locale of ['en', 'es'] as const) {
       const html = await render('databases', locale, null);
-      expect(html).not.toContain('<dl');
+      expect(html).not.toContain('<table');
       expect(html).toContain(catalogues[locale].Products.limitsOff);
-      expect(html).toContain(`/${locale}/pricing`);
+      // The numbers are in the documentation, not on the pricing page (which may lack them too).
+      expect(html).toContain(`/${locale}/docs#${LIMITS_DOCS[locale]}`);
+      expect(html).not.toContain(`/${locale}/pricing`);
     }
   });
 });

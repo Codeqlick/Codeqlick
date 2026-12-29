@@ -37,7 +37,7 @@
   top: 100%;
   left: -1rem;
   z-index: 30;
-  width: min(26rem, 90vw);
+  width: min(40rem, 94vw);
   /* A hover bridge: the pointer crosses the gap between the button and the panel. */
   padding-top: 0.9rem;
 }
@@ -49,6 +49,9 @@
 .list {
   list-style: none;
   margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.15rem;
   padding: 0.5rem;
   background: var(--color-white);
   border: 1px solid var(--color-line-strong);

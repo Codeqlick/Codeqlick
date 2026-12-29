@@ -63,6 +63,12 @@ export function ProductMenu({
 
   useEffect(() => {
     if (!open) return;
+    // A tap or click outside closes it: WebKit gives no focus to a tapped button, so the blur
+    // alone can't be relied on.
+    const onOutside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node | null)) setOpenOn(null);
+    };
+    document.addEventListener('pointerdown', onOutside);
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       // Focus back on the button only when it was inside the menu.
@@ -71,25 +77,25 @@ export function ProductMenu({
       if (inside) button.current?.focus();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onOutside);
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open]);
 
-  if (!ready) {
-    return (
-      <div className={styles.root}>
-        <a href={href} className={className} aria-current={isCurrent ? 'page' : undefined}>
-          {label}
-        </a>
-      </div>
-    );
-  }
-
+  /** A link of the menu; `section` marks it for the whole section, else only for its own path. */
   const link = (
     item: { href: string; raw?: boolean; current?: string },
     children: React.ReactNode,
     cls: string,
+    section = false,
   ) => {
-    const aria = item.current && isActivePath(pathname, item.current) ? 'page' : undefined;
+    const here = item.current
+      ? section
+        ? isActivePath(pathname, item.current)
+        : pathname === item.current
+      : false;
+    const aria = here ? 'page' : undefined;
     return item.raw ? (
       <a href={item.href} className={cls} onClick={() => setOpen(false)} aria-current={aria}>
         {children}
@@ -100,6 +106,14 @@ export function ProductMenu({
       </Link>
     );
   };
+
+  if (!ready) {
+    return (
+      <div className={styles.root}>
+        {link({ href, raw: plain, current }, label, className, true)}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -112,7 +126,10 @@ export function ProductMenu({
         if (event.pointerType === 'mouse') setOpen(false);
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+        // No `relatedTarget` means a click on something that takes no focus (WebKit) or the
+        // window losing focus: the pointer listener deals with the first, and the second keeps it.
+        if (!event.relatedTarget) return;
+        if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);
       }}
     >
       <button
@@ -125,7 +142,12 @@ export function ProductMenu({
         onPointerDown={(event) => {
           pointer.current = event.pointerType;
         }}
-        onClick={() => setOpen(pointer.current === 'mouse' ? true : !open)}
+        onClick={(event) => {
+          // A mouse click keeps it open; a click made by Enter or Space (`detail` 0) toggles it.
+          const byMouse = pointer.current === 'mouse' && event.detail > 0;
+          pointer.current = '';
+          setOpen(byMouse ? true : !open);
+        }}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') {
             event.preventDefault();
@@ -155,7 +177,7 @@ export function ProductMenu({
             </li>
           ))}
         </ul>
-        {link({ href, raw: plain }, seeAll, styles.all)}
+        {link({ href, raw: plain, current }, seeAll, styles.all)}
       </div>
     </div>
   );

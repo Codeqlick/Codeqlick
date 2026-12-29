@@ -8,12 +8,15 @@ import styles from './pictures.module.css';
  */
 export function ExampleFrame({
   crumb,
+  scope = 'my-site',
   example,
   tabs,
   compact,
   children,
 }: {
   crumb: string;
+  /** Where the page lives: a project (`my-site`) or, for the monitors, the team. */
+  scope?: string;
   /** "Example data". */
   example: string;
   tabs?: { label: string; active?: boolean }[];
@@ -29,7 +32,7 @@ export function ExampleFrame({
           <i />
         </span>
         <span className={styles.crumb}>
-          <b>my-site</b>
+          <b>{scope}</b>
           {crumb ? ` / ${crumb}` : ''}
         </span>
         <span className={styles.example}>{example}</span>

@@ -55,6 +55,42 @@ test.describe('the Product menu on a wide screen', () => {
     await expect(button).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('after a mouse click Enter closes it, a click outside closes it and a product link still works', async ({
+    page,
+  }) => {
+    await page.goto('/es');
+    const button = await menuButton(page);
+    await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await button.click();
+    await page.mouse.click(600, 600);
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    // Opened with the keyboard, then a click on a product goes there.
+    await button.focus();
+    await page.keyboard.press('Enter');
+    const panel = page.locator(`#${await button.getAttribute('aria-controls')}`);
+    await panel.getByRole('link', { name: /Monitores/ }).click();
+    await expect(page).toHaveURL(/\/es\/products\/monitoring$/);
+    // "See all products" is the current page only on the list.
+    await button.hover();
+    await expect(panel.locator('a[aria-current="page"]')).toHaveCount(1);
+    await expect(panel.getByRole('link', { name: 'Ver todos los productos' })).not.toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  test('fits a window 520 px high, with "See all products" in view', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 520 });
+    await page.goto('/es');
+    const button = await menuButton(page);
+    await button.click();
+    const all = page.getByRole('link', { name: 'Ver todos los productos' }).first();
+    await expect(all).toBeInViewport();
+  });
+
   test('is the same in the frame of the documentation, and its links load a new document', async ({
     page,
   }) => {

@@ -3,7 +3,14 @@ import en from '@/messages/en.json';
 import es from '@/messages/es.json';
 import { getOutline } from '@/lib/markdown-outline';
 import { cloudDocs } from './cloud-docs';
-import { PRODUCTS, PRODUCT_SLUGS, fillSnippet, productDocsPath, productPath } from './products';
+import {
+  LIMITS_DOCS,
+  PRODUCTS,
+  PRODUCT_SLUGS,
+  fillSnippet,
+  productDocsPath,
+  productPath,
+} from './products';
 
 const catalogues = { en, es } as const;
 const LOCALES = ['en', 'es'] as const;
@@ -27,6 +34,7 @@ type Item = {
   goodTitle: string;
   good: string[];
   faq: { q: string; a: string }[];
+  atLimit: string;
 };
 
 const item = (locale: 'en' | 'es', slug: string) =>
@@ -68,6 +76,7 @@ describe('the product list (architecture 6.2)', () => {
           'useNote',
           'code',
           'goodTitle',
+          'atLimit',
         ] as const) {
           expect(data[key]?.trim(), `${where} ${key}`).toBeTruthy();
         }
@@ -105,6 +114,8 @@ describe('the product list (architecture 6.2)', () => {
         ]);
         expect(ids, `${locale} #${product.docs[locale]}`).toContain(product.docs[locale]);
         expect(productDocsPath(product, locale)).toBe(`/${locale}/docs#${product.docs[locale]}`);
+        // Where the numbers are when the public offer is missing.
+        expect(ids, `${locale} #${LIMITS_DOCS[locale]}`).toContain(LIMITS_DOCS[locale]);
       }
       expect(productPath(product.slug)).toBe(`/products/${product.slug}`);
     }
@@ -126,7 +137,7 @@ describe('the product list (architecture 6.2)', () => {
   });
 
   it('shows only limits the plan table has', () => {
-    const rows = Object.keys(en.Cloud.plan.limits);
+    const rows = [...Object.keys(en.Cloud.plan.limits), 'uploadBytes'];
     for (const product of PRODUCTS) {
       for (const limit of product.limits) expect(rows, `${product.slug} ${limit}`).toContain(limit);
     }
@@ -148,7 +159,6 @@ describe('the product list (architecture 6.2)', () => {
       ],
       analytics: [
         '<script defer src="https://api.codeqlick.com/v1/cloud/analytics/script.js"></script>',
-        "codeqlick.track('signup')",
       ],
       monitoring: [
         'curl -fsS https://api.codeqlick.com/v1/cloud/heartbeats/cqh_…',
@@ -180,5 +190,47 @@ describe('the product list (architecture 6.2)', () => {
   it('says plainly that hosting has no servers or functions yet', () => {
     expect(item('en', 'hosting').good.join(' ')).toMatch(/no servers, no functions/);
     expect(item('es', 'hosting').good.join(' ')).toMatch(/ni funciones/);
+  });
+
+  it('puts only the HTML into the analytics snippet, so pasting it into a page is safe', () => {
+    for (const locale of LOCALES) {
+      const code = item(locale, 'analytics').code.trim();
+      const lines = code.split('\n').filter((line) => line.trim() !== '');
+      for (const line of lines) expect(line.trim(), `${locale}: ${line}`).toMatch(/^<.*>$/);
+      expect(code).not.toContain('codeqlick.track');
+      expect(code).toContain('<script defer src="%API%/cloud/analytics/script.js"></script>');
+    }
+  });
+
+  it('does not say that the analytics keep no IP address without saying where it is logged', () => {
+    for (const locale of LOCALES) {
+      const analytics = item(locale, 'analytics');
+      const claims = texts(analytics).filter((text) => /\bIP\b/.test(text));
+      expect(claims.length).toBeGreaterThan(0);
+      // Every claim about the IP says it is about the statistics, and one says where it is logged.
+      for (const text of claims)
+        expect(text, `${locale}: ${text}`).toMatch(
+          /statistic|estadística|access log|registro de acceso/i,
+        );
+      expect(claims.join(' '), locale).toMatch(/14/);
+      // No promise that a cookie banner is never needed.
+      expect(texts(analytics).join(' ')).not.toMatch(
+        /no (cookie )?banner is needed|sin (aviso|banner)[^.]*necesit|no necesitas/i,
+      );
+    }
+  });
+
+  it('keeps its claims inside the limits of the code', () => {
+    for (const locale of LOCALES) {
+      const all = (slug: string) => texts(item(locale, slug)).join(' ');
+      // The databases' role can't create databases: the good-to-know says so.
+      expect(all('databases')).toMatch(/prisma migrate dev/);
+      // Forms refuse other sites' posts, they don't flag them.
+      expect(texts(item(locale, 'forms').points[2]).join(' ')).not.toMatch(
+        /flagged[^.]*other (pages|sites)|marca[^.]*otras (páginas|webs)/i,
+      );
+      // The monitors run where the sites are, and the page says so.
+      expect(item(locale, 'monitoring').good.join(' ')).toMatch(/server|servidor/);
+    }
   });
 });

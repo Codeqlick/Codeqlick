@@ -14,6 +14,8 @@ type Item = {
   raw?: boolean;
   /** The page it is the section of (`/pricing`), so a plain link is marked as the current one. */
   current?: string;
+  /** Marked as the current page only on exactly that path, not on the pages under it. */
+  exact?: boolean;
   /** Smaller links under the item (the products under "Product"). */
   children?: Item[];
 };
@@ -125,7 +127,10 @@ function MobileLink({
   className: string;
   onNavigate: () => void;
 }) {
-  const current = isActivePath(pathname, item.current ?? item.href) ? 'page' : undefined;
+  const target = item.current ?? item.href;
+  const current = (item.exact ? pathname === target : isActivePath(pathname, target))
+    ? 'page'
+    : undefined;
   return item.raw ? (
     <a
       href={item.href}

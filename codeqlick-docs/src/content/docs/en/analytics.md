@@ -37,7 +37,7 @@ An event name has up to 40 characters: letters, digits, `_`, `-`, `.` and `:`.
 
 For each event Codeqlick keeps the event name, the page's path (no query string, no fragment), the referrer's host when it is another site, the campaign (`utm_source` or `ref`), the browser, the operating system and the kind of device (mobile, tablet or desktop). It also keeps a visitor ID: a hash of a secret that changes every day, the project, the IP address and the browser's user agent.
 
-Because that secret is deleted the next day, the IDs can't be recomputed or followed from one day to the next. A person is counted once a day. No IP address, no cookie and no country are kept, so you don't need a cookie banner for it.
+Because that secret is deleted the next day, the IDs can't be recomputed or followed from one day to the next. A person is counted once a day. The statistics keep no IP address, no cookie and no country, and Codeqlick stores nothing on the visitor's device. The server's access log does note the IP address, address and browser of each visit for 14 days, for security and abuse, as for every site hosted here. You decide what to tell your visitors and whether you need their consent: that is your responsibility as the site's owner.
 
 Events are kept for 365 days. Visits from bots are not counted. Events are accepted only for pages on your project's addresses and verified domains.
 

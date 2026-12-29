@@ -12,6 +12,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+  align-items: baseline;
   list-style: none;
   padding: 0;
   font-family: var(--font-family-mono);
@@ -28,9 +29,9 @@
 .crumbs a {
   color: var(--color-slate);
   text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.75rem;
+  /* Inline, so both parts sit on one baseline; the padding makes the target taller. */
+  display: inline;
+  padding-block: 0.6rem;
 }
 
 .crumbs a:hover {
@@ -181,69 +182,58 @@
   color: var(--color-ink);
 }
 
-.limits {
-  list-style: none;
-  margin: 0 0 var(--space-6);
-  padding: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-}
-
-@media (min-width: 40rem) {
-  .limits {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 70rem) {
-  .limits {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.limit {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-lg);
-}
-
-.limitName {
-  margin: 0;
-  color: var(--color-slate);
+.limitsTable {
+  width: 100%;
+  max-width: 44rem;
+  margin: var(--space-6) 0 var(--space-5);
+  border-collapse: collapse;
   font-size: var(--text-sm);
 }
 
-.limitValues {
-  display: flex;
-  gap: var(--space-8);
-  margin: 0;
+.limitsTable th,
+.limitsTable td {
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid var(--color-line-strong);
+  text-align: left;
+  vertical-align: baseline;
 }
 
-.limitValues div {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-}
-
-.limitValues dt {
+.limitsTable thead th {
   font-family: var(--font-family-mono);
   font-size: 0.75rem;
+  font-weight: 500;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-slate);
+  border-bottom-color: var(--color-ink);
 }
 
-.limitValues dd {
-  margin: 0;
+.limitsTable tbody th {
+  font-weight: 400;
+  color: var(--color-slate);
+}
+
+.limitsTable td {
   font-family: var(--font-family-display);
-  font-size: 1.75rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 1.0625rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.limitsTable th:not(:first-child),
+.limitsTable td {
+  text-align: right;
+}
+
+.atLimit {
+  max-width: 44rem;
+  margin: 0 0 var(--space-5);
+  line-height: 1.65;
+}
+
+.atLimit strong {
+  font-family: var(--font-family-display);
 }
 
 .good {

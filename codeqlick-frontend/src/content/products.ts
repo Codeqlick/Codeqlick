@@ -16,6 +16,12 @@ export const PRODUCT_SLUGS = [
 ] as const;
 export type ProductSlug = (typeof PRODUCT_SLUGS)[number];
 
+/** A limit of the public offer: a row of the plan table, or the largest upload. */
+export type ProductLimit = PlanRow | 'uploadBytes';
+
+/** The heading of the documentation's free plan limits, where the numbers are without the offer. */
+export const LIMITS_DOCS = { en: 'free-plan-limits', es: 'limites-del-plan-gratuito' } as const;
+
 export type ProductDef = {
   slug: ProductSlug;
   /** The heading of the documentation page the product links to (its anchor, per language). */
@@ -24,7 +30,7 @@ export type ProductDef = {
   points: number;
   faq: number;
   /** Limits shown from the public offer; a limit the offer lacks is left out. */
-  limits: readonly PlanRow[];
+  limits: readonly ProductLimit[];
   related: readonly ProductSlug[];
 };
 
@@ -36,7 +42,9 @@ export const PRODUCTS: readonly ProductDef[] = [
     faq: 4,
     limits: [
       'projectsPerTeam',
+      'storageBytesPerTeam',
       'deploymentBytes',
+      'uploadBytes',
       'domainsPerProject',
       'buildsPerMonth',
       'buildMinutes',
@@ -71,7 +79,7 @@ export const PRODUCTS: readonly ProductDef[] = [
     slug: 'analytics',
     docs: { en: 'web-analytics', es: 'analitica-web' },
     points: 6,
-    faq: 4,
+    faq: 5,
     limits: ['analyticsEventsPerMonth'],
     related: ['hosting', 'forms', 'monitoring'],
   },
