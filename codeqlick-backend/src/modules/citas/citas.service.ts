@@ -321,6 +321,7 @@ export class CitasService {
       if (!(await this.repository.claimReminder(row.id, now))) continue;
       const locale = toApiLocale(row.locale);
       this.send(
+        row.id,
         appointmentReminderEmail(
           this.facts(row, locale),
           locale,
@@ -355,6 +356,7 @@ export class CitasService {
     const bookerLocale = toApiLocale(row.locale);
     const locale = by === 'owner' ? bookerLocale : ownerLocale;
     this.send(
+      row.id,
       appointmentCancelledEmail(
         this.facts(row, locale),
         by === 'owner' ? 'booker' : 'owner',
@@ -371,6 +373,7 @@ export class CitasService {
     const ownerLocale = toApiLocale(row.page.owner.locale);
     const cancelUrl = `${this.citasUrl()}/${locale}/cancelar?token=${token}`;
     this.send(
+      row.id,
       appointmentConfirmedEmail(
         this.facts(row, locale),
         cancelUrl,
@@ -380,6 +383,7 @@ export class CitasService {
       ),
     );
     this.send(
+      row.id,
       appointmentOwnerEmail(
         this.facts(row, ownerLocale),
         `${this.citasUrl()}/${ownerLocale}`,
@@ -530,10 +534,13 @@ export class CitasService {
     };
   }
 
-  private send(message: MailMessage): void {
+  /** The log names the appointment, never the person: it has no time limit. */
+  private send(appointmentId: string, message: MailMessage): void {
     this.mail.send(message).catch((error: unknown) => {
       const reason = error instanceof Error ? error.message : String(error);
-      this.logger.error(`Citas email to ${message.to} failed: ${reason}`);
+      this.logger.error(
+        `Citas email of appointment ${appointmentId} failed: ${reason.replace(/\S+@\S+/g, '[email]')}`,
+      );
     });
   }
 }

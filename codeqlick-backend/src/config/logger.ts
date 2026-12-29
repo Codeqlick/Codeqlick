@@ -28,7 +28,6 @@ interface LoggedRequest {
   query?: unknown;
   params?: Record<string, unknown>;
   headers?: IncomingHttpHeaders;
-  socket?: { remoteAddress?: string; remotePort?: number };
   raw?: LoggedRequest;
 }
 
@@ -42,6 +41,16 @@ export function redactUrlTokens(url: string): string {
   return url.replace(TOKEN_PARAM, '$1[redacted]');
 }
 
+/** Headers that carry a visitor's IP address (Nginx's and the website's). */
+const ADDRESS_HEADERS = new Set(['x-forwarded-for', 'x-real-ip', 'forwarded']);
+
+/**
+ * The headers without the visitor's IP address. The privacy policy says it stays only in Nginx's
+ * access log, for 14 days; this log has no such limit.
+ */
+const withoutAddress = (headers: IncomingHttpHeaders): IncomingHttpHeaders =>
+  Object.fromEntries(Object.entries(headers).filter(([name]) => !ADDRESS_HEADERS.has(name)));
+
 /** A hook token in a route parameter: its first 12 characters only. */
 const hideToken = (value: unknown): unknown =>
   typeof value === 'string' && value.startsWith('cqd_') ? `${value.slice(0, 12)}…` : value;
@@ -49,7 +58,7 @@ const hideToken = (value: unknown): unknown =>
 /**
  * The request as the log shows it, in pino's standard shape, but a deploy hook's token is hidden
  * in the path and in the route parameters (architecture 4.13, decision 51), and so is the value of
- * every `token` query parameter (the unsubscribe links', decision 70).
+ * every `token` query parameter (the unsubscribe links', decision 70). It has no IP address.
  */
 export function serializeRequest(request: LoggedRequest) {
   const raw: LoggedRequest = request.raw ?? request;
@@ -62,9 +71,7 @@ export function serializeRequest(request: LoggedRequest) {
     params: params
       ? Object.fromEntries(Object.entries(params).map(([key, value]) => [key, hideToken(value)]))
       : params,
-    headers: raw.headers,
-    remoteAddress: raw.socket?.remoteAddress,
-    remotePort: raw.socket?.remotePort,
+    headers: raw.headers ? withoutAddress(raw.headers) : raw.headers,
   };
 }
 

@@ -35,9 +35,25 @@ describe('serializeRequest', () => {
       query: { page: '2' },
       params: { slug: 'hello' },
       headers: { host: 'api.codeqlick.com' },
-      remoteAddress: '203.0.113.9',
-      remotePort: 5555,
     });
+  });
+
+  it("leaves the visitor's IP address out, wherever it comes", () => {
+    const visit = {
+      ...request('/v1/citas/p/pelu'),
+      headers: {
+        host: 'api.codeqlick.com',
+        'user-agent': 'Test',
+        'x-forwarded-for': '203.0.113.9, 10.0.0.1',
+        'x-real-ip': '203.0.113.9',
+        forwarded: 'for=203.0.113.9',
+      },
+    };
+    const logged = serializeRequest(visit);
+    expect(JSON.stringify(logged)).not.toContain('203.0.113.9');
+    expect(logged.headers).toEqual({ host: 'api.codeqlick.com', 'user-agent': 'Test' });
+    // The request itself keeps them: the rate limits count per address.
+    expect(visit.headers['x-real-ip']).toBe('203.0.113.9');
   });
 
   it('reads the wrapped request when pino-http hands one over', () => {
