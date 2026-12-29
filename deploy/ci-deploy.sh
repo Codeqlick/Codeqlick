@@ -8,12 +8,9 @@
 #
 #   deploy                          release main to production
 #   staging <branch> [--with-data]  put a branch on staging (/srv/codeqlick-staging)
-#   rotate-cloud-pg-password check|rotate
-#                                   cloud-pg's administrator password
-#                                   (ops-rotate-cloud-pg-password.yml, decision 155)
 #
 # A lock per environment keeps releases one at a time (two CI workflows can finish at once). A
-# production release takes it before writing .env; the rotation takes the same lock itself.
+# production release takes it before writing .env.
 #
 # A production release may get settings on its standard input, `NAME=value` lines from GitHub's
 # Actions secrets and variables (deploy.yml). Only the names in SETTINGS are taken, with plain
@@ -25,8 +22,8 @@ SETTINGS="TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY STRIPE_MAINTENANCE_PRICE_ID ST
 cd "$(dirname "$0")/.."
 
 # The second half of a production release, run by the default case below under the release lock,
-# so writing .env never races a rotation of cloud-pg's password or another release: takes the
-# settings from standard input, writes them to .env, then releases.
+# so writing .env never races another release: takes the settings from standard input, writes them
+# to .env, then releases.
 if [ "${CI_DEPLOY_LOCKED:-}" = 1 ]; then
   while IFS= read -r line; do
     name="${line%%=*}"
@@ -63,17 +60,6 @@ case "$1" in
     cd "$staging"
     # $data is empty or --with-data (checked above).
     exec flock --wait 1200 /tmp/codeqlick-staging.lock ./deploy/staging.sh "$branch" ${data:+"$data"}
-    ;;
-  rotate-cloud-pg-password)
-    mode="${2:-check}"
-    case "$mode" in
-      check | rotate) ;;
-      *)
-        echo "Unknown mode: $mode (check or rotate)" >&2
-        exit 2
-        ;;
-    esac
-    exec ./deploy/rotate-cloud-pg-password.sh "$mode"
     ;;
   *)
     # The settings are read now (the client sends them right away) and handed, on standard input,

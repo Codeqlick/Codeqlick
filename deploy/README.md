@@ -114,17 +114,10 @@ To see what really holds a port: `sudo ss -lntupH | grep -E ':<port>\b'` (the pr
 ### Meetings (meetings.codeqlick.com)
 
 Video meetings by link (architecture 4.8 and 6.3), served by the same web and API containers.
-Calls use coturn, so it is set up first (above). **One command**, safe to run again:
-
-```bash
-cd /srv/codeqlick
-sudo ./deploy/setup-meetings.sh
-```
-
-It creates the DNS record through OVH's API, sets `MEETINGS_URL` in `.env`, installs
-`deploy/nginx/meetings.codeqlick.com.conf`, gets the certificate once the DNS answers, releases and
-checks. Then open https://meetings.codeqlick.com, sign in, create a room and open its link on
-another device (one on mobile data checks TURN).
+Calls use coturn, so it is set up first (above). `meetings` is in `WEBAPPS`, so its subdomain is
+published like every app's (next section); `MEETINGS_URL` is optional (default
+`https://meetings.codeqlick.com`). To check it, open https://meetings.codeqlick.com, sign in,
+create a room and open its link on another device (one on mobile data checks TURN).
 
 ### Web app subdomains (automatic)
 
@@ -154,56 +147,22 @@ lack of OVH keys, add the `A` record `menu.codeqlick.com` -> `SITES_SERVER_IP` b
 user with sudo, run `sudo codeqlick-webapp-site menu`. Check it with the header loop under
 "Security headers"; the menu's pages are `https://menu.codeqlick.com/<slug>`.
 
-### Account site (account.codeqlick.com, decision 108)
+### Account and status sites (decisions 108 and 151)
 
-Signing in, signing up and every account setting live on `account.codeqlick.com`; every other
-host gets its session from it by single sign-on (architecture 4.3 and 6.5). It is published by the
-same helper as the apps' subdomains (`codeqlick-webapp-site account`: DNS record, an Nginx site
-that sends every address to the website, without the apps' `/ws`, and the certificate), and
-`deploy/deploy.sh` runs it after each release while the site has no certificate. **One manual step
-when the release that brings it is merged** (it reinstalls the helper, whose installed copy is
-root's, and publishes the site at once instead of waiting for the next release):
+`account.codeqlick.com` is where people sign in, sign up and change their account; every other host
+gets its session from it by single sign-on (architecture 4.3 and 6.5). `status.codeqlick.com` is the
+public status page of the Codeqlick team (architecture 4.13 "Platform status page" and 6.5.1). Both
+are published by the same helper as the apps' subdomains (DNS record, an Nginx site that sends every
+address to the website, without the apps' `/ws`, and the certificate): `sudo ./deploy/setup-webapps.sh`
+publishes them the first time, and `deploy/deploy.sh` runs the helper after each release while one
+has no certificate. An existing DNS record or Nginx site is never changed.
 
-```bash
-cd /srv/codeqlick
-git pull
-sudo ./deploy/setup-account-site.sh
-```
+No variable is needed: the API's `ACCOUNT_URL` defaults to `SITE_URL` with `account.`, the website
+derives both hosts from the request's host, and the status page is the team whose id is
+`CLOUD_PLATFORM_TEAM_ID` (already in `.env`, see "Custom domains"). Only production publishes them:
+staging has no account host and sets `ACCOUNT_SSO=false` for its website.
 
-It is idempotent: it keeps an existing Nginx site (with a dated copy), checks `nginx -t`, and asks
-certbot only when there is no certificate yet. Until the site answers, signing in anywhere sends
-people to a host that isn't there, so run it right after the deploy. No variable is needed: the
-API's `ACCOUNT_URL` defaults to `SITE_URL` with `account.`, and the website derives the account host
-from the request's host. Staging has no account host and sets `ACCOUNT_SSO=false` for its website.
-
-### Status site (status.codeqlick.com, decision 151)
-
-`status.codeqlick.com` is the public status page of the Codeqlick team (architecture 4.13
-"Platform status page" and 6.5.1). It is published like the account site: `codeqlick-webapp-site
-status` (DNS record through OVH, an Nginx site that sends every address to the website, the
-certificate), which `deploy/deploy.sh` also runs after each release while the site has no
-certificate, but only once the installed helper knows `status`; until then it logs
-`status.codeqlick.com waits for: sudo ./deploy/setup-status-site.sh` and goes on. **One manual step
-when that release is merged**:
-
-```bash
-cd /srv/codeqlick
-git pull
-sudo ./deploy/setup-status-site.sh
-```
-
-It is idempotent, like the account one. It reinstalls the helper, publishes the site and, if an older
-helper published it before this step, removes the leftover `location = /ws` block (proxying
-`/v1/status/ws`) that helper wrote, checking `nginx -t` first and putting the backup back if Nginx
-refuses the result. The account site may carry the same
-leftover from decision 108's rollout: check with
-`grep -n '/ws' /etc/nginx/sites-available/account.codeqlick.com.conf`; if it shows a `location = /ws`
-block (proxying `/v1/account/ws`), delete those lines, then `sudo nginx -t && sudo systemctl reload nginx`
-(`sudo ./deploy/setup-account-site.sh` does not clean it). No variable is needed: the page is the team whose id is
-`CLOUD_PLATFORM_TEAM_ID` (already in `.env`, see "Custom domains"). Only production publishes it;
-staging does not.
-
-Until the page has content it answers `404`. In the Codeqlick team's console on
+Until the status page has content it answers `404`. In the Codeqlick team's console on
 https://codeqlick.com/en/console (no code, once):
 
 1. Create the monitors: `https://codeqlick.com` (Website), `https://api.codeqlick.com/v1/health`
@@ -301,7 +260,7 @@ How it is wired:
   `~cqadmin/.ssh/authorized_keys`, pinned to the release:
   `command="/srv/codeqlick/deploy/ci-deploy.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty`.
   Whatever command the client sends, that key can only run what `ci-deploy.sh` offers: a release,
-  staging, or the rotation of cloud-pg's administrator password (decision 155, below).
+  staging.
 - GitHub secrets: `DEPLOY_SSH_KEY` (the private key), `DEPLOY_KNOWN_HOSTS` (the server's host keys,
   from `ssh-keyscan`) and `DEPLOY_TARGET` (`cqadmin@<server>`).
 - To revoke it, delete that line from `authorized_keys`. To rotate it, generate a new key and
@@ -470,21 +429,21 @@ request (364 days ahead), so it never needs a yearly update.
 
 Outgoing email goes through OVH's SMTP as `hello@codeqlick.com`. Receivers trust it only if the
 domain's DNS says OVH may send for it (SPF), OVH signs it (DKIM) and the domain publishes a policy
-(DMARC). `deploy/check-email-dns.sh` reads the public records with `dig` and prints what is
-there, what is missing and the exact records to add; it changes nothing (the zone is edited in
-OVH's manager, Web Cloud → Domains → codeqlick.com → DNS zone):
+(DMARC). To read the public records (the zone is edited in OVH's manager, Web Cloud → Domains →
+codeqlick.com → DNS zone):
 
 ```bash
-./deploy/check-email-dns.sh                       # codeqlick.com, OVH's DKIM selectors
-./deploy/check-email-dns.sh example.org sel1 sel2 # another domain and its selectors
+dig +short TXT codeqlick.com | grep spf1
+dig +short CNAME ovhmo-selector-1._domainkey.codeqlick.com
+dig +short CNAME ovhmo-selector-2._domainkey.codeqlick.com
+dig +short TXT _dmarc.codeqlick.com
 ```
 
-What it expects: one SPF record with `include:mx.ovh.com` ending in `~all` or `-all` and at most
+What is expected: one SPF record with `include:mx.ovh.com` ending in `~all` or `-all` and at most
 10 DNS lookups; a DKIM key on `ovhmo-selector-1._domainkey` and `ovhmo-selector-2._domainkey`
 (OVH adds both CNAMEs when DKIM is turned on for the domain, Web Cloud → Emails → DKIM); and a
 DMARC record on `_dmarc` at `p=quarantine` (or `p=reject`) with `rua=` for the daily reports.
 Raise DMARC from `p=none` to `p=quarantine` only after the reports show OVH's mail passing.
-It exits 1 while something needs a look, so it can run from a cron job or CI.
 
 ### Monitoring
 
@@ -921,20 +880,6 @@ Pages of features that haven't merged are `draft: true` in their front matter, i
 feature has merged and runs in production, remove `draft: true` from both files in the same pull
 request; merging to `main` publishes the page. CI fails if one language has no twin.
 
-## Other domains of the brand
-
-Domains registered only to protect the brand (e.g. `codeqlick.es`) send every visit to
-https://codeqlick.com with a permanent redirect that keeps the path. Once the domain is
-registered at OVH with the team's account:
-
-```bash
-cd /srv/codeqlick && sudo ./deploy/setup-redirect.sh codeqlick.es
-```
-
-It points `@` and `www` at the server through OVH's API (replacing OVH's parking records; MX and
-the rest stay), adds the Nginx site `redirect-<domain>.conf` and gets the certificate for both
-names. Safe to run again; if the names don't resolve here yet, run it again a few minutes later.
-
 ## Codeqlick: hosting
 
 Developers' static sites (architecture 4.13 and 8.3) are served from `/srv/codeqlick/cloud`
@@ -1217,56 +1162,15 @@ only when its configuration changes.
 
 #### Rotating the administrator's password
 
-`cqadmin`'s password (`CLOUD_PG_PASSWORD`) is rotated by a workflow, so the new value is made on
-the server and never leaves it (decision 155): **Actions → "Ops: rotate cloud-pg password" → Run
-workflow**, first with mode `check`, then with `rotate`. It connects with the deploy key (above)
-and runs `deploy/rotate-cloud-pg-password.sh` as `cqadmin` in `/srv/codeqlick`; the same script
-can be run there by hand (`check` or `rotate`). It has its own concurrency group (sharing
-Deploy's would let it cancel a pending release); a release and a rotation still never overlap,
-because both take the release lock on the server. The workflow is green only when the script's
-last line is `==> cloud-pg password: check ok, ready to rotate` or `==> cloud-pg password: rotated
-and verified`. Run it only once its change is on the server: an older `ci-deploy.sh` takes an
-unknown command as a release (the workflow then fails, saying so).
-
-- `check` changes nothing and prints facts: whether cloud-pg, the API and `cloud-pg-backup` are
-  running and healthy, whether a backup is running, which services of `docker-compose.prod.yml`
-  use the variable, whether `.env` has it (never its value), `.env`'s mode and owner, how many
-  other `.env.*` files there are, cloud-pg's logging settings, and whether the value in `.env`
-  signs in and is the one each container holds. It fails when something would block a rotation.
-- `rotate` runs detached from the session that started it (its own session, output appended to
-  `.deploy-state/rotate-cloud-pg-password.log`, mode 600, no values; the caller follows that log
-  and gets its exit status), so a dropped SSH connection or a cancelled workflow never stops it
-  halfway; the log says how it ended. It takes the release lock, waits up to 10 minutes for a
-  running backup (pg_dump in `cloud-pg-backup`) and refuses, changing nothing, if one still runs,
-  makes 64 hexadecimal characters with `openssl rand`, prepares the new `.env` beside the old one
-  (same mode, unless that was more open than 640: then 600, and it says so; a last line without
-  a newline stays so), sets the password over cloud-pg's local socket with psql reading the SQL
-  from its standard input in a session that first turns `log_statement`,
-  `log_min_duration_statement` and `log_min_error_statement` off, renames the new `.env` over the
-  old one (no copy left), recreates only the API and `cloud-pg-backup` (a few seconds;
-  `docker compose up -d --no-deps --no-build --force-recreate`), waits for them, and checks that
-  `cloud-pg-backup` signs in with its own environment, that both containers hold the new value
-  and that the previous one is refused. The value only ever sits in a shell variable: never on a
-  command line, in a file other than `.env`, in the PostgreSQL log or in the output; psql's
-  messages are never shown, since they can quote the statement.
-- cloud-pg itself keeps running, so teams' connections aren't dropped: `POSTGRES_PASSWORD` only
-  counts when its volume is first made. Its container still carries the previous value, which
-  Compose sees as a changed definition, so **the next deploy recreates cloud-pg** (teams'
-  connections drop for a few seconds then).
-- If a step after the password changed fails, the script says what state cloud-pg, `.env` and
-  the services are in. Before `.env` is replaced it puts `.env`'s value back on the role (any
-  value: quotes are escaped), also if the run ends there for any other reason; interrupts are
-  ignored in that stretch. After it, running `rotate` again finishes it from any state, since the
-  local socket needs no password. For tests only,
-  `ROTATE_TEST_FAIL_AT=after-alter|verifier-after-alter|after-env-prepared|after-env` makes it
-  fail at that step and `ROTATE_DUMP_WAIT_SECONDS` shortens the wait for a backup.
-
-By hand, if the script can't run (as `cqadmin` in `/srv/codeqlick`; the value stays in a shell
-variable and is never typed or shown):
+`cqadmin`'s password (`CLOUD_PG_PASSWORD`) is made on the server and never leaves it: the value
+stays in a shell variable, is never typed or shown, and reaches psql on its standard input in a
+session with statement logging off. As `cqadmin` in `/srv/codeqlick`, with no release or backup
+running (the first line takes the release lock while the shell is open):
 
 ```bash
+flock --wait 1200 /tmp/codeqlick-deploy.lock bash
 new=$(openssl rand -hex 32)
-printf "SET log_statement = 'none'; SET log_min_error_statement = panic; ALTER ROLE cqadmin PASSWORD '%s';\n" "$new" |
+printf "SET log_statement = 'none'; SET log_min_duration_statement = -1; SET log_min_error_statement = panic; ALTER ROLE cqadmin PASSWORD '%s';\n" "$new" |
   docker compose -f docker-compose.prod.yml exec -T cloud-pg psql -X -q -v ON_ERROR_STOP=1 -U cqadmin -d postgres
 tmp=$(mktemp .env.rotate.XXXXXX)
 while IFS= read -r line || [ -n "$line" ]; do
@@ -1277,7 +1181,14 @@ while IFS= read -r line || [ -n "$line" ]; do
 done < .env > "$tmp" && chmod 600 "$tmp" && mv "$tmp" .env
 unset new tmp line
 docker compose -f docker-compose.prod.yml up -d --no-deps --no-build --force-recreate api cloud-pg-backup
+docker compose -f docker-compose.prod.yml exec -T cloud-pg-backup psql -X -d postgres -c 'select 1' < /dev/null
+exit
 ```
+
+The `select 1` must answer: it signs in with the new value. If a step fails after the password
+changed, run it all again; the local socket needs no password. cloud-pg keeps running, so teams'
+connections aren't dropped then; its container still carries the previous value, so the next deploy
+recreates it (their connections drop for a few seconds).
 
 Each project database is a database and a role `cq_<16 hex>`. Teams get them with the password
 shown once. They are dumped daily to `backups/cloud-pg/` (7 days). To restore one:

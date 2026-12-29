@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# One-time setup so releases publish the subdomains of Codeqlick's web apps by themselves
+# One-time setup so releases publish the subdomains of Codeqlick's web apps, the account site and
+# the status site by themselves
 # (deploy/README.md, "Web app subdomains"). Run it from /srv/codeqlick as a user with sudo:
 #
 #   sudo ./deploy/setup-webapps.sh
@@ -7,7 +8,7 @@
 #   1. Installs deploy/webapp-site.sh as root at /usr/local/sbin/codeqlick-webapp-site.
 #   2. Lets the checkout's owner (the deploy user, cqadmin) run that file, and only that file,
 #      with sudo and no password (/etc/sudoers.d/codeqlick-webapps, checked with visudo).
-#   3. Publishes every app in WEBAPPS that still has no certificate.
+#   3. Publishes every app in WEBAPPS, `account` and `status` that still have no certificate.
 # Run it again after changing deploy/webapp-site.sh: the installed copy is root's.
 set -Eeuo pipefail
 trap 'printf "\nError: the step on line %s failed\n" "$LINENO" >&2' ERR
@@ -34,7 +35,7 @@ echo "$OWNER may run $HELPER with sudo."
 
 log "Apps"
 status=0
-for app in $(./deploy/webapps.sh); do
+for app in $(./deploy/webapps.sh) account status; do
   "$HELPER" "$app" || status=1
 done
 [ "$status" -eq 0 ] || { echo; echo "Some apps aren't published yet (above). Run this again in a few minutes."; exit 1; }
