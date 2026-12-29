@@ -1,12 +1,20 @@
 #!/bin/sh
 # Releases what is on `main`: run on the server from /srv/codeqlick as the deploy user.
 #
-#   ./deploy/deploy.sh             pull, build, restart, verify
-#   ./deploy/deploy.sh --no-pull   rebuild and restart the current checkout
+#   ./deploy/deploy.sh               pull main, get its images, restart, verify
+#   ./deploy/deploy.sh --no-pull     release the current checkout, without fetching main
+#   ./deploy/deploy.sh --tag <sha>   go back to an earlier release's images (40 hex characters)
 #
-# Images are built while the old containers keep serving, so downtime is limited to the restart.
+# The images are built by GitHub Actions (.github/workflows/images.yml) and tagged with the full
+# commit; this script pulls the three of that commit (api, web, site-builder) and starts them. When
+# they can't be pulled (not published yet, registry down, package private) it says so and builds
+# them here from the same checkout, as it always did, so a release never depends on the registry.
+# The old containers keep serving until the restart, so downtime is limited to it.
 # Afterwards every service must report healthy and the site and API must answer; if not, the stack
 # is started once more (a failed container replacement is the usual cause) and checked again.
+# Only once the release serves is its tag written to RELEASE_TAG in .env, so that every later
+# `docker compose` command in this folder (monitor, backup, by hand) uses the same images; a failed
+# release leaves the previous tag in place. The images of the previous release are kept to go back.
 # cloud-pg is recreated only when deploy/cloud-pg changed (release_cloud_pg below).
 # Exits non-zero when the release is not serving, or when cloud-pg doesn't come back healthy.
 set -eu
@@ -14,6 +22,38 @@ set -eu
 cd "$(dirname "$0")/.."
 COMPOSE="docker compose -f docker-compose.prod.yml"
 SERVICES="db api web backup site-builder"
+# The services whose images GitHub builds (the `pull` below names the same three), and the
+# registry's names (docker-compose.prod.yml).
+IMAGE_SERVICES="api web site-builder"
+REGISTRY=ghcr.io/codeqlick/codeqlick
+# Where the release before the current one is remembered, to keep its images.
+PREVIOUS_STAMP=.deploy-state/previous-release
+
+usage() {
+  echo "Usage: ./deploy/deploy.sh [--no-pull] [--tag <40-character commit>]" >&2
+  exit 2
+}
+
+pull=1
+tag=
+go_back=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --no-pull) pull=0 ;;
+    --tag)
+      [ $# -ge 2 ] || usage
+      go_back=1
+      tag="$2"
+      shift
+      ;;
+    *) usage ;;
+  esac
+  shift
+done
+if [ -n "$go_back" ] && ! printf '%s\n' "$tag" | grep -Eq '^[0-9a-f]{40}$'; then
+  echo "--tag takes the full commit of a release: 40 lowercase hexadecimal characters" >&2
+  exit 2
+fi
 
 # Ports as configured in .env, with the same defaults as docker-compose.prod.yml.
 setting() { sed -n "s/^$1=//p" .env 2>/dev/null | tail -n 1; }
@@ -23,6 +63,47 @@ WEB_PORT="${WEB_PORT:-3010}"
 API_PORT="${API_PORT:-4010}"
 
 log() { printf '\n==> %s\n' "$*"; }
+
+# The three images of $RELEASE_TAG are all in the local Docker.
+images_here() {
+  for name in $IMAGE_SERVICES; do
+    docker image inspect "$REGISTRY-$name:$RELEASE_TAG" > /dev/null 2>&1 || return 1
+  done
+}
+
+# Writes RELEASE_TAG to .env (one line, the others untouched); sed -i replaces the file in one step.
+persist_tag() {
+  [ -f .env ] || : > .env
+  if grep -q '^RELEASE_TAG=' .env; then
+    sed -i "s/^RELEASE_TAG=.*/RELEASE_TAG=$1/" .env
+  else
+    [ -z "$(tail -c 1 .env)" ] || echo >> .env
+    printf 'RELEASE_TAG=%s\n' "$1" >> .env
+  fi
+}
+
+# Removes the images of the other releases, keeping this one and the one before it (to go back).
+# What a container uses can't be removed, and isn't.
+prune_images() {
+  keep_previous="$PREVIOUS_TAG"
+  if [ "$PREVIOUS_TAG" = "$RELEASE_TAG" ]; then
+    # The same release again: the one before it is the one remembered.
+    keep_previous="$(cat "$PREVIOUS_STAMP" 2> /dev/null || true)"
+  elif [ -n "$PREVIOUS_TAG" ]; then
+    mkdir -p "$(dirname "$PREVIOUS_STAMP")"
+    printf '%s\n' "$PREVIOUS_TAG" > "$PREVIOUS_STAMP"
+  fi
+  for name in $IMAGE_SERVICES; do
+    docker image ls --format '{{.Tag}}' "$REGISTRY-$name" 2> /dev/null | while IFS= read -r old; do
+      case "$old" in "$RELEASE_TAG" | "$keep_previous" | '<none>' | '') continue ;; esac
+      docker image rm "$REGISTRY-$name:$old" > /dev/null 2>&1 || true
+    done
+  done
+  docker image prune -f > /dev/null
+  if printf '%s\n' "$keep_previous" | grep -Eq '^[0-9a-f]{40}$'; then
+    echo "To go back to the previous release: ./deploy/deploy.sh --tag $keep_previous"
+  fi
+}
 
 all_healthy() {
   for service in $SERVICES; do
@@ -105,28 +186,62 @@ release_cloud_pg() {
   printf '%s\n' "$hash" >"$CLOUD_PG_STAMP"
 }
 
-if [ "${1:-}" != "--no-pull" ]; then
-  log "Pulling main"
-  git fetch origin main
-  if ! git merge --ff-only FETCH_HEAD; then
-    # main's history was rewritten (only commit messages changed): find the new main's commit with
-    # exactly the files checked out, move onto it and fast-forward from there. Refuse anything else.
-    tree="$(git rev-parse 'HEAD^{tree}')"
-    same="$(git log --format='%H %T' FETCH_HEAD | awk -v t="$tree" '$2 == t { print $1; exit }')"
-    if [ -n "$same" ]; then
-      log "main's history was rewritten: following it from $(git log --oneline -1 "$same")"
-      git reset --hard "$same"
-      git merge --ff-only FETCH_HEAD
-    else
-      log "main can't be fast-forwarded and no commit of it has these files: not releasing"
-      exit 1
+# The tag now in .env: the release this one replaces. Read before anything changes it.
+PREVIOUS_TAG="$(setting RELEASE_TAG)"
+
+if [ -n "$go_back" ]; then
+  RELEASE_TAG="$tag"
+  log "Going back to the release $tag"
+  echo "Only the images of api, web and site-builder go back. This checkout, the compose file and"
+  echo "the scripts stay as they are, and the database migrations a later release applied are NOT"
+  echo "undone: an older API may not work with the newer schema. Restore a backup if it doesn't."
+else
+  if [ "$pull" = 1 ]; then
+    log "Pulling main"
+    git fetch origin main
+    if ! git merge --ff-only FETCH_HEAD; then
+      # main's history was rewritten (only commit messages changed): find the new main's commit with
+      # exactly the files checked out, move onto it and fast-forward from there. Refuse anything else.
+      tree="$(git rev-parse 'HEAD^{tree}')"
+      same="$(git log --format='%H %T' FETCH_HEAD | awk -v t="$tree" '$2 == t { print $1; exit }')"
+      if [ -n "$same" ]; then
+        log "main's history was rewritten: following it from $(git log --oneline -1 "$same")"
+        git reset --hard "$same"
+        git merge --ff-only FETCH_HEAD
+      else
+        log "main can't be fast-forwarded and no commit of it has these files: not releasing"
+        exit 1
+      fi
     fi
   fi
+  RELEASE_TAG="$(git rev-parse HEAD)"
+  log "Releasing $(git log --oneline -1)"
 fi
-log "Releasing $(git log --oneline -1)"
+# Every docker compose command below, and the ones of other scripts until .env has the tag, take it
+# from here. `local` is what the compose file uses when nothing sets it.
+export RELEASE_TAG
 
-log "Building images (the running containers keep serving)"
-$COMPOSE build
+built_here=
+if [ -z "$go_back" ] && ! git diff --quiet HEAD --; then
+  # Files changed on the server: the published images don't have those changes.
+  log "This checkout has local changes: building the images here, not pulling"
+  RELEASE_TAG=local
+  built_here=1
+elif $COMPOSE pull api web site-builder; then
+  log "The images of $RELEASE_TAG were pulled: nothing is built here"
+elif images_here; then
+  log "The images of $RELEASE_TAG couldn't be pulled, but they are already here: using them"
+elif [ -n "$go_back" ]; then
+  echo "The images of $tag are neither published nor here: nothing to go back to" >&2
+  exit 1
+else
+  log "The images of $RELEASE_TAG couldn't be pulled (not published yet, registry down or the packages are private): building them here"
+  built_here=1
+fi
+if [ -n "$built_here" ]; then
+  log "Building images (the running containers keep serving)"
+  $COMPOSE build
+fi
 
 # COMPOSE_PROFILES is kept as one line with each profile once. Compose reads only the last line,
 # so a second line added for a new profile silently turned the others off (coturn stopped being
@@ -163,7 +278,8 @@ fi
 
 log "Serving"
 $COMPOSE ps --format 'table {{.Service}}\t{{.Status}}'
-docker image prune -f > /dev/null
+persist_tag "$RELEASE_TAG"
+prune_images
 
 cloud_pg_failed=
 release_cloud_pg "$cloud_pg_before" || cloud_pg_failed=1
