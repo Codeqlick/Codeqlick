@@ -64,7 +64,7 @@ export async function MeetingsPicture({ locale, host }: { locale: AppLocale; hos
               <span className={pictures.button}>{tr('cameraOff')}</span>
               <span className={pictures.button}>{tr('share')}</span>
               <span className={pictures.button}>{tr('chat')}</span>
-              <span className={`${pictures.button} ${pictures.bad}`}>{tr('leave')}</span>
+              <span className={`${pictures.button} ${styles.leave}`}>{tr('leave')}</span>
             </div>
           </div>
         </ExampleFrame>

@@ -93,12 +93,6 @@ export async function AppMini({ app, locale }: { app: App; locale: AppLocale }) 
           </span>
         ))}
       </div>
-      <div className={styles.miniDock}>
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
     </div>
   );
 }

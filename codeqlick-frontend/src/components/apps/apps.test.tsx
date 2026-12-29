@@ -137,6 +137,11 @@ describe('the text under each app’s header', () => {
     expect(without).not.toContain(en.AppPages.menu.faqPaid);
   });
 
+  it('calls the examples what they are, not customers', () => {
+    expect(en.AppPages.examplesTitle).toBe('Who it’s for');
+    expect(es.AppPages.examplesTitle).toBe('Para quién es');
+  });
+
   it('spells the name of the studio as Codeqlick', () => {
     for (const locale of LOCALES) {
       const all = JSON.stringify(catalogues[locale].AppPages);
