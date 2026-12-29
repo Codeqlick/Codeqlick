@@ -259,8 +259,8 @@ How it is wired:
 - A dedicated SSH key (comment `github-actions-deploy@codeqlick`). Its public half is in
   `~cqadmin/.ssh/authorized_keys`, pinned to the release:
   `command="/srv/codeqlick/deploy/ci-deploy.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty`.
-  Whatever command the client sends, that key can only run what `ci-deploy.sh` offers: a release,
-  staging.
+  Whatever command the client sends, that key can only run what `ci-deploy.sh` offers: a release
+  or staging. Anything else is refused.
 - GitHub secrets: `DEPLOY_SSH_KEY` (the private key), `DEPLOY_KNOWN_HOSTS` (the server's host keys,
   from `ssh-keyscan`) and `DEPLOY_TARGET` (`cqadmin@<server>`).
 - To revoke it, delete that line from `authorized_keys`. To rotate it, generate a new key and
@@ -434,8 +434,8 @@ codeqlick.com → DNS zone):
 
 ```bash
 dig +short TXT codeqlick.com | grep spf1
-dig +short CNAME ovhmo-selector-1._domainkey.codeqlick.com
-dig +short CNAME ovhmo-selector-2._domainkey.codeqlick.com
+dig +short TXT ovhmo-selector-1._domainkey.codeqlick.com
+dig +short TXT ovhmo-selector-2._domainkey.codeqlick.com
 dig +short TXT _dmarc.codeqlick.com
 ```
 
@@ -880,6 +880,24 @@ Pages of features that haven't merged are `draft: true` in their front matter, i
 feature has merged and runs in production, remove `draft: true` from both files in the same pull
 request; merging to `main` publishes the page. CI fails if one language has no twin.
 
+## Other domains of the brand
+
+Domains registered only to protect the brand (e.g. `codeqlick.es`) send every visit to
+https://codeqlick.com with a permanent redirect that keeps the path. Once the domain is
+registered at OVH with the team's account:
+
+```bash
+cd /srv/codeqlick && sudo ./deploy/setup-redirect.sh codeqlick.es
+```
+
+It points `@` and `www` at the server through OVH's API (replacing OVH's parking records; MX and
+the rest stay), adds the Nginx site `redirect-<domain>.conf` and gets the certificate for both
+names. Safe to run again; if the names don't resolve here yet, run it again a few minutes later.
+
+To check it, both must answer `301`: `curl -sI https://codeqlick.es` and
+`curl -sI https://www.codeqlick.es`. A certificate error means the last step didn't finish: run the
+command again.
+
 ## Codeqlick: hosting
 
 Developers' static sites (architecture 4.13 and 8.3) are served from `/srv/codeqlick/cloud`
@@ -1164,31 +1182,42 @@ only when its configuration changes.
 
 `cqadmin`'s password (`CLOUD_PG_PASSWORD`) is made on the server and never leaves it: the value
 stays in a shell variable, is never typed or shown, and reaches psql on its standard input in a
-session with statement logging off. As `cqadmin` in `/srv/codeqlick`, with no release or backup
-running (the first line takes the release lock while the shell is open):
+session with statement logging off. As `cqadmin` in `/srv/codeqlick`, paste the whole block, with
+its parentheses: it takes the release lock, refuses to start during a backup and stops at the first
+step that fails.
 
 ```bash
-flock --wait 1200 /tmp/codeqlick-deploy.lock bash
+(
+set -euo pipefail
+exec 9>>/tmp/codeqlick-deploy.lock
+flock --wait 1200 9
+dc="docker compose -f docker-compose.prod.yml"
+if $dc top cloud-pg-backup | grep '[p]g_dump'; then echo 'A backup is running: try later'; exit 1; fi
 new=$(openssl rand -hex 32)
 printf "SET log_statement = 'none'; SET log_min_duration_statement = -1; SET log_min_error_statement = panic; ALTER ROLE cqadmin PASSWORD '%s';\n" "$new" |
-  docker compose -f docker-compose.prod.yml exec -T cloud-pg psql -X -q -v ON_ERROR_STOP=1 -U cqadmin -d postgres
+  $dc exec -T cloud-pg psql -X -q -v ON_ERROR_STOP=1 -U cqadmin -d postgres
 tmp=$(mktemp .env.rotate.XXXXXX)
 while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in
     CLOUD_PG_PASSWORD=*) printf 'CLOUD_PG_PASSWORD=%s\n' "$new" ;;
     *) printf '%s\n' "$line" ;;
   esac
-done < .env > "$tmp" && chmod 600 "$tmp" && mv "$tmp" .env
-unset new tmp line
-docker compose -f docker-compose.prod.yml up -d --no-deps --no-build --force-recreate api cloud-pg-backup
-docker compose -f docker-compose.prod.yml exec -T cloud-pg-backup psql -X -d postgres -c 'select 1' < /dev/null
-exit
+done < .env > "$tmp"
+chmod 600 "$tmp"
+mv "$tmp" .env
+$dc up -d --no-deps --no-build --force-recreate --wait api cloud-pg-backup < /dev/null
+$dc exec -T cloud-pg-backup psql -X -d postgres -c 'select 1' < /dev/null
+echo 'Rotated and checked.'
+)
 ```
 
-The `select 1` must answer: it signs in with the new value. If a step fails after the password
-changed, run it all again; the local socket needs no password. cloud-pg keeps running, so teams'
-connections aren't dropped then; its container still carries the previous value, so the next deploy
-recreates it (their connections drop for a few seconds).
+It worked only if the last line is `Rotated and checked.` If it stops anywhere, fix the cause and
+run it all again: cloud-pg's local socket needs no password. If it stopped between `ALTER ROLE` and
+`mv`, the role has a password that is saved nowhere until then, and a `.env.rotate.*` file with a
+copy of the secrets may remain: delete it. This block replaces a script and has only been tried with
+stand-ins, not in production. cloud-pg keeps running, so teams' connections aren't dropped; its
+container still carries the previous value, so the next deploy recreates it (their connections drop
+for a few seconds).
 
 Each project database is a database and a role `cq_<16 hex>`. Teams get them with the password
 shown once. They are dumped daily to `backups/cloud-pg/` (7 days). To restore one:

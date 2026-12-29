@@ -21,7 +21,7 @@ SETTINGS="TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY STRIPE_MAINTENANCE_PRICE_ID ST
 
 cd "$(dirname "$0")/.."
 
-# The second half of a production release, run by the default case below under the release lock,
+# The second half of a production release, run by the `deploy` case below under the release lock,
 # so writing .env never races another release: takes the settings from standard input, writes them
 # to .env, then releases.
 if [ "${CI_DEPLOY_LOCKED:-}" = 1 ]; then
@@ -61,11 +61,15 @@ case "$1" in
     # $data is empty or --with-data (checked above).
     exec flock --wait 1200 /tmp/codeqlick-staging.lock ./deploy/staging.sh "$branch" ${data:+"$data"}
     ;;
-  *)
+  deploy)
     # The settings are read now (the client sends them right away) and handed, on standard input,
     # to the second half above, which runs only once the release lock is held.
     input="$(timeout 10 cat 2>/dev/null || true)"
     printf '%s\n' "$input" |
       CI_DEPLOY_LOCKED=1 flock --wait 1200 /tmp/codeqlick-deploy.lock ./deploy/ci-deploy.sh
+    ;;
+  *)
+    echo "Unknown command: only deploy and staging are allowed" >&2
+    exit 2
     ;;
 esac
