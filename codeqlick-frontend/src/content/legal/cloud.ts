@@ -6,7 +6,8 @@ import { type LegalDocument, type LegalOwner, NAME_CHANGE_DATE, ownerLines } fro
  * The platform's terms of use (architecture 4.13; before 29 December 2026 "Codeqlick Cloud"'s). Their
  * version is the API's CLOUD_TERMS_VERSION: changing what they say means a new version there, so
  * people accept them again. The change of name and addresses did not change what they say, so the
- * version stayed and the date and a note in the text say so.
+ * version stayed and the date and a note in the text say so. Nor did saying where the IP address of
+ * someone who sends a form stays: what is kept is the same.
  */
 const UPDATED = NAME_CHANGE_DATE;
 const MAIL = `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`;
@@ -67,7 +68,7 @@ Hacemos lo posible por mantener el servicio en marcha, pero ningún plan, tampoc
 
 Tratamos los datos de tu cuenta como explica la [política de privacidad](/es/privacy) de Codeqlick. Para los sitios que alojas, Nginx guarda un registro de cada visita (IP, dirección y navegador) durante 14 días por seguridad y para atender abusos; respecto a esos datos actuamos como **encargado del tratamiento** por cuenta de tu equipo. Lo que tus páginas hagan con los datos de sus visitantes es responsabilidad tuya.
 
-Si usas los **formularios**, guardamos lo que envían tus visitantes durante 180 días y lo mandamos por email a los miembros que elijas; también ahí actuamos como encargado del tratamiento por cuenta de tu equipo, que decide qué datos pide y debe informar a sus visitantes. No guardamos su IP.
+Si usas los **formularios**, guardamos lo que envían tus visitantes durante 180 días y lo mandamos por email a los miembros que elijas; también ahí actuamos como encargado del tratamiento por cuenta de tu equipo, que decide qué datos pide y debe informar a sus visitantes. No guardamos su IP junto al envío; solo queda en el registro de acceso del servidor, durante 14 días, por seguridad y para atender abusos.
 
 ## Suscriptores de tus páginas de estado
 
@@ -145,7 +146,7 @@ We do our best to keep the service running, but no plan, PRO included, comes wit
 
 We handle your account's data as Codeqlick's [privacy policy](/en/privacy) explains. For the sites you host, Nginx keeps a log of each visit (IP, address and browser) for 14 days for security and to handle abuse; for those data we act as **processor** on behalf of your team. What your pages do with their visitors' data is your responsibility.
 
-If you use the **forms**, we keep what your visitors send for 180 days and email it to the members you choose; there too we act as processor on behalf of your team, which decides what data it asks for and must inform its visitors. We don't keep their IP.
+If you use the **forms**, we keep what your visitors send for 180 days and email it to the members you choose; there too we act as processor on behalf of your team, which decides what data it asks for and must inform its visitors. We don't keep their IP with the submission; it stays only in the server's access log, for 14 days, for security and to handle abuse.
 
 ## Your status pages' subscribers
 
