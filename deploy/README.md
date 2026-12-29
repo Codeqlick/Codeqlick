@@ -185,51 +185,25 @@ https://codeqlick.com/en/console (no code, once):
    intro, enable the page and, if wanted, email subscriptions.
 3. Check https://status.codeqlick.com/en and /es.
 
-### Retiring the 18+ app hosts (architecture 4.7, decisions 138-140)
+### What is left of the 18+ apps (architecture 4.7, decisions 138-140)
 
-The 18+ apps left Codeqlick for their own project, which has its own repository, API, database,
-hosts and deploy, and starts from scratch: no data is copied. Codeqlick keeps nothing of them. The
-old hosts `cruising.codeqlick.com`, `swipe.codeqlick.com` and `videochat.codeqlick.com` are **not**
-redirected: they answer `410 Gone` until their DNS records are removed. Nginx's `*.neoqlick.com`
-sites belong to the other project's deploy and are not touched here.
+The 18+ apps left Codeqlick for their own project. Their old hosts (`cruising.`, `swipe.` and
+`videochat.codeqlick.com`) were closed on 2026-12-29: no DNS record, and Nginx answers `410 Gone`
+if asked by name. Nginx's `*.neoqlick.com` sites belong to the other project and are not touched
+here. What may still be on the server, for the owner to remove by hand:
 
-1. **Merge and release** the pull request that removes the apps. Its migration
-   (`remove_neoqlick`) deletes the accounts of the old `NEOQLICK` user base and every table of the
-   18+ apps; take a backup first (`backups/` holds the nightly dump).
-2. **Retire the hosts**, from `/srv/codeqlick` with sudo. The default is a dry run that says what
-   it would do:
+- **Data volumes**, once Neoqlick's own project is running (this deletes the old files for good):
 
-   ```bash
-   sudo ./deploy/retire-app-hosts.sh            # dry run
-   sudo ./deploy/retire-app-hosts.sh --apply
-   ```
+  ```bash
+  docker volume ls | grep -E 'swipe-data|cruising-data'
+  docker volume rm codeqlick-prod_swipe-data codeqlick-prod_cruising-data
+  ```
 
-   It replaces the three Nginx sites by ones that answer 410 over HTTP and, with the existing
-   certificate, over HTTPS (the certificates are kept until they expire and are not renewed; the
-   old sites stay next to them as `<site>.retired-<date>`), moves coturn's name in `TURN_URLS` off
-   a retired host if it was there (to `meetings.codeqlick.com`), and deletes the three `A` records
-   through OVH's API from inside the API container. If OVH refuses (the keys lack the right to
-   delete records), delete them in OVH's manager.
-3. **Delete the data volumes** once the release is in and Neoqlick's own project is running. The
-   scripts never delete data:
-
-   ```bash
-   docker volume ls | grep -E 'swipe-data|cruising-data'
-   docker volume rm codeqlick-prod_swipe-data codeqlick-prod_cruising-data
-   ```
-
-4. **Clean `/srv/codeqlick/.env`** of what nothing reads any more: `ADULT_BAN_HASH_KEY`,
-   `VIDEOCHAT_*`, `VAPID_*`, every `*_NEOQLICK` and `NEOQLICK_*` variable. Remove the GitHub
-   Actions secrets `TURNSTILE_SITE_KEY_NEOQLICK` and `TURNSTILE_SECRET_KEY_NEOQLICK` too.
-
-Check that the old hosts are gone and Meetings still works:
-
-```bash
-for a in cruising swipe videochat; do curl -sI "https://$a.codeqlick.com/" | head -n 1; done   # 410
-curl -sI https://codeqlick.com/en/apps | head -n 1                                              # 200
-```
-
-Then open a meeting from two devices (one on mobile data checks the TURN relay).
+- **Settings nothing reads any more** in `/srv/codeqlick/.env`: `ADULT_BAN_HASH_KEY`,
+  `VIDEOCHAT_*`, `VAPID_*`, every `*_NEOQLICK` and `NEOQLICK_*` variable; and the GitHub Actions
+  secrets `TURNSTILE_SITE_KEY_NEOQLICK` and `TURNSTILE_SECRET_KEY_NEOQLICK`.
+- **The hosts' certificates**, which can't be renewed without DNS:
+  `sudo certbot certificates` lists them. Their Nginx sites use them, so remove those sites first.
 
 ## Updating
 
