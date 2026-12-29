@@ -1,6 +1,6 @@
 {
   "name": "@codeqlick/cli",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Deploy static sites with Codeqlick from your terminal or CI",
   "license": "MIT",
   "type": "module",

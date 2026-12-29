@@ -1034,7 +1034,7 @@ Ships with the next CLI release (roadmap item "CLI: codeqlick monitors (list, pa
 
 #### Command line for client projects
 
-Ships with the next CLI release and replaces the shell scripts of `tools/` (section 8.1), which needed `curl` and `jq` and had no tests. `codeqlick client` is for the repositories of the studio's client projects, not for the platform's customers, so the public documentation doesn't list it. No API change: it uses `GET /brief`, `POST /drafts` and `GET` / `POST` / `PATCH /tasks` of section 5.
+Since version 0.8.0; replaces the shell scripts of `tools/` (section 8.1), which needed `curl` and `jq` and had no tests. `codeqlick client` is for the repositories of the studio's client projects, not for the platform's customers, so the public documentation doesn't list it. No API change: it uses `GET /brief`, `POST /drafts` and `GET` / `POST` / `PATCH /tasks` of section 5.
 
 - **Key:** only the project's release key, in `CODEQLICK_RELEASE_KEY`. It works without `codeqlick login` and never reads or sends the signed-in session or `CODEQLICK_TOKEN`. The key is never an argument (`--token`, or an argument that starts with `cqr_`, is refused) and is never printed. The API's address is `CODEQLICK_API` (the scripts' variable), else `CODEQLICK_API_URL`, else `https://api.codeqlick.com/v1`; the one saved by the session isn't used.
 - **`codeqlick client brief [--json]`:** the client's brief as Markdown: the project, the status and the answered questions in the portal's order. `--json` prints the API's answer.

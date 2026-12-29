@@ -190,6 +190,8 @@ No dependencies; Node 20 or later. Full docs: https://codeqlick.com/en/docs
 
 ## Changes
 
+- **0.8.0**: `codeqlick client brief`, `client draft` and `client tasks`, for the repositories of the
+  studio's client projects.
 - **0.7.0**: the platform is just Codeqlick, at `codeqlick.com`. The console and documentation links the
   CLI prints go there; `cloud.codeqlick.com` is going away, so update to keep them working. The
   sign-in link comes from the API, so signing in works with any version. The command, the package
