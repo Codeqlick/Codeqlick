@@ -84,4 +84,4 @@ Codeqlick keeps each submission for 180 days, then deletes it. It keeps the fiel
 
 ## Privacy
 
-You decide what your forms ask, so you are responsible for that data. Codeqlick keeps it for you as your processor, as the terms of use say.
+You decide what your forms ask, so you are responsible for that data. Codeqlick keeps it for you as your processor, as the platform terms of use say.

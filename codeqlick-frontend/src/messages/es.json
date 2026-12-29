@@ -675,13 +675,13 @@
     "kinds": {
       "digest": "el resumen semanal de tus proyectos",
       "report": "el informe mensual de tu web",
-      "cloud-usage": "los avisos de uso",
-      "cloud-production-checks": "los avisos de revisión de producción",
-      "cloud-surface": "los cambios del monitor Surface",
-      "cloud-mentions": "las menciones en comentarios",
-      "cloud-monitors": "las alertas de monitores",
-      "cloud-builds": "los correos de compilaciones",
-      "cloud-forms": "los mensajes de formularios",
+      "cloud-usage": "los avisos de uso de tus equipos",
+      "cloud-production-checks": "los avisos de revisión de producción de tus proyectos",
+      "cloud-surface": "los cambios del monitor Surface en tus proyectos",
+      "cloud-mentions": "las menciones en comentarios de tus proyectos",
+      "cloud-monitors": "las alertas de monitores de tus equipos",
+      "cloud-builds": "los correos de compilaciones de tus proyectos",
+      "cloud-forms": "los mensajes de los formularios de tus proyectos",
       "lead-follow-up": "los correos de seguimiento sobre la vista previa de tu web"
     },
     "lead": {
@@ -4442,7 +4442,7 @@
       "name": "Nombre",
       "slug": "Dirección",
       "slugHint": "De 3 a 30 letras minúsculas, números y guiones. Se usa en los enlaces de la consola.",
-      "terms": "Acepto las condiciones de uso",
+      "terms": "Acepto las condiciones de uso de la plataforma",
       "termsLink": "Leer las condiciones",
       "create": "Crear equipo",
       "creating": "Creando…",
@@ -4824,7 +4824,7 @@
       "invalid": "Esta invitación no existe, ya se usó o ha caducado."
     },
     "report": {
-      "metaTitle": "Denunciar una página alojada en Codeqlick",
+      "metaTitle": "Denunciar una página alojada",
       "title": "Denunciar una página",
       "lead": "Cuéntanos qué página alojada en Codeqlick engaña, distribuye malware, infringe derechos o incumple la ley. Revisamos cada denuncia.",
       "url": "La dirección de la página",
@@ -4848,7 +4848,7 @@
       "invalid": "Revisa los campos marcados."
     },
     "terms": {
-      "metaTitle": "Condiciones de uso"
+      "metaTitle": "Condiciones de uso de la plataforma"
     },
     "forms": {
       "lead": "Tus páginas envían aquí sus formularios: guardamos cada envío 180 días, lo mandamos por email a quien elijas y lo ves aquí abajo. Sin backend propio.",
@@ -5662,13 +5662,13 @@
       "previous": "Anterior",
       "next": "Siguiente",
       "page": "Página {page} de {totalPages}",
-      "responsibility": "Tu equipo es responsable de estas direcciones (el responsable del tratamiento) y Codeqlick las trata en su nombre, como dicen las condiciones de uso. Las direcciones se muestran ocultas en parte; borra una cuando su titular te lo pida."
+      "responsibility": "Tu equipo es responsable de estas direcciones (el responsable del tratamiento) y Codeqlick las trata en su nombre, como dicen las condiciones de uso de la plataforma. Las direcciones se muestran ocultas en parte; borra una cuando su titular te lo pida."
     },
     "termsGate": {
       "title": "Las condiciones de uso han cambiado",
-      "lead": "Hemos actualizado las condiciones de uso: ahora explican cómo tratamos, por cuenta de tu equipo, los correos de los suscriptores de tus páginas de estado. Léelas y acéptalas para seguir usando la consola. Mientras tanto, tus tokens de API y la CLI siguen funcionando.",
-      "read": "Leer las condiciones de uso",
-      "accept": "He leído y acepto las condiciones de uso.",
+      "lead": "Hemos actualizado las condiciones de uso de la plataforma: ahora explican cómo tratamos, por cuenta de tu equipo, los correos de los suscriptores de tus páginas de estado. Léelas y acéptalas para seguir usando la consola. Mientras tanto, tus tokens de API y la CLI siguen funcionando.",
+      "read": "Leer las condiciones de uso de la plataforma",
+      "accept": "He leído y acepto las condiciones de uso de la plataforma.",
       "required": "Marca la casilla para aceptar.",
       "submit": "Aceptar y continuar",
       "accepting": "Guardando…"

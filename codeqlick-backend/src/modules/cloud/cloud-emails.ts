@@ -96,8 +96,8 @@ export function cloudSuspendedEmail(input: {
         title: es ? 'Proyecto suspendido' : 'Project suspended',
         intro: [
           es
-            ? `Hemos suspendido el proyecto ${input.project} (${input.url}) porque incumple las condiciones de uso. Sus direcciones muestran un aviso y no admite despliegues.`
-            : `We suspended the project ${input.project} (${input.url}) because it breaks the terms of use. Its addresses show a notice and it takes no deployments.`,
+            ? `Hemos suspendido el proyecto ${input.project} (${input.url}) porque incumple las condiciones de uso de la plataforma. Sus direcciones muestran un aviso y no admite despliegues.`
+            : `We suspended the project ${input.project} (${input.url}) because it breaks the platform terms of use. Its addresses show a notice and it takes no deployments.`,
         ],
         quote: { title: es ? 'Motivo' : 'Reason', body: input.reason },
         outro: [
@@ -131,7 +131,7 @@ export function cloudReportEmail(input: {
         locale: 'en',
         preheader: input.details.slice(0, 120),
         title: 'A page hosted on Codeqlick was reported',
-        intro: ['Review it and suspend the project if it breaks the terms of use.'],
+        intro: ['Review it and suspend the project if it breaks the platform terms of use.'],
         details: [
           ['Address', input.url],
           ['Project', input.project ?? 'not matched'],

@@ -66,4 +66,4 @@ The report has the totals (visitors and page views), a series by hour for `24h` 
 
 ## Privacy
 
-You decide to measure your site, so you are the controller of the data. Codeqlick processes the events for you, as the terms of use say.
+You decide to measure your site, so you are the controller of the data. Codeqlick processes the events for you, as the platform terms of use say.

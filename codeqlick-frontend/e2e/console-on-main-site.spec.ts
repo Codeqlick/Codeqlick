@@ -61,7 +61,7 @@ test.describe('the console on the main host', () => {
       // A team, through the form: the redirect lands on the short address.
       await page.getByLabel('Nombre', { exact: true }).fill(`Equipo ${tag}`);
       await page.getByLabel(/^Dirección/).fill(slug);
-      await page.getByLabel('Acepto las condiciones de uso').check();
+      await page.getByLabel('Acepto las condiciones de uso de la plataforma').check();
       await page.getByRole('button', { name: 'Crear equipo' }).click();
       await expect(page).toHaveURL(new RegExp(`/es/console/${slug}$`));
 

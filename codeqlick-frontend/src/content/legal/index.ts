@@ -18,6 +18,8 @@ export type LegalDocument = {
 };
 export type LegalPage = 'legal' | 'privacy' | 'terms';
 
+/** When the platform's name changed in the terms and the privacy policy (the date they are published). */
+export const NAME_CHANGE_DATE = { es: '29 de diciembre de 2026', en: '29 December 2026' } as const;
 const UPDATED = { es: '28 de octubre de 2026', en: '28 October 2026' } as const;
 /**
  * The privacy policy changed later (newsletter; status page subscribers, decision 105; Codeqlick as
@@ -25,7 +27,7 @@ const UPDATED = { es: '28 de octubre de 2026', en: '28 October 2026' } as const;
  * paid plan). On 29 December 2026 only the platform's name changed ("Codeqlick Cloud" is now just
  * "Codeqlick").
  */
-const PRIVACY_UPDATED = { es: '29 de diciembre de 2026', en: '29 December 2026' } as const;
+const PRIVACY_UPDATED = NAME_CHANGE_DATE;
 /** The terms of sale changed later (the maintenance plan, decision 110; Menu and its paid plan). */
 const TERMS_UPDATED = { es: '22 de diciembre de 2026', en: '22 December 2026' } as const;
 

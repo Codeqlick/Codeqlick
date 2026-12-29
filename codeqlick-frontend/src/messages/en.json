@@ -675,13 +675,13 @@
     "kinds": {
       "digest": "the weekly summary of your projects",
       "report": "the monthly report of your website",
-      "cloud-usage": "Usage alerts",
-      "cloud-production-checks": "Production check alerts",
-      "cloud-surface": "Surface monitor changes",
-      "cloud-mentions": "Comment mentions",
-      "cloud-monitors": "Monitor alerts",
-      "cloud-builds": "Build emails",
-      "cloud-forms": "Form submissions",
+      "cloud-usage": "usage alerts of your teams",
+      "cloud-production-checks": "production check alerts of your projects",
+      "cloud-surface": "changes found by the Surface monitor in your projects",
+      "cloud-mentions": "mentions in comments on your projects",
+      "cloud-monitors": "monitor alerts of your teams",
+      "cloud-builds": "build emails of your projects",
+      "cloud-forms": "form submissions of your projects",
       "lead-follow-up": "follow-up emails about your website preview"
     },
     "lead": {
@@ -4442,7 +4442,7 @@
       "name": "Name",
       "slug": "Address",
       "slugHint": "3–30 lowercase letters, digits and dashes. Used in the console's links.",
-      "terms": "I accept the terms of use",
+      "terms": "I accept the platform terms of use",
       "termsLink": "Read the terms",
       "create": "Create team",
       "creating": "Creating…",
@@ -4824,7 +4824,7 @@
       "invalid": "This invitation is unknown, used or expired."
     },
     "report": {
-      "metaTitle": "Report a page hosted on Codeqlick",
+      "metaTitle": "Report a hosted page",
       "title": "Report a page",
       "lead": "Tell us about a page hosted on Codeqlick that deceives, spreads malware, infringes rights or breaks the law. We review every report.",
       "url": "The page's address",
@@ -4848,7 +4848,7 @@
       "invalid": "Check the fields marked."
     },
     "terms": {
-      "metaTitle": "Terms of use"
+      "metaTitle": "Platform terms of use"
     },
     "forms": {
       "lead": "Your pages post their forms here: we keep each submission for 180 days, email it to the people you choose and show it below. No backend needed.",
@@ -5662,13 +5662,13 @@
       "previous": "Previous",
       "next": "Next",
       "page": "Page {page} of {totalPages}",
-      "responsibility": "Your team is responsible for these addresses (the controller) and Codeqlick processes them on its behalf, as the terms of use say. Addresses are shown masked; delete one when its owner asks you to."
+      "responsibility": "Your team is responsible for these addresses (the controller) and Codeqlick processes them on its behalf, as the platform terms of use say. Addresses are shown masked; delete one when its owner asks you to."
     },
     "termsGate": {
-      "title": "The terms of use changed",
-      "lead": "We updated the terms of use: they now say how we handle the email addresses of your status pages' subscribers on your team's behalf. Read them and accept to keep using the console. Your API tokens and the CLI keep working meanwhile.",
-      "read": "Read the terms of use",
-      "accept": "I have read and accept the terms of use.",
+      "title": "The platform terms of use changed",
+      "lead": "We updated the platform terms of use: they now say how we handle the email addresses of your status pages' subscribers on your team's behalf. Read them and accept to keep using the console. Your API tokens and the CLI keep working meanwhile.",
+      "read": "Read the platform terms of use",
+      "accept": "I have read and accept the platform terms of use.",
       "required": "Tick the box to accept.",
       "submit": "Accept and continue",
       "accepting": "Saving…"

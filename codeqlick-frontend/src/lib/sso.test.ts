@@ -292,6 +292,12 @@ describe('single sign-on helpers (decision 108)', () => {
     expect(appOfAuthorizeNext(from('menu'))).toBe('menu');
     expect(appOfAuthorizeNext(from('site'))).toBeNull();
     expect(appOfAuthorizeNext(from('admin'))).toBeNull();
+    // A native client's own sign-in (its loopback redirect) is not an app: nothing is carried.
+    expect(
+      appOfAuthorizeNext(
+        `/es/authorize?client=ageofvelkara&redirect_uri=${encodeURIComponent('http://127.0.0.1:5555/callback')}&state=${'s'.repeat(43)}`,
+      ),
+    ).toBeNull();
     expect(appOfAuthorizeNext(from('meetings') + '&app=cloud')).toBe('cloud');
     expect(appOfAuthorizeNext('/es/console?app=cloud')).toBeNull();
     expect(appOfAuthorizeNext('https://evil.example/es/authorize?app=cloud')).toBeNull();

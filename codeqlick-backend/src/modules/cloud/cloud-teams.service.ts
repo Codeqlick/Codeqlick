@@ -273,7 +273,7 @@ export class CloudTeamsService {
 
   private checkTerms(input: TermsInput): void {
     if (input.termsVersion !== CLOUD_TERMS_VERSION) {
-      throw new ConflictException('The terms of use changed: read them again');
+      throw new ConflictException('The platform terms of use changed: read them again');
     }
   }
 

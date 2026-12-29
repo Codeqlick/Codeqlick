@@ -66,4 +66,4 @@ El informe trae los totales (visitantes y páginas vistas), una serie por hora p
 
 ## Privacidad
 
-Tú decides medir tu web, así que eres el responsable del tratamiento de los datos. Codeqlick trata los eventos por tu cuenta, como indican las condiciones de uso.
+Tú decides medir tu web, así que eres el responsable del tratamiento de los datos. Codeqlick trata los eventos por tu cuenta, como indican las condiciones de uso de la plataforma.

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -7,9 +7,7 @@ import { describe, expect, it } from 'vitest';
  * fails when the old name comes back into anything a person reads: the messages, the legal pages
  * and documentation, the API's emails, comments and statuses, the
  * documentation site and the public pages of hosted sites. Names kept on purpose are listed here
- * with the reason; each one must still exist, so the list cannot rot. The CLI's texts are not
- * scanned here: they go out in the CLI's own release and its pull request adds them to this list.
- */
+ * with the reason; each one must still exist, so the list cannot rot. */
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 
 /** A file's line that may carry the old name, and why. */
@@ -111,9 +109,15 @@ function readable(): string[] {
     'codeqlick-backend/src',
     'codeqlick-docs/src',
     'codeqlick-builder/src',
+    'codeqlick-cli/src',
     'deploy/cloud/pages',
   ];
-  const files = ['codeqlick-docs/README.md', 'codeqlick-builder/package.json'];
+  const files = [
+    'codeqlick-docs/README.md',
+    'codeqlick-builder/package.json',
+    'codeqlick-cli/README.md',
+    'codeqlick-cli/package.json',
+  ];
   for (const root of roots) {
     for (const path of walk(join(ROOT, root)))
       files.push(relative(ROOT, path).split(sep).join('/'));
@@ -126,11 +130,49 @@ function readable(): string[] {
   );
 }
 
-describe('the platform is called Codeqlick', () => {
+/**
+ * The guard reads the whole repository. The development container mounts the frontend alone, so
+ * there it is skipped; in CI (where `CI` is set) it never is: a missing repository fails it.
+ */
+const SKIP = !existsSync(join(ROOT, 'codeqlick-backend')) && !process.env.CI;
+
+/** A bare "Cloud" in a message is the old wordmark; OVH's own product name is the only exception. */
+const BARE_CLOUD_EXCEPTIONS = ['Web Cloud'];
+
+function messageValues(value: unknown, path = ''): { path: string; text: string }[] {
+  if (typeof value === 'string') return [{ path, text: value }];
+  if (value && typeof value === 'object') {
+    return Object.entries(value).flatMap(([key, child]) =>
+      messageValues(child, path ? `${path}.${key}` : key),
+    );
+  }
+  return [];
+}
+
+describe.skipIf(SKIP)('the platform is called Codeqlick', () => {
+  it('has no bare "Cloud" in the messages, except third-party product names', () => {
+    for (const locale of ['en', 'es']) {
+      const messages: unknown = JSON.parse(
+        readFileSync(join(ROOT, `codeqlick-frontend/src/messages/${locale}.json`), 'utf8'),
+      );
+      const stray = messageValues(messages)
+        .filter(({ text }) => {
+          let rest = text;
+          for (const allowed of BARE_CLOUD_EXCEPTIONS) rest = rest.split(allowed).join('');
+          // The GitHub App's name is listed above; OVHcloud, Cloudflare and the like are other words.
+          return /\bCloud\b/.test(rest.split('Codeqlick Cloud').join(''));
+        })
+        .map(({ path, text }) => `${locale} ${path}: ${text.slice(0, 100)}`);
+      expect(stray).toEqual([]);
+    }
+  });
+
   const found: { file: string; line: string }[] = [];
-  for (const file of readable()) {
-    for (const line of readFileSync(join(ROOT, file), 'utf8').split('\n')) {
-      if (OLD_NAME.test(line)) found.push({ file, line });
+  if (!SKIP) {
+    for (const file of readable()) {
+      for (const line of readFileSync(join(ROOT, file), 'utf8').split('\n')) {
+        if (OLD_NAME.test(line)) found.push({ file, line });
+      }
     }
   }
 

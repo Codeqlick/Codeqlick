@@ -84,4 +84,4 @@ Codeqlick guarda cada envío 180 días y después lo borra. Guarda los campos, e
 
 ## Privacidad
 
-Tú decides qué pregunta tu formulario, así que eres responsable de esos datos. Codeqlick los guarda por ti como encargado del tratamiento, como indican las condiciones de uso.
+Tú decides qué pregunta tu formulario, así que eres responsable de esos datos. Codeqlick los guarda por ti como encargado del tratamiento, como indican las condiciones de uso de la plataforma.
