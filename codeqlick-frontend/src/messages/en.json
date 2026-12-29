@@ -6570,5 +6570,439 @@
       "sat": "Saturday",
       "sun": "Sunday"
     }
+  },
+  "Products": {
+    "menu": {
+      "label": "Products",
+      "seeAll": "See all products",
+      "open": "Show the products"
+    },
+    "eyebrow": "Product",
+    "startFree": "Start for free",
+    "docsCta": "Read the documentation",
+    "breadcrumbLabel": "Breadcrumb",
+    "breadcrumbRoot": "Products",
+    "exampleData": "Example data",
+    "whatTitle": "What you get",
+    "useTitle": "How you use it",
+    "limitsTitle": "Limits",
+    "limitsLead": "The same numbers as the pricing page, plan by plan.",
+    "limitsFree": "Free",
+    "limitsPro": "PRO",
+    "limitsPricing": "See prices and the full comparison",
+    "limitsOff": "The limits of each plan are on the pricing page.",
+    "goodTitle": "Good to know",
+    "faqTitle": "Questions",
+    "relatedTitle": "Pairs well with",
+    "relatedCta": "See {name}",
+    "ctaTitle": "Try it with a real project",
+    "ctaBody": "Create a team, deploy a folder and see the console for yourself. The free plan needs no card.",
+    "docsLink": "Documentation: {section}",
+    "index": {
+      "metaTitle": "Products",
+      "metaDescription": "Hosting, PostgreSQL databases, S3 storage, forms, analytics and monitors with a public status page: the parts of Codeqlick, one console and one command line.",
+      "title": "Everything a website needs, in one place.",
+      "lead": "Six products that share one account, one console and one command line. Use one or all of them.",
+      "seeProduct": "See {name}",
+      "ctaTitle": "Start with the part you need today",
+      "ctaBody": "Add the rest when your project asks for it. The free plan needs no card."
+    },
+    "pic": {
+      "formAda": "Ada Example",
+      "formAdaText": "Do you have a free Saturday slot?",
+      "formSam": "Sam Example",
+      "formSamText": "Thanks, the quote looks right.",
+      "rollback": "Roll back with one click",
+      "arrived": "Just arrived",
+      "objects": "{count} objects",
+      "bucketPrivate": "Private",
+      "keyLabel": "Access keys",
+      "kvTitle": "Key-value store",
+      "example": "Example data",
+      "statusTitle": "my-site status",
+      "monitorWebsite": "Website",
+      "monitorBackup": "Nightly backup",
+      "heartbeat": "Heartbeat",
+      "http": "URL",
+      "days": "Last 90 days",
+      "publicPage": "Public status page",
+      "deployCommand": "Deploy from the project's folder",
+      "used": "{size} used",
+      "of": "{used} of {max}"
+    },
+    "items": {
+      "hosting": {
+        "name": "Hosting",
+        "line": "Static sites and single-page apps, live with one command.",
+        "metaTitle": "Hosting and deployments",
+        "metaDescription": "Deploy static sites and single-page apps from GitHub or the command line. A preview for every change, instant rollback, your own domains with HTTPS.",
+        "title": "Put your site online. Undo it just as fast.",
+        "lead": "Connect GitHub or run one command. Every change gets its own address to check, you publish it when it looks right, and any earlier version is one click away.",
+        "picture": "Example of a project's Deployments tab, a project called my-site: the published deployment, a preview with its branch address, and an older deployment with the Publish button, which is how you roll back.",
+        "docsSection": "Deployments and previews",
+        "points": [
+          {
+            "title": "Built from your repository",
+            "text": "Connect GitHub and every push to the production branch is built and published. Other branches and pull requests become previews, and the pull request gets a comment with the address."
+          },
+          {
+            "title": "A preview for every change",
+            "text": "Each deployment has an address that never changes, and each branch has a fixed one that shows its latest preview. The team can pin comments right on the preview."
+          },
+          {
+            "title": "A rollback that holds",
+            "text": "Publish any earlier deployment from the console, or run codeqlick rollback. The switch is instant and atomic: nobody sees half a site. After a rollback production is locked, so the bug you removed can't come back on its own."
+          },
+          {
+            "title": "Your domain, with HTTPS",
+            "text": "Add your domain, prove it with a TXT record and point it here. The certificate arrives by itself a few minutes later."
+          },
+          {
+            "title": "Private until you say so",
+            "text": "Ask for a password on previews, or on everything, to show work in progress. Team members get in without typing it."
+          },
+          {
+            "title": "Rules that travel with your code",
+            "text": "Redirects, rewrites and headers live in a codeqlick.json next to your site. Add a 200.html and a single-page app routes the way it should."
+          }
+        ],
+        "useTitle": "From your terminal to live",
+        "useLead": "You need Node 20 or later and a Codeqlick account. The first command opens the browser so you can approve it.",
+        "useNote": "Leave out --prod and you get a preview instead. To go back to the previous version, run npx @codeqlick/cli rollback.",
+        "code": "# once: sign in (it opens the browser) and link this folder\nnpx @codeqlick/cli login\nnpx @codeqlick/cli init\n\n# every time: build and publish\nnpm run build\nnpx @codeqlick/cli deploy dist --prod",
+        "goodTitle": "What it doesn't do",
+        "good": [
+          "Codeqlick hosts files: static sites and single-page apps. There are no servers, no functions and no apps with a backend yet.",
+          "If you need a backend today, run it somewhere else and call it from your site.",
+          "We don't back up your files, so keep your sources."
+        ],
+        "faq": [
+          {
+            "q": "What can I host?",
+            "a": "Static sites and single-page apps: anything your build turns into a folder with an index.html. Astro, Vite, Next.js with static export or plain HTML all work. Anything that needs a server running, like a Node app or an API, isn't supported yet."
+          },
+          {
+            "q": "How do I go back to an earlier version?",
+            "a": "Press Publish on an earlier deployment in the console, or run codeqlick rollback. We keep the last 20 deployments, the published one and up to 5 you choose to keep."
+          },
+          {
+            "q": "Do I need GitHub?",
+            "a": "No. The command line deploys from your computer or from any CI with a token. GitHub adds a build on every push and a preview for every pull request."
+          },
+          {
+            "q": "Can I use my own domain?",
+            "a": "Yes. You prove it with a DNS record, point it at your project and the HTTPS certificate is issued automatically. How many domains a project can have depends on the plan."
+          }
+        ]
+      },
+      "databases": {
+        "name": "Databases",
+        "line": "PostgreSQL 18, one per project, over TLS.",
+        "metaTitle": "PostgreSQL databases",
+        "metaDescription": "A PostgreSQL 18 database for each project, reachable over TLS from your apps and your CI, dumped every day. Plus a key-value store for small data.",
+        "title": "A real PostgreSQL database for each project.",
+        "lead": "Create it in the console, copy the connection string and use it with any client or ORM that speaks PostgreSQL. Small data that doesn't need tables goes in the key-value store.",
+        "picture": "Example of a project's Databases tab: a database called my-db, ready, using a small part of its size, with its connection string and a copy button.",
+        "docsSection": "Databases",
+        "points": [
+          {
+            "title": "PostgreSQL 18",
+            "text": "It is PostgreSQL itself, not a look-alike. Any client or ORM that speaks PostgreSQL works."
+          },
+          {
+            "title": "Over TLS only",
+            "text": "Only encrypted connections are accepted, and each user can only reach its own database."
+          },
+          {
+            "title": "Limits you can see",
+            "text": "Each database has a size limit, a few connections at a time and queries of up to 60 seconds. Past its size it turns read-only and the team's admins are told, so you hear about it first."
+          },
+          {
+            "title": "A copy every day",
+            "text": "It is dumped daily and the copies are kept for 7 days, on the same server. To restore one, write to hello@codeqlick.com."
+          },
+          {
+            "title": "A new password when you need one",
+            "text": "The password is shown once, when you create the database. Lost it? Set a new one and the old one stops working."
+          },
+          {
+            "title": "Key-value for small data",
+            "text": "Settings, flags and counters as JSON values of up to 64 KB, with expiry and atomic counters. Keys that start with public: can be read from the browser."
+          }
+        ],
+        "useTitle": "Connect in one line",
+        "useLead": "Copy the connection string the console shows you. Keep it in an environment variable on your server, never in a web page.",
+        "useNote": "The password is shown only when the database is created or its password is reset.",
+        "goodTitle": "Good to know",
+        "good": [
+          "For now the database and its daily copies live on the same server. Keep your own backup of anything you can't afford to lose."
+        ],
+        "faq": [
+          {
+            "q": "Which version of PostgreSQL?",
+            "a": "PostgreSQL 18."
+          },
+          {
+            "q": "Can I connect from my own computer or from a server I run elsewhere?",
+            "a": "Yes, over TLS, with the connection string. Don't put it in a web page: anyone could read it."
+          },
+          {
+            "q": "What happens if I fill the database?",
+            "a": "It becomes read-only and the team's admins are told. If it goes far over its size, connections are refused. PRO has a larger limit."
+          },
+          {
+            "q": "Is there a backup?",
+            "a": "A daily dump, kept for 7 days on the same server. To restore one, write to hello@codeqlick.com."
+          }
+        ],
+        "code": "# connect with psql\npsql \"postgresql://cq_…:<password>@pg.%DOMAIN%:5432/cq_…?sslmode=require\"\n\n# keep a small value in the key-value store (a token from the console)\ncurl -X PUT %API%/cloud/projects/<id>/kv/config:theme \\\n  -H \"Authorization: Bearer $CODEQLICK_TOKEN\" -H \"Content-Type: application/json\" \\\n  -d '{\"value\":{\"dark\":true}}'"
+      },
+      "storage": {
+        "name": "Storage",
+        "line": "S3-compatible buckets for your files.",
+        "metaTitle": "S3-compatible storage",
+        "metaDescription": "Buckets for your files that work with any S3 library: private or public, access keys per use, presigned URLs and CORS.",
+        "title": "Buckets for your files, with any S3 library.",
+        "lead": "Create a bucket, make an access key and point an S3 SDK at Codeqlick. Public when the files are for everyone, private when they aren't.",
+        "picture": "Example of a project's Storage tab: a private bucket and a public one, each with its usage, its access keys marked read-only or read and write, and its CORS rule.",
+        "docsSection": "File storage",
+        "points": [
+          {
+            "title": "S3-compatible",
+            "text": "You get an endpoint, a region and path-style addresses. Any S3 client or SDK works."
+          },
+          {
+            "title": "Private, or public when you decide",
+            "text": "Files need a key or a presigned URL, until you turn on public read. Then anyone with the address can read every file in that bucket."
+          },
+          {
+            "title": "Keys with a purpose",
+            "text": "Make one key for each use, read-only or read and write. The secret is shown once, and you can revoke a key whenever you want."
+          },
+          {
+            "title": "Presigned URLs for browsers",
+            "text": "Keep the keys on your server, sign URLs there and let browsers upload or download directly."
+          },
+          {
+            "title": "CORS you control",
+            "text": "One rule per bucket for uploads from the browser and public reads: origins, methods and headers."
+          },
+          {
+            "title": "Usage in sight",
+            "text": "Each bucket shows its size and its number of objects against the limits."
+          }
+        ],
+        "useTitle": "Upload a file in a few lines",
+        "useLead": "Any S3 SDK works. This one is the AWS SDK for JavaScript. Keep the keys in your server's environment variables.",
+        "useNote": "Use the region garage and path-style addresses (forcePathStyle: true).",
+        "goodTitle": "Good to know",
+        "good": ["Files aren't backed up yet. Keep a copy of anything you can't lose."],
+        "faq": [
+          {
+            "q": "Can I use it for my site's images?",
+            "a": "Yes. Make the bucket public and link to its files, or hand them out from your server with presigned URLs."
+          },
+          {
+            "q": "Which SDK should I use?",
+            "a": "Any that speaks S3. Set the region to garage and use path-style addresses."
+          },
+          {
+            "q": "How do users upload from the browser?",
+            "a": "Sign an upload URL on your server and add a CORS rule to the bucket for your site's address."
+          },
+          {
+            "q": "Are my files backed up?",
+            "a": "Not yet. Keep a copy of what you can't lose."
+          }
+        ],
+        "code": "// npm install @aws-sdk/client-s3\nimport { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';\n\nconst s3 = new S3Client({\n  endpoint: 'https://s3.%DOMAIN%',\n  region: 'garage',\n  forcePathStyle: true,\n  credentials: {\n    accessKeyId: process.env.S3_ACCESS_KEY_ID,\n    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,\n  },\n});\n\nawait s3.send(new PutObjectCommand({ Bucket: 'my-bucket', Key: 'hello.txt', Body: 'Hello' }));"
+      },
+      "forms": {
+        "name": "Forms",
+        "line": "Forms for any static page, with no backend.",
+        "metaTitle": "Forms for static sites",
+        "metaDescription": "Paste a few lines of HTML and get submissions by email and in the console, with a spam filter, CSV export and a thank-you page of your own.",
+        "title": "A form that works on a static page.",
+        "lead": "Paste a few lines of HTML. Each submission is kept, emailed to your team and waiting in the console, with the spam filtered out.",
+        "picture": "Example of a project's Forms tab: the HTML snippet to paste, next to the inbox with a message that has just arrived and a spam view with its count.",
+        "docsSection": "Forms",
+        "points": [
+          {
+            "title": "Plain HTML",
+            "text": "A normal form that posts to your form's address. Any fields work, up to 30, and there is no script to load."
+          },
+          {
+            "title": "Email to the team",
+            "text": "Choose up to five members who get each submission. A valid email field becomes the reply-to."
+          },
+          {
+            "title": "Spam stays out of the way",
+            "text": "Link spam, name and email fields that hold something else, posts from other pages and repeated messages are flagged. Spam waits in its own view for 30 days, isn't emailed and doesn't count towards your month."
+          },
+          {
+            "title": "Your own thank-you page",
+            "text": "Send visitors to a page of your project with a _redirect field, or back to the same page with ?form=ok. With fetch and JSON you get { ok: true }."
+          },
+          {
+            "title": "An inbox you can search",
+            "text": "Search, delete or download as CSV. Submissions are kept for 180 days."
+          },
+          {
+            "title": "On to Slack or your own webhook",
+            "text": "Turn on a notification channel for form submissions and send each one to Slack, Discord or a webhook of yours."
+          }
+        ],
+        "useTitle": "Paste it into your page",
+        "useLead": "Create the form in the console and it gives you this HTML with its own address. The hidden _gotcha field is the bot trap: leave it as it is.",
+        "useNote": "_redirect sends the visitor to your thank-you page and _subject sets the subject of the email.",
+        "goodTitle": "Good to know",
+        "good": [
+          "Only posts from your project's addresses and domains are accepted, so the page that holds the form has to be served from your project."
+        ],
+        "faq": [
+          {
+            "q": "Do I need a server?",
+            "a": "No. The form posts straight to Codeqlick."
+          },
+          {
+            "q": "Where can the form live?",
+            "a": "On a page served from your project's addresses or your domains. Posts from other pages are not accepted."
+          },
+          {
+            "q": "How is spam handled?",
+            "a": "The filter is on by default. Flagged messages go to a separate view for 30 days, aren't emailed and aren't counted. A message wrongly flagged can be marked as not spam, and it is delivered then."
+          },
+          {
+            "q": "How long are submissions kept?",
+            "a": "180 days. You can search them, delete them or download them as CSV before that."
+          }
+        ],
+        "code": "<form action=\"%API%/cloud/forms/cqf_…\" method=\"POST\">\n  <input name=\"name\" placeholder=\"Name\" required>\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Message\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\" tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Send</button>\n</form>"
+      },
+      "analytics": {
+        "name": "Analytics",
+        "line": "Visits, pages and sources, without cookies.",
+        "metaTitle": "Web analytics without cookies",
+        "metaDescription": "Count visits, pages and sources with one line of HTML: no cookies, no IP addresses kept, and a read-only link to share the numbers.",
+        "title": "Know how many people visit. Follow none of them.",
+        "lead": "Add one line to your pages. You see visitors, pages and sources for the period you choose, with no cookies and no IP addresses kept.",
+        "picture": "Example of a project's Analytics tab: visitors and page views with their change against the previous period, a chart of page views over 30 days, and the top pages and sources.",
+        "docsSection": "Web analytics",
+        "points": [
+          {
+            "title": "One line to add",
+            "text": "A script in the head of your pages. It counts page views, single-page apps included."
+          },
+          {
+            "title": "What you see",
+            "text": "Visitors, page views, pages, sources, browsers, systems and devices, for the last 24 hours up to 12 months, each against the previous period."
+          },
+          {
+            "title": "No cookies, no tracking",
+            "text": "No cookies or local storage and no IP addresses kept. A visitor is counted once a day and can't be followed from one day to the next."
+          },
+          {
+            "title": "Your own events",
+            "text": "Count an action, like a sign-up or a download, with codeqlick.track('signup')."
+          },
+          {
+            "title": "Clean numbers",
+            "text": "Bots are left out and \"Do Not Track\" is respected."
+          },
+          {
+            "title": "A link to share",
+            "text": "Turn on a public, read-only link for a client or the team. It shows nothing until analytics are on, and a new link makes the old one stop working."
+          }
+        ],
+        "useTitle": "Add it to your pages",
+        "useLead": "Add the line, switch analytics on in the project's Analytics tab and the first visits appear.",
+        "useNote": "From the terminal, codeqlick analytics --period 30d prints the same numbers.",
+        "goodTitle": "Good to know",
+        "good": [
+          "If your site has a Content-Security-Policy, allow the Codeqlick API address in script-src and connect-src."
+        ],
+        "faq": [
+          {
+            "q": "Does it use cookies?",
+            "a": "No cookies and no local storage, and no IP addresses are kept."
+          },
+          {
+            "q": "Who counts as one visitor?",
+            "a": "Someone seen on a given day. The next day is a new visitor, so the numbers show daily audience, not returning people."
+          },
+          {
+            "q": "Does it work with single-page apps?",
+            "a": "Yes, page changes are counted as page views."
+          },
+          {
+            "q": "Can I show the numbers to someone else?",
+            "a": "Yes. Create a public link: it is read-only, needs no sign-in and you can replace it at any time."
+          }
+        ],
+        "code": "<!-- in the <head> of your pages -->\n<script defer src=\"%API%/cloud/analytics/script.js\"></script>\n\n// to count an action from your own code\ncodeqlick.track('signup')"
+      },
+      "monitoring": {
+        "name": "Monitors",
+        "line": "Checks every 5 minutes and a public status page.",
+        "metaTitle": "Uptime monitors and status page",
+        "metaDescription": "Check your URLs every 5 minutes, wait for your scheduled jobs and publish a status page with 90-day uptime and email subscriptions.",
+        "title": "Know before your users do.",
+        "lead": "Codeqlick checks your URLs every five minutes and waits for your scheduled jobs to report in. If something fails, the people you choose get an email. Your users can see the state on a page of their own.",
+        "picture": "Example of the Monitors list with a website and a nightly backup, each with its state and uptime bars, next to the public status page they feed: all systems operational and 90 days of uptime.",
+        "docsSection": "Monitors and status page",
+        "points": [
+          {
+            "title": "URL checks",
+            "text": "Every 5 minutes. A URL is up when it answers below 400 within 15 seconds. After two failures in a row we email the people you choose, and again when it is back."
+          },
+          {
+            "title": "Text on the page",
+            "text": "Check that a page contains a text, or that it doesn't."
+          },
+          {
+            "title": "Certificate warnings",
+            "text": "We warn you when a certificate expires in less than 14 days."
+          },
+          {
+            "title": "Slow alerts",
+            "text": "Set a threshold in milliseconds. When 3 checks in a row, about 15 minutes, are slower, you hear about it. It never marks the site as down."
+          },
+          {
+            "title": "Heartbeats for scheduled jobs",
+            "text": "A backup or a queue worker calls a URL when it ends. If the call doesn't arrive in time, you are told."
+          },
+          {
+            "title": "A public status page",
+            "text": "Choose which monitors to show and under which names, never their URLs. It lists 90 days of uptime and recent incidents, and visitors can subscribe by email if you turn that on."
+          }
+        ],
+        "useTitle": "Report from a scheduled job",
+        "useLead": "Create a heartbeat monitor with how often the job runs and a grace period, then call its URL when the job ends.",
+        "useNote": "The status page also has a JSON feed and a badge for your README.",
+        "goodTitle": "Good to know",
+        "good": [
+          "URLs are checked over http or https on standard ports. Private addresses can't be checked, and checks run every 5 minutes, not faster."
+        ],
+        "faq": [
+          {
+            "q": "How fast will I know something is down?",
+            "a": "Checks run every 5 minutes and we email after two failures in a row."
+          },
+          {
+            "q": "Can I watch a cron job?",
+            "a": "Yes, with a heartbeat. The job calls a URL when it finishes, and you are told if it doesn't, or if it reports a failure."
+          },
+          {
+            "q": "Can my customers see the status?",
+            "a": "Yes, on a public page with the monitors you choose and the names you give them. You can also post incidents and planned maintenance."
+          },
+          {
+            "q": "How many monitors can I have?",
+            "a": "The number per team depends on the plan, as the plan limits show."
+          }
+        ],
+        "code": "# at the end of your scheduled job\ncurl -fsS %API%/cloud/heartbeats/cqh_…\n\n# and when it failed\ncurl -fsS \"%API%/cloud/heartbeats/cqh_…?status=fail\""
+      }
+    }
   }
 }

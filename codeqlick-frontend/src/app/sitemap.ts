@@ -1,3 +1,4 @@
+import { PRODUCT_SLUGS, productPath } from '@/content/products';
 import type { MetadataRoute } from 'next';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
@@ -32,6 +33,8 @@ const STATIC_PATHS = [
   '/about',
   '/apps',
   '/pricing',
+  '/products',
+  ...PRODUCT_SLUGS.map((slug) => productPath(slug)),
   '/terms-of-use',
   ...(env.CLOUD_DOCS_URL ? [] : ['/docs']),
   '/contact',

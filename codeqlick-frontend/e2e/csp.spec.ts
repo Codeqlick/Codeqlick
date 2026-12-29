@@ -10,6 +10,9 @@ const PAGES: Record<string, string[]> = {
   '': [
     '/en',
     '/en/docs',
+    '/en/products',
+    '/en/products/hosting',
+    '/en/products/forms',
     '/en/report',
     '/en/terms-of-use',
     '/es/blog',

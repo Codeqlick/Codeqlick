@@ -6570,5 +6570,441 @@
       "sat": "Sábado",
       "sun": "Domingo"
     }
+  },
+  "Products": {
+    "menu": {
+      "label": "Productos",
+      "seeAll": "Ver todos los productos",
+      "open": "Mostrar los productos"
+    },
+    "eyebrow": "Producto",
+    "startFree": "Empieza gratis",
+    "docsCta": "Leer la documentación",
+    "breadcrumbLabel": "Ruta de navegación",
+    "breadcrumbRoot": "Productos",
+    "exampleData": "Datos de ejemplo",
+    "whatTitle": "Qué incluye",
+    "useTitle": "Cómo se usa",
+    "limitsTitle": "Límites",
+    "limitsLead": "Las mismas cifras que la página de precios, plan por plan.",
+    "limitsFree": "Gratis",
+    "limitsPro": "PRO",
+    "limitsPricing": "Ver precios y la comparación completa",
+    "limitsOff": "Los límites de cada plan están en la página de precios.",
+    "goodTitle": "Conviene saber",
+    "faqTitle": "Preguntas",
+    "relatedTitle": "Va bien con",
+    "relatedCta": "Ver {name}",
+    "ctaTitle": "Pruébalo con un proyecto de verdad",
+    "ctaBody": "Crea un equipo, despliega una carpeta y mira la consola por dentro. El plan gratuito no pide tarjeta.",
+    "docsLink": "Documentación: {section}",
+    "index": {
+      "metaTitle": "Productos",
+      "metaDescription": "Hosting, bases de datos PostgreSQL, almacenamiento S3, formularios, analítica y monitores con página de estado pública: las piezas de Codeqlick, con una sola consola y una sola línea de comandos.",
+      "title": "Todo lo que necesita una web, en un solo sitio.",
+      "lead": "Seis productos que comparten cuenta, consola y línea de comandos. Usa uno o todos.",
+      "seeProduct": "Ver {name}",
+      "ctaTitle": "Empieza por lo que necesitas hoy",
+      "ctaBody": "Añade el resto cuando tu proyecto lo pida. El plan gratuito no pide tarjeta."
+    },
+    "pic": {
+      "formAda": "Ada Ejemplo",
+      "formAdaText": "¿Tenéis un hueco libre el sábado?",
+      "formSam": "Sam Ejemplo",
+      "formSamText": "Gracias, el presupuesto me parece bien.",
+      "rollback": "Vuelve atrás con un clic",
+      "arrived": "Recién llegado",
+      "objects": "{count} objetos",
+      "bucketPrivate": "Privado",
+      "keyLabel": "Claves de acceso",
+      "kvTitle": "Almacén clave-valor",
+      "example": "Datos de ejemplo",
+      "statusTitle": "Estado de my-site",
+      "monitorWebsite": "Web",
+      "monitorBackup": "Copia nocturna",
+      "heartbeat": "Latido",
+      "http": "URL",
+      "days": "Últimos 90 días",
+      "publicPage": "Página de estado pública",
+      "deployCommand": "Despliega desde la carpeta del proyecto",
+      "used": "{size} usados",
+      "of": "{used} de {max}"
+    },
+    "items": {
+      "hosting": {
+        "name": "Hosting",
+        "line": "Webs estáticas y aplicaciones de una página, en línea con un comando.",
+        "metaTitle": "Hosting y despliegues",
+        "metaDescription": "Despliega webs estáticas y aplicaciones de una página desde GitHub o la línea de comandos. Una vista previa por cada cambio, vuelta atrás al instante y tus dominios con HTTPS.",
+        "title": "Pon tu web en línea. Deshazlo igual de rápido.",
+        "lead": "Conecta GitHub o ejecuta un comando. Cada cambio tiene su propia dirección para revisarlo, lo publicas cuando te convence y cualquier versión anterior está a un clic.",
+        "picture": "Ejemplo de la pestaña Despliegues de un proyecto llamado my-site: el despliegue publicado, una vista previa con su dirección de rama y un despliegue anterior con el botón Publicar, que es como se vuelve atrás.",
+        "docsSection": "Despliegues y vistas previas",
+        "points": [
+          {
+            "title": "Compilado desde tu repositorio",
+            "text": "Conecta GitHub y cada push a la rama de producción se compila y se publica. Las demás ramas y los pull requests se convierten en vistas previas, y el pull request recibe un comentario con la dirección."
+          },
+          {
+            "title": "Una vista previa por cada cambio",
+            "text": "Cada despliegue tiene una dirección que no cambia, y cada rama una fija que enseña su última vista previa. El equipo puede dejar comentarios clavados sobre la propia vista previa."
+          },
+          {
+            "title": "Una vuelta atrás que aguanta",
+            "text": "Publica cualquier despliegue anterior desde la consola o con codeqlick rollback. El cambio es instantáneo y atómico: nadie ve media web. Tras volver atrás se bloquea producción, así que el fallo que acabas de quitar no puede volver solo."
+          },
+          {
+            "title": "Tu dominio, con HTTPS",
+            "text": "Añade tu dominio, demuéstralo con un registro TXT y apúntalo aquí. El certificado llega solo unos minutos después."
+          },
+          {
+            "title": "Privado hasta que tú digas",
+            "text": "Pide una contraseña en las vistas previas, o en todo, para enseñar trabajo en curso. Quien está en el equipo entra sin escribirla."
+          },
+          {
+            "title": "Reglas que viajan con tu código",
+            "text": "Redirecciones, reescrituras y cabeceras viven en un codeqlick.json junto a tu web. Añade un 200.html y una aplicación de una página enruta como debe."
+          }
+        ],
+        "useTitle": "De tu terminal a producción",
+        "useLead": "Necesitas Node 20 o posterior y una cuenta de Codeqlick. El primer comando abre el navegador para que lo apruebes.",
+        "useNote": "Sin --prod obtienes una vista previa. Para volver a la versión anterior, ejecuta npx @codeqlick/cli rollback.",
+        "code": "# una vez: inicia sesión (abre el navegador) y enlaza esta carpeta\nnpx @codeqlick/cli login\nnpx @codeqlick/cli init\n\n# cada vez: compila y publica\nnpm run build\nnpx @codeqlick/cli deploy dist --prod",
+        "goodTitle": "Lo que no hace",
+        "good": [
+          "Codeqlick aloja archivos: webs estáticas y aplicaciones de una página. Todavía no hay servidores, ni funciones, ni aplicaciones con backend.",
+          "Si hoy necesitas un backend, ponlo en otro sitio y llámalo desde tu web.",
+          "No hacemos copia de seguridad de tus archivos: conserva tus fuentes."
+        ],
+        "faq": [
+          {
+            "q": "¿Qué puedo alojar?",
+            "a": "Webs estáticas y aplicaciones de una página: todo lo que tu compilación convierta en una carpeta con un index.html. Astro, Vite, Next.js con exportación estática o HTML a mano sirven. Lo que necesita un servidor en marcha, como una aplicación de Node o una API, todavía no."
+          },
+          {
+            "q": "¿Cómo vuelvo a una versión anterior?",
+            "a": "Pulsa Publicar en un despliegue anterior de la consola o ejecuta codeqlick rollback. Guardamos los últimos 20 despliegues, el publicado y hasta 5 que elijas conservar."
+          },
+          {
+            "q": "¿Necesito GitHub?",
+            "a": "No. La línea de comandos despliega desde tu ordenador o desde cualquier CI con un token. GitHub añade una compilación en cada push y una vista previa por cada pull request."
+          },
+          {
+            "q": "¿Puedo usar mi propio dominio?",
+            "a": "Sí. Lo demuestras con un registro DNS, lo apuntas a tu proyecto y el certificado HTTPS se emite solo. Cuántos dominios admite un proyecto depende del plan."
+          }
+        ]
+      },
+      "databases": {
+        "name": "Bases de datos",
+        "line": "PostgreSQL 18, una por proyecto, por TLS.",
+        "metaTitle": "Bases de datos PostgreSQL",
+        "metaDescription": "Una base de datos PostgreSQL 18 por proyecto, accesible por TLS desde tus aplicaciones y tu CI, con volcado diario. Y un almacén clave-valor para datos pequeños.",
+        "title": "Una base de datos PostgreSQL de verdad para cada proyecto.",
+        "lead": "Créala en la consola, copia la cadena de conexión y úsala con cualquier cliente u ORM que hable PostgreSQL. Los datos pequeños que no piden tablas van al almacén clave-valor.",
+        "picture": "Ejemplo de la pestaña Bases de datos de un proyecto: una base llamada my-db, lista, que usa una parte pequeña de su tamaño, con su cadena de conexión y un botón para copiarla.",
+        "docsSection": "Bases de datos",
+        "points": [
+          {
+            "title": "PostgreSQL 18",
+            "text": "Es PostgreSQL, no una imitación. Sirve cualquier cliente u ORM que hable PostgreSQL."
+          },
+          {
+            "title": "Solo por TLS",
+            "text": "Solo se aceptan conexiones cifradas, y cada usuario solo llega a su propia base de datos."
+          },
+          {
+            "title": "Límites a la vista",
+            "text": "Cada base tiene un tamaño máximo, pocas conexiones a la vez y consultas de hasta 60 segundos. Si se pasa de tamaño pasa a solo lectura y se avisa a los administradores del equipo: te enteras antes."
+          },
+          {
+            "title": "Una copia cada día",
+            "text": "Se vuelca a diario y las copias se guardan 7 días, en el mismo servidor. Para restaurar una, escribe a hello@codeqlick.com."
+          },
+          {
+            "title": "Contraseña nueva cuando la necesites",
+            "text": "La contraseña se muestra una sola vez, al crear la base. ¿La has perdido? Genera otra y la anterior deja de funcionar."
+          },
+          {
+            "title": "Clave-valor para datos pequeños",
+            "text": "Ajustes, interruptores y contadores como valores JSON de hasta 64 KB, con caducidad y contadores atómicos. Las claves que empiezan por public: se pueden leer desde el navegador."
+          }
+        ],
+        "useTitle": "Conecta en una línea",
+        "useLead": "Copia la cadena de conexión que te enseña la consola. Guárdala en una variable de entorno de tu servidor, nunca en una página web.",
+        "useNote": "La contraseña solo se muestra al crear la base o al cambiar su contraseña.",
+        "goodTitle": "Conviene saber",
+        "good": [
+          "Por ahora la base y sus copias diarias están en el mismo servidor. Guarda tu propia copia de lo que no puedas perder."
+        ],
+        "faq": [
+          {
+            "q": "¿Qué versión de PostgreSQL?",
+            "a": "PostgreSQL 18."
+          },
+          {
+            "q": "¿Puedo conectar desde mi ordenador o desde un servidor que tengo en otro sitio?",
+            "a": "Sí, por TLS y con la cadena de conexión. No la pongas en una página web: cualquiera podría leerla."
+          },
+          {
+            "q": "¿Qué pasa si lleno la base de datos?",
+            "a": "Pasa a solo lectura y se avisa a los administradores del equipo. Si se pasa mucho de su tamaño, se rechazan las conexiones. PRO tiene un límite mayor."
+          },
+          {
+            "q": "¿Hay copia de seguridad?",
+            "a": "Un volcado diario, guardado 7 días en el mismo servidor. Para restaurar uno, escribe a hello@codeqlick.com."
+          }
+        ],
+        "code": "# conecta con psql\npsql \"postgresql://cq_…:<contraseña>@pg.%DOMAIN%:5432/cq_…?sslmode=require\"\n\n# guarda un valor pequeño en el almacén clave-valor (con un token de la consola)\ncurl -X PUT %API%/cloud/projects/<id>/kv/config:theme \\\n  -H \"Authorization: Bearer $CODEQLICK_TOKEN\" -H \"Content-Type: application/json\" \\\n  -d '{\"value\":{\"dark\":true}}'"
+      },
+      "storage": {
+        "name": "Almacenamiento",
+        "line": "Buckets compatibles con S3 para tus archivos.",
+        "metaTitle": "Almacenamiento compatible con S3",
+        "metaDescription": "Buckets para tus archivos que funcionan con cualquier librería S3: privados o públicos, claves de acceso por uso, URL firmadas y CORS.",
+        "title": "Buckets para tus archivos, con cualquier librería S3.",
+        "lead": "Crea un bucket, genera una clave de acceso y apunta un SDK de S3 a Codeqlick. Público cuando los archivos son para todos, privado cuando no.",
+        "picture": "Ejemplo de la pestaña Almacenamiento de un proyecto: un bucket privado y uno público, cada uno con su uso, sus claves de acceso marcadas como solo lectura o lectura y escritura, y su regla CORS.",
+        "docsSection": "Almacenamiento de archivos",
+        "points": [
+          {
+            "title": "Compatible con S3",
+            "text": "Recibes un endpoint, una región y direcciones de tipo path. Sirve cualquier cliente o SDK de S3."
+          },
+          {
+            "title": "Privado, o público cuando tú decidas",
+            "text": "Los archivos piden una clave o una URL firmada hasta que activas la lectura pública. Entonces cualquiera con la dirección puede leer todos los archivos de ese bucket."
+          },
+          {
+            "title": "Claves con un propósito",
+            "text": "Haz una clave para cada uso, de solo lectura o de lectura y escritura. El secreto se muestra una vez y puedes revocar una clave cuando quieras."
+          },
+          {
+            "title": "URL firmadas para navegadores",
+            "text": "Guarda las claves en tu servidor, firma allí las URL y deja que los navegadores suban o bajen archivos directamente."
+          },
+          {
+            "title": "CORS bajo tu control",
+            "text": "Una regla por bucket para las subidas desde el navegador y las lecturas públicas: orígenes, métodos y cabeceras."
+          },
+          {
+            "title": "El uso a la vista",
+            "text": "Cada bucket muestra su tamaño y su número de objetos frente a los límites."
+          }
+        ],
+        "useTitle": "Sube un archivo en pocas líneas",
+        "useLead": "Sirve cualquier SDK de S3. Este es el SDK de AWS para JavaScript. Guarda las claves en variables de entorno de tu servidor.",
+        "useNote": "Usa la región garage y direcciones de tipo path (forcePathStyle: true).",
+        "goodTitle": "Conviene saber",
+        "good": [
+          "Los archivos todavía no tienen copia de seguridad. Guarda una copia de lo que no puedas perder."
+        ],
+        "faq": [
+          {
+            "q": "¿Puedo usarlo para las imágenes de mi web?",
+            "a": "Sí. Haz el bucket público y enlaza sus archivos, o sírvelos desde tu servidor con URL firmadas."
+          },
+          {
+            "q": "¿Qué SDK uso?",
+            "a": "Cualquiera que hable S3. Pon la región garage y usa direcciones de tipo path."
+          },
+          {
+            "q": "¿Cómo suben archivos los usuarios desde el navegador?",
+            "a": "Firma una URL de subida en tu servidor y añade al bucket una regla CORS para la dirección de tu web."
+          },
+          {
+            "q": "¿Hay copia de seguridad de mis archivos?",
+            "a": "Todavía no. Guarda una copia de lo que no puedas perder."
+          }
+        ],
+        "code": "// npm install @aws-sdk/client-s3\nimport { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';\n\nconst s3 = new S3Client({\n  endpoint: 'https://s3.%DOMAIN%',\n  region: 'garage',\n  forcePathStyle: true,\n  credentials: {\n    accessKeyId: process.env.S3_ACCESS_KEY_ID,\n    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,\n  },\n});\n\nawait s3.send(new PutObjectCommand({ Bucket: 'my-bucket', Key: 'hola.txt', Body: 'Hola' }));"
+      },
+      "forms": {
+        "name": "Formularios",
+        "line": "Formularios para cualquier página estática, sin backend.",
+        "metaTitle": "Formularios para webs estáticas",
+        "metaDescription": "Pega unas líneas de HTML y recibe los envíos por email y en la consola, con filtro de spam, exportación a CSV y tu propia página de agradecimiento.",
+        "title": "Un formulario que funciona en una página estática.",
+        "lead": "Pega unas líneas de HTML. Cada envío se guarda, llega por email a tu equipo y espera en la consola, con el spam ya separado.",
+        "picture": "Ejemplo de la pestaña Formularios de un proyecto: el HTML que se pega, junto a la bandeja con un mensaje recién llegado y la vista de spam con su contador.",
+        "docsSection": "Formularios",
+        "points": [
+          {
+            "title": "HTML normal",
+            "text": "Un formulario corriente que envía a la dirección de tu formulario. Sirven los campos que quieras, hasta 30, y no hay ningún script que cargar."
+          },
+          {
+            "title": "Email al equipo",
+            "text": "Elige hasta cinco miembros que reciben cada envío. Un campo de email válido pasa a ser el «responder a»."
+          },
+          {
+            "title": "El spam no estorba",
+            "text": "Se marca el spam de enlaces, los campos de nombre o email que llevan otra cosa, los envíos desde otras páginas y los mensajes repetidos. El spam espera 30 días en su propia vista, no se envía por email y no cuenta para tu mes."
+          },
+          {
+            "title": "Tu propia página de agradecimiento",
+            "text": "Lleva al visitante a una página de tu proyecto con un campo _redirect, o de vuelta a la misma página con ?form=ok. Con fetch y JSON recibes { ok: true }."
+          },
+          {
+            "title": "Una bandeja donde buscar",
+            "text": "Busca, borra o descarga en CSV. Los envíos se guardan 180 días."
+          },
+          {
+            "title": "Y a Slack o a tu webhook",
+            "text": "Activa un canal de notificaciones para los envíos de formularios y manda cada uno a Slack, Discord o a un webhook tuyo."
+          }
+        ],
+        "useTitle": "Pégalo en tu página",
+        "useLead": "Crea el formulario en la consola y te da este HTML con su propia dirección. El campo oculto _gotcha es la trampa para bots: déjalo como está.",
+        "useNote": "_redirect lleva al visitante a tu página de agradecimiento y _subject fija el asunto del email.",
+        "goodTitle": "Conviene saber",
+        "good": [
+          "Solo se aceptan envíos desde las direcciones y los dominios de tu proyecto, así que la página con el formulario tiene que servirse desde tu proyecto."
+        ],
+        "faq": [
+          {
+            "q": "¿Necesito un servidor?",
+            "a": "No. El formulario envía directamente a Codeqlick."
+          },
+          {
+            "q": "¿Dónde puede estar el formulario?",
+            "a": "En una página servida desde las direcciones de tu proyecto o desde tus dominios. Los envíos desde otras páginas no se aceptan."
+          },
+          {
+            "q": "¿Cómo se trata el spam?",
+            "a": "El filtro viene activado. Los mensajes marcados van a una vista aparte durante 30 días, no se envían por email y no cuentan. Si uno está mal marcado, lo pasas a «No es spam» y se entrega entonces."
+          },
+          {
+            "q": "¿Cuánto tiempo se guardan los envíos?",
+            "a": "180 días. Antes puedes buscarlos, borrarlos o descargarlos en CSV."
+          }
+        ],
+        "code": "<form action=\"%API%/cloud/forms/cqf_…\" method=\"POST\">\n  <input name=\"name\" placeholder=\"Nombre\" required>\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Mensaje\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\" tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Enviar</button>\n</form>"
+      },
+      "analytics": {
+        "name": "Analítica",
+        "line": "Visitas, páginas y orígenes, sin cookies.",
+        "metaTitle": "Analítica web sin cookies",
+        "metaDescription": "Cuenta visitas, páginas y orígenes con una línea de HTML: sin cookies, sin guardar direcciones IP y con un enlace de solo lectura para compartir las cifras.",
+        "title": "Sabe cuánta gente te visita. Sin seguir a nadie.",
+        "lead": "Añade una línea a tus páginas. Ves visitantes, páginas y orígenes del periodo que elijas, sin cookies y sin guardar direcciones IP.",
+        "picture": "Ejemplo de la pestaña Analítica de un proyecto: visitantes y páginas vistas con su cambio respecto al periodo anterior, un gráfico de páginas vistas en 30 días y las páginas y orígenes principales.",
+        "docsSection": "Analítica web",
+        "points": [
+          {
+            "title": "Una línea que añadir",
+            "text": "Un script en el head de tus páginas. Cuenta las páginas vistas, también en aplicaciones de una página."
+          },
+          {
+            "title": "Lo que ves",
+            "text": "Visitantes, páginas vistas, páginas, orígenes, navegadores, sistemas y dispositivos, de las últimas 24 horas a 12 meses, cada cifra frente al periodo anterior."
+          },
+          {
+            "title": "Sin cookies ni seguimiento",
+            "text": "Sin cookies ni almacenamiento local y sin guardar direcciones IP. Un visitante se cuenta una vez al día y no se le puede seguir de un día al siguiente."
+          },
+          {
+            "title": "Tus propios eventos",
+            "text": "Cuenta una acción, como un registro o una descarga, con codeqlick.track('signup')."
+          },
+          {
+            "title": "Cifras limpias",
+            "text": "Los bots se dejan fuera y se respeta «No rastrear»."
+          },
+          {
+            "title": "Un enlace para compartir",
+            "text": "Activa un enlace público de solo lectura para un cliente o para el equipo. No muestra nada hasta que la analítica está activada, y un enlace nuevo deja sin efecto el anterior."
+          }
+        ],
+        "useTitle": "Añádelo a tus páginas",
+        "useLead": "Pon la línea, activa la analítica en la pestaña Analítica del proyecto y aparecerán las primeras visitas.",
+        "useNote": "Desde la terminal, codeqlick analytics --period 30d imprime las mismas cifras.",
+        "goodTitle": "Conviene saber",
+        "good": [
+          "Si tu web tiene una Content-Security-Policy, permite la dirección de la API de Codeqlick en script-src y connect-src."
+        ],
+        "faq": [
+          {
+            "q": "¿Usa cookies?",
+            "a": "No usa cookies ni almacenamiento local, y no guarda direcciones IP."
+          },
+          {
+            "q": "¿Quién cuenta como un visitante?",
+            "a": "Alguien visto en un día. Al día siguiente es un visitante nuevo, así que las cifras muestran la audiencia diaria, no las personas que vuelven."
+          },
+          {
+            "q": "¿Funciona con aplicaciones de una página?",
+            "a": "Sí, los cambios de página se cuentan como páginas vistas."
+          },
+          {
+            "q": "¿Puedo enseñar las cifras a otra persona?",
+            "a": "Sí. Crea un enlace público: es de solo lectura, no pide iniciar sesión y puedes sustituirlo cuando quieras."
+          }
+        ],
+        "code": "<!-- en el <head> de tus páginas -->\n<script defer src=\"%API%/cloud/analytics/script.js\"></script>\n\n// para contar una acción desde tu propio código\ncodeqlick.track('signup')"
+      },
+      "monitoring": {
+        "name": "Monitores",
+        "line": "Comprobaciones cada 5 minutos y página de estado pública.",
+        "metaTitle": "Monitores de disponibilidad y página de estado",
+        "metaDescription": "Comprueba tus URL cada 5 minutos, espera a tus tareas programadas y publica una página de estado con 90 días de disponibilidad y suscripción por email.",
+        "title": "Entérate antes que tus usuarios.",
+        "lead": "Codeqlick comprueba tus URL cada cinco minutos y espera a que tus tareas programadas avisen de que han terminado. Si algo falla, las personas que elijas reciben un email. Tus usuarios pueden ver el estado en una página propia.",
+        "picture": "Ejemplo de la lista de Monitores con una web y una copia nocturna, cada una con su estado y sus barras de disponibilidad, junto a la página de estado pública que alimentan: todos los sistemas operativos y 90 días de disponibilidad.",
+        "docsSection": "Monitores y página de estado",
+        "points": [
+          {
+            "title": "Comprobación de URL",
+            "text": "Cada 5 minutos. Una URL está activa cuando responde por debajo de 400 en menos de 15 segundos. Tras dos fallos seguidos escribimos a quien elijas, y otra vez cuando vuelve."
+          },
+          {
+            "title": "Texto en la página",
+            "text": "Comprueba que una página contiene un texto, o que no lo contiene."
+          },
+          {
+            "title": "Aviso de certificados",
+            "text": "Te avisamos cuando un certificado caduca en menos de 14 días."
+          },
+          {
+            "title": "Avisos de lentitud",
+            "text": "Fija un umbral en milisegundos. Cuando 3 comprobaciones seguidas, unos 15 minutos, tardan más, te enteras. Nunca marca la web como caída."
+          },
+          {
+            "title": "Latidos para tareas programadas",
+            "text": "Una copia de seguridad o un proceso de cola llama a una URL al terminar. Si la llamada no llega a tiempo, se te avisa."
+          },
+          {
+            "title": "Una página de estado pública",
+            "text": "Elige qué monitores se muestran y con qué nombre, nunca con su URL. Lista 90 días de disponibilidad y los incidentes recientes, y los visitantes pueden suscribirse por email si lo activas."
+          }
+        ],
+        "useTitle": "Avisa desde una tarea programada",
+        "useLead": "Crea un monitor de latido con cada cuánto se ejecuta la tarea y un margen, y llama a su URL cuando la tarea termine.",
+        "useNote": "La página de estado también tiene un JSON y una insignia para tu README.",
+        "goodTitle": "Conviene saber",
+        "good": [
+          "Las URL se comprueban por http o https y en puertos estándar. No se pueden comprobar direcciones privadas, y las comprobaciones son cada 5 minutos, no más rápidas."
+        ],
+        "faq": [
+          {
+            "q": "¿Con qué rapidez sabré que algo ha caído?",
+            "a": "Se comprueba cada 5 minutos y escribimos tras dos fallos seguidos."
+          },
+          {
+            "q": "¿Puedo vigilar una tarea cron?",
+            "a": "Sí, con un latido. La tarea llama a una URL al terminar, y se te avisa si no lo hace o si informa de un fallo."
+          },
+          {
+            "q": "¿Pueden mis clientes ver el estado?",
+            "a": "Sí, en una página pública con los monitores que elijas y los nombres que les des. También puedes publicar incidentes y mantenimientos programados."
+          },
+          {
+            "q": "¿Cuántos monitores puedo tener?",
+            "a": "El número por equipo depende del plan, como indican los límites del plan."
+          }
+        ],
+        "code": "# al final de tu tarea programada\ncurl -fsS %API%/cloud/heartbeats/cqh_…\n\n# y cuando haya fallado\ncurl -fsS \"%API%/cloud/heartbeats/cqh_…?status=fail\""
+      }
+    }
   }
 }

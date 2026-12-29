@@ -148,6 +148,13 @@ test.describe('public site', () => {
       '/privacy',
       '/legal',
       '/docs',
+      '/products',
+      '/products/hosting',
+      '/products/databases',
+      '/products/storage',
+      '/products/forms',
+      '/products/analytics',
+      '/products/monitoring',
       '/report',
       '/terms-of-use',
     ]) {

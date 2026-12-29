@@ -34,7 +34,10 @@ export default async function CloudDocsPage({ params }: PageProps) {
   return (
     <article className={styles.docs}>
       <PageHeader eyebrow={t('landing.eyebrow')} title={t('nav.docs')} />
-      <Markdown copyCode={{ copy: tm('copy'), copied: tm('copied'), failed: tm('copyFailed') }}>
+      <Markdown
+        anchors={{ linkLabel: tm('anchorLink') }}
+        copyCode={{ copy: tm('copy'), copied: tm('copied'), failed: tm('copyFailed') }}
+      >
         {cloudDocs(locale, env.CLOUD_HOSTING_DOMAIN, env.PUBLIC_API_URL)}
       </Markdown>
     </article>

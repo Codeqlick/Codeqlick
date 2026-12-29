@@ -14,6 +14,8 @@ type Item = {
   raw?: boolean;
   /** The page it is the section of (`/pricing`), so a plain link is marked as the current one. */
   current?: string;
+  /** Smaller links under the item (the products under "Product"). */
+  children?: Item[];
 };
 
 /**
@@ -72,26 +74,26 @@ export function MobileNav({
         <ul className={styles.list} aria-label={labels.menu}>
           {items.map((item) => (
             <li key={item.href}>
-              {item.raw ? (
-                <a
-                  href={item.href}
-                  className={styles.item}
-                  onClick={() => setOpen(false)}
-                  aria-current={
-                    item.current && isActivePath(pathname, item.current) ? 'page' : undefined
-                  }
-                >
-                  {item.label}
-                </a>
-              ) : (
-                <Link
-                  href={item.href}
-                  className={styles.item}
-                  aria-current={isActivePath(pathname, item.href) ? 'page' : undefined}
-                >
-                  {item.label}
-                </Link>
-              )}
+              <MobileLink
+                item={item}
+                pathname={pathname}
+                className={styles.item}
+                onNavigate={() => setOpen(false)}
+              />
+              {item.children ? (
+                <ul className={styles.sublist}>
+                  {item.children.map((child) => (
+                    <li key={child.href}>
+                      <MobileLink
+                        item={child}
+                        pathname={pathname}
+                        className={styles.subitem}
+                        onNavigate={() => setOpen(false)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -109,5 +111,33 @@ export function MobileNav({
         </div>
       </div>
     </div>
+  );
+}
+
+function MobileLink({
+  item,
+  pathname,
+  className,
+  onNavigate,
+}: {
+  item: Item;
+  pathname: string;
+  className: string;
+  onNavigate: () => void;
+}) {
+  const current = isActivePath(pathname, item.current ?? item.href) ? 'page' : undefined;
+  return item.raw ? (
+    <a
+      href={item.href}
+      className={className}
+      onClick={onNavigate}
+      aria-current={item.current ? current : undefined}
+    >
+      {item.label}
+    </a>
+  ) : (
+    <Link href={item.href} className={className} aria-current={current}>
+      {item.label}
+    </Link>
   );
 }

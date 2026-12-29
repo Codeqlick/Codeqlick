@@ -4,7 +4,6 @@ import type { AppLocale } from '@/i18n/routing';
 import { Logo } from '@/components/brand/Logo';
 import { Link } from '@/i18n/navigation';
 import { legalOwner } from '@/lib/env';
-import { absoluteUrl } from '@/lib/seo';
 import { CONTACT_EMAIL, consoleHref, docsHref, pricingHref, SOCIAL_LINKS } from '@/lib/site';
 import styles from './SiteFooter.module.css';
 
@@ -63,7 +62,7 @@ export async function SiteFooter({ locale, plain }: { locale: AppLocale; plain?:
       id: 'platform',
       title: t('platform'),
       links: [
-        { href: absoluteUrl(`/${locale}#product`), label: tn('product'), raw: true },
+        page('/products', tn('product')),
         { href: pricingHref(locale), label: tn('pricing'), raw: true },
         { href: docsHref(locale), label: tn('docs'), raw: true },
         { href: consoleHref(locale), label: tn('console'), raw: true },

@@ -33,6 +33,7 @@ function input(overrides: Partial<LlmsTxtInput> = {}): LlmsTxtInput {
       contact: { title: 'Contact', note: 'Write to us.' },
       security: { title: 'Security: report a vulnerability', note: 'How to report.' },
     },
+    products: [{ slug: 'hosting', title: 'Hosting', note: 'Static sites.' }],
     services: [{ slug: 'web-applications', title: 'Web applications', note: 'SaaS platforms.' }],
     caseStudies: [{ slug: 'shop', title: 'A shop', summary: 'Online sales.' }],
     posts: [{ slug: 'hello', title: 'Hello', excerpt: 'First post.' }],

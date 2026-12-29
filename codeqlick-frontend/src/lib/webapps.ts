@@ -60,7 +60,7 @@ export const SITE_SECTIONS = [
  * the account and status hosts treat the path like any unknown one. Kept in sync with the
  * folders by a test, together with SITE_SECTIONS.
  */
-export const MAIN_HOST_ONLY_SECTIONS = ['pricing'];
+export const MAIN_HOST_ONLY_SECTIONS = ['pricing', 'products'];
 
 /**
  * The platform's own sections (architecture 6.3.1): on the main host, `/{locale}/console/…`,
