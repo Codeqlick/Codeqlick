@@ -3,7 +3,6 @@ import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { AppConfigService } from '../../config/app-config.service.js';
 import { COMPARE_FILES_CAP } from './cloud-changes.js';
 
-const API = 'https://api.github.com';
 const USER_AGENT = 'Codeqlick-Cloud';
 
 export class GithubError extends Error {
@@ -92,7 +91,7 @@ export class GithubClient {
     path: string,
     auth: string,
     body?: unknown,
-    base = API,
+    base = this.config.githubUrls.api,
   ): Promise<T> {
     const text = await this.send(method, path, auth, { body, base });
     return (text ? JSON.parse(text) : undefined) as T;
@@ -103,7 +102,11 @@ export class GithubClient {
     method: string,
     path: string,
     auth: string,
-    { body, base = API, accept = 'application/vnd.github+json' }: SendOptions = {},
+    {
+      body,
+      base = this.config.githubUrls.api,
+      accept = 'application/vnd.github+json',
+    }: SendOptions = {},
   ): Promise<string> {
     const response = await fetch(`${base}${path}`, {
       method,
@@ -161,7 +164,7 @@ export class GithubClient {
       '/login/oauth/access_token',
       '',
       { client_id: app.clientId, client_secret: app.clientSecret, code },
-      'https://github.com',
+      this.config.githubUrls.web,
     );
     if (!result.access_token) throw new GithubError(401, result.error ?? 'No token');
     return result.access_token;

@@ -117,6 +117,12 @@ export const envSchema = z.object({
   /** The PEM's contents, line breaks as \\n. */
   GITHUB_APP_PRIVATE_KEY: optionalString,
   GITHUB_APP_WEBHOOK_SECRET: optionalString,
+  /**
+   * GitHub's REST API and its sign-in host; the real ones unless the browser tests point at a fake.
+   * Not GITHUB_API_URL: GitHub's runners reserve that name and ignore another value.
+   */
+  CLOUD_GITHUB_API_URL: z.url().default('https://api.github.com'),
+  CLOUD_GITHUB_URL: z.url().default('https://github.com'),
   /** SSLMate Cert Spotter key for the Surface monitor's subdomain reads; optional (architecture 4.13). */
   CERTSPOTTER_API_KEY: optionalString,
   /** What Cloud's build server agent sends to claim and report builds (architecture 8.4). */
