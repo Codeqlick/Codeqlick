@@ -963,7 +963,8 @@ The console (codeqlick.com/en/console, a part of the website) publishes itself; 
    site take 50 MB deployments, and saves `CLOUD_HOSTING_DOMAIN` in `.env`. Safe to run again.
 
    Run `sudo ./deploy/setup-cloud.sh <domain>` again whenever
-   `deploy/nginx/cloud-hosting.conf.template` changes: a normal deploy does not touch that Nginx
+   `deploy/nginx/cloud-hosting.conf.template`, `cloud-protection.conf` or `cloud-rule-headers.conf`
+   changes: a normal deploy does not touch that Nginx
    site. The script re-renders it, checks it with `nginx -t` (restoring the previous site if it
    fails) and reloads Nginx; every other step skips what is already done. The branch addresses
    (`<project>--b-<branch>.<domain>`) changed the template, so run it once after that release is

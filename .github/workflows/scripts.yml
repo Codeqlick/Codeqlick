@@ -42,6 +42,11 @@ jobs:
       - name: Backup copy (what stays and what expires)
         run: sh deploy/backup/test-backup.sh
 
+      - name: Hosted sites (the Nginx site, served for real)
+        run: |
+          command -v nginx >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq nginx-light; }
+          sh deploy/nginx/test-cloud-hosting.sh
+
       - name: List the scripts
         run: |
           set -euo pipefail
