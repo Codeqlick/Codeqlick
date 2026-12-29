@@ -21,16 +21,10 @@ CMD ["npx", "next", "dev", "--hostname", "0.0.0.0"]
 # ---- Build stage ---------------------------------------------------------------------------
 FROM deps AS build
 ENV NEXT_TELEMETRY_DISABLED=1
-# Analytics (optional): pages rendered at build time include the tracker tag when both are set.
-ARG UMAMI_URL=""
-ARG UMAMI_WEBSITE_ID=""
-ENV UMAMI_URL=$UMAMI_URL UMAMI_WEBSITE_ID=$UMAMI_WEBSITE_ID
-# Legal pages' owner: the footer of statically rendered pages links to them once it is set.
-ARG LEGAL_OWNER_NAME=""
-ARG LEGAL_OWNER_TAX_ID=""
-ARG LEGAL_OWNER_ADDRESS=""
-ENV LEGAL_OWNER_NAME=$LEGAL_OWNER_NAME LEGAL_OWNER_TAX_ID=$LEGAL_OWNER_TAX_ID LEGAL_OWNER_ADDRESS=$LEGAL_OWNER_ADDRESS
-
+# No setting goes into the build: the images are public, so nothing personal (the legal pages'
+# owner) or secret may be in them, and every page renders per request (the root layout reads the
+# CSP nonce, architecture 6.4), so the owner, the tracker's address and its website id are read from
+# the container's environment when it runs.
 COPY . .
 # Public content is fetched at request time (ISR); an unreachable API during the build is fine.
 RUN npm run build

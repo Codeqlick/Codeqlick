@@ -1,0 +1,212 @@
+name: Images
+
+# Builds the production images (architecture 8.6, part 2) and, on a push to main, publishes them to
+# GitHub's container registry for the server to pull: ghcr.io/codeqlick/codeqlick-api, -web and
+# -site-builder, linux/amd64, each tagged with the full commit and nothing else. A pull request that
+# touches what goes into an image builds and tests the same images but never pushes.
+#
+# The images are public, so nothing personal or secret goes into them: no build argument, no secret
+# in a build step. Every setting is read from the container's environment when it runs (the legal
+# pages' owner, the tracker's address).
+#
+# Two jobs, so that only the one that pushes holds `packages: write`: `build` (every event) builds
+# each image, starts it and checks that it answers; `publish` (pushes to main only) pushes the very
+# images `build` tested, passed on as a file, and only when all three passed. Deploy waits for this
+# workflow (deploy.yml), so a release never starts before its images exist.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'codeqlick-backend/**'
+      - 'codeqlick-frontend/**'
+      - 'codeqlick-sites/**'
+      - '.github/workflows/images.yml'
+
+# A run on main is never cancelled: every commit that reaches main gets its images (going back to a
+# release needs them).
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            context: codeqlick-backend
+            target: runtime
+          - name: web
+            context: codeqlick-frontend
+            target: runtime
+          - name: site-builder
+            context: codeqlick-sites
+            target: ''
+    env:
+      IMAGE: ghcr.io/codeqlick/codeqlick-${{ matrix.name }}:${{ github.sha }}
+      NAME: ${{ matrix.name }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          version: v0.39.1
+
+      # The production stage only (the Dockerfiles also have a `dev` stage), with GitHub's layer
+      # cache. The image is written to a file, which the next steps load, test and pass on.
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          target: ${{ matrix.target }}
+          platforms: linux/amd64
+          tags: ${{ env.IMAGE }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          provenance: false
+          sbom: false
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+
+      - name: Load the image
+        run: |
+          docker load --input "$RUNNER_TEMP/image.tar"
+          docker image inspect "$IMAGE" --format '{{.Id}} {{.Architecture}}'
+
+      # The API against a throwaway PostgreSQL: it applies every migration on start, then answers.
+      # Throwaway passwords, made here and never printed.
+      - name: Smoke test (api)
+        if: matrix.name == 'api'
+        run: |
+          set -euo pipefail
+          password=$(openssl rand -hex 16)
+          secret=$(openssl rand -hex 32)
+          docker network create smoke
+          docker run -d --name smoke-db --network smoke \
+            -e POSTGRES_USER=smoke -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=smoke \
+            postgres:18-alpine
+          for _ in $(seq 1 30); do
+            docker exec smoke-db pg_isready -h 127.0.0.1 -U smoke -d smoke && break
+            sleep 2
+          done
+          docker run -d --name smoke-app --network smoke -p 127.0.0.1:4000:4000 \
+            -e NODE_ENV=production \
+            -e DATABASE_URL="postgresql://smoke:${password}@smoke-db:5432/smoke" \
+            -e JWT_ACCESS_SECRET="$secret" \
+            "$IMAGE"
+          for _ in $(seq 1 45); do
+            curl -fsS --max-time 5 http://127.0.0.1:4000/v1/health && exit 0
+            sleep 2
+          done
+          docker logs smoke-app
+          echo "::error::The API image didn't answer /v1/health"
+          exit 1
+
+      # The website with a made-up owner in its environment: its legal pages must show it, and the
+      # home page's footer link to them, though the image was built without any of it. The API is
+      # not running (the pages cope with that).
+      - name: Smoke test (web)
+        if: matrix.name == 'web'
+        run: |
+          set -euo pipefail
+          docker run -d --name smoke-app -p 127.0.0.1:3000:3000 \
+            -e API_URL=http://127.0.0.1:1/v1 \
+            -e SITE_URL=http://localhost:3000 \
+            -e CSP_ENFORCE=true \
+            -e LEGAL_OWNER_NAME="Smoke Test Owner" \
+            -e LEGAL_OWNER_TAX_ID=X0000000T \
+            -e LEGAL_OWNER_ADDRESS="1 Made-up Street" \
+            "$IMAGE"
+          up=
+          for _ in $(seq 1 45); do
+            curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:3000/robots.txt && up=1 && break
+            sleep 2
+          done
+          if [ -z "$up" ]; then
+            docker logs smoke-app
+            echo "::error::The website image didn't answer /robots.txt"
+            exit 1
+          fi
+          curl -fsS --max-time 30 -o home.html http://127.0.0.1:3000/en
+          grep -q 'href="/en/legal"' home.html ||
+            { echo "::error::The home page's footer doesn't link to the legal notice"; exit 1; }
+          curl -fsS --max-time 30 -o legal.html http://127.0.0.1:3000/en/legal
+          grep -q 'Smoke Test Owner' legal.html ||
+            { echo "::error::The legal notice doesn't show the owner given at run time"; exit 1; }
+
+      - name: Smoke test (site-builder)
+        if: matrix.name == 'site-builder'
+        run: |
+          set -euo pipefail
+          token=$(openssl rand -hex 16)
+          docker run -d --name smoke-app -p 127.0.0.1:4100:4100 -e SITE_BUILDER_TOKEN="$token" "$IMAGE"
+          for _ in $(seq 1 30); do
+            curl -fsS --max-time 5 http://127.0.0.1:4100/health && exit 0
+            sleep 2
+          done
+          docker logs smoke-app
+          echo "::error::The site builder image didn't answer /health"
+          exit 1
+
+      - name: Remove the smoke test's containers
+        if: always()
+        run: |
+          docker rm -f smoke-app smoke-db 2> /dev/null || true
+          docker network rm smoke 2> /dev/null || true
+
+      - name: Keep the tested image for publishing
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.name }}
+          path: ${{ runner.temp }}/image.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: Publish ${{ matrix.name }}
+    needs: build
+    # Only a push to this repository's main: never a pull request, never a fork.
+    if: github.event_name == 'push' && github.repository == 'Codeqlick/Codeqlick'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [api, web, site-builder]
+    env:
+      IMAGE: ghcr.io/codeqlick/codeqlick-${{ matrix.name }}:${{ github.sha }}
+
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-${{ matrix.name }}
+          path: ${{ runner.temp }}/image
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the tested image
+        run: |
+          docker load --input "$RUNNER_TEMP/image/image.tar"
+          docker push "$IMAGE"

@@ -59,6 +59,7 @@ services:
 
   api:
     container_name: codeqlick-prod-api
+    image: ghcr.io/codeqlick/codeqlick-api:${RELEASE_TAG:-local}
     build: ./codeqlick-backend
     init: true
     restart: unless-stopped
@@ -169,15 +170,8 @@ services:
 
   web:
     container_name: codeqlick-prod-web
-    build:
-      context: ./codeqlick-frontend
-      # Statically rendered pages are built with the tracker tag, so it needs these at build time.
-      args:
-        UMAMI_URL: http://umami:3000
-        UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
-        LEGAL_OWNER_NAME: ${LEGAL_OWNER_NAME:-}
-        LEGAL_OWNER_TAX_ID: ${LEGAL_OWNER_TAX_ID:-}
-        LEGAL_OWNER_ADDRESS: ${LEGAL_OWNER_ADDRESS:-}
+    image: ghcr.io/codeqlick/codeqlick-web:${RELEASE_TAG:-local}
+    build: ./codeqlick-frontend
     restart: unless-stopped
     depends_on:
       api:
@@ -256,6 +250,7 @@ services:
   # the deploy user so the releases it writes belong to them (deploy/sites/sync-sites.sh).
   site-builder:
     container_name: codeqlick-prod-site-builder
+    image: ghcr.io/codeqlick/codeqlick-site-builder:${RELEASE_TAG:-local}
     build: ./codeqlick-sites
     restart: unless-stopped
     user: "${SITES_USER:?set SITES_USER in .env (the deploy user's uid:gid)}"

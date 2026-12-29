@@ -1,13 +1,16 @@
 name: Deploy
 
 # Releases `main` to the VPS once its CI has passed. Backend, Frontend, E2E and Sites only run when the
-# apps changed; Security runs on the same pushes plus those touching workflows, Dockerfiles or Compose files. Each one finishing triggers this, and it deploys when no
-# CI run of that commit failed or is still running (the last one to finish does the release). A commit whose runs
-# were cancelled because a newer push to main ran them again is skipped without failing (the newer commit deploys it).
+# apps changed; Security runs on the same pushes plus those touching workflows, Dockerfiles or Compose files;
+# Images (the production images, which the server pulls) runs on every push to main. Each one finishing
+# triggers this, and it deploys when no CI run of that commit failed or is still running (the last one to
+# finish does the release), so a release never starts before its images are published and a failed image
+# build blocks it. A commit whose runs were cancelled because a newer push to main ran them again is
+# skipped without failing (the newer commit deploys it).
 # Run it by hand to redeploy.
 on:
   workflow_run:
-    workflows: [Backend, Frontend, E2E, Sites, Security]
+    workflows: [Backend, Frontend, E2E, Sites, Security, Images]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -42,7 +45,7 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&per_page=50" \
-            --jq '[.workflow_runs[] | select(.name == "Backend" or .name == "Frontend" or .name == "E2E" or .name == "Sites" or .name == "Security")
+            --jq '[.workflow_runs[] | select(.name == "Backend" or .name == "Frontend" or .name == "E2E" or .name == "Sites" or .name == "Security" or .name == "Images")
                    | {name, status, conclusion, event, workflow_id, run_number}]')
           echo "$runs"
           if echo "$runs" | jq -e 'any(.[]; .status == "completed" and .conclusion != "success" and .conclusion != "cancelled")' > /dev/null; then
