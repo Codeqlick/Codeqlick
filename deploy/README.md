@@ -212,32 +212,128 @@ cd /srv/codeqlick
 ./deploy/deploy.sh
 ```
 
-The script pulls `main`, builds the images while the old containers keep serving, restarts the
-stack and waits until every service is healthy and the site and the API answer. If they don't, it
-starts the stack once more (Docker can fail to replace a container, which leaves `api` and `web`
-stopped) and checks again. It exits with an error, printing the container status and the last
-logs, when the release still isn't serving. Expect a few seconds of downtime while `api` and `web`
-restart. `./deploy/deploy.sh --no-pull` rebuilds and restarts the current checkout.
+The script pulls `main`, pulls the release's images, restarts the stack and waits until every
+service is healthy and the site and the API answer. If they don't, it starts the stack once more
+(Docker can fail to replace a container, which leaves `api` and `web` stopped) and checks again. It
+exits with an error, printing the container status and the last logs, when the release still isn't
+serving. Expect a few seconds of downtime while `api` and `web` restart. `./deploy/deploy.sh --no-pull`
+releases the current checkout without fetching `main` (also what restarts the website after a change
+in `.env`).
+
+### How a release works: images from GitHub
+
+The images of `api`, `web` and `site-builder` are **built by GitHub Actions**, not on the server:
+the **Images** workflow (`.github/workflows/images.yml`) builds them on every push to `main` that changes what goes into them (`codeqlick-backend`, `codeqlick-frontend`, `codeqlick-sites` or the workflow; the list is `deploy/image-paths`),
+starts each one (the API against a throwaway PostgreSQL, the website with a made-up owner in its
+environment) and, only when all three pass, publishes them to GitHub's registry as
+`ghcr.io/codeqlick/codeqlick-api`, `-web` and `-site-builder`, tagged with the **full commit that last changed them** (not the pushed one: a docs-only or `deploy/`-only commit keeps the tag, so its release recreates no container).
+Pull requests that touch what goes into an image build and test them too, but never publish. The
+Deploy workflow waits for Images, so a release never starts before its images exist, and a failed
+image build blocks it.
+
+`deploy.sh` finds that commit in the checkout's history (`git log -1 -- <deploy/image-paths>`), runs
+`docker compose pull` for the three services and starts them. **If they can't be pulled** (not published yet, registry down, a package
+still private) it says so and **builds them on the server from the same checkout, as before**: the
+registry being down doesn't stop a release whose checks passed, nor one run by hand. The same happens when the checkout has no usable history (a
+shallow clone, or no commit found for `deploy/image-paths`: it says so and tags `local`) and when it
+has local changes (the published images don't have them; the tag is then `local`). If those changes
+are in a file that `main` changed too, the release stops and leaves them as they are.
+
+The images hold **no personal data and no secret**: the website reads the legal pages' owner
+(`LEGAL_OWNER_*`) and the tracker (`UMAMI_*`) from the container's environment when it starts, and
+nothing is passed to a build. Settings stay in `/srv/codeqlick/.env`.
+
+**The tag stays in `.env`.** Once a release serves, `deploy.sh` writes `RELEASE_TAG=<commit>` to
+`/srv/codeqlick/.env` (one line, nothing else in the file changes), so that every later
+`docker compose -f docker-compose.prod.yml …` in that folder (the monitor, the backup, the coturn
+and cloud setups, `exec api …` from this guide, `up -d` by hand) uses the images that are
+serving, not whatever `latest` would be. It is written only after a release serves, so:
+
+- *Before a release*, a hand `up -d` starts the images of the last good release.
+- *During one*, the release's own commands carry the new tag; anything else you run still sees the
+  old one.
+- *After a failed release* the tag is still the last good one: a hand `up -d` goes back to those
+  images (the checkout and the compose file are the new ones; the new release's containers, which
+  were not healthy, are replaced). The failed release isn't kept.
+- Without any `RELEASE_TAG` (a new server, before the first release) Compose uses `local`, and
+  builds the images on the server if there are none by that name.
+
+Never edit that line by hand: run `deploy.sh --tag` (below).
+
+### Going back to an earlier release
+
+```bash
+cd /srv/codeqlick
+docker image ls ghcr.io/codeqlick/codeqlick-api      # the releases whose images are still here
+./deploy/deploy.sh --tag <the full 40-character commit>
+```
+
+`deploy.sh` ends by printing the exact command for the previous release. It starts the three images
+of that release (pulling them from the registry if they aren't here) and verifies the site, then
+writes the tag. **Database migrations are not undone**: if the release you leave applied one, the
+older API may not work with the newer schema; restore a backup (see "Backups") in that case. Only
+the images go back: the checkout, the compose file and the scripts stay as they are. The next
+normal release moves forward again.
+
+Going back **doesn't help after a failed migration** until it is resolved: Prisma refuses to start
+while a migration is recorded as failed (error P3009). Look at the API's log, fix or undo what the
+migration left half done, then `docker compose -f docker-compose.prod.yml run --rm --no-deps api node
+node_modules/prisma/build/index.js migrate resolve --rolled-back <migration name>` (or
+`--applied`), and only then go back or release again. The very first release after this change has
+no earlier images to go back to (nothing was published before it): going back needs a release of
+this scheme before it. `--tag` with a commit that changed no image uses the last image commit before
+it.
+
+The server keeps the images of the release that serves and of the one before it; the others are
+removed after each release (`docker image ls` shows what is left). To go back further, `--tag`
+pulls an older release's images from the registry, which keeps every release.
+
+### One-time steps for the images (owner)
+
+1. **Make each package public.** The first push of each image creates its package on GitHub as
+   *private*, and the server pulls without signing in. After the first run of Images on `main`:
+   github.com/orgs/Codeqlick/packages → `codeqlick-api`, `codeqlick-web` and `codeqlick-site-builder`
+   → *Package settings* → *Change visibility* → *Public*. **Until then every release still works**:
+   `deploy.sh` can't pull, says so and builds on the server as before.
+2. **The first release after this change** still runs the `deploy.sh` that was on the server when
+   it started (it pulls `main` while running), so that one builds on the server, as before, and
+   tags what it builds `local`. From the next release the server pulls.
+3. **Free the old images** once a release has pulled (they are no longer used, and keep the disk
+   full): `docker image rm codeqlick-prod-api codeqlick-prod-web codeqlick-prod-site-builder`
+   (errors about images that don't exist can be ignored).
 
 ### Automatic deploys
 
-Merging to `main` releases on its own: when every CI run of that commit (Backend, Frontend, E2E,
-Sites, Security; only those its changes trigger) passes, `.github/workflows/deploy.yml` connects as
-the deploy user and runs `deploy/ci-deploy.sh`, which takes a lock (one release at a time) and runs `deploy/deploy.sh`; then it checks the public
-site and API. A failed CI run means no release. Changes that trigger none of the release's CI (only `deploy/` or docs;
-a push touching `deploy/` runs only Scripts and Attribution)
-aren't released: run the workflow by hand (Actions → Deploy → Run workflow) or deploy as above.
+Merging to `main` releases on its own. When a CI run finishes, `.github/workflows/deploy.yml` asks
+`deploy/gate.sh` about the **newest commit of `main` that has CI runs**: for each workflow (Backend,
+Frontend, E2E, Sites, Security, Images) its latest run among the commits up to that one must be green
+(a workflow that didn't run on the newest commit, because its paths didn't change, counts with its run
+on an earlier one, so a failed image build on one commit is never forgotten by the next, compose-only
+one). A run still going means "wait": its end triggers Deploy again, which judges the newest commit
+again, so nothing is left behind. A failed run, or one cancelled by hand with no newer run, blocks the
+release (Deploy turns red, or shows as skipped when that run was the last to finish). The release is **exactly the commit the gate judged**: the workflow
+connects as the deploy user and sends `deploy <commit>`; `deploy/ci-deploy.sh` checks it (40 hex
+characters), takes a lock (one release at a time) and runs `deploy/deploy.sh --commit <commit>`, which
+refuses a commit that isn't in `main`, never goes past it, and if the server is already past it says
+so and changes nothing (with an error when the images that serve aren't the checkout's: a later
+release failed, or someone went back to an earlier one with `--tag`). Then the workflow checks the public site and API.
+
+Docs-only and `deploy/`-script-only commits trigger no CI and no release; a change to a compose file, a
+Dockerfile or a workflow runs Security and is released (the images are pulled by the tag of the last
+image commit, and `up -d` recreates only what the compose file changed). To release by hand:
+Actions → Deploy → Run workflow (it sends the commit the branch points to; no gate), or
+`./deploy/deploy.sh` on the server. A run by hand for a commit pulls the images of the last image
+commit; **if those were never published** (their image build failed) the server builds them, which is
+also the way out when publishing is broken: the gate blocks the automatic release, a run by hand
+doesn't.
 
 Every pull request also runs the **Scripts** workflow (`.github/workflows/scripts.yml`, job `Shell scripts`): `sh -n` or `bash -n` on every shell script by its shebang, then ShellCheck at a pinned version (severity `info`). It is a required check but not part of the release's gate. A new script is covered with no change; an exception is only an inline `# shellcheck disable=SCxxxx` with its reason in the line above.
 
 Two merges in a row: CI on `main` cancels the older commit's runs when the newer push starts the
-same workflows. The older commit's Deploy then ends green with the notice "Superseded by `<sha>`"
-and releases nothing; the newer commit, which includes its changes, deploys once all its own runs
-pass. A cancelled run only counts as superseded when the same workflow has a newer run for a push
-to `main` on a commit that descends from it (checked through GitHub's API), so the cancelled code
-was tested again. A run cancelled by hand with no newer run, or one that isn't a push, turns
-Deploy red when that commit's Deploy checks it. A run that failed or timed out is red itself and
-nothing of that commit is released.
+same workflows. The gate then judges the newer commit (which includes the older one's changes) and
+its latest runs; a run cancelled by hand with no newer run blocks the release, and a run that failed
+or timed out blocks every later release until that same workflow passes: re-run it, or merge a fix
+that runs it again (newer commits that don't run it don't unblock it).
 
 How it is wired:
 
@@ -461,7 +557,7 @@ its events at `/api/stats/*`. Admin and portal pages are not tracked; neither ar
 Set-up (once): put `UMAMI_DB_PASSWORD` and `UMAMI_APP_SECRET` in `.env` (`openssl rand -hex 24`
 each) and deploy. Then sign in to the dashboard (first login `admin` / `umami`), **change that
 password**, add the website `codeqlick.com`, copy its id to `UMAMI_WEBSITE_ID` in `.env` and
-deploy again (the pages are rebuilt with the tracker).
+run `./deploy/deploy.sh --no-pull` (the website reads it when it starts; it isn't built into the image).
 
 The dashboard is at https://stats.codeqlick.com (user `admin`, password `UMAMI_ADMIN_PASSWORD` in
 `.env`). It needs a DNS `A` record for `stats` and its Nginx site, installed once with sudo:
@@ -501,6 +597,7 @@ checkout (`/srv/codeqlick-staging`) as the `codeqlick-staging` Compose project
 (`docker-compose.staging.yml`): its own database, API and website on `127.0.0.1:3011`/`4011`, and
 Mailpit, which keeps every email instead of sending it (inbox at https://staging.codeqlick.com/mail/).
 Stripe, OVH, Umami, the site builder and coturn are off.
+Staging keeps **building its images on the server** (a branch has no published images): `deploy/staging.sh` is unchanged and its compose file names no registry image.
 
 ### Put a branch on staging
 

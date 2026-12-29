@@ -69,12 +69,7 @@ services:
 
   web:
     container_name: codeqlick-staging-web
-    build:
-      context: ./codeqlick-frontend
-      args:
-        LEGAL_OWNER_NAME: ${LEGAL_OWNER_NAME:-}
-        LEGAL_OWNER_TAX_ID: ${LEGAL_OWNER_TAX_ID:-}
-        LEGAL_OWNER_ADDRESS: ${LEGAL_OWNER_ADDRESS:-}
+    build: ./codeqlick-frontend
     restart: unless-stopped
     depends_on:
       api:

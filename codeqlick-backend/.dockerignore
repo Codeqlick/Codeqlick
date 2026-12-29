@@ -10,3 +10,6 @@ src/generated
 .git
 Dockerfile
 .dockerignore
+**/.env
+**/.env.*
+!**/.env.example

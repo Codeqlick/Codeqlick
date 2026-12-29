@@ -6,7 +6,9 @@
 # `command="…"`, so whatever the client asks for, that key can only run a release. Its command
 # (SSH_ORIGINAL_COMMAND) picks which one:
 #
-#   deploy                          release main to production
+#   deploy [<commit>]               release main to production: exactly that commit (40 hex
+#                                   characters, which the workflow's gate checked) or, without
+#                                   one, main's head. An older version of this script ignores it
 #   staging <branch> [--with-data]  put a branch on staging (/srv/codeqlick-staging)
 #
 # A lock per environment keeps releases one at a time (two CI workflows can finish at once). A
@@ -39,7 +41,8 @@ if [ "${CI_DEPLOY_LOCKED:-}" = 1 ]; then
     printf '%s=%s\n' "$name" "$value" >>.env
     echo "$name updated from GitHub."
   done
-  exec ./deploy/deploy.sh
+  # CI_DEPLOY_COMMIT was validated below; empty: main's head.
+  exec ./deploy/deploy.sh ${CI_DEPLOY_COMMIT:+--commit "$CI_DEPLOY_COMMIT"}
 fi
 
 set -f
@@ -62,11 +65,16 @@ case "$1" in
     exec flock --wait 1200 /tmp/codeqlick-staging.lock ./deploy/staging.sh "$branch" ${data:+"$data"}
     ;;
   deploy)
+    commit="${2:-}"
+    if [ $# -gt 2 ] || { [ -n "$commit" ] && ! printf '%s\n' "$commit" | grep -Eq '^[0-9a-f]{40}$'; }; then
+      echo "deploy takes no argument or a full commit (40 lowercase hexadecimal characters)" >&2
+      exit 2
+    fi
     # The settings are read now (the client sends them right away) and handed, on standard input,
     # to the second half above, which runs only once the release lock is held.
     input="$(timeout 10 cat 2>/dev/null || true)"
     printf '%s\n' "$input" |
-      CI_DEPLOY_LOCKED=1 flock --wait 1200 /tmp/codeqlick-deploy.lock ./deploy/ci-deploy.sh
+      CI_DEPLOY_LOCKED=1 CI_DEPLOY_COMMIT="$commit" flock --wait 1200 /tmp/codeqlick-deploy.lock ./deploy/ci-deploy.sh
     ;;
   *)
     echo "Unknown command: only deploy and staging are allowed" >&2
