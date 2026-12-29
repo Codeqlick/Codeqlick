@@ -1,3 +1,4 @@
+import { PRODUCT_SLUGS } from '@/content/products';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
@@ -35,7 +36,7 @@ export async function GET() {
     return new Response('Not found', { status: 404 });
   }
 
-  const [meta, home, services, basic, request, cloud, check, work, blog, about, contact] =
+  const [meta, home, services, basic, request, cloud, check, work, blog, about, contact, products] =
     await Promise.all([
       getTranslations({ locale: LOCALE, namespace: 'Metadata' }),
       getTranslations({ locale: LOCALE, namespace: 'Home' }),
@@ -48,6 +49,7 @@ export async function GET() {
       getTranslations({ locale: LOCALE, namespace: 'Blog' }),
       getTranslations({ locale: LOCALE, namespace: 'About' }),
       getTranslations({ locale: LOCALE, namespace: 'Contact' }),
+      getTranslations({ locale: LOCALE, namespace: 'Products' }),
     ]);
   const [caseStudies, posts] = await Promise.all([
     published(() => listPortfolio({ locale: LOCALE, pageSize: LLMS_LIST_SIZE })),
@@ -75,6 +77,11 @@ export async function GET() {
       contact: page(contact),
       security: { title: security.title, note: security.description },
     },
+    products: PRODUCT_SLUGS.map((slug) => ({
+      slug,
+      title: products(`items.${slug}.metaTitle`),
+      note: products(`items.${slug}.metaDescription`),
+    })),
     services: SERVICES.map(({ key }) => ({
       slug: SERVICE_SLUGS[key],
       title: home(`services.items.${key}.title`),

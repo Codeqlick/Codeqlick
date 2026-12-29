@@ -103,7 +103,7 @@ En la pestaña **Analítica** del proyecto enciéndela y añade esta línea al \
 <script defer src="${api}/cloud/analytics/script.js"></script>
 \`\`\`
 
-Cuenta las páginas vistas (también en aplicaciones de una página) y verás visitantes, páginas, fuentes (con \`utm_source\` o \`ref\`), navegadores, sistemas y dispositivos por periodo. Para contar una acción: \`codeqlick.track('signup')\`. No usa cookies ni almacenamiento local y no guarda direcciones IP: cada visitante cuenta una vez al día y no se le puede seguir de un día a otro. Los bots no cuentan y respeta «Do Not Track». Si tu web tiene Content-Security-Policy, permite \`https://api.codeqlick.com\` en \`script-src\` y \`connect-src\`. El plan gratuito cuenta 50.000 eventos al mes por equipo.
+Cuenta las páginas vistas (también en aplicaciones de una página) y verás visitantes, páginas, fuentes (con \`utm_source\` o \`ref\`), navegadores, sistemas y dispositivos por periodo. Para contar una acción: \`codeqlick.track('signup')\`. No usa cookies ni almacenamiento local y las estadísticas no guardan ninguna dirección IP (el registro de acceso del servidor sí anota la IP de cada visita durante 14 días, por seguridad y para atender abusos): cada visitante cuenta una vez al día y no se le puede seguir de un día a otro. Los bots no cuentan y respeta «Do Not Track». Si tu web tiene Content-Security-Policy, permite \`https://api.codeqlick.com\` en \`script-src\` y \`connect-src\`. El plan gratuito cuenta 50.000 eventos al mes por equipo.
 
 ## Almacén clave-valor
 
@@ -370,7 +370,7 @@ In the project's **Analytics** tab switch it on and add this line to your pages'
 <script defer src="${api}/cloud/analytics/script.js"></script>
 \`\`\`
 
-It counts page views (single-page apps too) and shows visitors, pages, sources (with \`utm_source\` or \`ref\`), browsers, systems and devices per period. To count an action: \`codeqlick.track('signup')\`. It uses no cookies or local storage and keeps no IP addresses: a visitor is counted once a day and can't be followed from one day to the next. Bots are left out and "Do Not Track" is respected. If your site has a Content-Security-Policy, allow \`https://api.codeqlick.com\` in \`script-src\` and \`connect-src\`. The free plan counts 50,000 events a month per team.
+It counts page views (single-page apps too) and shows visitors, pages, sources (with \`utm_source\` or \`ref\`), browsers, systems and devices per period. To count an action: \`codeqlick.track('signup')\`. It uses no cookies or local storage and the statistics keep no IP address (the server's access log does note each visit's IP address for 14 days, for security and abuse): a visitor is counted once a day and can't be followed from one day to the next. Bots are left out and "Do Not Track" is respected. If your site has a Content-Security-Policy, allow \`https://api.codeqlick.com\` in \`script-src\` and \`connect-src\`. The free plan counts 50,000 events a month per team.
 
 ## Key-value store
 

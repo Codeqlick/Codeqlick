@@ -37,7 +37,7 @@ El nombre de un evento tiene hasta 40 caracteres: letras, dígitos, `_`, `-`, `.
 
 De cada evento, Codeqlick guarda el nombre del evento, la ruta de la página (sin parámetros de consulta ni fragmento), el host de origen cuando es otra web, la campaña (`utm_source` o `ref`), el navegador, el sistema operativo y el tipo de dispositivo (móvil, tableta u ordenador). También guarda un identificador de visitante: un hash de un secreto que cambia cada día, el proyecto, la dirección IP y el user agent del navegador.
 
-Como ese secreto se borra al día siguiente, los identificadores no se pueden recalcular ni seguir de un día a otro. Una persona cuenta una vez al día. No se guarda ninguna dirección IP, ninguna cookie ni ningún país, así que no necesitas un aviso de cookies por esto.
+Como ese secreto se borra al día siguiente, los identificadores no se pueden recalcular ni seguir de un día a otro. Una persona cuenta una vez al día. Las estadísticas no guardan ninguna dirección IP, ninguna cookie ni ningún país, y la analítica no guarda nada en el dispositivo del visitante. El registro de acceso del servidor sí anota la IP, la página visitada y el navegador de cada visita durante 14 días, por seguridad y para atender abusos, como en toda web alojada aquí. Tú decides qué contarles a tus visitantes y si necesitas su consentimiento: es responsabilidad tuya como titular de la web.
 
 Los eventos se guardan 365 días. Las visitas de bots no se cuentan. Solo se aceptan eventos de páginas de las direcciones de tu proyecto y de tus dominios verificados.
 

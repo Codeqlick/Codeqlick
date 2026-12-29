@@ -1,0 +1,460 @@
+/*
+ * The products' pictures (architecture 6.2): the console's real screens drawn in HTML and CSS,
+ * with example data. They are decoration (aria-hidden) and their text is in the page; nothing
+ * here is a control. Sizes are in rem/px, widths come from classes or SVG, never inline styles.
+ */
+.frame {
+  --pic-line: var(--color-line);
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  background: var(--color-white);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 60px rgba(20, 16, 31, 0.28);
+  font-family: var(--font-family-body);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-align: left;
+  user-select: none;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  background: var(--color-surface-app);
+  border-bottom: 1px solid var(--pic-line);
+}
+
+.dots {
+  display: flex;
+  gap: 0.3rem;
+  flex: none;
+}
+
+.dots i {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--color-line-strong);
+}
+
+.crumb {
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  color: var(--color-slate);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crumb b {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.example {
+  margin-left: auto;
+  flex: none;
+  font-family: var(--font-family-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-fuchsia-dark);
+}
+
+.tabs {
+  display: flex;
+  gap: 1.1rem;
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--pic-line);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.tab {
+  padding: 0.6rem 0;
+  color: var(--color-slate);
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+}
+
+.tabActive {
+  color: var(--color-ink);
+  font-weight: 600;
+  border-bottom-color: var(--color-fuchsia);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.compact .body {
+  padding: 0.75rem;
+  gap: 0.6rem;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@media (min-width: 48rem) {
+  .split {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-slate);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--pic-line);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.95rem;
+  border: 1px solid var(--pic-line);
+  border-radius: var(--radius-md);
+}
+
+.rowMain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-weight: 600;
+}
+
+.mono {
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+}
+
+.small {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-slate);
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  background: var(--color-surface-app);
+  color: var(--color-slate);
+  border: 1px solid var(--pic-line);
+}
+
+.ok {
+  background: var(--color-success-bg);
+  border-color: transparent;
+  color: var(--color-success);
+}
+
+.warn {
+  background: var(--color-warning-bg);
+  border-color: transparent;
+  color: var(--color-warning);
+}
+
+.bad {
+  background: var(--color-danger-bg);
+  border-color: transparent;
+  color: var(--color-danger);
+}
+
+.info {
+  background: var(--color-info-bg);
+  border-color: transparent;
+  color: var(--color-info);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+  font-size: 0.75rem;
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+
+/* The one control the picture is about. */
+.hot {
+  border-color: var(--color-fuchsia);
+  background: var(--color-fuchsia);
+  color: var(--color-white);
+  box-shadow: 0 0 0 4px rgba(217, 23, 126, 0.16);
+}
+
+.callout {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-blush);
+  color: var(--color-fuchsia-dark);
+  font-family: var(--font-family-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.terminal {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--color-ink);
+  color: var(--color-code-text);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.prompt {
+  color: var(--color-fuchsia-light);
+}
+
+.code {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--color-ink);
+  color: var(--color-code-text);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  line-height: 1.65;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.tag {
+  color: var(--color-fuchsia-light);
+}
+
+.attr {
+  color: #9fd2ff;
+}
+
+.str {
+  color: #b8e6b0;
+}
+
+.dim {
+  color: var(--color-code-comment);
+}
+
+.copyRow {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.conn {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-app);
+  border: 1px solid var(--pic-line);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.meter {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+}
+
+.meterTrack {
+  fill: var(--color-line);
+}
+
+.meterFill {
+  fill: var(--color-fuchsia);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--pic-line);
+  border-radius: var(--radius-md);
+}
+
+.statValue {
+  font-family: var(--font-family-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chartBar {
+  fill: var(--color-fuchsia);
+}
+
+.chartBarSoft {
+  fill: var(--color-fuchsia-light);
+}
+
+.chartAxis {
+  stroke: var(--color-line-strong);
+  stroke-width: 1;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.list li:last-child {
+  border-bottom: 0;
+}
+
+.list span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.bars {
+  display: flex;
+  gap: 1px;
+  height: 1.5rem;
+  align-items: stretch;
+}
+
+.bars i {
+  flex: 1;
+  min-width: 0;
+  border-radius: 1px;
+  background: var(--color-success);
+}
+
+.bars i.warnBar {
+  background: #d99a00;
+}
+
+.statusBanner {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: var(--radius-md);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+.pop {
+  animation: pop 0.6s ease 0.4s both;
+}
+
+@keyframes pop {
+  from {
+    transform: translateY(8px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop {
+    animation: none;
+  }
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}

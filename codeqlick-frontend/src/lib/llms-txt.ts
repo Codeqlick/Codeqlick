@@ -33,6 +33,8 @@ export type LlmsTxtInput = {
     contact: LlmsPage;
     security: LlmsPage;
   };
+  /** Each product page of the platform (`/products/<slug>`), in the page's order. */
+  products: (LlmsPage & { slug: string })[];
   /** Each service page (`/services/<slug>`), in the site's order. */
   services: (LlmsPage & { slug: string })[];
   /** Published case studies in the list's order; null when the API couldn't be read. */
@@ -93,7 +95,12 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
       linkLine(pages.basicWebsite, url('/basic-website')),
       linkLine(pages.basicWebsiteRequest, url('/basic-website/request')),
     ]),
-    section('Platform', [linkLine(pages.cloud, pages.cloud.url)]),
+    section('Platform', [
+      linkLine(pages.cloud, pages.cloud.url),
+      ...input.products.map((product) =>
+        linkLine(product, url(`/products/${segment(product.slug)}`)),
+      ),
+    ]),
     section('Free website check', [linkLine(pages.websiteCheck, url('/website-check'))]),
   ];
 
