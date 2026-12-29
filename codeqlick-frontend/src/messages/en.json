@@ -85,16 +85,14 @@
       "primary": "Start for free",
       "secondary": "Read the docs",
       "note": "Free plan. No card needed.",
-      "picture": "Example of a project's Deployments page in the console: a push to a branch goes through the build and the preview, and after one click the new deployment shows as published, with the previous one ready to publish again."
+      "picture": "Example of a project's Deployments page in the console: a push to main goes through the build and production, and the new deployment shows as published, with the previous one shown as a preview, ready to publish again."
     },
     "window": {
-      "push": "git push origin new-pricing",
+      "push": "git push origin main",
       "connect": "Build",
       "connectState": "Ready",
-      "preview": "Preview",
-      "previewState": "Ready",
       "publish": "Production",
-      "publishState": "Published"
+      "publishState": "Live"
     },
     "frameworks": "It detects your framework and suggests the build",
     "frameworksNote": "Next.js, Nuxt and SvelteKit, exported as static sites.",
@@ -154,8 +152,8 @@
       "visits": "Analytics",
       "publish": "Then publish the folder",
       "code": "<!doctype html>\n<meta charset=\"utf-8\">\n\n<form\n  action=\"%API%/cloud/forms/cqf_…\"\n  method=\"POST\"\n>\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Message\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\"\n         tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Send</button>\n</form>\n\n<script\n  defer\n  src=\"%API%/cloud/analytics/script.js\"\n></script>",
-      "setup": "First, in the console, create the form (it gives you its address) and switch analytics on.",
-      "once": "# once: sign in and link this folder",
+      "setup": "First, in the console, create a project and its form (it gives you its address), and switch analytics on.",
+      "once": "# once: sign in and pick your project",
       "every": "# every time: publish the folder"
     },
     "pricing": {

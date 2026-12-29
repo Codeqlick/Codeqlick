@@ -85,16 +85,14 @@
       "primary": "Empieza gratis",
       "secondary": "Leer la documentación",
       "note": "Plan gratuito. Sin tarjeta.",
-      "picture": "Ejemplo de la página Despliegues de un proyecto en la consola: un push a una rama pasa por la compilación y la vista previa, y con un clic el despliegue nuevo aparece como publicado, con el anterior listo para volver a publicarlo."
+      "picture": "Ejemplo de la página Despliegues de un proyecto en la consola: un push a main pasa por la compilación y por producción, y el despliegue nuevo aparece como publicado, con el anterior como vista previa, listo para volver a publicarlo."
     },
     "window": {
-      "push": "git push origin new-pricing",
+      "push": "git push origin main",
       "connect": "Compilación",
       "connectState": "Lista",
-      "preview": "Vista previa",
-      "previewState": "Lista",
       "publish": "Producción",
-      "publishState": "Publicado"
+      "publishState": "En línea"
     },
     "frameworks": "Detecta tu framework y te propone la compilación",
     "frameworksNote": "Next.js, Nuxt y SvelteKit, exportados como web estática.",
@@ -154,8 +152,8 @@
       "visits": "Analítica",
       "publish": "Después, publica la carpeta",
       "code": "<!doctype html>\n<meta charset=\"utf-8\">\n\n<form\n  action=\"%API%/cloud/forms/cqf_…\"\n  method=\"POST\"\n>\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Mensaje\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\"\n         tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Enviar</button>\n</form>\n\n<script\n  defer\n  src=\"%API%/cloud/analytics/script.js\"\n></script>",
-      "setup": "Antes, en la consola, crea el formulario (te da su dirección) y activa la analítica.",
-      "once": "# una vez: inicia sesión y enlaza esta carpeta",
+      "setup": "Antes, en la consola, crea un proyecto y su formulario (te da su dirección) y activa la analítica.",
+      "once": "# una vez: inicia sesión y elige tu proyecto",
       "every": "# cada vez: publica la carpeta"
     },
     "pricing": {

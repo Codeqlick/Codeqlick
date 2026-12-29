@@ -6,11 +6,12 @@ import { projectTabs } from '@/components/products/tabs';
 import type { AppLocale } from '@/i18n/routing';
 import styles from './HeroPicture.module.css';
 
-const STAGES = ['connect', 'preview', 'publish'] as const;
+const STAGES = ['connect', 'publish'] as const;
 
 /**
  * The home page's first picture (architecture 6.2): the console's Deployments page while a push
- * goes through the build, the preview and production. It is drawn in its finished state, so
+ * to main goes through the build and production (a push to main has no preview stage). It is
+ * drawn in its finished state, so
  * without JavaScript, with reduced motion or before the animation ends nothing is missing; the
  * movement (CSS only, once) only changes colour, opacity and position, never the layout.
  */
@@ -61,6 +62,7 @@ export async function HeroPicture({ locale, domain }: { locale: AppLocale; domai
             <div className={pictures.rowMain}>
               <p className={pictures.title}>
                 <span className={pictures.mono}>9a4f6b2c</span>
+                <span className={pictures.badge}>{t('project.preview')}</span>
                 <span>Add the contact page</span>
               </p>
               <p className={pictures.small}>{t('project.files', { count: 38 })}</p>

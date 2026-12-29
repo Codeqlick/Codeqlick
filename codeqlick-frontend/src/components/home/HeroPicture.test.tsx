@@ -26,19 +26,21 @@ describe('the home page’s first picture', () => {
         window.push,
         window.connect,
         window.connectState,
-        window.preview,
-        window.previewState,
         window.publish,
         window.publishState,
       ]) {
         expect(html, `${locale}: ${label}`).toContain(label);
       }
       expect(html).toContain('my-site.codeqlick.app');
-      // A push to main publishes with no preview, so the picture pushes a branch: build, preview,
-      // then published after one click.
-      expect(html).toContain('git push origin new-pricing');
-      expect(html).not.toContain('origin main');
-      expect(window.publishState).toMatch(/^(Published|Publicado)$/);
+      // A push to main publishes with no preview stage: this picture has two stages (build,
+      // production), no branch, and the older deployment is the one shown as a preview.
+      expect(html).toContain('git push origin main');
+      expect(html).not.toMatch(/new-pricing|git push origin (?!main)/);
+      expect(Object.keys(window).filter((key) => /preview/i.test(key))).toEqual([]);
+      expect(html.match(/<span class="[^"]*stepName/g)).toHaveLength(2);
+      expect(window.publishState).toMatch(/^(Live|En línea)$/);
+      const preview = catalogues[locale].Cloud.project.preview;
+      expect(html).toContain(`>${preview}</span>`);
       expect(html.replaceAll('&#x27;', "'")).toContain(catalogues[locale].Landing.hero.picture);
       expect(html).toMatch(/<figcaption class="visually-hidden">/);
       expect(html).not.toMatch(/ style=/);

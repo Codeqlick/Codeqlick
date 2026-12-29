@@ -31,7 +31,7 @@
 
 .pipeline {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
 }
 
@@ -88,16 +88,11 @@
 
 .step2,
 .step2 .bar {
-  animation-delay: 0.9s;
-}
-
-.step3,
-.step3 .bar {
-  animation-delay: 1.6s;
+  animation-delay: 1s;
 }
 
 .fresh {
-  animation: arrive 0.5s ease-out 2.3s both;
+  animation: arrive 0.5s ease-out 1.8s both;
 }
 
 @keyframes settle {
