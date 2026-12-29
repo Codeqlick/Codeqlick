@@ -1,5 +1,5 @@
 // A small fake of the parts of GitHub's API that Cloud's API calls (architecture 9, "The main path
-// of Cloud"). The API is pointed at it with GITHUB_API_URL and GITHUB_URL; nothing here is real.
+// of Cloud"). The API is pointed at it with CLOUD_GITHUB_API_URL and CLOUD_GITHUB_URL; nothing here is real.
 //
 //   node e2e/fake-github.mjs            (port FAKE_GITHUB_PORT, default 4300, on 127.0.0.1)
 //

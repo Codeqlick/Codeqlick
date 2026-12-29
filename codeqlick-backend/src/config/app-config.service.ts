@@ -225,8 +225,8 @@ export class AppConfigService {
   /** GitHub's REST API and the host of its OAuth token exchange, without a trailing slash. */
   get githubUrls(): { api: string; web: string } {
     return {
-      api: this.get('GITHUB_API_URL').replace(/\/+$/, ''),
-      web: this.get('GITHUB_URL').replace(/\/+$/, ''),
+      api: this.get('CLOUD_GITHUB_API_URL').replace(/\/+$/, ''),
+      web: this.get('CLOUD_GITHUB_URL').replace(/\/+$/, ''),
     };
   }
 
