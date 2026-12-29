@@ -1,0 +1,24 @@
+---
+- name: The image of the apps
+  community.docker.docker_image:
+    name: "{{ runner_node_image }}"
+    source: pull
+  when: not ansible_check_mode
+# The checks are independent of this playbook on purpose: they run apps in sandboxes and probe the
+# network from them, whatever the playbook believes it did.
+- name: The local checks (isolation, firewall, quotas; no tunnel needed)
+  ansible.builtin.command: sh {{ role_path }}/../../../check-runner.sh --local
+  register: runner_checks
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode
+- name: What the checks said
+  ansible.builtin.debug:
+    var: runner_checks.stdout_lines
+  when: runner_checks.stdout_lines is defined
+- name: This machine's WireGuard public key (the private one never leaves it)
+  ansible.builtin.debug:
+    msg:
+      - "{{ runner_pubkey.stdout | default('(not known in check mode)') }}"
+      - "{{ 'Tunnel configured. Prove it: sudo sh /opt/codeqlick-runner/deploy/runner/check-runner.sh' if runner_peer_key | length > 0
+        else 'Next: give this key to vps-tunnel.sh on the production VPS, then run this again with --vps-public-key.' }}"

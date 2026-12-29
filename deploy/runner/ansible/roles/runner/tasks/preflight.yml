@@ -1,0 +1,28 @@
+---
+- name: Only Ubuntu 24.04 on x86-64 is supported
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_version'] == '24.04'
+      - ansible_facts['architecture'] == 'x86_64'
+    fail_msg: >-
+      Only Ubuntu 24.04 on x86-64 is supported (apps are built on x86-64, so native modules match).
+- name: Look for the production server's folder
+  ansible.builtin.stat:
+    path: /srv/codeqlick
+  register: runner_prod
+- name: Apps never run on the production VPS
+  ansible.builtin.assert:
+    that: not runner_prod.stat.exists
+    fail_msg: /srv/codeqlick exists, so this looks like the production VPS. Apps never run there.
+- name: The options are what they should be
+  ansible.builtin.assert:
+    that:
+      - runner_vps_ip is match(runner_ipv4_re)
+      - runner_tunnel_vps is match(runner_ipv4_re)
+      - runner_tunnel_runner is match(runner_ipv4_re)
+      - runner_vps_public_key == '' or runner_vps_public_key is match(runner_wgkey_re)
+      - (runner_disk_gb | string) is match('^[0-9]{0,5}$')
+    fail_msg: >-
+      --vps-ip is required (the production VPS's public IPv4 address); --vps-public-key must be a
+      WireGuard public key (44 characters, ends in =); --disk-gb must be a number.

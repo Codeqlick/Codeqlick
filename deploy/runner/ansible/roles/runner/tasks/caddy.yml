@@ -1,0 +1,60 @@
+---
+- name: Installed Caddy
+  ansible.builtin.command: dpkg-query --show --showformat '${Version}' caddy
+  register: runner_caddy
+  changed_when: false
+  check_mode: false
+  failed_when: false
+- name: Caddy, verified against its SHA-256
+  ansible.builtin.get_url:
+    url: "https://github.com/caddyserver/caddy/releases/download/v{{ runner_caddy_version }}/caddy_{{ runner_caddy_version }}_linux_amd64.deb"
+    dest: "/var/cache/caddy_{{ runner_caddy_version }}_linux_amd64.deb"
+    checksum: "sha256:{{ runner_caddy_sha256 }}"
+    mode: "0644"
+  when: (runner_caddy.stdout | default('')) is not match('^' ~ (runner_caddy_version | regex_escape) ~ '(-|$)')
+  register: runner_caddy_file
+- name: "Install Caddy (it is not started: its package would open port 80 on every address)"
+  ansible.builtin.apt:
+    deb: "/var/cache/caddy_{{ runner_caddy_version }}_linux_amd64.deb"
+    policy_rc_d: 101
+    allow_change_held_packages: true
+    allow_downgrade: "{{ runner_allow_downgrade | bool }}"
+    dpkg_options: force-confold
+  when: runner_caddy_file is not skipped and not ansible_check_mode
+- name: Held
+  ansible.builtin.dpkg_selections:
+    name: caddy
+    selection: hold
+- name: Folders of the configuration and of the unit's drop-in
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: [/etc/caddy, /etc/systemd/system/caddy.service.d]
+- name: Where Caddy starts from (checked by Caddy before it replaces the old one)
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+    validate: /usr/bin/caddy validate --config %s --adapter caddyfile
+- name: Caddy starts after the tunnel and restarts with it
+  ansible.builtin.copy:
+    src: caddy-after-tunnel.conf
+    dest: /etc/systemd/system/caddy.service.d/codeqlick.conf
+    owner: root
+    group: root
+    mode: "0644"
+- name: Caddy runs now and at boot
+  ansible.builtin.systemd_service:
+    name: caddy
+    daemon_reload: true
+    enabled: true
+    state: started
+- name: Restart Caddy when it started before its files changed
+  ansible.builtin.include_tasks: restart_if_stale.yml
+  vars:
+    runner_stale_unit: caddy.service
+    runner_stale_files: [/etc/caddy/Caddyfile, /etc/systemd/system/caddy.service.d/codeqlick.conf]

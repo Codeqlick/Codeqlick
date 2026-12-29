@@ -1,0 +1,7 @@
+---
+# The machine configures itself: no SSH between machines, no key to hand over.
+all:
+  hosts:
+    runner:
+      ansible_connection: local
+      ansible_python_interpreter: /usr/bin/python3

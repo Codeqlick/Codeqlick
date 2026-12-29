@@ -1,0 +1,18 @@
+---
+# Given by run.sh through the environment, never through the command line or a file.
+runner_vps_ip: "{{ lookup('ansible.builtin.env', 'CQ_VPS_IP') }}"
+runner_vps_public_key: "{{ lookup('ansible.builtin.env', 'CQ_VPS_PUBLIC_KEY') }}"
+runner_disk_gb: "{{ lookup('ansible.builtin.env', 'CQ_DISK_GB') }}"
+# A pin older than what is installed stops the run unless this is true (-e runner_allow_downgrade=true).
+runner_allow_downgrade: false
+runner_min_disk_gb: 10
+
+runner_tunnel_vps: 10.77.0.1
+runner_tunnel_runner: 10.77.0.2
+runner_tunnel_port: 51820
+runner_caddy_port: 8080
+runner_wg_if: wg0
+runner_bridge: docker0
+runner_conf_dir: /etc/codeqlick-runner
+runner_apps_dir: /var/lib/codeqlick-runner
+runner_apps_image: /var/lib/codeqlick-runner.img

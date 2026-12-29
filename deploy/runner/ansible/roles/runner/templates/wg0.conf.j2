@@ -1,0 +1,11 @@
+# {{ ansible_managed }}. The private key stays in {{ runner_wg_key }}; this file has it too, mode 600.
+[Interface]
+Address = {{ runner_tunnel_runner }}/30
+ListenPort = {{ runner_tunnel_port }}
+PrivateKey = {{ runner_wg_private.content | b64decode | trim }}
+{% if runner_peer_key | length > 0 %}
+
+[Peer]
+PublicKey = {{ runner_peer_key }}
+AllowedIPs = {{ runner_tunnel_vps }}/32
+{% endif %}

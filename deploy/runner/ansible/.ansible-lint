@@ -1,0 +1,6 @@
+---
+# The strictest profile, no rule skipped.
+profile: production
+exclude_paths:
+  - requirements.in
+  - requirements-lint.in

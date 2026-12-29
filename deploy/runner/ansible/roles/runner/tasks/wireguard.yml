@@ -1,0 +1,70 @@
+---
+# The private key is made here and never printed, sent or left in the repository (public).
+- name: Folder of the tunnel
+  ansible.builtin.file:
+    path: /etc/wireguard
+    state: directory
+    mode: "0700"
+- name: The private key (made once, here, readable only by root)
+  ansible.builtin.shell:
+    cmd: umask 077 && wg genkey > {{ runner_wg_key }}.new && mv {{ runner_wg_key }}.new {{ runner_wg_key }}
+    creates: "{{ runner_wg_key }}"
+  no_log: true
+- name: Only root reads the private key
+  ansible.builtin.file:
+    path: "{{ runner_wg_key }}"
+    mode: "0600"
+    owner: root
+    group: root
+- name: Read the private key
+  ansible.builtin.slurp:
+    src: "{{ runner_wg_key }}"
+  register: runner_wg_private
+  no_log: true
+  failed_when: false
+- name: The configuration the tunnel has now
+  ansible.builtin.slurp:
+    src: "{{ runner_wg_conf }}"
+  register: runner_wg_old
+  failed_when: false
+# A re-run without the VPS's key keeps the peer already configured: the tunnel must not lose its
+# peer because the command was repeated.
+- name: The VPS's key
+  ansible.builtin.set_fact:
+    runner_peer_key: >-
+      {{ runner_vps_public_key if runner_vps_public_key | length > 0
+      else (runner_wg_old.content | default('') | b64decode | regex_findall('(?m)^PublicKey = ([A-Za-z0-9+/]{43}=)$') | first | default('')) }}
+- name: The tunnel's configuration
+  ansible.builtin.template:
+    src: wg0.conf.j2
+    dest: "{{ runner_wg_conf }}"
+    owner: root
+    group: root
+    mode: "0600"
+  when: runner_wg_private.content is defined
+  no_log: true
+  diff: false
+- name: The tunnel runs now and at boot
+  ansible.builtin.systemd_service:
+    name: "wg-quick@{{ runner_wg_if }}"
+    enabled: true
+    state: started
+# Always, so a run that stopped after writing the file is completed by the next one.
+- name: Give the running tunnel its configuration (without restarting it)
+  ansible.builtin.shell: |
+    set -o pipefail
+    wg-quick strip {{ runner_wg_if }} | wg syncconf {{ runner_wg_if }} /dev/stdin
+  args:
+    executable: /bin/bash
+  changed_when: false
+  no_log: true
+  when: runner_wg_private.content is defined
+- name: This machine's public key
+  ansible.builtin.command: wg pubkey
+  args:
+    stdin: "{{ runner_wg_private.content | default('') | b64decode }}"
+  register: runner_pubkey
+  changed_when: false
+  check_mode: false
+  no_log: true
+  when: runner_wg_private.content is defined

@@ -1,0 +1,164 @@
+name: Runner machine
+
+# The playbook of the apps' machine (architecture 8.5 and 8.6): lint at exact versions, then a
+# real run on a GitHub-hosted Ubuntu 24.04 VM, twice (the second must change nothing), then the
+# machine's own isolation checks. Not a required check, and not in the Deploy workflow's list.
+on:
+  pull_request:
+    paths:
+      - 'deploy/runner/**'
+      - '.github/workflows/runner.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/runner/**'
+      - '.github/workflows/runner.yml'
+
+concurrency:
+  group: runner-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # A documentation address (RFC 5737): nothing answers there.
+  CQ_TEST_VPS_IP: 192.0.2.1
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: deploy/runner/ansible
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install ansible-lint and Ansible (every file checked against its hash)
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install -q --require-hashes --only-binary :all: -r requirements-lint.txt
+          "$RUNNER_TEMP/lint/bin/ansible" --version | head -n 1
+          "$RUNNER_TEMP/lint/bin/ansible-lint" --version
+          "$RUNNER_TEMP/lint/bin/ansible-galaxy" collection list 2>/dev/null | grep -E 'ansible.posix|community.docker|community.general'
+
+      - name: The pins are what the playbook expects
+        run: |
+          set -euo pipefail
+          # requirements.txt and requirements-lint.txt must pin the same Ansible.
+          [ "$(grep -E '^ansible(-core)?==' requirements.txt | sort)" = "$(grep -E '^ansible(-core)?==' requirements-lint.txt | sort)" ]
+
+      - name: Syntax
+        run: PATH="$RUNNER_TEMP/lint/bin:$PATH" ansible-playbook --syntax-check site.yml
+
+      - name: ansible-lint (production profile, no rule skipped)
+        run: PATH="$RUNNER_TEMP/lint/bin:$PATH" ansible-lint
+
+  converge:
+    name: Playbook on a real machine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare the VM (a sshd to leave open; no Docker at all, so this is a first install)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -yq openssh-server
+          sudo systemctl enable --now ssh
+          sudo systemctl stop docker.socket docker.service containerd.service || true
+          sudo apt-mark unhold docker-ce docker-ce-cli containerd.io || true
+          sudo apt-get purge -yq docker-ce docker-ce-cli docker-ce-rootless-extras docker-buildx-plugin docker-compose-plugin containerd.io
+          sudo rm -rf /var/lib/docker /var/lib/containerd /etc/docker /etc/containerd /etc/apt/sources.list.d/docker.list /etc/apt/sources.list.d/docker.sources /etc/apt/keyrings/docker.asc /etc/apt/keyrings/docker.gpg /etc/apt/trusted.gpg.d/docker.gpg
+          if command -v docker; then echo "Docker is still here: not a first install"; exit 1; fi
+
+      - name: run.sh refuses at once, before it installs anything
+        run: |
+          set -uo pipefail
+          sudo sh deploy/runner/run.sh && exit 1
+          sudo mkdir /srv/codeqlick
+          sudo sh deploy/runner/run.sh --vps-ip "$CQ_TEST_VPS_IP" && exit 1
+          sudo rmdir /srv/codeqlick
+          test ! -d /opt/codeqlick-ansible
+
+      - name: Run the playbook
+        run: |
+          set -euo pipefail
+          sudo sh deploy/runner/run.sh --vps-ip "$CQ_TEST_VPS_IP" --disk-gb 10 | tee first.log
+          grep -Eq 'failed=0' first.log
+
+      - name: Run it again, it must change nothing
+        run: |
+          set -euo pipefail
+          sudo sh deploy/runner/run.sh --vps-ip "$CQ_TEST_VPS_IP" --disk-gb 10 | tee second.log
+          grep -Eq 'ok=[0-9]+ +changed=0 +unreachable=0 +failed=0' second.log
+
+      - name: Check mode with diff must say nothing would change
+        run: |
+          set -euo pipefail
+          sudo sh deploy/runner/run.sh --vps-ip "$CQ_TEST_VPS_IP" --disk-gb 10 --check --diff | tee check.log
+          grep -Eq 'ok=[0-9]+ +changed=0 +unreachable=0 +failed=0' check.log
+
+      - name: The isolation checks again, after restarting Docker (what needs the tunnel and the VPS is not here)
+        run: sudo sh deploy/runner/check-runner.sh --vps-ip "$CQ_TEST_VPS_IP" --local --with-docker-restart
+
+      - name: The rules wiped, Docker restarted, the table is back
+        run: |
+          set -euo pipefail
+          sudo nft flush ruleset
+          sudo systemctl restart docker
+          sudo nft list table inet codeqlick > /dev/null
+          sudo sh deploy/runner/check-runner.sh --vps-ip "$CQ_TEST_VPS_IP" --local
+
+      - name: The package's own firewall file back, Docker refuses to start, the playbook repairs it
+        run: |
+          set -uo pipefail
+          printf 'flush ruleset\ntable inet filter {\n\tchain input {\n\t\ttype filter hook input priority filter;\n\t}\n}\n' | sudo tee /etc/nftables.conf > /dev/null
+          if sudo systemctl restart docker; then echo "Docker started without our firewall"; exit 1; fi
+          if sudo sh deploy/runner/check-runner.sh --vps-ip "$CQ_TEST_VPS_IP" --local; then echo "the checks passed on a machine without its firewall"; exit 1; fi
+          set -e
+          sudo sh deploy/runner/run.sh --vps-ip "$CQ_TEST_VPS_IP" --disk-gb 10
+          systemctl is-active --quiet docker
+          sudo sh deploy/runner/check-runner.sh --vps-ip "$CQ_TEST_VPS_IP" --local
+
+      - name: A run that stopped after writing its files (tunnel without its peer, no rules loaded) is completed by the next
+        run: |
+          set -euo pipefail
+          peer=$(wg genkey | wg pubkey)
+          sudo sh deploy/runner/run.sh --vps-ip "$CQ_TEST_VPS_IP" --disk-gb 10 --vps-public-key "$peer"
+          sudo wg show wg0 peers | grep -qx "$peer"
+          # The files are as the playbook wrote them; the kernel is as a stopped run left it.
+          sudo wg set wg0 peer "$peer" remove
+          sudo nft delete table inet codeqlick
+          if sudo wg show wg0 peers | grep -qx "$peer"; then echo "the peer is still there: nothing to prove"; exit 1; fi
+          sudo sh deploy/runner/run.sh --vps-ip "$CQ_TEST_VPS_IP" --disk-gb 10
+          sudo wg show wg0 peers | grep -qx "$peer"
+          sudo nft list table inet codeqlick > /dev/null
+
+      - name: A mount point that exists but is not mounted is completed by the next run
+        run: |
+          set -euo pipefail
+          sudo umount /var/lib/codeqlick-runner
+          if mountpoint -q /var/lib/codeqlick-runner; then echo "still mounted: nothing to prove"; exit 1; fi
+          sudo sh deploy/runner/run.sh --vps-ip "$CQ_TEST_VPS_IP" --disk-gb 10
+          mountpoint -q /var/lib/codeqlick-runner
+          sudo sh deploy/runner/check-runner.sh --vps-ip "$CQ_TEST_VPS_IP" --local
+
+      - name: What the machine looks like (when something failed)
+        if: failure()
+        run: |
+          sudo nft list ruleset | head -n 150 || true
+          sudo docker info 2>&1 | head -n 40 || true
+          sudo journalctl --no-pager -n 60 -u nftables -u docker -u wg-quick@wg0 -u caddy || true

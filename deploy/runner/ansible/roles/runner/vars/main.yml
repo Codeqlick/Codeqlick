@@ -1,0 +1,28 @@
+---
+# Versions and checksums. Bump them by hand, together with the checksum, after reading the release
+# notes. Docker, containerd and Caddy are held with dpkg: nothing upgrades them behind our back.
+runner_docker_version: 29.10.2
+runner_containerd_version: 2.4.3
+# SHA-256 of Docker's repository key file: exactly one key, and the one we expect.
+runner_docker_gpg_sha256: 1500c1f56fa9e26b9b8f42452a553675796ade0807cdce11975eb98170b3a570
+runner_gvisor_release: "20261221.0"
+runner_gvisor_sha512: d0c91b4fc45192c864f18097fbe455f475c7841c361fa1509686769693525e5eb4f3d30e1ddebc2fa3bd49aca3b9ef954c2459c108c12a290df95ba237db116f
+runner_caddy_version: 2.11.9
+runner_caddy_sha256: bbea4aeaadc86b233c168cc33bad9daa1cbce756dc08949b783b45398f8e65cb
+runner_node_image: node:24-bookworm-slim
+
+runner_ipv4_re: '^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$'
+runner_wgkey_re: '^[A-Za-z0-9+/]{43}=$'
+runner_wg_conf: "/etc/wireguard/{{ runner_wg_if }}.conf"
+runner_wg_key: "/etc/wireguard/{{ runner_wg_if }}.key"
+# What the firewall never lets an app reach (private, shared, link-local and reserved ranges).
+runner_blocked_ranges:
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - 100.64.0.0/10
+  - 169.254.0.0/16
+  - 198.18.0.0/15
+  - 192.0.0.0/24
+  - 224.0.0.0/4
+  - 240.0.0.0/4

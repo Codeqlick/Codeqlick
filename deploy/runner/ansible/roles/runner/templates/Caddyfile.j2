@@ -1,0 +1,15 @@
+# {{ ansible_managed }}. The runner changes the routes through the admin API (localhost only);
+# this file is only where Caddy starts from.
+{
+	auto_https off
+	admin 127.0.0.1:2019
+	servers {
+		trusted_proxies static {{ runner_tunnel_vps }}/32
+	}
+}
+
+http://{{ runner_tunnel_runner }}:{{ runner_caddy_port }} {
+	bind {{ runner_tunnel_runner }}
+	respond /__cq_runner "ok" 200
+	respond "No app is running here." 404
+}

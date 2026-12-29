@@ -1,6 +1,6 @@
 #!/bin/sh
 # The production VPS's end of the apps tunnel (architecture 8.5, "Where it runs"). Run by the
-# owner as root on the production VPS, after setup-runner.sh has run on the apps' machine:
+# owner as root on the production VPS, after run.sh has run on the apps' machine:
 #
 #   sudo sh /srv/codeqlick/deploy/runner/vps-tunnel.sh install --runner-ip <ip> --runner-public-key <key>
 #   sudo sh /srv/codeqlick/deploy/runner/vps-tunnel.sh check   --runner-ip <ip>
@@ -76,7 +76,7 @@ install_tunnel() {
   need_root
   trap on_exit EXIT
   valid_ipv4 "$RUNNER_IP" || die "--runner-ip must be the apps' machine's public IPv4 address."
-  valid_key "$RUNNER_KEY" || die "--runner-public-key must be the public key setup-runner.sh printed (44 characters, ends in =)."
+  valid_key "$RUNNER_KEY" || die "--runner-public-key must be the public key the playbook printed (44 characters, ends in =)."
 
   log "Checks before touching anything"
   if [ -e "$CONF" ] && ! ours; then
@@ -162,7 +162,7 @@ DROPIN
   echo "  $pub"
   echo
   echo "On the apps' machine:"
-  echo "  sudo sh deploy/runner/setup-runner.sh --vps-ip <this server's public IP> --vps-public-key $pub"
+  echo "  sudo sh deploy/runner/run.sh --vps-ip <this server's public IP> --vps-public-key $pub"
   echo "Then, here, in about a minute: sudo sh $HERE/vps-tunnel.sh check --runner-ip $RUNNER_IP"
 }
 

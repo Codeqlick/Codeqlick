@@ -810,25 +810,33 @@ script: add a read-only deploy key of that server to the repository, then
 ## Codeqlick: the apps' machine (architecture 8.5, slice 1)
 
 A machine of its own will run the team's apps in sandboxes. This slice only installs and proves
-the machine: Docker, gVisor, a firewall, disk quotas, Caddy and a WireGuard tunnel to this VPS.
+the machine: Docker, gVisor, a firewall, disk quotas, Caddy and a WireGuard tunnel to this VPS. It is
+installed by an Ansible playbook (`deploy/runner/ansible/`, architecture 8.6 part 3) that you run on
+the machine itself with `deploy/runner/run.sh`: no key goes from one server to the other, and the
+only thing you need on your PC is `ssh`.
 There is no runner yet. Nothing here changes the production stack or the other projects; the
 VPS's end of the tunnel (step 2) only adds firewall rules that match the `wg0` interface.
 
 **What to order** (only when you are ready to install it): an OVH VPS with **Ubuntu 24.04**,
 **x86-64**, about 4 vCPU and 8 GB, in the same region as this VPS, with your SSH key. Never run
-this on the production VPS (the script refuses). Write down its public IPv4 address.
+this on the production VPS (the playbook refuses). Write down its public IPv4 address.
 
 All steps use `sudo`. `<VPS-IP>` is this VPS's public IPv4 address, `<APPS-IP>` the new machine's.
 
 1. **On the new machine**: install everything and get its public key.
 
    ```bash
+   ssh ubuntu@<APPS-IP>      # from your PC; the user is the one OVH gives you
+   sudo apt-get install -y git
    sudo git clone https://github.com/Codeqlick/Codeqlick.git /opt/codeqlick-runner
-   sudo sh /opt/codeqlick-runner/deploy/runner/setup-runner.sh --vps-ip <VPS-IP>
+   sudo sh /opt/codeqlick-runner/deploy/runner/run.sh --vps-ip <VPS-IP>
    ```
 
-   It takes a few minutes and ends with a block of local checks (all PASS, "PARTIAL" because the
-   tunnel isn't there yet) and a line with **its public key**. Only SSH and WireGuard (from this
+   The script installs Ansible in a virtual environment of its own (exact version, every file
+   checked against its hash) and runs the playbook. It takes a few minutes and ends with a block of
+   local checks (all PASS, "PARTIAL" because the tunnel isn't there yet) and **this machine's public
+   key**. To see what a run would change without changing it, add `--check --diff` (meaningful once
+   the machine is set up). Only SSH and WireGuard (from this
    VPS's address) are open from this point on, and Docker refuses to start without the firewall.
    Its private key stays on it and is never printed. The ports left open for SSH are the ones sshd
    listens on now: **run this script again before you change the SSH port**, or the firewall will
@@ -851,7 +859,7 @@ All steps use `sudo`. `<VPS-IP>` is this VPS's public IPv4 address, `<APPS-IP>` 
 3. **On the new machine again**, with this VPS's key (idempotent; the tunnel isn't restarted):
 
    ```bash
-   sudo sh /opt/codeqlick-runner/deploy/runner/setup-runner.sh --vps-ip <VPS-IP> --vps-public-key <key from step 2>
+   sudo sh /opt/codeqlick-runner/deploy/runner/run.sh --vps-ip <VPS-IP> --vps-public-key <key from step 2>
    ```
 
 4. **Prove it**, one command on each machine. Every line must say PASS and the last line must say
@@ -878,24 +886,26 @@ All steps use `sudo`. `<VPS-IP>` is this VPS's public IPv4 address, `<APPS-IP>` 
    own. From a third computer, `nmap -Pn -p- <APPS-IP>` should show only SSH (and
    `nmap -Pn -sU -p 51820 <APPS-IP>` nothing but `open|filtered`).
 
-What only the real machines prove: the firewall and the quota are tested here with throwaway
-network namespaces and an XFS image, never with Docker or gVisor, and the reboot and Docker-restart
-behaviour of the units needs the real systemd. If a line fails, read it: it says what it wanted and
+What only the real machines prove: the `Runner machine` workflow runs the playbook for real on a
+GitHub VM, twice (the second run must change nothing), and then the checks above without the tunnel;
+but the OVH image, the order at boot after a reboot, the tunnel and this VPS's end are proven only by
+steps 4 and 5. If a line fails, read it: it says what it wanted and
 what it got.
 
-**The pieces.** Versions and checksums are pinned at the top of `setup-runner.sh` (Docker and
-containerd from Docker's signed repository, gVisor from its release bucket with SHA-512, Caddy with
-SHA-256); Docker, containerd and Caddy are held with `apt-mark`, so raise the pins by hand for
-security updates and re-run `setup-runner.sh` (it is safe to re-run). `codeqlick-runner-firewall`
-(unit `codeqlick-runner-firewall.service`, before Docker and after each Docker restart),
+**The pieces.** Versions and checksums are pinned in `deploy/runner/ansible/roles/runner/vars/main.yml`
+(Docker and containerd from Docker's signed repository, gVisor from its release bucket with SHA-512,
+Caddy with SHA-256); Docker, containerd and Caddy are held with `dpkg`, so raise the pins by hand for
+security updates and run `run.sh` again (it is safe to re-run). The firewall is an nftables table
+(`inet codeqlick`) in `/etc/nftables.conf`, loaded by the system's `nftables` service before the
+network and before Docker (Docker's unit requires it, loads the rules again before it starts and refuses to start without the table); `nft list table inet codeqlick` shows it. Stopping the `nftables` service therefore stops Docker, and an update of the `nftables` package restarts it (the apps keep running: `live-restore`).
 `codeqlick-runner-quota set <folder> <id> <MB>` (XFS project quotas, mounted at
 `/var/lib/codeqlick-runner` from `/var/lib/codeqlick-runner.img`), Caddy on `10.77.0.2:8080` only,
 and `/etc/codeqlick-runner/runner.env` (no secrets). The size of the disk image is fixed when it
 is created (`--disk-gb`; the default is 60% of the free space, reserved at once).
 
-**Updating** (new pins, a new version of the scripts): on the new machine `sudo git -C /opt/codeqlick-runner pull`, then run `setup-runner.sh` again with the same options (it keeps the peer, upgrades Docker, containerd, gVisor and Caddy to the pins, and stops if an installed version is newer than its pin unless you pass `--allow-downgrade`). On this VPS the scripts come with the deploy; run `vps-tunnel.sh install` again with the same arguments to renew the guard.
+**Updating** (new pins, a new version of the playbook): on the new machine `sudo git -C /opt/codeqlick-runner pull --ff-only`, then run `run.sh` again with the same options (it keeps the peer, upgrades Docker, containerd, gVisor and Caddy to the pins, and stops if an installed version is newer than its pin unless you add `-e runner_allow_downgrade=true`). The pins of Ansible itself are in `deploy/runner/ansible/requirements.txt` (rewritten with `uv pip compile --generate-hashes` from `requirements.in`). On this VPS the scripts come with the deploy; run `vps-tunnel.sh install` again with the same arguments to renew the guard.
 
-**Do not disable IPv6 in the kernel** with the kernel parameter `ipv6.disable=1` on the new machine: the firewall also fills the IPv6 chains, its script may then fail, and Docker, which refuses to start without it, stops with it. (`net.ipv6.conf.all.disable_ipv6=1` works.)
+**Do not disable IPv6 in the kernel** with the kernel parameter `ipv6.disable=1` on the new machine: the firewall's table is in the `inet` family (IPv4 and IPv6), its service may then fail, and Docker, which refuses to start without it, stops with it. (`net.ipv6.conf.all.disable_ipv6=1` works.)
 
 **How to undo.**
 
@@ -903,8 +913,8 @@ is created (`--disk-gb`; the default is 60% of the free space, reserved at once)
   guard rules, the units and the configuration (the private key stays unless you add `--purge-key`);
   `iptables-save` is then what it was before. Nothing else here was touched, so there is nothing
   else to undo.
-- On the new machine: nothing depends on it yet; cancel the VPS in OVH's panel, or re-run the
-  scripts. `sudo systemctl disable --now wg-quick@wg0 caddy` takes the tunnel and Caddy down.
+- On the new machine: nothing depends on it yet; cancel the VPS in OVH's panel, or run
+  `run.sh` again. `sudo systemctl disable --now wg-quick@wg0 caddy` takes the tunnel and Caddy down.
 
 ## Public documentation (docs.codeqlick.com)
 
