@@ -1,11 +1,11 @@
 ---
 title: Plans and limits
-description: The limits of the Codeqlick Cloud free plan and what the PRO plan raises, for hosting, builds, forms, monitors, analytics, databases and storage.
+description: The limits of the Codeqlick free plan and what the PRO plan raises, for hosting, builds, forms, monitors, analytics, databases and storage.
 group: reference
 order: 20
 ---
 
-Codeqlick Cloud has a free plan and a PRO plan. Each team has one plan. All limits below are per team unless a row says otherwise.
+Codeqlick has a free plan and a PRO plan. Each team has one plan. All limits below are per team unless a row says otherwise.
 
 ## Limits
 

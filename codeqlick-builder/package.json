@@ -2,7 +2,7 @@
   "name": "codeqlick-builder",
   "version": "0.1.0",
   "private": true,
-  "description": "Codeqlick Cloud's build agent: claims builds from the API and runs them in throwaway containers (architecture 8.4)",
+  "description": "The build agent of Codeqlick: claims builds from the API and runs them in throwaway containers (architecture 8.4)",
   "type": "module",
   "engines": {
     "node": ">=24"

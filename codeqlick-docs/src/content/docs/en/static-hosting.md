@@ -1,11 +1,11 @@
 ---
 title: Static hosting
-description: How Codeqlick Cloud serves your built site. Deployments, preview addresses, rollbacks, single-page apps, what is uploaded and the limits of the free plan.
+description: How Codeqlick serves your built site. Deployments, preview addresses, rollbacks, single-page apps, what is uploaded and the limits of the free plan.
 group: hosting
 order: 3
 ---
 
-Codeqlick Cloud serves a built folder of static files: the output of `astro build`, `vite build`, `next export`, or plain HTML. Each upload is a **deployment**.
+Codeqlick serves a built folder of static files: the output of `astro build`, `vite build`, `next export`, or plain HTML. Each upload is a **deployment**.
 
 ## Deployments
 

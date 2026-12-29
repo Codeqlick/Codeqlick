@@ -1,6 +1,6 @@
 # codeqlick-docs
 
-Public documentation of Codeqlick Cloud, in English and Spanish, published at
+Public documentation of Codeqlick, in English and Spanish, published at
 https://docs.codeqlick.com. An Astro 7 static site with plain Markdown pages, its own search
 index and no client framework. Spec: `docs/architecture.md` 4.13 ("Public documentation") and
 decision 53. It has exactly the dependencies and versions of `codeqlick-sites/web-basica`
@@ -63,5 +63,5 @@ drafts; remove the flag in the pull request that merges the feature.
 - `src/lib/i18n.ts`: interface strings and sidebar group names in both languages.
 - Brand tokens and fonts: `src/styles/global.css` (`public/fonts/` has the website's three
   variable woff2 files).
-- Hosted by Cloud itself as the project `codeqlick-docs` (Builds from Git, root folder
+- Hosted by Codeqlick itself as the project `codeqlick-docs` (Builds from Git, root folder
   `codeqlick-docs`, `npm ci`, `npm run build`, output `dist`).

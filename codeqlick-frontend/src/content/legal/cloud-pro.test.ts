@@ -22,7 +22,7 @@ describe('the PRO plan in the legal texts (architecture 4.13)', () => {
         '14 días',
         'un mes de antelación',
       ],
-      privacy: 'Plan PRO de Codeqlick Cloud',
+      privacy: 'Plan PRO de la plataforma',
     },
     en: {
       heading: '## PRO plan',
@@ -38,7 +38,7 @@ describe('the PRO plan in the legal texts (architecture 4.13)', () => {
         '14 days',
         'one month before',
       ],
-      privacy: 'Codeqlick Cloud’s PRO plan',
+      privacy: 'The platform’s PRO plan',
     },
   } as const;
 

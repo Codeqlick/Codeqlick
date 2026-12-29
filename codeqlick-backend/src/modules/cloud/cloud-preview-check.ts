@@ -75,7 +75,7 @@ export function commentBody(input: {
   auditUrl: (id: string) => string;
 }): string {
   return [
-    `**Codeqlick Cloud** · ${input.project}`,
+    `**Codeqlick** · ${input.project}`,
     '',
     '| | |',
     '|---|---|',

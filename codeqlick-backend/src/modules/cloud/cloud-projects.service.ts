@@ -436,7 +436,7 @@ export class CloudProjectsService implements OnApplicationBootstrap, OnApplicati
         ? this.teams.record(who.ctx, project.teamId, action, target, details)
         : this.teams.recordSystem(
             project.teamId,
-            who.actorName ?? 'Codeqlick Cloud',
+            who.actorName ?? 'Codeqlick',
             action,
             target,
             details,

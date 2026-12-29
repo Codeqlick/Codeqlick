@@ -1,6 +1,6 @@
 ---
 title: Custom domains
-description: Serve your Codeqlick Cloud project on your own domain. Add the domain, verify ownership with a TXT record, point it at Codeqlick and get HTTPS automatically.
+description: Serve your Codeqlick project on your own domain. Add the domain, verify ownership with a TXT record, point it at Codeqlick and get HTTPS automatically.
 group: hosting
 order: 4
 ---

@@ -1,6 +1,6 @@
 ---
 title: Compilaciones desde Git
-description: Conecta un repositorio de GitHub a un proyecto de Codeqlick Cloud. Cada push se compila y se publica, y cada pull request tiene su propia vista previa.
+description: Conecta un repositorio de GitHub a un proyecto de Codeqlick. Cada push se compila y se publica, y cada pull request tiene su propia vista previa.
 group: hosting
 order: 7
 ---
@@ -10,7 +10,7 @@ Conecta un repositorio de GitHub a un proyecto y Codeqlick lo compila y lo despl
 ## Conecta GitHub
 
 1. Abre la pestaña **Git** del proyecto en la [consola](https://codeqlick.com/es/console) y pulsa **Conectar GitHub**. Solo pueden hacerlo los propietarios y administradores del equipo.
-2. Instala la app de GitHub _Codeqlick Cloud_ en los repositorios que elijas. La instalación se hace en tu navegador.
+2. Instala la app de GitHub de Codeqlick (en GitHub se llama _Codeqlick Cloud_) en los repositorios que elijas. La instalación se hace en tu navegador.
 3. Elige el repositorio y la **rama de producción**.
 
 La app puede leer tu código y escribir estados de commit y comentarios en pull requests. No puede cambiar tu código.

@@ -216,7 +216,7 @@ export function fillSeries(
 
 /** The tracker: page views (single-page apps too) and `codeqlick.track(name)`. */
 export function trackerScript(endpoint: string): string {
-  return `/* Codeqlick Cloud analytics: no cookies, no local storage. */
+  return `/* Codeqlick analytics: no cookies, no local storage. */
 (function(){var w=window,d=document,n=navigator,l=w.location;
 if(l.protocol!=="https:"||/^(localhost|127\\.|\\[::1\\])/.test(l.hostname)||n.doNotTrack==="1"||w.doNotTrack==="1"){w.codeqlick=w.codeqlick||{track:function(){}};return}
 var e=${JSON.stringify(endpoint)},last;

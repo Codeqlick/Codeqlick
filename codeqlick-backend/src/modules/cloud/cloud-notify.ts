@@ -133,8 +133,8 @@ export function summary(e: NotifyEvent, locale: ApiLocale): string {
   const where = `${e.build.branch} (${sha}${subject ? ` ${subject}` : ''})`;
   if (e.event === 'test') {
     return es
-      ? `${e.project.name} · mensaje de prueba de Codeqlick Cloud`
-      : `${e.project.name} · test message from Codeqlick Cloud`;
+      ? `${e.project.name} · mensaje de prueba de Codeqlick`
+      : `${e.project.name} · test message from Codeqlick`;
   }
   if (e.event === 'build.failed') {
     const reason = e.build.error ? `: ${e.build.error}` : '';
@@ -239,7 +239,7 @@ function formPayload(
   }
   const lines = formLines(e.submission.fields, locale, discordEscape, DISCORD_LINES_BUDGET);
   return JSON.stringify({
-    username: 'Codeqlick Cloud',
+    username: 'Codeqlick',
     // Visitors write these values: never let them ping anyone.
     allowed_mentions: { parse: [] },
     embeds: [
@@ -274,7 +274,7 @@ export function payload(
   }
   if (kind === 'DISCORD') {
     return JSON.stringify({
-      username: 'Codeqlick Cloud',
+      username: 'Codeqlick',
       // Commit messages are other people's words: never let them ping anyone.
       allowed_mentions: { parse: [] },
       embeds: [
@@ -436,7 +436,7 @@ export function monitorPayload(
   }
   if (kind === 'DISCORD') {
     return JSON.stringify({
-      username: 'Codeqlick Cloud',
+      username: 'Codeqlick',
       // Names and errors (a remote server's words) must never ping anyone.
       allowed_mentions: { parse: [] },
       embeds: [
@@ -545,7 +545,7 @@ export function auditDroppedPayload(
   }
   if (kind === 'DISCORD') {
     return JSON.stringify({
-      username: 'Codeqlick Cloud',
+      username: 'Codeqlick',
       // Project names are people's words: never let them ping anyone.
       allowed_mentions: { parse: [] },
       embeds: [
@@ -627,7 +627,7 @@ export function surfaceChangedPayload(
   if (kind === 'DISCORD') {
     const title = locale === 'es' ? 'Cambios de seguridad' : 'Security changes';
     return JSON.stringify({
-      username: 'Codeqlick Cloud',
+      username: 'Codeqlick',
       // Project names and records are people's words: never let them ping anyone.
       allowed_mentions: { parse: [] },
       embeds: [
@@ -691,9 +691,7 @@ export function testFormEvent(
         ['email', 'ada@example.com'],
         [
           es ? 'mensaje' : 'message',
-          es
-            ? 'Un envío de ejemplo de Codeqlick Cloud.'
-            : 'A sample submission from Codeqlick Cloud.',
+          es ? 'Un envío de ejemplo de Codeqlick.' : 'A sample submission from Codeqlick.',
         ],
       ],
       email: 'ada@example.com',

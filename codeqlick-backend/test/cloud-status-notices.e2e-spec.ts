@@ -22,7 +22,7 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-describe('Codeqlick Cloud status page notices (e2e)', () => {
+describe('Codeqlick status page notices (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: InstanceType<typeof PrismaService>;
   const sent: Array<{ to: string; subject: string }> = [];

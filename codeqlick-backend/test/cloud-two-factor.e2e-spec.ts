@@ -22,7 +22,7 @@ const terms = { acceptTerms: true, termsVersion: CLOUD_TERMS_VERSION };
 const step = () => Math.floor(Date.now() / 30_000);
 const BLOCKED = 'This team requires two-step verification';
 
-describe('Codeqlick Cloud teams requiring two-step verification (e2e)', () => {
+describe('Codeqlick teams requiring two-step verification (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   const sent: MailMessage[] = [];

@@ -70,7 +70,7 @@ const fakeScan = (
   snapshot: { ...snapshot(over), ...extra } as never,
 });
 
-describe('Codeqlick Cloud: the Surface monitor (e2e)', () => {
+describe('Codeqlick: the Surface monitor (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   const sent: MailMessage[] = [];

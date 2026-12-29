@@ -24,7 +24,7 @@ export type LlmsTxtInput = {
     services: LlmsPage;
     basicWebsite: LlmsPage;
     basicWebsiteRequest: LlmsPage;
-    /** Codeqlick Cloud's landing, on its own host (an absolute URL). */
+    /** The platform's home page: the website's own, so the home is what it describes (an absolute URL). */
     cloud: LlmsPage & { url: string };
     websiteCheck: LlmsPage;
     work: LlmsPage;
@@ -93,7 +93,7 @@ export function buildLlmsTxt(input: LlmsTxtInput): string {
       linkLine(pages.basicWebsite, url('/basic-website')),
       linkLine(pages.basicWebsiteRequest, url('/basic-website/request')),
     ]),
-    section('Codeqlick Cloud', [linkLine(pages.cloud, pages.cloud.url)]),
+    section('Platform', [linkLine(pages.cloud, pages.cloud.url)]),
     section('Free website check', [linkLine(pages.websiteCheck, url('/website-check'))]),
   ];
 

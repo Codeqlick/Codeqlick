@@ -22,9 +22,9 @@ function input(overrides: Partial<LlmsTxtInput> = {}): LlmsTxtInput {
       basicWebsite: { title: 'Basic website', note: 'A one-page website.' },
       basicWebsiteRequest: { title: 'Request your basic website' },
       cloud: {
-        title: 'Codeqlick Cloud',
+        title: 'Codeqlick',
         note: 'Deploy static sites.',
-        url: 'https://cloud.codeqlick.com/en',
+        url: 'https://codeqlick.com/en',
       },
       websiteCheck: { title: 'Free website check', note: 'We check your website.' },
       work: { title: 'Work', note: 'Case studies.' },
@@ -59,7 +59,7 @@ describe('buildLlmsTxt', () => {
     expect(headings(text)).toEqual([
       'Services',
       'Basic website',
-      'Codeqlick Cloud',
+      'Platform',
       'Free website check',
       'Case studies',
       'Blog',
@@ -71,7 +71,7 @@ describe('buildLlmsTxt', () => {
     );
     expect(text).toContain(`- [Basic website](${SITE}/en/basic-website): A one-page website.`);
     expect(text).toContain(`- [Request your basic website](${SITE}/en/basic-website/request)\n`);
-    expect(text).toContain('- [Codeqlick Cloud](https://cloud.codeqlick.com/en): Deploy static');
+    expect(text).toContain('- [Codeqlick](https://codeqlick.com/en): Deploy static');
     expect(text).toContain(`- [Free website check](${SITE}/en/website-check):`);
     expect(text).toContain(`- [Work](${SITE}/en/work): Case studies.`);
     expect(text).toContain(`- [A shop](${SITE}/en/work/shop): Online sales.`);
@@ -127,7 +127,7 @@ describe('buildLlmsTxt', () => {
     expect(headings(text)).toEqual([
       'Services',
       'Basic website',
-      'Codeqlick Cloud',
+      'Platform',
       'Free website check',
       'About and contact',
     ]);

@@ -99,7 +99,7 @@ export const envSchema = z.object({
   SITE_BUILDER_TOKEN: optionalString,
   /** Managed sites get a preview at <slug>.<this>. */
   SITES_PREVIEW_DOMAIN: z.string().min(3).default('demo.codeqlick.com'),
-  /** Codeqlick Cloud's hosting domain (architecture 4.13): projects at <slug>.<this>; unset: no deploys. */
+  /** Codeqlick's hosting domain (architecture 4.13): projects at <slug>.<this>; unset: no deploys. */
   CLOUD_HOSTING_DOMAIN: optionalString,
   /**
    * Exact domains under codeqlick.com that only the team with id CLOUD_PLATFORM_TEAM_ID may add as
@@ -163,7 +163,7 @@ export const envSchema = z.object({
   /** Buying a preview online (architecture 8.2, decision 20); unset: off. */
   STRIPE_SECRET_KEY: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
-  /** Codeqlick Cloud's PRO plan: a recurring monthly price in Stripe (decision 46). */
+  /** Codeqlick's PRO plan: a recurring monthly price in Stripe (decision 46). */
   STRIPE_CLOUD_PRO_PRICE_ID: optionalString,
   /** The managed sites' maintenance plan: a recurring monthly price in Stripe (decision 110). */
   STRIPE_MAINTENANCE_PRICE_ID: optionalString,

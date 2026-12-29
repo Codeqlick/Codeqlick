@@ -5,7 +5,7 @@ group: services
 order: 14
 ---
 
-Codeqlick Cloud cuenta las visitas a tu proyecto sin cookies, sin almacenamiento local y sin enviar a tus visitantes a nadie más. El informe está en la consola, en la CLI y en la API.
+Codeqlick cuenta las visitas a tu proyecto sin cookies, sin almacenamiento local y sin enviar a tus visitantes a nadie más. El informe está en la consola, en la CLI y en la API.
 
 ## Actívala
 
@@ -66,4 +66,4 @@ El informe trae los totales (visitantes y páginas vistas), una serie por hora p
 
 ## Privacidad
 
-Tú decides medir tu web, así que eres el responsable del tratamiento de los datos. Codeqlick trata los eventos por tu cuenta, como indican las condiciones de Cloud.
+Tú decides medir tu web, así que eres el responsable del tratamiento de los datos. Codeqlick trata los eventos por tu cuenta, como indican las condiciones de uso de la plataforma.

@@ -3,12 +3,20 @@ name: Frontend
 on:
   push:
     branches: [main]
+    # Only the website's own folder: Deploy starts when this workflow ends on main, so a push of
+    # docs, the builder or the CLI must not start it (it would release without the other checks).
     paths:
       - 'codeqlick-frontend/**'
       - '.github/workflows/frontend.yml'
   pull_request:
+    # Also the folders that the guard test `src/content/one-name.test.ts` reads.
     paths:
       - 'codeqlick-frontend/**'
+      - 'codeqlick-backend/src/**'
+      - 'codeqlick-docs/**'
+      - 'codeqlick-builder/**'
+      - 'codeqlick-cli/**'
+      - 'deploy/cloud/pages/**'
       - '.github/workflows/frontend.yml'
 
 concurrency:

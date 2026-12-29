@@ -21,7 +21,7 @@ const luis = { email: `e2e-ct-luis-${tag}@codeqlick.test`, password };
 const terms = { acceptTerms: true, termsVersion: CLOUD_TERMS_VERSION };
 const DAY_MS = 86_400_000;
 
-describe('Codeqlick Cloud: moving a project to another team (e2e)', () => {
+describe('Codeqlick: moving a project to another team (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   const sent: MailMessage[] = [];
@@ -283,7 +283,7 @@ describe('Codeqlick Cloud: moving a project to another team (e2e)', () => {
     });
     const told = sent.filter((m) => m.subject.includes('Shop'));
     expect(told.map((m) => m.to)).toEqual([grace.email]);
-    expect(told[0]!.subject).toBe('Ada ha movido Shop a Client en Codeqlick Cloud');
+    expect(told[0]!.subject).toBe('Ada ha movido Shop a Client en Codeqlick');
     expect(told[0]!.text).toContain(`/es/console/${clientSlug}/${slug}`);
 
     // Moving it back needs an owner of the client team: Ada is only an admin there.

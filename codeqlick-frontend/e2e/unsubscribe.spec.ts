@@ -58,7 +58,7 @@ test('a client unsubscribes from the weekly summary from its email, and undoes i
 
     // It stuck: the same link now finds it off.
     await page.reload();
-    await expect(status).toContainText('ya estaba dado de baja');
+    await expect(status).toContainText('ya no recibía');
     await page.getByRole('button', { name: 'Volver a suscribirme' }).click();
     await expect(status).toContainText('Te has vuelto a suscribir');
     await expect(page.getByRole('button', { name: 'Darme de baja' })).toBeVisible();

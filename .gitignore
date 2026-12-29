@@ -24,7 +24,7 @@ codeqlick-backend/uploads/
 # Database dumps written by the production `backup` service
 /backups/
 
-# Codeqlick Cloud's deployments on the server (architecture 8.3)
+# The platform's deployments on the server (architecture 8.3)
 /cloud/
 
 # What deploy/deploy.sh remembers between releases on the server (cloud-pg's configuration hash)

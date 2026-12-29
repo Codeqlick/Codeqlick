@@ -1,11 +1,11 @@
 ---
 title: Forms
-description: Post an HTML form from your static site to Codeqlick Cloud and receive each submission by email and in the console, with spam protection and CSV export.
+description: Post an HTML form from your static site to Codeqlick and receive each submission by email and in the console, with spam protection and CSV export.
 group: services
 order: 11
 ---
 
-A static site has no server to receive a form. With Codeqlick Cloud, your page posts the form to Codeqlick, which keeps each submission, emails it to your team and shows it in the console.
+A static site has no server to receive a form. Your page posts the form to Codeqlick, which keeps each submission, emails it to your team and shows it in the console.
 
 ## Create a form
 
@@ -84,4 +84,4 @@ Codeqlick keeps each submission for 180 days, then deletes it. It keeps the fiel
 
 ## Privacy
 
-You decide what your forms ask, so you are responsible for that data. Codeqlick keeps it for you as your processor, as the Cloud terms say.
+You decide what your forms ask, so you are responsible for that data. Codeqlick keeps it for you as your processor, as the platform terms of use say.

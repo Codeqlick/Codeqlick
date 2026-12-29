@@ -21,7 +21,7 @@ function listUnsubscribeOf(links?: UnsubscribeLinks): { listUnsubscribe?: string
   return links ? { listUnsubscribe: links.oneClick } : {};
 }
 
-/** To the invited person: join a team on Codeqlick Cloud. */
+/** To the invited person: join a team on Codeqlick. */
 export function cloudInviteEmail(input: {
   to: string;
   locale: ApiLocale;
@@ -44,8 +44,8 @@ export function cloudInviteEmail(input: {
   return {
     to: input.to,
     subject: es
-      ? `${input.invitedBy} te invita a ${input.team} en Codeqlick Cloud`
-      : `${input.invitedBy} invited you to ${input.team} on Codeqlick Cloud`,
+      ? `${input.invitedBy} te invita a ${input.team} en Codeqlick`
+      : `${input.invitedBy} invited you to ${input.team} on Codeqlick`,
     ...renderEmail(
       {
         locale: input.locale,
@@ -53,8 +53,8 @@ export function cloudInviteEmail(input: {
         title: es ? 'Te han invitado a un equipo' : "You've been invited to a team",
         intro: [
           es
-            ? `${input.invitedBy} te invita a unirte a ${input.team} en Codeqlick Cloud como ${role}. Inicia sesión (o crea tu cuenta) con este email para aceptar.`
-            : `${input.invitedBy} invited you to join ${input.team} on Codeqlick Cloud as a ${role}. Sign in (or create your account) with this email to accept.`,
+            ? `${input.invitedBy} te invita a unirte a ${input.team} en Codeqlick como ${role}. Inicia sesión (o crea tu cuenta) con este email para aceptar.`
+            : `${input.invitedBy} invited you to join ${input.team} on Codeqlick as a ${role}. Sign in (or create your account) with this email to accept.`,
           ...(input.requireTwoFactor
             ? [
                 es
@@ -87,8 +87,8 @@ export function cloudSuspendedEmail(input: {
     to: input.to,
     replyTo: 'hello@codeqlick.com',
     subject: es
-      ? `Hemos suspendido ${input.project} en Codeqlick Cloud`
-      : `We suspended ${input.project} on Codeqlick Cloud`,
+      ? `Hemos suspendido ${input.project} en Codeqlick`
+      : `We suspended ${input.project} on Codeqlick`,
     ...renderEmail(
       {
         locale: input.locale,
@@ -96,8 +96,8 @@ export function cloudSuspendedEmail(input: {
         title: es ? 'Proyecto suspendido' : 'Project suspended',
         intro: [
           es
-            ? `Hemos suspendido el proyecto ${input.project} (${input.url}) porque incumple las condiciones de Codeqlick Cloud. Sus direcciones muestran un aviso y no admite despliegues.`
-            : `We suspended the project ${input.project} (${input.url}) because it breaks the Codeqlick Cloud terms. Its addresses show a notice and it takes no deployments.`,
+            ? `Hemos suspendido el proyecto ${input.project} (${input.url}) porque incumple las condiciones de uso de la plataforma. Sus direcciones muestran un aviso y no admite despliegues.`
+            : `We suspended the project ${input.project} (${input.url}) because it breaks the platform terms of use. Its addresses show a notice and it takes no deployments.`,
         ],
         quote: { title: es ? 'Motivo' : 'Reason', body: input.reason },
         outro: [
@@ -125,13 +125,13 @@ export function cloudReportEmail(input: {
   return {
     to: input.to,
     replyTo: input.email,
-    subject: `Cloud report (${input.reason}): ${input.url}`,
+    subject: `Report of a hosted page (${input.reason}): ${input.url}`,
     ...renderEmail(
       {
         locale: 'en',
         preheader: input.details.slice(0, 120),
-        title: 'A page on Codeqlick Cloud was reported',
-        intro: ['Review it and suspend the project if it breaks the Cloud terms.'],
+        title: 'A page hosted on Codeqlick was reported',
+        intro: ['Review it and suspend the project if it breaks the platform terms of use.'],
         details: [
           ['Address', input.url],
           ['Project', input.project ?? 'not matched'],
@@ -139,7 +139,7 @@ export function cloudReportEmail(input: {
           ['Reported by', input.email],
         ],
         quote: { body: input.details },
-        button: { label: 'Open Admin → Cloud', url: input.adminUrl },
+        button: { label: 'Open Admin → Console', url: input.adminUrl },
         signoff: [],
       },
       input.siteUrl,
@@ -168,10 +168,10 @@ export function cloudBuilderEmail(input: {
   const over = input.problem === null;
   const silent = input.problem === 'silent';
   const title = over
-    ? 'El compilador de Cloud vuelve a funcionar'
+    ? 'El servidor de compilación vuelve a funcionar'
     : silent
-      ? 'El compilador de Cloud no responde'
-      : 'Las compilaciones de Cloud esperan demasiado';
+      ? 'El servidor de compilación no responde'
+      : 'Las compilaciones esperan demasiado';
   const intro = over
     ? ['Responde y no hay compilaciones atascadas. No tienes que hacer nada.']
     : [
@@ -199,7 +199,7 @@ export function cloudBuilderEmail(input: {
             ? [['Esperando desde', madridTime(input.oldestWaitingAt)] as [string, string]]
             : []),
         ],
-        button: { label: 'Abrir Admin → Cloud', url: input.adminUrl },
+        button: { label: 'Abrir Admin → Consola', url: input.adminUrl },
         signoff: [],
       },
       input.siteUrl,
@@ -249,8 +249,8 @@ export function cloudFormEmail(input: {
         details: rows,
         button: { label: es ? 'Ver los envíos' : 'See the submissions', url: input.url },
         note: es
-          ? 'Codeqlick Cloud guarda los envíos 180 días. Lo recibes porque eres destinatario de este formulario.'
-          : "Codeqlick Cloud keeps submissions 180 days. You get this because you're a recipient of this form.",
+          ? 'Codeqlick guarda los envíos 180 días. Lo recibes porque eres destinatario de este formulario.'
+          : "Codeqlick keeps submissions 180 days. You get this because you're a recipient of this form.",
         signoff: [],
       },
       input.siteUrl,
@@ -665,18 +665,18 @@ export function tokenExpiryEmail(input: {
   const subject = es
     ? soon
       ? many
-        ? `${n} de tus tokens de Codeqlick Cloud caducan pronto`
-        : 'Tu token de Codeqlick Cloud caduca pronto'
+        ? `${n} de tus tokens de Codeqlick caducan pronto`
+        : 'Tu token de Codeqlick caduca pronto'
       : many
-        ? `${n} de tus tokens de Codeqlick Cloud han caducado`
-        : 'Tu token de Codeqlick Cloud ha caducado'
+        ? `${n} de tus tokens de Codeqlick han caducado`
+        : 'Tu token de Codeqlick ha caducado'
     : soon
       ? many
-        ? `${n} of your Codeqlick Cloud tokens expire soon`
-        : 'Your Codeqlick Cloud token expires soon'
+        ? `${n} of your Codeqlick tokens expire soon`
+        : 'Your Codeqlick token expires soon'
       : many
-        ? `${n} of your Codeqlick Cloud tokens have expired`
-        : 'Your Codeqlick Cloud token has expired';
+        ? `${n} of your Codeqlick tokens have expired`
+        : 'Your Codeqlick token has expired';
   const title = es
     ? soon
       ? many
@@ -695,18 +695,18 @@ export function tokenExpiryEmail(input: {
   const intro = es
     ? soon
       ? many
-        ? 'Estos tokens de API de Codeqlick Cloud caducan en 7 días o menos y los creaste o usaste hace poco. Cuando caduquen, lo que los use (la CLI, un pipeline de CI) recibirá un error de autenticación.'
-        : 'Este token de API de Codeqlick Cloud caduca en 7 días o menos y lo creaste o usaste hace poco. Cuando caduque, lo que lo use (la CLI, un pipeline de CI) recibirá un error de autenticación.'
+        ? 'Estos tokens de API de Codeqlick caducan en 7 días o menos y los creaste o usaste hace poco. Cuando caduquen, lo que los use (la CLI, un pipeline de CI) recibirá un error de autenticación.'
+        : 'Este token de API de Codeqlick caduca en 7 días o menos y lo creaste o usaste hace poco. Cuando caduque, lo que lo use (la CLI, un pipeline de CI) recibirá un error de autenticación.'
       : many
-        ? 'Estos tokens de API de Codeqlick Cloud han caducado y los usaste hace menos de una semana. Se han eliminado y lo que los use (la CLI, un pipeline de CI) ya no puede autenticarse.'
-        : 'Este token de API de Codeqlick Cloud ha caducado y lo usaste hace menos de una semana. Se ha eliminado y lo que lo use (la CLI, un pipeline de CI) ya no puede autenticarse.'
+        ? 'Estos tokens de API de Codeqlick han caducado y los usaste hace menos de una semana. Se han eliminado y lo que los use (la CLI, un pipeline de CI) ya no puede autenticarse.'
+        : 'Este token de API de Codeqlick ha caducado y lo usaste hace menos de una semana. Se ha eliminado y lo que lo use (la CLI, un pipeline de CI) ya no puede autenticarse.'
     : soon
       ? many
-        ? 'These Codeqlick Cloud API tokens expire in 7 days or less and you made or used them recently. Once they expire, whatever uses them (the CLI, a CI pipeline) will get an authentication error.'
-        : 'This Codeqlick Cloud API token expires in 7 days or less and you made or used it recently. Once it expires, whatever uses it (the CLI, a CI pipeline) will get an authentication error.'
+        ? 'These Codeqlick API tokens expire in 7 days or less and you made or used them recently. Once they expire, whatever uses them (the CLI, a CI pipeline) will get an authentication error.'
+        : 'This Codeqlick API token expires in 7 days or less and you made or used it recently. Once it expires, whatever uses it (the CLI, a CI pipeline) will get an authentication error.'
       : many
-        ? 'These Codeqlick Cloud API tokens have expired and you used them less than a week ago. They have been deleted, so whatever uses them (the CLI, a CI pipeline) can no longer sign in.'
-        : 'This Codeqlick Cloud API token has expired and you used it less than a week ago. It has been deleted, so whatever uses it (the CLI, a CI pipeline) can no longer sign in.';
+        ? 'These Codeqlick API tokens have expired and you used them less than a week ago. They have been deleted, so whatever uses them (the CLI, a CI pipeline) can no longer sign in.'
+        : 'This Codeqlick API token has expired and you used it less than a week ago. It has been deleted, so whatever uses it (the CLI, a CI pipeline) can no longer sign in.';
   const quotes: EmailQuote[] = input.tokens.map((token) => ({
     title: token.name,
     body: [
@@ -874,8 +874,8 @@ export function cloudProjectTransferredEmail(input: {
   return {
     to: input.to,
     subject: es
-      ? `${input.movedBy} ha movido ${input.project} a ${input.team} en Codeqlick Cloud`
-      : `${input.movedBy} moved ${input.project} to ${input.team} on Codeqlick Cloud`,
+      ? `${input.movedBy} ha movido ${input.project} a ${input.team} en Codeqlick`
+      : `${input.movedBy} moved ${input.project} to ${input.team} on Codeqlick`,
     ...renderEmail(
       {
         locale: input.locale,

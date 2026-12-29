@@ -558,9 +558,9 @@
   },
   "Login": {
     "metaTitle": "Sign in",
-    "metaDescription": "Sign in to your Codeqlick client area to follow your projects, review progress and talk to the team.",
+    "metaDescription": "Sign in to your Codeqlick account: the console, your client portal and the admin panel.",
     "title": "Sign in",
-    "subtitle": "Access your client portal or the admin panel.",
+    "subtitle": "Use your Codeqlick account for the console, your client portal or the admin panel.",
     "email": "Email",
     "password": "Password",
     "submit": "Sign in",
@@ -584,9 +584,9 @@
   },
   "Register": {
     "metaTitle": "Create an account",
-    "metaDescription": "Create your Codeqlick client account to follow your projects and manage your website in one place.",
+    "metaDescription": "Create your Codeqlick account: deploy from Git, follow your projects and manage your website in one place.",
     "title": "Create your account",
-    "subtitle": "To follow your projects, read your proposals and edit your website.",
+    "subtitle": "One account for the console, your projects and proposals, and your website.",
     "invitedSubtitle": "We were expecting you: choose your username and password and enter your client area.",
     "invitedEmailHint": "The invitation is for this email.",
     "invitationExpired": "The invitation expired or was already used. You can still create your account with the same email.",
@@ -675,13 +675,13 @@
     "kinds": {
       "digest": "the weekly summary of your projects",
       "report": "the monthly report of your website",
-      "cloud-usage": "Cloud usage alerts",
-      "cloud-production-checks": "Cloud production check alerts",
-      "cloud-surface": "Cloud Surface monitor changes",
-      "cloud-mentions": "Cloud comment mentions",
-      "cloud-monitors": "Cloud monitor alerts",
-      "cloud-builds": "Cloud build emails",
-      "cloud-forms": "Cloud form submissions",
+      "cloud-usage": "usage alerts for your teams",
+      "cloud-production-checks": "production check alerts for your projects",
+      "cloud-surface": "alerts about changes the Surface monitor finds in your projects",
+      "cloud-mentions": "mentions in comments on your projects",
+      "cloud-monitors": "monitor alerts for your teams",
+      "cloud-builds": "build emails for your projects",
+      "cloud-forms": "form submissions from your projects",
       "lead-follow-up": "follow-up emails about your website preview"
     },
     "lead": {
@@ -731,7 +731,7 @@
     "yourDataBody": "Download as a file (JSON) everything we keep about you: your account, sessions, projects, proposals and requests.",
     "download": "Download my data",
     "deleteTitle": "Delete account",
-    "deleteBody": "Your account and what hangs from it (requests, proposals…) will be deleted. This cannot be undone. You will get a confirmation email. If a Cloud team on PRO is deleted with your account, its subscription is cancelled at once, without a refund.",
+    "deleteBody": "Your account and what hangs from it (requests, proposals…) will be deleted. This cannot be undone. You will get a confirmation email. If a team on PRO is deleted with your account, its subscription is cancelled at once, without a refund.",
     "deleteMenuPlan": "If you have Menu's paid plan, it is cancelled at once, without a refund.",
     "deletePlanFailed": "We couldn't cancel your paid plan, so nothing was deleted. Try again later.",
     "deleteConfirm": "I understand this cannot be undone",
@@ -829,7 +829,7 @@
       "none": "None of the apps you use sends optional emails.",
       "groups": {
         "portal": "Client portal",
-        "cloud": "Cloud",
+        "cloud": "Console",
         "citas": "Citas",
         "menu": "Menu"
       },
@@ -1104,7 +1104,7 @@
       "errors": "Errors",
       "sites": "Websites",
       "previews": "Previews",
-      "cloud": "Cloud",
+      "cloud": "Console",
       "newsletter": "Newsletter",
       "securityChecks": "Security checks",
       "menus": "Menus"
@@ -1534,7 +1534,7 @@
       "personAddedNoEmail": "Person added, but the invitation email didn't go out. Send it from their page.",
       "deleteTitle": "Delete the user",
       "deleteBlocked": "{count, plural, one {It has a project} other {It has # projects}}. Delete them from Projects first to delete the account.",
-      "deleteBody": "The account and what hangs from it are deleted: its sessions{members, plural, =0 {} one {, the person of its company} other {, the # people of its company}}{proposals, plural, =0 {} one {, its proposal} other {, its # proposals}}{tickets, plural, =0 {} one {, its support request} other {, its # support requests}}. Its comments, files and hours stay without author. Menu's paid plan, if any, is cancelled at once, and so is Cloud PRO of the teams left without an owner. The person gets an email, and you get the amount to refund in Stripe.",
+      "deleteBody": "The account and what hangs from it are deleted: its sessions{members, plural, =0 {} one {, the person of its company} other {, the # people of its company}}{proposals, plural, =0 {} one {, its proposal} other {, its # proposals}}{tickets, plural, =0 {} one {, its support request} other {, its # support requests}}. Its comments, files and hours stay without author. Menu's paid plan, if any, is cancelled at once, and so is PRO of the teams left without an owner. The person gets an email, and you get the amount to refund in Stripe.",
       "deleteHasProjects": "This account has projects: delete them first.",
       "deletePlanFailed": "We couldn't cancel a paid plan of this account, so nothing was deleted. Try again later.",
       "kind": "Type",
@@ -3858,7 +3858,7 @@
       "open": "Open Menu"
     },
     "cloud": {
-      "title": "Codeqlick Cloud"
+      "title": "Console"
     }
   },
   "AppSwitcher": {
@@ -3876,7 +3876,7 @@
         "body": "Your booking page"
       },
       "cloud": {
-        "name": "Cloud",
+        "name": "Console",
         "body": "Deploy static sites"
       },
       "menu": {
@@ -4397,10 +4397,10 @@
     "open": "See the messages"
   },
   "Cloud": {
-    "metaTitle": "Codeqlick Cloud: deploy your site from Git or your terminal",
+    "metaTitle": "Codeqlick: deploy your site from Git or your terminal",
     "metaDescription": "Deploy static sites with a push or one command: previews, rollbacks, custom domains with HTTPS, PostgreSQL, S3 storage and forms. Free plan.",
-    "brand": "cloud",
-    "homeLabel": "Codeqlick Cloud home",
+    "brand": "Console",
+    "homeLabel": "Codeqlick home",
     "signIn": "Sign in",
     "signOut": "Sign out",
     "nav": {
@@ -4409,71 +4409,7 @@
       "tokens": "Tokens"
     },
     "landing": {
-      "eyebrow": "Codeqlick Cloud · for developers",
-      "title": "Deploy your site with a push or one command",
-      "lead": "Connect your GitHub repository or run codeqlick deploy. Every change gets its own address, publishing and rolling back are instant, and the database, files and forms live in the same place.",
-      "start": "Open the console",
-      "createAccount": "Create your free account",
-      "docs": "Read the docs",
-      "planTitle": "Free plan",
-      "plan": [
-        "10 projects per team, 1 GB",
-        "200 builds a month from GitHub",
-        "One PostgreSQL database and 2 buckets per project",
-        "5 custom domains per project, with HTTPS",
-        "Teams of up to 10 people"
-      ],
-      "howTitle": "Three commands",
-      "howGit": "Prefer Git? Connect the repository in the console: every push to your main branch is published, and your other branches and their pull requests get a preview.",
-      "publishTitle": "Publish without setting up servers",
-      "publish": [
-        {
-          "title": "Builds from Git",
-          "body": "Connect a GitHub repository. We detect the framework, build it and deploy it on every push."
-        },
-        {
-          "title": "Previews for everything",
-          "body": "Each deployment answers at its own address: share a change before publishing it and comment on it with your team."
-        },
-        {
-          "title": "Instant rollbacks",
-          "body": "Publishing switches atomically. Going back to an earlier deployment takes a second."
-        },
-        {
-          "title": "Your domains, with HTTPS",
-          "body": "Add a domain, prove it's yours with a TXT record and point it here. The certificate is automatic."
-        },
-        {
-          "title": "Static and single-page sites",
-          "body": "React, Vue, Astro, Vite, exported Next.js… A 200.html serves every route; your 404.html every missing page."
-        }
-      ],
-      "servicesTitle": "What your project needs around it",
-      "services": [
-        {
-          "title": "Managed PostgreSQL",
-          "body": "Create a database from the console and connect over TLS with any client. We make a daily copy and keep it for 7 days."
-        },
-        {
-          "title": "File storage",
-          "body": "S3-compatible buckets, private or public, with their own access keys."
-        },
-        {
-          "title": "Forms",
-          "body": "Get your site's submissions by email and in the console, with a spam filter. No backend to write."
-        },
-        {
-          "title": "Analytics without cookies",
-          "body": "Visits, pages and referrers with a single script, with no cookies or third parties."
-        },
-        {
-          "title": "Monitors and a status page",
-          "body": "We tell you when your site goes down, and your users see it on a public status page."
-        }
-      ],
-      "plansTitle": "Start for free",
-      "plansLead": "The PRO plan is paid per team. Switch it on whenever you like from the console, with no minimum term.",
-      "plansTerms": "Terms of the PRO plan"
+      "eyebrow": "Codeqlick · for developers"
     },
     "common": {
       "copy": "Copy",
@@ -4499,14 +4435,14 @@
     },
     "console": {
       "title": "Console",
-      "lead": "Your teams on Codeqlick Cloud.",
+      "lead": "Your teams.",
       "teams": "Your teams",
       "empty": "You're not in any team yet. Create one to start deploying.",
       "createTitle": "Create a team",
       "name": "Name",
       "slug": "Address",
       "slugHint": "3–30 lowercase letters, digits and dashes. Used in the console's links.",
-      "terms": "I accept the Codeqlick Cloud terms",
+      "terms": "I accept the platform terms of use",
       "termsLink": "Read the terms",
       "create": "Create team",
       "creating": "Creating…",
@@ -4840,7 +4776,7 @@
     },
     "tokens": {
       "title": "API tokens",
-      "lead": "Tokens let the CLI and your CI act as you on the Cloud API. Treat them like passwords.",
+      "lead": "Tokens let the CLI and your CI act as you on the Codeqlick API. Treat them like passwords.",
       "create": "Create token",
       "creating": "Creating…",
       "name": "Name",
@@ -4888,9 +4824,9 @@
       "invalid": "This invitation is unknown, used or expired."
     },
     "report": {
-      "metaTitle": "Report a page hosted on Codeqlick Cloud",
+      "metaTitle": "Report a hosted page",
       "title": "Report a page",
-      "lead": "Tell us about a page hosted on Codeqlick Cloud that deceives, spreads malware, infringes rights or breaks the law. We review every report.",
+      "lead": "Tell us about a page hosted on Codeqlick that deceives, spreads malware, infringes rights or breaks the law. We review every report.",
       "url": "The page's address",
       "reason": "Reason",
       "reasons": {
@@ -4912,7 +4848,7 @@
       "invalid": "Check the fields marked."
     },
     "terms": {
-      "metaTitle": "Codeqlick Cloud terms"
+      "metaTitle": "Platform terms of use"
     },
     "forms": {
       "lead": "Your pages post their forms here: we keep each submission for 180 days, email it to the people you choose and show it below. No backend needed.",
@@ -5146,7 +5082,7 @@
       "suffix": "Status",
       "uptime": "{value} uptime",
       "updated": "Updated {when}",
-      "poweredBy": "Codeqlick Cloud",
+      "poweredBy": "Codeqlick",
       "overall": {
         "operational": "All systems operational",
         "partial": "Partial outage",
@@ -5188,7 +5124,7 @@
       "branchBadge": "production: {branch}",
       "how": "Pushes to {branch} are published; other branches and pull requests become previews.",
       "disconnect": "Disconnect",
-      "connectLead": "Install the Codeqlick Cloud app on GitHub and choose which repositories it can see.",
+      "connectLead": "Install the Codeqlick app on GitHub (it is called “Codeqlick Cloud” there) and choose which repositories it can see.",
       "connect": "Connect GitHub",
       "settings": "Repository and build",
       "repo": "Repository",
@@ -5208,7 +5144,7 @@
         "notes": {
           "nextNotStatic": "Next.js needs output: 'export' in next.config to be served as static files.",
           "sveltekitNoStaticAdapter": "SvelteKit needs @sveltejs/adapter-static.",
-          "nodeUnsupported": "The repository asks for a Node version Cloud doesn't offer: check the Node version field.",
+          "nodeUnsupported": "The repository asks for a Node version Codeqlick doesn't offer: check the Node version field.",
           "noPackageJson": "No package.json in this folder: pick the right root folder, or use codeqlick deploy for a site that needs no build."
         }
       },
@@ -5450,7 +5386,7 @@
       "shared": {
         "suffix": "Analytics",
         "lead": "Visits to this site, counted without cookies. Read-only.",
-        "by": "Analytics by Codeqlick Cloud"
+        "by": "Analytics by Codeqlick"
       },
       "period": "Period",
       "csv": "Export CSV",
@@ -5571,9 +5507,7 @@
         "databaseBytes": "Size of a database",
         "bucketsPerProject": "Buckets per project",
         "bucketBytes": "Size of a bucket"
-      },
-      "monthly": "{price} a month + VAT",
-      "withVat": "{total} with VAT ({vat}%)"
+      }
     },
     "databases": {
       "lead": "PostgreSQL 18 databases for this project, reachable from your apps, servers and CI over TLS.",
@@ -5617,7 +5551,7 @@
       "delete": "Delete bucket",
       "newTitle": "New bucket",
       "name": "Name",
-      "nameHint": "3–63 lowercase letters, digits and dashes, unique across Codeqlick Cloud (start it with your project's name).",
+      "nameHint": "3–63 lowercase letters, digits and dashes, unique across Codeqlick (start it with your project's name).",
       "create": "Create bucket",
       "created": "Bucket {name} created. Make a key to use it.",
       "nameInvalid": "3–63 lowercase letters, digits and dashes; not starting or ending with a dash.",
@@ -5728,13 +5662,13 @@
       "previous": "Previous",
       "next": "Next",
       "page": "Page {page} of {totalPages}",
-      "responsibility": "Your team is responsible for these addresses (the controller) and Codeqlick processes them on its behalf, as the Cloud terms say. Addresses are shown masked; delete one when its owner asks you to."
+      "responsibility": "Your team is responsible for these addresses (the controller) and Codeqlick processes them on its behalf, as the platform terms of use say. Addresses are shown masked; delete one when its owner asks you to."
     },
     "termsGate": {
-      "title": "The Cloud terms changed",
-      "lead": "We updated the Codeqlick Cloud terms: they now say how we handle the email addresses of your status pages' subscribers on your team's behalf. Read them and accept to keep using the console. Your API tokens and the CLI keep working meanwhile.",
-      "read": "Read the Cloud terms",
-      "accept": "I have read and accept the Codeqlick Cloud terms.",
+      "title": "The platform terms of use changed",
+      "lead": "We updated the platform terms of use: they now say how we handle the email addresses of your status pages' subscribers on your team's behalf. Read them and accept to keep using the console. Your API tokens and the CLI keep working meanwhile.",
+      "read": "Read the platform terms of use",
+      "accept": "I have read and accept the platform terms of use.",
       "required": "Tick the box to accept.",
       "submit": "Accept and continue",
       "accepting": "Saving…"
@@ -5904,8 +5838,8 @@
     "metaDescription": "Current status and uptime of Codeqlick's website, API and apps."
   },
   "AdminCloud": {
-    "title": "Cloud",
-    "lead": "Codeqlick Cloud's teams and projects, and the reports of hosted pages.",
+    "title": "Console",
+    "lead": "The console's teams and projects, and the reports of hosted pages.",
     "tabs": {
       "projects": "Projects",
       "teams": "Teams",
@@ -5960,13 +5894,13 @@
       "states": {
         "ok": "OK",
         "low": "Low",
-        "full": "Full: Cloud stopped growing"
+        "full": "Full: hosting stopped growing"
       },
       "free": "free of {total} ({used} % used)",
-      "deployments": "Cloud deployments",
-      "databases": "Cloud databases",
-      "buckets": "Cloud buckets",
-      "help": "The platform, its backups and Codeqlick Cloud share this disk. Under {low} free it is low; under {min} Cloud refuses new deployments, databases and buckets and freezes databases and buckets until there is room again. The server monitor emails at 85 % used."
+      "deployments": "Hosted deployments",
+      "databases": "Hosted databases",
+      "buckets": "Hosted buckets",
+      "help": "The platform, its backups and the hosting share this disk. Under {low} free it is low; under {min} the hosting refuses new deployments, databases and buckets and freezes databases and buckets until there is room again. The server monitor emails at 85 % used."
     }
   },
   "Maintenance": {
@@ -6078,7 +6012,7 @@
       "disk": "Free disk"
     },
     "apps": {
-      "cloud": "Cloud",
+      "cloud": "Console",
       "citas": "Citas",
       "meetings": "Meetings",
       "portal": "Client portal",
@@ -6101,7 +6035,7 @@
       "plan": "Plan",
       "subscriptions": "Subscriptions",
       "mrr": "MRR",
-      "cloudPro": "Cloud PRO",
+      "cloudPro": "PRO",
       "menu": "Menu plans",
       "maintenance": "Maintenance plans (paid)",
       "included": "Maintenance plans (included)",
@@ -6119,7 +6053,7 @@
       "leads": "Leads",
       "supportOpened": "Support requests opened",
       "supportClosed": "Support requests resolved or closed",
-      "deployments": "Cloud deployments",
+      "deployments": "Deployments",
       "siteChecks": "Website checks",
       "newsletter": "Newsletter sign-ups"
     },

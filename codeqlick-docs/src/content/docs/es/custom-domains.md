@@ -1,6 +1,6 @@
 ---
 title: Dominios propios
-description: Sirve tu proyecto de Codeqlick Cloud en tu propio dominio. Añádelo, verifica que es tuyo con un registro TXT, apúntalo a Codeqlick y obtén HTTPS automático.
+description: Sirve tu proyecto de Codeqlick en tu propio dominio. Añádelo, verifica que es tuyo con un registro TXT, apúntalo a Codeqlick y obtén HTTPS automático.
 group: hosting
 order: 4
 ---

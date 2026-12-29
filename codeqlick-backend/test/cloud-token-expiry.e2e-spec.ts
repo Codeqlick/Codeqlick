@@ -15,7 +15,7 @@ const DAY = 86_400_000;
 const ada = `e2e-te-ada-${tag}@codeqlick.test`;
 const gone = `e2e-te-gone-${tag}@codeqlick.test`;
 
-describe('Codeqlick Cloud token expiry emails (e2e)', () => {
+describe('Codeqlick token expiry emails (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   const sent: Array<{ to: string; subject: string; text: string }> = [];
@@ -84,7 +84,7 @@ describe('Codeqlick Cloud token expiry emails (e2e)', () => {
     expect(mine()).toHaveLength(1);
     expect(mine()[0]).toMatchObject({
       to: ada,
-      subject: '2 of your Codeqlick Cloud tokens expire soon',
+      subject: '2 of your Codeqlick tokens expire soon',
     });
     expect(mine()[0]!.text).toContain('CI deploy');
     expect(mine()[0]!.text).toContain('Fresh');
@@ -105,7 +105,7 @@ describe('Codeqlick Cloud token expiry emails (e2e)', () => {
     expect(mine()).toHaveLength(1);
     expect(mine()[0]).toMatchObject({
       to: ada,
-      subject: 'Your Codeqlick Cloud token has expired',
+      subject: 'Your Codeqlick token has expired',
     });
     expect(mine()[0]!.text).toContain('CI deploy');
     expect(mine()[0]!.text).not.toContain('Forgotten');

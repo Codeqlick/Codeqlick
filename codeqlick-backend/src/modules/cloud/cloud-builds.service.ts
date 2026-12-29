@@ -632,7 +632,7 @@ export class CloudBuildsService implements OnApplicationBootstrap, OnApplication
       if (!project) return;
       await this.teams.recordSystem(
         project.teamId,
-        'Codeqlick Cloud',
+        'Codeqlick',
         'rebuild.switched_off',
         project.slug,
         { failures },

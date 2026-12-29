@@ -1,11 +1,11 @@
 ---
 title: Alojamiento estático
-description: Cómo sirve Codeqlick Cloud tu web compilada. Despliegues, vistas previas, rollbacks, aplicaciones de una página, qué se sube y los límites del plan gratuito.
+description: Cómo sirve Codeqlick tu web compilada. Despliegues, vistas previas, rollbacks, aplicaciones de una página, qué se sube y los límites del plan gratuito.
 group: hosting
 order: 3
 ---
 
-Codeqlick Cloud sirve una carpeta compilada de archivos estáticos: la salida de `astro build`, `vite build`, `next export` o HTML sencillo. Cada subida es un **despliegue**.
+Codeqlick sirve una carpeta compilada de archivos estáticos: la salida de `astro build`, `vite build`, `next export` o HTML sencillo. Cada subida es un **despliegue**.
 
 ## Despliegues
 

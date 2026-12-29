@@ -117,7 +117,7 @@ function signed(body: object) {
   };
 }
 
-describe('Codeqlick Cloud builds from Git (e2e)', () => {
+describe('Codeqlick builds from Git (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let root: string;

@@ -120,7 +120,7 @@ services:
       PAGESPEED_API_KEY: ${PAGESPEED_API_KEY:-}
       # IndexNow submissions for posts and case studies (architecture 4.1); off unless true.
       INDEXNOW_ENABLED: ${INDEXNOW_ENABLED:-false}
-      # Codeqlick Cloud (architecture 4.13, 8.3): deploying is off until deploy/setup-cloud.sh
+      # Codeqlick (architecture 4.13, 8.3): deploying is off until deploy/setup-cloud.sh
       # sets the hosting domain. Its files live on the host, where Nginx serves them.
       CLOUD_HOSTING_DOMAIN: ${CLOUD_HOSTING_DOMAIN:-}
       # The one exception to refusing codeqlick.com domains (architecture 4.13): off while empty.
@@ -184,7 +184,7 @@ services:
       # Analytics: the site proxies the tracker to Umami (see "Analytics" in deploy/README.md).
       UMAMI_URL: http://umami:3000
       UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
-      # Codeqlick Cloud's hosting domain, shown in its docs (architecture 4.13).
+      # The platform's hosting domain, shown in its docs (architecture 4.13).
       CLOUD_HOSTING_DOMAIN: ${CLOUD_HOSTING_DOMAIN:-codeqlick.app}
       # The public documentation site (architecture 6.3); empty: the console's own /docs.
       CLOUD_DOCS_URL: ${CLOUD_DOCS_URL:-}
@@ -295,7 +295,7 @@ services:
       timeout: 5s
       start_period: 1m
 
-  # Codeqlick Cloud's managed databases (architecture 4.13 "Databases", decision 47): a
+  # The platform's managed databases (architecture 4.13 "Databases", decision 47): a
   # PostgreSQL apart from the platform's, open on 5432 with TLS only (deploy/cloud-pg). Started
   # with the `cloud-data` profile (COMPOSE_PROFILES=cloud-data in .env); steps in deploy/README.md.
   cloud-pg:
@@ -351,7 +351,7 @@ services:
       - ${BACKUP_DIR:-./backups}:/backups
     entrypoint: ["/usr/local/bin/cloud-pg-backup.sh"]
 
-  # Codeqlick Cloud's object storage (architecture 4.13 "Object storage", decision 48): Garage,
+  # The platform's object storage (architecture 4.13 "Object storage", decision 48): Garage,
   # its S3 API on 127.0.0.1:3900 and its website endpoint (public buckets) on 127.0.0.1:3902, behind
   # Nginx at s3.<hosting domain> (deploy/setup-storage.sh);
   # its admin API only inside Docker. Started with the `cloud-data` profile.

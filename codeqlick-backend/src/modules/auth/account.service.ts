@@ -224,7 +224,7 @@ export class AccountService {
     if (!user.memberOfId && (await this.repository.ownedProjects(user.id)) > 0) {
       throw new ConflictException('This account owns projects: ask the team to close it');
     }
-    // Codeqlick Cloud refuses the last owner of a shared team; asked before anything is touched.
+    // Codeqlick refuses the last owner of a shared team; asked before anything is touched.
     await this.cloud.assertAccountDeletable(user.id);
     // Menu's paid plan is cancelled first; a failure answers 503 and nothing is deleted.
     await this.menuPlan.cancelForDeletion(user.id);

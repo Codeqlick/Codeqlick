@@ -29,7 +29,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 type Mail = { to: string; subject: string; text: string; listUnsubscribe?: string };
 
-describe('Codeqlick Cloud status page email subscriptions (e2e)', () => {
+describe('Codeqlick status page email subscriptions (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: InstanceType<typeof PrismaService>;
   let jobs: InstanceType<typeof CloudStatusSubscribersService>;

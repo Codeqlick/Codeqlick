@@ -1,6 +1,6 @@
 ---
 title: Object storage
-description: Create S3-compatible buckets for a Codeqlick Cloud project, make access keys, share files from public buckets and set CORS rules.
+description: Create S3-compatible buckets for a Codeqlick project, make access keys, share files from public buckets and set CORS rules.
 group: services
 order: 17
 ---
@@ -9,7 +9,7 @@ A project can have S3-compatible buckets for uploads, backups and other files. A
 
 ## Create a bucket
 
-In the project's **Storage** tab, create a bucket. A name has 3 to 63 lowercase letters, digits and dashes, and it is unique across Codeqlick Cloud. Project admins create and delete buckets.
+In the project's **Storage** tab, create a bucket. A name has 3 to 63 lowercase letters, digits and dashes, and it is unique across Codeqlick. Project admins create and delete buckets.
 
 ```sh
 curl -X POST "https://api.codeqlick.com/v1/cloud/projects/<project-id>/buckets" \

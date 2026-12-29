@@ -66,7 +66,7 @@ const github = {
   upsertComment: vi.fn(() => Promise.resolve(99n)),
 };
 
-describe('Codeqlick Cloud deploy hooks (e2e)', () => {
+describe('Codeqlick deploy hooks (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let root: string;

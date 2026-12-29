@@ -640,7 +640,7 @@ export class CloudNotificationsService {
     if (failures < MAX_FAILURES || !(await this.repository.switchOff(channel.id))) return;
     await this.teams.recordSystem(
       project.teamId,
-      'Codeqlick Cloud',
+      'Codeqlick',
       'notify.switched_off',
       `${project.slug}: ${channel.name}`,
     );

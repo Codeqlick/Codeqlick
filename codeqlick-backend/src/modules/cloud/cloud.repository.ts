@@ -77,7 +77,7 @@ export interface EventInput {
   ip?: string | null;
 }
 
-/** The only code that touches Codeqlick Cloud's tables (architecture 4.13). */
+/** The only code that touches Codeqlick's tables (architecture 4.13). */
 @Injectable()
 export class CloudRepository {
   constructor(private readonly prisma: PrismaService) {}

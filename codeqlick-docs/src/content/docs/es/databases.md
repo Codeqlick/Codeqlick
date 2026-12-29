@@ -1,6 +1,6 @@
 ---
 title: Bases de datos
-description: Crea una base de datos PostgreSQL gestionada para un proyecto de Codeqlick Cloud, conéctate por TLS desde tu app y conoce los límites de tamaño y copias.
+description: Crea una base de datos PostgreSQL gestionada para un proyecto de Codeqlick, conéctate por TLS desde tu app y conoce los límites de tamaño y copias.
 group: services
 order: 16
 ---

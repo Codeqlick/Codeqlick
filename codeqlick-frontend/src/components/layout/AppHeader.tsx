@@ -32,7 +32,8 @@ export async function AppHeader({ app, locale, config, user }: AppHeaderProps) {
         ) : (
           <Logo href={`/${app}`} size="sm" label={t('homeLabel')} />
         )}
-        <span className={styles.brandApp}>{t('brand')}</span>
+        {/* The console has no wordmark of its own: it is Codeqlick (architecture 6.3.1). */}
+        {app === 'cloud' ? null : <span className={styles.brandApp}>{t('brand')}</span>}
       </div>
       <div className={styles.actions}>
         <AppMenu app={app} locale={locale} config={config} user={user} />

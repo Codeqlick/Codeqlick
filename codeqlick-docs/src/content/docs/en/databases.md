@@ -1,6 +1,6 @@
 ---
 title: Databases
-description: Create a managed PostgreSQL database for a Codeqlick Cloud project, connect over TLS from your app, and know the size, connection and backup limits.
+description: Create a managed PostgreSQL database for a Codeqlick project, connect over TLS from your app, and know the size, connection and backup limits.
 group: services
 order: 16
 ---

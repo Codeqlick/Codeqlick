@@ -41,7 +41,7 @@ const owner = { email: `e2e-cf-owner-${tag}@codeqlick.test`, password };
 const outsider = { email: `e2e-cf-out-${tag}@codeqlick.test`, password };
 const terms = { acceptTerms: true, termsVersion: CLOUD_TERMS_VERSION };
 
-describe('Codeqlick Cloud forms (e2e)', () => {
+describe('Codeqlick forms (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let root: string;

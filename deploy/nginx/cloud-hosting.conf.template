@@ -1,4 +1,4 @@
-# Codeqlick Cloud's hosting (architecture 8.3): every <label>.__DOMAIN__ serves
+# The platform's hosting (architecture 8.3): every <label>.__DOMAIN__ serves
 # /srv/codeqlick/cloud/hosts/<label>, a link the API points at a deployment (or at the
 # "suspended" page). One wildcard certificate; deploying never reloads Nginx.
 # Rendered and installed by deploy/setup-cloud.sh as /etc/nginx/sites-available/cloud-hosting.conf.

@@ -37,7 +37,7 @@ async function connect(database: string, user: string, secret: string) {
   return client;
 }
 
-describe('Codeqlick Cloud databases (e2e)', () => {
+describe('Codeqlick databases (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   const sent: MailMessage[] = [];

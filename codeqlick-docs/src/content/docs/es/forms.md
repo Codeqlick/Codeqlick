@@ -1,11 +1,11 @@
 ---
 title: Formularios
-description: Envía un formulario HTML de tu web estática a Codeqlick Cloud y recibe cada envío por email y en la consola, con protección contra spam y exportación a CSV.
+description: Envía un formulario HTML de tu web estática a Codeqlick y recibe cada envío por email y en la consola, con protección contra spam y exportación a CSV.
 group: services
 order: 11
 ---
 
-Una web estática no tiene servidor para recibir un formulario. Con Codeqlick Cloud, tu página envía el formulario a Codeqlick, que guarda cada envío, lo manda por email a tu equipo y lo muestra en la consola.
+Una web estática no tiene servidor para recibir un formulario. Tu página envía el formulario a Codeqlick, que guarda cada envío, lo manda por email a tu equipo y lo muestra en la consola.
 
 ## Crea un formulario
 
@@ -84,4 +84,4 @@ Codeqlick guarda cada envío 180 días y después lo borra. Guarda los campos, e
 
 ## Privacidad
 
-Tú decides qué pregunta tu formulario, así que eres responsable de esos datos. Codeqlick los guarda por ti como encargado del tratamiento, como indican las condiciones de Cloud.
+Tú decides qué pregunta tu formulario, así que eres responsable de esos datos. Codeqlick los guarda por ti como encargado del tratamiento, como indican las condiciones de uso de la plataforma.

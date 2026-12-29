@@ -38,7 +38,7 @@ async function bundle(files: Record<string, string>) {
   return file;
 }
 
-describe('Codeqlick Cloud downloads (e2e)', () => {
+describe('Codeqlick downloads (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let root: string;

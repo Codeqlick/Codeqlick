@@ -8,7 +8,7 @@
 # A site the builder marked with a `remove` file (expired request previews) is unpublished
 # (`cq-site remove` for each of its domains) and its folder deleted.
 #
-# Codeqlick Cloud (architecture 8.3): each file in /srv/codeqlick/cloud/domains/ is a verified
+# Codeqlick (architecture 8.3): each file in /srv/codeqlick/cloud/domains/ is a verified
 # custom domain (the file's name) of a project (its slug inside). It is published with
 # `cq-site add <domain> cloud <slug>` once it points here, and unpublished when its file is gone.
 #
@@ -56,7 +56,7 @@ for file in "$ROOT"/*/domains; do
   done <"$file"
 done
 
-# ── Codeqlick Cloud's custom domains ────────────────────────────────────────────────────────────
+# ── Custom domains ────────────────────────────────────────────────────────────
 CLOUD_DOMAINS=/srv/codeqlick/cloud/domains
 if [[ -d $CLOUD_DOMAINS ]]; then
   listed=$(sudo -n /usr/local/sbin/cq-site list)

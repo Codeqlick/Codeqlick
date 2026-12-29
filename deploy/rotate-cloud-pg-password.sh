@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rotates the password of `cqadmin`, the administrator of cloud-pg, Codeqlick Cloud's databases
+# Rotates the password of `cqadmin`, the administrator of cloud-pg, the platform's databases
 # (architecture 4.13 "Databases", decision 155). Run on the server from /srv/codeqlick as the
 # deploy user; the "Ops: rotate cloud-pg password" workflow runs it through deploy/ci-deploy.sh.
 #

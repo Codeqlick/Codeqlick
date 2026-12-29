@@ -1,6 +1,6 @@
 import type { AuthUser } from './types/auth-user.js';
 
-/** Every Codeqlick Cloud API token starts with this. */
+/** Every Codeqlick API token starts with this. */
 export const API_TOKEN_PREFIX = 'cqk_';
 
 /** Injection token of the service that turns an API token into its person (the Cloud module). */

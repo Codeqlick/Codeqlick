@@ -23,7 +23,7 @@ const BULK = 1_005;
 const madridToday = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
 
-describe('Codeqlick Cloud events: filters and CSV export (e2e)', () => {
+describe('Codeqlick events: filters and CSV export (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
 

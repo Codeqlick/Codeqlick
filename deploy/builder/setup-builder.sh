@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup of Codeqlick Cloud's build agent (architecture 8.4, decision 41). Run as root on
+# One-time setup of the platform's build agent (architecture 8.4, decision 41). Run as root on
 # the build host: for now the production VPS itself, where every build runs under gVisor and a
 # firewall keeps it on the internet only.
 #

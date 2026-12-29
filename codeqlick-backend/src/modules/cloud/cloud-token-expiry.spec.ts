@@ -47,21 +47,15 @@ describe('Cloud token expiry', () => {
   });
 
   it('words the subject in both languages, singular and plural', () => {
-    expect(email('soon', 'en').subject).toBe('Your Codeqlick Cloud token expires soon');
-    expect(email('expired', 'en').subject).toBe('Your Codeqlick Cloud token has expired');
-    expect(email('soon', 'es').subject).toBe('Tu token de Codeqlick Cloud caduca pronto');
-    expect(email('expired', 'es').subject).toBe('Tu token de Codeqlick Cloud ha caducado');
+    expect(email('soon', 'en').subject).toBe('Your Codeqlick token expires soon');
+    expect(email('expired', 'en').subject).toBe('Your Codeqlick token has expired');
+    expect(email('soon', 'es').subject).toBe('Tu token de Codeqlick caduca pronto');
+    expect(email('expired', 'es').subject).toBe('Tu token de Codeqlick ha caducado');
     const two = [item(), item({ name: 'Laptop' })];
-    expect(email('soon', 'en', two).subject).toBe('2 of your Codeqlick Cloud tokens expire soon');
-    expect(email('expired', 'en', two).subject).toBe(
-      '2 of your Codeqlick Cloud tokens have expired',
-    );
-    expect(email('soon', 'es', two).subject).toBe(
-      '2 de tus tokens de Codeqlick Cloud caducan pronto',
-    );
-    expect(email('expired', 'es', two).subject).toBe(
-      '2 de tus tokens de Codeqlick Cloud han caducado',
-    );
+    expect(email('soon', 'en', two).subject).toBe('2 of your Codeqlick tokens expire soon');
+    expect(email('expired', 'en', two).subject).toBe('2 of your Codeqlick tokens have expired');
+    expect(email('soon', 'es', two).subject).toBe('2 de tus tokens de Codeqlick caducan pronto');
+    expect(email('expired', 'es', two).subject).toBe('2 de tus tokens de Codeqlick han caducado');
   });
 
   it('lists each token with its team, Madrid expiry date and last use', () => {

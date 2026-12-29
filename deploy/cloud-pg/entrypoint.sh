@@ -1,5 +1,5 @@
 #!/bin/sh
-# cloud-pg, the PostgreSQL of Codeqlick Cloud's managed databases (architecture 4.13
+# cloud-pg, the PostgreSQL of the platform's managed databases (architecture 4.13
 # "Databases", decision 47). Copies the hosting domain's wildcard certificate where PostgreSQL
 # can read it (it must belong to postgres, 0600), again every 12 hours with a reload so renewals
 # apply, then starts PostgreSQL with TLS only for the outside (pg_hba.conf). The port is public,

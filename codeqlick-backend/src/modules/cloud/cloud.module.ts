@@ -98,7 +98,7 @@ import { CloudBadgesService } from './cloud-badges.service.js';
 import { CloudTransferRepository } from './cloud-transfer.repository.js';
 import { CloudTransferService } from './cloud-transfer.service.js';
 
-/** Codeqlick Cloud (architecture 4.13). Its API tokens are resolved for JwtAuthGuard. */
+/** Codeqlick (architecture 4.13). Its API tokens are resolved for JwtAuthGuard. */
 @Module({
   imports: [StripeModule, EmailPreferencesModule],
   // The public controller first: its POST cli/device/token must win over cli/device/:userCode.

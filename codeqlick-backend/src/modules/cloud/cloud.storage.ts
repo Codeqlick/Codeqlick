@@ -128,7 +128,7 @@ export function branchLabel(slug: string, branch: string): string {
 }
 
 /**
- * Codeqlick Cloud's files on disk (architecture 8.3): unpacked deployments, the host links Nginx
+ * Codeqlick's files on disk (architecture 8.3): unpacked deployments, the host links Nginx
  * follows, and the custom domains `sync-sites.sh` publishes. The only code that touches them.
  */
 @Injectable()
@@ -143,7 +143,7 @@ export class CloudStorage {
   /** The hosting domain and root, or 503 while hosting isn't set up. */
   hosting(): { domain: string; root: string } {
     const hosting = this.config.cloudHosting;
-    if (!hosting) throw new ServiceUnavailableException('Cloud hosting is not set up yet');
+    if (!hosting) throw new ServiceUnavailableException('Hosting is not set up yet');
     return hosting;
   }
 
@@ -193,7 +193,7 @@ export class CloudStorage {
             const path = bundlePath(entry.path);
             if (path.split('/').some((part) => part.startsWith('.cq-'))) {
               throw new BundleError(
-                `Names starting with .cq- are reserved for Codeqlick Cloud (${entry.path})`,
+                `Names starting with .cq- are reserved for Codeqlick (${entry.path})`,
               );
             }
             if (entry.type !== 'Directory') {

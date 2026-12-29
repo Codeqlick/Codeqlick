@@ -1677,7 +1677,7 @@ enum SecurityCheckStatus {
   FAILED
 }
 
-// ── Codeqlick Cloud (architecture 4.13) ─────────────────────────────────────────────────────────
+// ── Codeqlick platform (architecture 4.13) ─────────────────────────────────────────────────────────
 
 enum CloudPlan {
   FREE

@@ -333,7 +333,7 @@ describe('CloudTransferService', () => {
     );
     // Owners of the target except the mover, in their language.
     expect(sent.map((m) => m.to)).toEqual(['lin@client.test']);
-    expect(sent[0]!.subject).toBe('Ada ha movido Shop a Client en Codeqlick Cloud');
+    expect(sent[0]!.subject).toBe('Ada ha movido Shop a Client en Codeqlick');
     expect(sent[0]!.text).toContain('https://shop.cloud.test');
     expect(sent[0]!.text).toContain('https://cloud.codeqlick.test/es/console/client/shop');
     expect(sent[0]!.text).not.toContain('Git');

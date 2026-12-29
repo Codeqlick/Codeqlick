@@ -136,7 +136,7 @@ describe('Cloud build notifications', () => {
   it('builds a sample event for tests', () => {
     const event = testEvent({ slug: 'web', name: 'Web' }, 'https://cloud/x');
     expect(event.event).toBe('test');
-    expect(summary(event, 'es')).toBe('Web · mensaje de prueba de Codeqlick Cloud');
+    expect(summary(event, 'es')).toBe('Web · mensaje de prueba de Codeqlick');
   });
 
   // Form submissions (decision 63).
