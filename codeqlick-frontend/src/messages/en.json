@@ -675,13 +675,13 @@
     "kinds": {
       "digest": "the weekly summary of your projects",
       "report": "the monthly report of your website",
-      "cloud-usage": "usage alerts of your teams",
-      "cloud-production-checks": "production check alerts of your projects",
-      "cloud-surface": "changes found by the Surface monitor in your projects",
+      "cloud-usage": "usage alerts for your teams",
+      "cloud-production-checks": "production check alerts for your projects",
+      "cloud-surface": "alerts about changes the Surface monitor finds in your projects",
       "cloud-mentions": "mentions in comments on your projects",
-      "cloud-monitors": "monitor alerts of your teams",
-      "cloud-builds": "build emails of your projects",
-      "cloud-forms": "form submissions of your projects",
+      "cloud-monitors": "monitor alerts for your teams",
+      "cloud-builds": "build emails for your projects",
+      "cloud-forms": "form submissions from your projects",
       "lead-follow-up": "follow-up emails about your website preview"
     },
     "lead": {

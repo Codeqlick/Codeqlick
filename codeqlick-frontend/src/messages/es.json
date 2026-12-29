@@ -660,7 +660,7 @@
     "title": "Preferencias de correo",
     "subscribed": "{email} recibe {kind}. Si te das de baja, dejaremos de enviar estos correos; las novedades de tus proyectos y los demás correos sobre tu cuenta te seguirán llegando.",
     "unsubscribed": "Hecho: {email} ya no recibirá {kind}.",
-    "alreadyUnsubscribed": "{email} ya estaba dado de baja de {kind}.",
+    "alreadyUnsubscribed": "{email} ya no recibía {kind}.",
     "resubscribed": "Te has vuelto a suscribir: {email} seguirá recibiendo {kind}.",
     "unsubscribe": "Darme de baja",
     "unsubscribing": "Dando de baja…",
@@ -5665,7 +5665,7 @@
       "responsibility": "Tu equipo es responsable de estas direcciones (el responsable del tratamiento) y Codeqlick las trata en su nombre, como dicen las condiciones de uso de la plataforma. Las direcciones se muestran ocultas en parte; borra una cuando su titular te lo pida."
     },
     "termsGate": {
-      "title": "Las condiciones de uso han cambiado",
+      "title": "Las condiciones de uso de la plataforma han cambiado",
       "lead": "Hemos actualizado las condiciones de uso de la plataforma: ahora explican cómo tratamos, por cuenta de tu equipo, los correos de los suscriptores de tus páginas de estado. Léelas y acéptalas para seguir usando la consola. Mientras tanto, tus tokens de API y la CLI siguen funcionando.",
       "read": "Leer las condiciones de uso de la plataforma",
       "accept": "He leído y acepto las condiciones de uso de la plataforma.",
