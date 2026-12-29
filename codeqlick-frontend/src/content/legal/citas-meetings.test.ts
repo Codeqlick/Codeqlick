@@ -14,10 +14,29 @@ function section(locale: 'es' | 'en', heading: string): string {
 
 describe('Citas and Meetings in the privacy policy (architecture 4.8 and 4.9)', () => {
   it.each([
-    ['es', '## Citas', ['encargado del tratamiento', 'teléfono', 'nota', 'hasta 12 meses']],
-    ['en', '## Citas', ['as processor', 'phone', 'note', 'up to 12 months']],
-    ['es', '## Meetings: videollamadas', ['no se graban', 'ni guarda un registro', 'dirección IP']],
-    ['en', '## Meetings: video calls', ['not recorded', 'keeps no log', 'IP address']],
+    [
+      'es',
+      '## Citas',
+      [
+        'encargado del tratamiento',
+        'teléfono',
+        'nota',
+        'avisar al otro',
+        'hasta 12 meses',
+        '14 días',
+      ],
+    ],
+    [
+      'en',
+      '## Citas',
+      ['as processor', 'phone', 'note', 'tell the other person', 'up to 12 months', '14 days'],
+    ],
+    [
+      'es',
+      '## Meetings: videollamadas',
+      ['no se graban', 'ni guarda un registro', 'dirección IP', '14 días'],
+    ],
+    ['en', '## Meetings: video calls', ['not recorded', 'keeps no log', 'IP address', '14 days']],
   ] as const)('says what is kept and for how long (%s, %s)', (locale, heading, parts) => {
     const text = section(locale, heading);
     for (const part of parts) expect(text).toContain(part);

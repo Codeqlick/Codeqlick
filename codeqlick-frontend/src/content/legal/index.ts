@@ -153,10 +153,12 @@ La página de una carta no usa cookies de analítica ni de publicidad; el servid
 Si reservas una cita en una página de Citas (citas.codeqlick.com), **el responsable del tratamiento es la persona o el negocio dueño de esa página**, cuyo nombre aparece en ella; Codeqlick trata tus datos **como encargado del tratamiento**, por su cuenta y solo para esto.
 
 - **Qué guardamos:** tu nombre, tu correo electrónico, tu teléfono si la página lo pide, la nota que escribas, tu idioma, el día y la hora de la cita y si se ha cancelado.
-- **Para qué:** para reservarte la hora, enviaros a los dos la confirmación o la cancelación por correo y recordarte la cita un día antes. Nada más: no enviamos publicidad.
-- **Quién lo ve:** el dueño de la página, en su cuenta y en los correos que recibe.
+- **Para qué:** para reservarte la hora, enviaros a los dos la confirmación por correo, avisar al otro si uno de los dos cancela y recordarte la cita un día antes. Nada más: no enviamos publicidad.
+- **Quién lo ve:** el dueño de la página, en su cuenta y en los correos que recibe. Si uno de esos correos no se puede entregar, el aviso puede llegar a nuestro buzón, donde lo conservamos el tiempo necesario para resolverlo.
 - **Base legal:** la gestión de la cita que pides (artículo 6.1.b del RGPD).
 - **Cuánto tiempo:** hasta 12 meses después de la fecha de la cita. Se borra antes si el dueño elimina la página o su cuenta. Los correos que ya ha recibido los conserva él.
+
+El servidor anota la dirección IP de las visitas y la página que abren en un registro técnico que se borra a los 14 días.
 
 No escribas en la nota datos delicados, como los de salud, si no hace falta. Para ejercer tus derechos, dirígete al dueño de la página; también puedes escribirnos a [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}) y le ayudaremos a atenderte.
 
@@ -165,9 +167,9 @@ Si la página es tuya, guardamos lo que escribes en ella (título, descripción,
 ## Meetings: videollamadas
 
 - **Si creas una sala** en Meetings (meetings.codeqlick.com), guardamos su enlace, su título, si tiene sala de espera, cuándo la creaste y cuándo se usó por última vez, hasta que la borres o borres tu cuenta.
-- **Si entras en una llamada**, usamos el nombre que pones y, si has iniciado sesión, tu foto de perfil, para mostrarlos a los demás. No los guardamos: desaparecen cuando sales.
+- **Si entras en una llamada**, usamos el nombre que pones o, si has iniciado sesión, el de tu cuenta y tu foto de perfil, para mostrarlos a los demás. No los guardamos: desaparecen cuando sales.
 - **El vídeo, el sonido, la pantalla compartida y el chat no se graban ni se guardan.** El vídeo, el sonido y la pantalla van cifrados de un participante a otro. Si la conexión directa no es posible, pasan cifrados por nuestro servidor, que no puede verlos ni guarda un registro de esas conexiones. Los mensajes del chat pasan por nuestro servidor solo para entregarlos.
-- **Tu dirección IP:** al conectar directamente, los demás participantes pueden llegar a conocerla, como en cualquier llamada de este tipo.
+- **Tu dirección IP:** al conectar directamente, los demás participantes pueden llegar a conocerla, como en cualquier llamada de este tipo. Además, el servidor anota la dirección IP de las visitas y la página que abren en un registro técnico que se borra a los 14 días.
 - **Base legal:** prestarte el servicio que pides (artículo 6.1.b del RGPD).
 
 ## Cuánto tiempo los guardamos
@@ -242,10 +244,12 @@ A menu's page uses no analytics or advertising cookies; the server notes visitor
 If you book an appointment on a Citas page (citas.codeqlick.com), **the controller is the person or business that owns the page**, whose name is shown on it; Codeqlick processes your data **as processor**, on their behalf and only for this.
 
 - **What we keep:** your name, your email address, your phone number if the page asks for it, the note you write, your language, the day and time of the appointment and whether it was cancelled.
-- **What for:** to book the time, to email you both the confirmation or the cancellation, and to remind you a day before. Nothing else: we send no advertising.
-- **Who sees it:** the page's owner, in their account and in the emails they receive.
+- **What for:** to book the time, to email you both the confirmation, to tell the other person if one of you cancels, and to remind you a day before. Nothing else: we send no advertising.
+- **Who sees it:** the page's owner, in their account and in the emails they receive. If one of those emails can't be delivered, the notice may reach our mailbox, where we keep it for as long as we need to sort it out.
 - **Legal basis:** arranging the appointment you ask for (article 6.1.b GDPR).
 - **How long:** up to 12 months after the date of the appointment. It goes sooner if the owner deletes the page or their account. The owner keeps the emails they have already received.
+
+The server notes visitors' IP addresses and the page they open in a technical log that is deleted after 14 days.
 
 Don't write sensitive data in the note, such as health details, unless it is needed. To exercise your rights, contact the page's owner; you can also write to us at [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}) and we will help them answer you.
 
@@ -254,9 +258,9 @@ If the page is yours, we keep what you write in it (title, description, place an
 ## Meetings: video calls
 
 - **If you create a room** on Meetings (meetings.codeqlick.com), we keep its link, its title, whether it has a waiting room, when you created it and when it was last used, until you delete it or delete your account.
-- **If you join a call**, we use the name you type and, if you are signed in, your profile picture, to show them to the others. We don't store them: they are gone when you leave.
+- **If you join a call**, we use the name you type or, if you are signed in, your account's name and your profile picture, to show them to the others. We don't store them: they are gone when you leave.
 - **The video, sound, shared screen and chat are not recorded or stored.** Video, sound and screen are encrypted from one participant to another. If a direct connection isn't possible, they go through our server encrypted; it cannot see them and keeps no log of those connections. Chat messages pass through our server only to be delivered.
-- **Your IP address:** with a direct connection, the other participants may be able to learn it, as in any call of this kind.
+- **Your IP address:** with a direct connection, the other participants may be able to learn it, as in any call of this kind. The server also notes visitors' IP addresses and the page they open in a technical log that is deleted after 14 days.
 - **Legal basis:** providing the service you ask for (article 6.1.b GDPR).
 
 ## How long we keep it
