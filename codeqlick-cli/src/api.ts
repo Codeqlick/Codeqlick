@@ -315,6 +315,34 @@ export interface DeviceStart {
   interval: number;
 }
 
+/** A client project's brief, as its release key reads it (`GET /brief`). */
+export interface ClientBrief {
+  project: { id: string; name: string };
+  status: 'NONE' | 'REQUESTED' | 'SUBMITTED';
+  answers: Record<string, string | null | undefined>;
+  requestedAt: string | null;
+  submittedAt: string | null;
+  updatedAt: string | null;
+}
+
+/** A draft update (`POST /drafts`); with a `version` it becomes a release. */
+export interface ClientDraft {
+  title: string;
+  body: string;
+  version?: string;
+  environment?: string;
+  url?: string;
+}
+
+export interface ClientTask {
+  id: string;
+  title: string;
+  description: string | null;
+  status: 'TODO' | 'IN_PROGRESS' | 'DONE';
+  /** The support request it came from. */
+  ticket: { id: string; number: number } | null;
+}
+
 const USER_AGENT = `codeqlick-cli/${VERSION}`;
 
 /** The API's problem details (architecture 4.4) as an ApiError. */
@@ -755,6 +783,15 @@ export class Api {
     form.set('config', config);
     return this.request<ConfigCheck>('POST', '/cloud/config/check', form);
   };
+  // A client project's routes: the token is the project's release key, not a person's.
+  clientBrief = () => this.request<ClientBrief>('GET', '/brief');
+  createClientDraft = (draft: ClientDraft) => this.request<unknown>('POST', '/drafts', draft);
+  clientTasks = (open: boolean) =>
+    this.request<ClientTask[]>('GET', open ? '/tasks?status=open' : '/tasks');
+  createClientTask = (title: string, description?: string) =>
+    this.request<ClientTask>('POST', '/tasks', { title, description });
+  setClientTaskStatus = (id: string, status: ClientTask['status']) =>
+    this.request<ClientTask>('PATCH', `/tasks/${encodeURIComponent(id)}`, { status });
   startDevice = (clientName: string, locale: string) =>
     this.request<DeviceStart>('POST', `/cloud/cli/device?locale=${locale}`, { clientName });
   pollDevice = (deviceCode: string) =>

@@ -133,6 +133,27 @@ the `PGPASSWORD` environment variable, never on the command line.
 out takes the defaults (`GET,HEAD`, every header, 3600 s). Every command takes `--json` to print
 the API's answer.
 
+Client projects of the Codeqlick studio (from the project's repository or its CI):
+
+| Command                                              | What it does                                                          |
+| ---------------------------------------------------- | --------------------------------------------------------------------- |
+| `client brief [--json]`                              | The client's brief as Markdown (`--json`: the API's answer)           |
+| `client draft "<title>" [since-ref]`                 | Send the commits since a ref as a draft update, for the team's review |
+| `client tasks [list \| all]`                         | The open tasks (the default), or every one                            |
+| `client tasks show <id>`                             | One task with its details, as JSON                                    |
+| `client tasks start <id>` / `client tasks done <id>` | Change a task's status; `done` resolves the request it came from      |
+| `client tasks add "<title>" ["<details>"]`           | Add a task                                                            |
+
+They need no sign-in, only the project's release key (Admin → project) in
+`CODEQLICK_RELEASE_KEY`. The key is never an argument, and the signed-in session is never used.
+
+`client draft` writes one line per commit subject, without merges or Conventional Commit prefixes,
+from the latest tag unless you give a ref (a branch, tag or commit). `CODEQLICK_VERSION` with
+`CODEQLICK_ENVIRONMENT` (`STAGING` or `PRODUCTION`) makes it a release, `CODEQLICK_URL` says where
+to try it, and `DRY_RUN=1` prints the JSON instead of sending it. Put `--` before a title that
+starts with a dash. `CODEQLICK_API` changes the API's address for these commands
+(`CODEQLICK_API_URL` works too).
+
 Redirects, rewrites and headers go in the same `codeqlick.json` as the project link:
 
 ```json
