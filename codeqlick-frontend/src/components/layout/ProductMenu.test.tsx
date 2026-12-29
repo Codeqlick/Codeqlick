@@ -190,29 +190,33 @@ describe('the header’s Product menu (architecture 6.2)', () => {
     expect(button().getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('keeps a blur that goes nowhere during a press inside, and closes on one without a press', () => {
-    show();
-    act(() => button().click());
-    // WebKit: a press on a link blurs to nowhere before the click, which must not be lost.
-    act(() => {
-      panel()
-        .querySelector('a')!
-        .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-      host.firstElementChild!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    });
-    expect(button().getAttribute('aria-expanded')).toBe('true');
-    // The press ends: the next blur to nowhere (the focus left the page) closes it.
-    vi.useFakeTimers();
-    act(() => {
-      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
-      vi.runAllTimers();
-    });
-    vi.useRealTimers();
-    act(() => {
-      host.firstElementChild!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    });
-    expect(button().getAttribute('aria-expanded')).toBe('false');
-  });
+  // The end of the press: a click, a gesture taken by the browser, a dragged link (in WebKit only that).
+  it.each(['pointerup', 'pointercancel', 'dragend'])(
+    'keeps a blur that goes nowhere during a press inside, and closes on one after its %s',
+    (end) => {
+      show();
+      act(() => button().click());
+      // WebKit: a press on a link blurs to nowhere before the click, which must not be lost.
+      act(() => {
+        panel()
+          .querySelector('a')!
+          .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        host.firstElementChild!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      });
+      expect(button().getAttribute('aria-expanded')).toBe('true');
+      // The press ends: the next blur to nowhere (the focus left the page) closes it.
+      vi.useFakeTimers();
+      act(() => {
+        document.dispatchEvent(new Event(end, { bubbles: true }));
+        vi.runAllTimers();
+      });
+      vi.useRealTimers();
+      act(() => {
+        host.firstElementChild!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      });
+      expect(button().getAttribute('aria-expanded')).toBe('false');
+    },
+  );
 
   it('marks "See all products" only on the list itself, not on a product', () => {
     const seeAll = () =>

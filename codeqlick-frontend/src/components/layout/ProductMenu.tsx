@@ -67,9 +67,12 @@ export function ProductMenu({
     const release = () => setTimeout(() => (pressing.current = false), 0);
     document.addEventListener('pointerup', release);
     document.addEventListener('pointercancel', release);
+    // WebKit ends the drag of a link with neither of the two.
+    document.addEventListener('dragend', release);
     return () => {
       document.removeEventListener('pointerup', release);
       document.removeEventListener('pointercancel', release);
+      document.removeEventListener('dragend', release);
     };
   }, []);
 
