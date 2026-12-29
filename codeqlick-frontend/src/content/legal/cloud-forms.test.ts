@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import en from '@/messages/en.json';
+import es from '@/messages/es.json';
 import { cloudTermsDocument } from './cloud';
 import { legalDocument } from './index';
 
@@ -21,12 +23,24 @@ describe('the forms in the platform’s terms (architecture 4.13)', () => {
     [
       'es',
       'Si activas la **analítica**',
-      ['los eventos que tú definas', 'No usa cookies', 'durante 14 días', '365 días'],
+      [
+        'los eventos que tú definas',
+        'No usa cookies',
+        'durante 14 días',
+        '365 días o al borrar el proyecto',
+        'apagar la analítica no borra',
+      ],
     ],
     [
       'en',
       'If you turn on the **analytics**',
-      ['the events you define', 'no cookies', 'for 14 days', '365 days'],
+      [
+        'the events you define',
+        'no cookies',
+        'for 14 days',
+        '365 days or when the project is deleted',
+        "turning the analytics off doesn't delete",
+      ],
     ],
   ] as const)('say what the analytics keep and for how long (%s)', (locale, start, parts) => {
     const { markdown } = cloudTermsDocument(OWNER, locale, 'codeqlick.app');
@@ -34,13 +48,18 @@ describe('the forms in the platform’s terms (architecture 4.13)', () => {
     for (const part of parts) expect(paragraph).toContain(part);
   });
 
+  it('the console’s acceptance screen names what this version changed', () => {
+    expect(es.Cloud.termsGate.lead).toMatch(/analítica.*IP de quien envía un formulario/);
+    expect(en.Cloud.termsGate.lead).toMatch(/analytics.*IP address of someone who sends a form/);
+  });
+
   it('ask to accept them again because of it, and no longer say that they did not change', () => {
-    const es = cloudTermsDocument(OWNER, 'es', 'codeqlick.app').markdown;
-    const en = cloudTermsDocument(OWNER, 'en', 'codeqlick.app').markdown;
-    expect(es).toContain('te pedimos que las aceptes de nuevo');
-    expect(en).toContain('we ask you to accept them again');
-    expect(es).not.toContain('no obliga a aceptarlas');
-    expect(en).not.toContain("doesn't require accepting");
+    const inSpanish = cloudTermsDocument(OWNER, 'es', 'codeqlick.app').markdown;
+    const inEnglish = cloudTermsDocument(OWNER, 'en', 'codeqlick.app').markdown;
+    expect(inSpanish).toContain('te pedimos que las aceptes de nuevo');
+    expect(inEnglish).toContain('we ask you to accept them again');
+    expect(inSpanish).not.toContain('no obliga a aceptarlas');
+    expect(inEnglish).not.toContain("doesn't require accepting");
   });
 
   it.each([

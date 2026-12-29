@@ -13,6 +13,7 @@ import { configureApp } from '../src/app.setup.js';
 import { AppConfigService } from '../src/config/app-config.service.js';
 import { Role } from '../src/generated/prisma/client.js';
 import { madridDay } from '../src/modules/cloud/cloud-analytics.js';
+import { CloudAnalyticsService } from '../src/modules/cloud/cloud-analytics.service.js';
 import { CLOUD_TERMS_VERSION } from '../src/modules/cloud/cloud-plans.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -75,7 +76,7 @@ describe('Codeqlick analytics and key-value store (e2e)', () => {
   afterAll(async () => {
     if (prisma) {
       await prisma.cloudTeam.deleteMany({ where: { slug: `a-${tag}` } });
-      await prisma.cloudProject.deleteMany({ where: { slug } });
+      await prisma.cloudProject.deleteMany({ where: { slug: { in: [slug, `gone-${tag}`] } } });
       await prisma.user.deleteMany({ where: { email: { contains: `-${tag}@` } } });
     }
     await app?.close();
@@ -436,5 +437,42 @@ describe('Codeqlick analytics and key-value store (e2e)', () => {
     const actions = events.map((e) => e.action);
     expect(actions.filter((a) => a === 'analytics.shared')).toHaveLength(2);
     expect(actions).toContain('analytics.unshared');
+  });
+
+  it('deletes the statistics with the project, and what a visit left meanwhile', async () => {
+    const server = app.getHttpServer();
+    const created = await request(server)
+      .post(`/v1/cloud/teams/a-${tag}/projects`)
+      .set(auth)
+      .send({ name: 'Gone', slug: `gone-${tag}` })
+      .expect(201);
+    const project = await prisma.cloudProject.findUniqueOrThrow({
+      where: { id: created.body.id as string },
+      select: { id: true, teamId: true },
+    });
+    const visit = (id: string) => ({
+      projectId: id,
+      teamId: project.teamId,
+      name: 'pageview',
+      path: '/',
+      browser: 'Chrome',
+      os: 'macOS',
+      device: 'desktop',
+      visitor: 'a'.repeat(32),
+    });
+    const kept = (id: string) => prisma.cloudAnalyticsEvent.count({ where: { projectId: id } });
+    await prisma.cloudAnalyticsEvent.createMany({ data: [visit(project.id), visit(project.id)] });
+    await prisma.cloudAnalyticsEvent.create({ data: visit(projectId) });
+
+    await request(server).delete(`/v1/cloud/projects/${project.id}`).set(auth).expect(204);
+    expect(await kept(project.id)).toBe(0);
+
+    // A visit written while it was being deleted goes with the hourly cleanup; the others stay.
+    await prisma.cloudAnalyticsEvent.create({ data: visit(project.id) });
+    const others = await kept(projectId);
+    await app.get(CloudAnalyticsService).cleanup();
+    expect(await kept(project.id)).toBe(0);
+    expect(others).toBeGreaterThan(0);
+    expect(await kept(projectId)).toBe(others);
   });
 });

@@ -5668,7 +5668,7 @@
     },
     "termsGate": {
       "title": "The platform terms of use changed",
-      "lead": "We updated the platform terms of use: they now say how we handle the email addresses of your status pages' subscribers on your team's behalf. Read them and accept to keep using the console. Your API tokens and the CLI keep working meanwhile.",
+      "lead": "We updated the platform terms of use: they now say how we process the analytics data and where the IP address of someone who sends a form stays. Read them and accept to keep using the console. Your API tokens and the CLI keep working meanwhile.",
       "read": "Read the platform terms of use",
       "accept": "I have read and accept the platform terms of use.",
       "required": "Tick the box to accept.",

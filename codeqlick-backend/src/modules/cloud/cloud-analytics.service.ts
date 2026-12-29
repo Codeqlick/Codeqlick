@@ -123,11 +123,15 @@ export class CloudAnalyticsService implements OnApplicationBootstrap, OnApplicat
     if (this.timer) clearInterval(this.timer);
   }
 
-  /** Events older than a year and salts older than yesterday go (then ids can't be redone). */
+  /**
+   * Events older than a year or of deleted projects go, and salts older than yesterday (then ids
+   * can't be redone).
+   */
   async cleanup(now = new Date()): Promise<void> {
     try {
       await this.analytics.deleteSaltsBefore(utcDay(new Date(now.getTime() - DAY_MS)));
       await this.analytics.deleteEventsBefore(new Date(now.getTime() - ANALYTICS_DAYS * DAY_MS));
+      await this.analytics.deleteEventsOfDeletedProjects();
       for (const day of this.salts.keys()) if (day < utcDay(now)) this.salts.delete(day);
     } catch (error) {
       this.logger.error(`Analytics cleanup failed: ${String(error)}`);
