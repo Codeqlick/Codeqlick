@@ -1,0 +1,24 @@
+---
+# Another domain of the brand: 301 to the website, like deploy/setup-redirect.sh writes it. Only
+# when the file is missing (certbot edits it in place afterwards).
+- name: Is the name served by another file
+  ansible.builtin.include_tasks: served.yml
+  vars:
+    sites_names: ["{{ sites_redirect }}", "www.{{ sites_redirect }}"]
+    sites_own: "redirect-{{ sites_redirect }}.conf"
+- name: "Redirect site of {{ sites_redirect }}"
+  ansible.builtin.include_tasks: put.yml
+  vars:
+    sites_put:
+      dest: "{{ sites_nginx }}/sites-available/redirect-{{ sites_redirect }}.conf"
+      link: "{{ sites_nginx }}/sites-enabled/redirect-{{ sites_redirect }}.conf"
+      force: false
+      content: "{{ lookup('ansible.builtin.template', 'redirect-site.conf.j2') }}"
+  when: sites_elsewhere | length == 0
+- name: Its certificate, when it is time
+  ansible.builtin.set_fact:
+    sites_cert_jobs: >-
+      {{ sites_cert_jobs + [{'names': [sites_redirect, 'www.' ~ sites_redirect],
+      'flags': ['--agree-tos', '--register-unsafely-without-email', '--keep-until-expiring', '--no-redirect'],
+      'site': sites_nginx ~ '/sites-available/redirect-' ~ sites_redirect ~ '.conf'}] }}
+  when: sites_elsewhere | length == 0

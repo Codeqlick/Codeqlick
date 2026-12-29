@@ -1,0 +1,24 @@
+---
+# <app>.codeqlick.com, like deploy/webapp-site.sh writes it: HTTP only, and only when the file is
+# missing. Certbot edits it in place afterwards (TLS listener, certificate lines, redirect), so an
+# existing file is adopted as it is, never rewritten.
+- name: Is the name served by another file
+  ansible.builtin.include_tasks: served.yml
+  vars:
+    sites_names: ["{{ sites_app ~ '.' ~ sites_zone }}"]
+    sites_own: "{{ sites_app ~ '.' ~ sites_zone }}.conf"
+- name: "Site of {{ sites_app ~ '.' ~ sites_zone }}"
+  ansible.builtin.include_tasks: put.yml
+  vars:
+    sites_put:
+      dest: "{{ sites_nginx }}/sites-available/{{ sites_app }}.{{ sites_zone }}.conf"
+      link: "{{ sites_nginx }}/sites-enabled/{{ sites_app }}.{{ sites_zone }}.conf"
+      force: false
+      content: "{{ lookup('ansible.builtin.template', 'webapp-site.conf.j2') }}"
+  when: sites_elsewhere | length == 0
+- name: Its certificate, when it is time
+  ansible.builtin.set_fact:
+    sites_cert_jobs: >-
+      {{ sites_cert_jobs + [{'names': [sites_app ~ '.' ~ sites_zone], 'flags': ['--redirect'],
+      'site': sites_nginx ~ '/sites-available/' ~ sites_app ~ '.' ~ sites_zone ~ '.conf'}] }}
+  when: sites_elsewhere | length == 0

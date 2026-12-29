@@ -1,0 +1,69 @@
+#!/bin/sh
+# A stand-in for certbot in the CI: no ACME, no network. It leaves on the machine what certbot
+# leaves: a certificate under /etc/letsencrypt/live/<first name>, a renewal file and, for
+# `--nginx`, its edit of the site IN PLACE (a TLS listener, the certificate's lines, and a
+# redirect from port 80 unless --no-redirect). Used only by deploy/production/test/test.sh.
+set -eu
+
+LE=/etc/letsencrypt
+echo "$*" >>/tmp/cq-certbot-calls
+mode='' names='' name='' redirect=1
+while [ $# -gt 0 ]; do
+  case $1 in
+    --nginx) mode=nginx ;;
+    certonly) mode=certonly ;;
+    -d) names="$names $(printf '%s' "$2" | tr ',' ' ')"; shift ;;
+    --cert-name) name=$2; shift ;;
+    --dns-ovh-credentials | --dns-ovh-propagation-seconds) shift ;;
+    --no-redirect) redirect=0 ;;
+  esac
+  shift
+done
+[ -n "$mode" ] && [ -n "$names" ] || { echo "fake-certbot: nothing to do" >&2; exit 1; }
+# shellcheck disable=SC2086
+set -- $names
+primary=${name:-$1}
+
+mkdir -p "$LE/live/$primary" "$LE/renewal"
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=$primary" \
+  -keyout "$LE/live/$primary/privkey.pem" -out "$LE/live/$primary/fullchain.pem" 2>/dev/null
+printf '# renewal of %s (stand-in)\nauthenticator = %s\n' "$primary" "$mode" >"$LE/renewal/$primary.conf"
+# Like the real one: `certonly` doesn't make certbot's TLS settings file, the nginx plugin does.
+[ "$mode" = nginx ] || exit 0
+[ -f "$LE/options-ssl-nginx.conf" ] || printf 'ssl_session_timeout 1d;\n' >"$LE/options-ssl-nginx.conf"
+
+site=''
+for f in /etc/nginx/sites-enabled/*; do
+  if grep -Eq "^[[:space:]]*server_name[[:space:]]+(.*[[:space:]])?${primary}[[:space:];]" "$f"; then site=$(readlink -f "$f"); break; fi
+done
+[ -n "$site" ] || { echo "fake-certbot: no site for $primary" >&2; exit 1; }
+awk -v primary="$primary" -v le="$LE" -v redirect="$redirect" '
+  # With a redirect the plugin turns the port 80 listeners into TLS ones and adds a server block
+  # for port 80 (below); without one it keeps them and adds the TLS listeners next to them.
+  /^[ \t]*listen 80;/ { if (redirect == 0) print; print "    listen 443 ssl; # managed by Certbot"; next }
+  /^[ \t]*listen \[::\]:80;/ { if (redirect == 0) print; print "    listen [::]:443 ssl; # managed by Certbot"; next }
+  { print }
+  /^[ \t]*server_name[ \t]/ {
+    print "    ssl_certificate " le "/live/" primary "/fullchain.pem; # managed by Certbot"
+    print "    ssl_certificate_key " le "/live/" primary "/privkey.pem; # managed by Certbot"
+    print "    include " le "/options-ssl-nginx.conf; # managed by Certbot"
+  }
+  END {
+    if (redirect == 1) {
+      print ""
+      print "server {"
+      print "    if ($host = " primary ") {"
+      print "        return 301 https://$host$request_uri;"
+      print "    } # managed by Certbot"
+      print "    listen 80;"
+      print "    listen [::]:80;"
+      print "    server_name " primary ";"
+      print "    return 404; # managed by Certbot"
+      print "}"
+    }
+  }
+' "$site" >"$site.certbot"
+cat "$site.certbot" >"$site"
+rm -f "$site.certbot"
+nginx -t -q
+nginx -s reload

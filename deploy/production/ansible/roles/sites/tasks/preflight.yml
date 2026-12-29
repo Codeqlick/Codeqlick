@@ -1,0 +1,19 @@
+---
+- name: Look for the files this needs
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ sites_root }}/.env"
+    - "{{ sites_nginx }}/nginx.conf"
+    - /etc/codeqlick-runner
+  register: sites_pre
+- name: This is the production server, not the apps' machine
+  ansible.builtin.assert:
+    that:
+      - sites_root is match('^/')
+      - sites_pre.results[0].stat.exists
+      - sites_pre.results[1].stat.exists
+      - not sites_pre.results[2].stat.exists
+    fail_msg: >-
+      Needs the checkout (CQ_ROOT, given by deploy/production/run.sh) with its .env, Nginx's
+      configuration, and no /etc/codeqlick-runner (that is the apps' machine).

@@ -972,6 +972,69 @@ Pages of features that haven't merged are `draft: true` in their front matter, i
 feature has merged and runs in production, remove `draft: true` from both files in the same pull
 request; merging to `main` publishes the page. CI fails if one language has no twin.
 
+## Nginx sites from a playbook (architecture 8.6, part 4)
+
+`deploy/production/run.sh` brings Codeqlick's own Nginx sites to their described state with
+Ansible, on the server itself, as root: the web apps' sites and the account and status sites
+(with their certificates), the redirects of the brand's other domains (`REDIRECT_DOMAINS` in
+`.env`), Cloud's hosting site with its protection snippets and key file, the S3 site (when
+`CLOUD_STORAGE_ENDPOINT` is set), and the two blocks Cloud needs in the API's site. It does what
+`webapp-site.sh`, `setup-redirect.sh`, `setup-storage.sh`, `api-uploads.sh` and the Nginx part of
+`setup-cloud.sh` do, and adopts what they left. DNS records, the wildcard certificate, the
+`cloud/` folders, the web-app helper and its sudo rule stay with those scripts for now.
+A release never runs it. It never restarts Nginx (`nginx -t`, then reload; if Nginx rejects what
+it wrote, the previous files are put back) and never touches `/srv/domfeliu`, `/srv/circlesfera*`
+or any Nginx file it doesn't name (`nginx.conf`, `conf.d`, `sudoers`, other projects' sites).
+
+The first time, always check mode. It writes nothing under `/etc` and never reloads Nginx. The
+only things it installs, with a real run too, are the package `python3-venv` (only if missing: it
+first simulates the installation with `apt-get -s` and stops with a message, installing nothing, if
+that would upgrade or remove any package already installed: then look at the list it tells you to
+print, and upgrade those at a quiet time, because it can restart services the other projects use) and
+Ansible in
+`/opt/codeqlick-ansible` (exact version, every file checked against its hash). Only one run goes at
+a time, check mode included: a second one stops at once saying so (a lock on
+`/run/codeqlick-production.lock`, held until the run ends, also when the SSH session that
+started it dropped and the run kept going). First wait for the release that merging makes (it updates
+`/srv/codeqlick`; don't `git pull` by hand: a checkout ahead of what a waiting release expects
+makes `deploy.sh` refuse it). If the merge changed only `deploy/` and docs and no Deploy run
+appears, run the Deploy workflow by hand. Then:
+
+```bash
+cd /srv/codeqlick && git log -1 --format=%h   # the commit you expect
+sudo sh deploy/production/run.sh --check --diff 2>&1 | tee /tmp/production-check.log
+tail -n 5 /tmp/production-check.log
+```
+
+Read the diff. On a server the scripts set up, the recap should say `changed=0`; any `changed`
+task shows the file and the lines that would change (a site written before a template changed, a
+missing block, a mode). Messages in the log are notes, not errors: they say what the run leaves
+alone and why (a name another file already serves, a certificate that waits for its DNS, the
+hosting site waiting for its certificate). They are printed before certbot is asked for
+anything, because a certbot failure comes after the reload: the sites the run made stay. If
+Nginx's configuration is already broken (by anyone), the run stops before writing anything and
+names the file. If the diff is what you expect:
+
+```bash
+sudo sh deploy/production/run.sh                  # the real run
+sudo sh deploy/production/run.sh                  # again: must say changed=0
+curl -sI https://codeqlick.com | head -n 1       # and the sites still answer
+```
+
+A run keeps the previous version of every file it writes in `/var/lib/codeqlick-sites/journal`
+until it finishes, with the checksum of what it was about to write. If `nginx -t` rejects the
+result it puts them back and says whether `nginx -t` passes again. If the run was killed (Ctrl-C, a
+dropped SSH session), the next run finds that folder and puts back each file that is still what
+the killed run left; a file someone changed since (certbot certifying a site the killed run made, a
+release, a hand edit) is left alone with its link, and the run prints a note naming it. Then it does
+its job, and reloads Nginx on every run. If `nginx -t` fails after a file was left alone, the
+message says which files were not put back. To add a
+brand domain (`REDIRECT_DOMAINS=codeqlick.es` in `.env`, several separated by spaces) run
+`setup-redirect.sh` for its DNS records, as above; the playbook then keeps its site and
+certificate (and makes them if the domain's DNS already points here and no other file serves
+it). It needs certbot's `options-ssl-nginx.conf` for the hosting and S3 sites, which certbot
+makes with the first site it certifies: a server with none yet isn't supported by this slice.
+
 ## Other domains of the brand
 
 Domains registered only to protect the brand (e.g. `codeqlick.es`) send every visit to

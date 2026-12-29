@@ -1,0 +1,9 @@
+---
+# Production's server, one role per piece (architecture 8.6, part 4). Run it with
+# deploy/production/run.sh, as root, on the server.
+- name: Production server
+  hosts: production
+  gather_facts: false
+  become: false
+  roles:
+    - sites

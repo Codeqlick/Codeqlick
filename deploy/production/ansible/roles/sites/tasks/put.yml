@@ -1,0 +1,65 @@
+---
+# One file this role owns, from the caller's `sites_put`: dest, content, optionally owner, group,
+# mode, link (the symlink in sites-enabled), force (false: only when missing) and secret (no diff,
+# no log). Before it is touched, its previous content, mode and owner (and whether its link
+# existed) are recorded in the journal, with the checksums of what it was and of what is about to
+# be written, so that an Nginx that rejects the run, or a run that is killed, can be undone by this
+# run or the next, and only while the file is still what the run left (restore_one.yml).
+- name: "Look at {{ sites_put.dest }}"
+  ansible.builtin.stat:
+    path: "{{ sites_put.dest }}"
+  register: sites_dest_stat
+- name: "Look at the link of {{ sites_put.dest }}"
+  ansible.builtin.stat:
+    path: "{{ sites_put.link }}"
+    follow: false
+  register: sites_link_stat
+  when: sites_put.link is defined
+# The copy first, the record second: the record is what a later run acts on, so a run killed between
+# the two leaves a copy nobody reads, never a record whose copy is missing.
+- name: Keep its previous content
+  ansible.builtin.copy:
+    src: "{{ sites_put.dest }}"
+    dest: "{{ sites_journal }}/{{ '%03d' | format(sites_written | length) }}.file"
+    remote_src: true
+    mode: "0600"
+  changed_when: false
+  when: not ansible_check_mode and sites_dest_stat.stat.exists
+  no_log: "{{ sites_put.secret | default(false) }}"
+- name: Record it in the journal
+  ansible.builtin.copy:
+    dest: "{{ sites_journal }}/{{ '%03d' | format(sites_written | length) }}.meta"
+    mode: "0600"
+    content: >-
+      {{ {'dest': sites_put.dest,
+      'existed': sites_dest_stat.stat.exists,
+      'mode': sites_dest_stat.stat.mode | default(''),
+      'uid': sites_dest_stat.stat.uid | default(''),
+      'gid': sites_dest_stat.stat.gid | default(''),
+      'old_sum': sites_dest_stat.stat.checksum | default(''),
+      'new_sum': '' if (sites_dest_stat.stat.exists and not (sites_put.force | default(true))) else (sites_put.content | hash('sha1')),
+      'link': sites_put.link | default(''),
+      'link_existed': sites_link_stat.stat.exists | default(true),
+      'secret': sites_put.secret | default(false)} | to_json }}
+  changed_when: false
+  when: not ansible_check_mode
+- name: "Write {{ sites_put.dest }}"
+  ansible.builtin.copy:
+    dest: "{{ sites_put.dest }}"
+    content: "{{ sites_put.content }}"
+    owner: "{{ sites_put.owner | default(omit) }}"
+    group: "{{ sites_put.group | default(omit) }}"
+    mode: "{{ sites_put.mode | default(omit) }}"
+    force: "{{ sites_put.force | default(true) }}"
+  no_log: "{{ sites_put.secret | default(false) }}"
+  diff: "{{ not (sites_put.secret | default(false)) }}"
+- name: "Link {{ sites_put.link | default('') }}"
+  ansible.builtin.file:
+    src: "{{ sites_put.dest }}"
+    dest: "{{ sites_put.link }}"
+    state: link
+    force: true
+  when: sites_put.link is defined and not sites_link_stat.stat.exists
+- name: Count it
+  ansible.builtin.set_fact:
+    sites_written: "{{ sites_written + [sites_put.dest] }}"

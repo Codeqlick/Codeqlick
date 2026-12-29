@@ -1,0 +1,31 @@
+---
+# A certificate is asked for only where the site has none: no /etc/letsencrypt/live/<name>, and no
+# `ssl_certificate` line in its file (certbot may have named the folder otherwise; deploy.sh
+# judges the same way), and the names already point here. Certbot's own nginx plugin does it,
+# edits the site in place and sets up the renewal; this role never reads or writes /etc/letsencrypt
+# (certbot may also edit nginx.conf for a moment while it asks).
+- name: Which sites have a certificate to get
+  ansible.builtin.include_tasks: cert_one.yml
+  loop: "{{ sites_cert_jobs }}"
+  loop_control:
+    loop_var: sites_job
+    label: "{{ sites_job.names[0] }}"
+- name: What was left alone or for later (printed before certbot, which can fail after the reload)
+  ansible.builtin.debug:
+    msg: "{{ sites_notes }}"
+  when: sites_notes | length > 0
+- name: Certificate
+  ansible.builtin.command:
+    argv: "{{ ['certbot', '--nginx', '--non-interactive', '-d', sites_job.names | join(',')] + sites_job.flags }}"
+    creates: "{{ sites_le }}/live/{{ sites_job.names[0] }}"
+  loop: "{{ sites_cert_ready | default([]) }}"
+  loop_control:
+    loop_var: sites_job
+    label: "{{ sites_job.names | join(',') }}"
+  register: sites_certbot
+- name: Reload Nginx after certbot (never a restart)
+  ansible.builtin.command: nginx -s reload
+  changed_when: false
+  when:
+    - not ansible_check_mode
+    - sites_certbot is changed

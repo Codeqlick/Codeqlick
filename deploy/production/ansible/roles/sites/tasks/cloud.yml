@@ -1,0 +1,132 @@
+---
+# Cloud's hosting site (*.<hosting domain>), as deploy/setup-cloud.sh writes it, and the S3 site
+# (deploy/setup-storage.sh) when the storage is in use. These files are written whole: certbot
+# never edits them (their wildcard certificate comes from `certonly`). The certificate itself, the
+# DNS records and the folders stay with setup-cloud.sh.
+- name: The hosting domain's certificate
+  ansible.builtin.stat:
+    path: "{{ sites_le }}/live/{{ sites_hosting_domain }}/fullchain.pem"
+  register: sites_hosting_cert
+- name: Certbot's TLS settings
+  ansible.builtin.stat:
+    path: "{{ sites_le }}/options-ssl-nginx.conf"
+  register: sites_ssl_options
+- name: The protection secret (never printed)
+  ansible.builtin.set_fact:
+    sites_protection_secret: "{{ (sites_env_file.content | b64decode) | regex_findall('(?m)^CLOUD_PROTECTION_KEY=(.*)$') | last | default('') }}"
+  no_log: true
+- name: Whether the secret is in the form setup-cloud.sh makes (never printed)
+  ansible.builtin.set_fact:
+    sites_protection_ok: "{{ sites_protection_secret is match('^[0-9a-f]{64}$') }}"
+  no_log: true
+- name: Say what the hosting site waits for
+  ansible.builtin.set_fact:
+    sites_notes: >-
+      {{ sites_notes + ['The hosting site was not looked at: ' ~
+      ('the certificate of ' ~ sites_hosting_domain ~ ' is missing (run deploy/setup-cloud.sh)' if not sites_hosting_cert.stat.exists
+      else ('options-ssl-nginx.conf is missing (certbot --nginx makes it with the first site it certifies)'
+      if not sites_ssl_options.stat.exists
+      else 'CLOUD_PROTECTION_KEY in .env is missing or is not 64 hex characters (run deploy/setup-cloud.sh)'))] }}
+  when: not (sites_hosting_cert.stat.exists and sites_ssl_options.stat.exists and sites_protection_ok)
+- name: The hosting site
+  when: sites_hosting_cert.stat.exists and sites_ssl_options.stat.exists and sites_protection_ok
+  block:
+    - name: Nginx has the module the protection needs
+      ansible.builtin.command: nginx -V
+      register: sites_nginx_modules
+      changed_when: false
+      check_mode: false
+    - name: Check it
+      ansible.builtin.assert:
+        that: "'--with-http_auth_request_module' in sites_nginx_modules.stderr"
+        fail_msg: This Nginx has no ngx_http_auth_request_module (Debian's and Ubuntu's packages do).
+    - name: Look for the snippets folder
+      ansible.builtin.stat:
+        path: "{{ sites_nginx }}/snippets"
+      register: sites_snippets_stat
+    - name: Make it when missing (a shared folder is never changed)
+      ansible.builtin.file:
+        path: "{{ sites_nginx }}/snippets"
+        state: directory
+        mode: "0755"
+      when: not sites_snippets_stat.stat.exists
+    - name: The group of Nginx's workers
+      ansible.builtin.command: id -gn {{ sites_nginx_user }}
+      register: sites_nginx_group
+      changed_when: false
+      check_mode: false
+    - name: Look for the cache's parent folder
+      ansible.builtin.stat:
+        path: /var/cache/nginx
+      register: sites_cache_parent
+    - name: Make it, as root, when missing (it is never changed when it exists)
+      ansible.builtin.file:
+        path: /var/cache/nginx
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: not sites_cache_parent.stat.exists
+    - name: The cache of the API's answers belongs to Nginx's workers
+      ansible.builtin.file:
+        path: /var/cache/nginx/cq-protect
+        state: directory
+        owner: "{{ sites_nginx_user }}"
+        group: "{{ sites_nginx_group.stdout }}"
+        mode: "0700"
+    - name: The protection secret for Nginx
+      ansible.builtin.include_tasks: put.yml
+      vars:
+        sites_put:
+          dest: "{{ sites_nginx }}/cq-cloud-protection-key.conf"
+          content: "{{ lookup('ansible.builtin.template', 'protection-secret.conf.j2') }}"
+          owner: root
+          group: root
+          mode: "0600"
+          secret: true
+    - name: The protection snippet
+      ansible.builtin.include_tasks: put.yml
+      vars:
+        sites_put:
+          dest: "{{ sites_nginx }}/snippets/cq-cloud-protection.conf"
+          content: >-
+            {{ lookup('ansible.builtin.file', sites_root ~ '/deploy/nginx/cloud-protection.conf', rstrip=false)
+            | replace('/srv/codeqlick', sites_root) | replace('127.0.0.1:4010', '127.0.0.1:' ~ sites_api_port) }}
+          owner: root
+          group: root
+          mode: "0644"
+    - name: The headers of codeqlick.json rules
+      ansible.builtin.include_tasks: put.yml
+      vars:
+        sites_put:
+          dest: "{{ sites_nginx }}/snippets/cq-cloud-rule-headers.conf"
+          content: "{{ lookup('ansible.builtin.file', sites_root ~ '/deploy/nginx/cloud-rule-headers.conf', rstrip=false) }}"
+          owner: root
+          group: root
+          mode: "0644"
+    - name: The hosting site
+      ansible.builtin.include_tasks: put.yml
+      vars:
+        sites_put:
+          dest: "{{ sites_nginx }}/sites-available/cloud-hosting.conf"
+          link: "{{ sites_nginx }}/sites-enabled/cloud-hosting.conf"
+          content: >-
+            {{ lookup('ansible.builtin.file', sites_root ~ '/deploy/nginx/cloud-hosting.conf.template', rstrip=false)
+            | replace('__DOMAIN_RE__', sites_hosting_domain | replace('.', '\.')) | replace('__DOMAIN__', sites_hosting_domain)
+            | replace('/srv/codeqlick', sites_root) }}
+          owner: root
+          group: root
+          mode: "0644"
+    - name: The S3 site, when the storage is in use
+      ansible.builtin.include_tasks: put.yml
+      vars:
+        sites_put:
+          dest: "{{ sites_nginx }}/sites-available/cloud-storage.conf"
+          link: "{{ sites_nginx }}/sites-enabled/cloud-storage.conf"
+          content: >-
+            {{ lookup('ansible.builtin.file', sites_root ~ '/deploy/nginx/cloud-storage.conf.template', rstrip=false)
+            | replace('__DOMAIN__', sites_hosting_domain) }}
+          owner: root
+          group: root
+          mode: "0644"
+      when: sites_storage_endpoint != ''

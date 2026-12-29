@@ -1,0 +1,42 @@
+# {{ sites_app }}.{{ sites_zone }}: one of Codeqlick's web apps (architecture 6.3), written by deploy/production.
+# The website serves its pages; /ws is the app's WebSocket in the API (/v1/{{ sites_app }}/ws).
+
+map $http_upgrade ${{ sites_app | replace('-', '_') }}_connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ sites_app }}.{{ sites_zone }};
+    http2 on;
+
+    client_max_body_size 1m;
+
+{% if sites_app not in sites_extra_apps %}
+    location = /ws {
+        proxy_pass http://127.0.0.1:{{ sites_api_port }}/v1/{{ sites_app }}/ws;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection ${{ sites_app | replace('-', '_') }}_connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header Origin $http_origin;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+
+{% endif %}
+    location / {
+        proxy_pass http://127.0.0.1:{{ sites_web_port }};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
