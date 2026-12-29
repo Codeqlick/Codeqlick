@@ -39,6 +39,24 @@ test.describe('the home page', () => {
     expect(await fresh.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
   });
 
+  test("keeps the picture's text readable all through its movement", async ({ page }) => {
+    await page.goto('/es');
+    const picture = page.locator('figure').first();
+    await expect(picture).toBeVisible();
+    for (const time of [0, 100, 300, 700, 1100, 1300, 1900, 2100, 4000]) {
+      const faded = await picture.evaluate((figure, at) => {
+        for (const animation of figure.getAnimations({ subtree: true })) {
+          animation.pause();
+          animation.currentTime = at;
+        }
+        return [...figure.querySelectorAll('*')]
+          .filter((el) => Number(getComputedStyle(el).opacity) < 1)
+          .map((el) => el.className);
+      }, time);
+      expect(faded, `at ${time} ms`).toEqual([]);
+    }
+  });
+
   test('has no accessibility violations in Spanish and English, at 1366 and 320', async ({
     page,
   }) => {
@@ -46,7 +64,6 @@ test.describe('the home page', () => {
       await page.setViewportSize({ width, height: 800 });
       for (const locale of ['es', 'en']) {
         await page.goto(`/${locale}`);
-        await page.waitForTimeout(2800);
         const result = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
         expect(result.violations, `${locale} at ${width}`).toEqual([]);
       }
