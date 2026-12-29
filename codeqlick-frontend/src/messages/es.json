@@ -3879,7 +3879,7 @@
     "menu": {
       "title": "Menu",
       "badge": "Para negocios",
-      "body": "Tu carta o catálogo en internet con un enlace y un código QR: precios, alérgenos con palabras, platos agotados con un toque y un cartel listo para imprimir. Gratis.",
+      "body": "Tu carta o catálogo en internet con un enlace y un código QR: precios, alérgenos con palabras, platos agotados con un toque y un cartel listo para imprimir. Empieza gratis.",
       "open": "Abrir Menu"
     },
     "cloud": {
@@ -4031,7 +4031,7 @@
       "feature3Title": "Hasta 6 personas",
       "feature3": "Vídeo, voz, chat de texto y compartir pantalla desde el ordenador.",
       "feature4Title": "Privado",
-      "feature4": "El vídeo va de navegador a navegador. No grabamos nada ni guardamos el chat."
+      "feature4": "El vídeo y la voz van cifrados de navegador a navegador. No grabamos nada ni guardamos el chat."
     },
     "rooms": {
       "title": "Tus salas",
@@ -6199,7 +6199,7 @@
   },
   "Menu": {
     "metaTitle": "Menu: tu carta o catálogo con código QR",
-    "metaDescription": "Pon tu carta o catálogo en internet con un enlace y un código QR: precios, alérgenos, platos agotados y un cartel para imprimir. Gratis.",
+    "metaDescription": "Pon tu carta o catálogo en internet con un enlace y un código QR: precios, alérgenos, platos agotados y un cartel para imprimir. Empieza gratis.",
     "brand": "menu",
     "homeLabel": "Inicio de Codeqlick Menu",
     "signIn": "Entrar",
@@ -6225,7 +6225,7 @@
       "feature3Title": "Agotado con un toque",
       "feature3": "Marca un plato como agotado u ocúltalo desde el móvil, sin abrir el editor. Se cambia en la página al instante.",
       "feature4Title": "QR y cartel incluidos",
-      "feature4": "Descarga el QR en SVG o imprime el cartel A5 ya preparado. Si cambias el enlace, el QR antiguo sigue funcionando."
+      "feature4": "Descarga el QR en SVG o PNG, o imprime el cartel A5 ya preparado. Si cambias el enlace, el QR antiguo sigue funcionando durante 180 días."
     },
     "menus": {
       "title": "{count, plural, =0 {Mi carta} one {Mi carta} other {Mis cartas}}",
@@ -7049,6 +7049,216 @@
       "bucketObjects": "Objetos por bucket",
       "publicBucketsPerProject": "Buckets públicos por proyecto",
       "formsPerProject": "Formularios por proyecto"
+    }
+  },
+  "AppPages": {
+    "stepsTitle": "Cómo funciona",
+    "examplesTitle": "Quién lo usa",
+    "faqTitle": "Preguntas",
+    "menu": {
+      "picture": "Ejemplo de una carta en el móvil, con sus alérgenos y un plato agotado, junto al cartel con su código QR. Los datos son de ejemplo y el QR abre la página de inicio de Menu.",
+      "steps": [
+        {
+          "title": "Escribe tu carta",
+          "text": "Añade el nombre de tu negocio, tus categorías y tus platos o productos, con su precio y, si es comida, sus alérgenos."
+        },
+        {
+          "title": "Imprime tu QR",
+          "text": "Descarga el QR como imagen o imprime el cartel A5 ya preparado, y ponlo en tus mesas o en tu escaparate."
+        },
+        {
+          "title": "Cámbiala cuando quieras",
+          "text": "Cambia un precio o marca un plato como agotado desde el móvil. La página se actualiza al momento y el mismo QR sigue valiendo."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Un bar o restaurante",
+          "text": "Un cartel con el QR en cada mesa. Marca los alérgenos de cada plato y, cuando algo se acaba, márcalo como agotado desde el móvil."
+        },
+        {
+          "title": "Una panadería o cafetería",
+          "text": "El pan y los dulces del día con su precio, una foto de los más vistosos y los alérgenos de cada uno. Lo actualizas cada mañana desde el móvil."
+        },
+        {
+          "title": "Una tienda",
+          "text": "Un catálogo con precios y fotos para tu escaparate: quien pasa con la tienda cerrada escanea el QR y ve lo que vendes. Un catálogo no lleva alérgenos."
+        }
+      ],
+      "faq": [
+        {
+          "q": "¿Es gratis?",
+          "a": "Sí, para empezar: una cuenta gratis tiene una carta, con fotos, y muestra «Hecho con Codeqlick» en tu página y en tu cartel."
+        },
+        {
+          "q": "¿Mis clientes necesitan una app?",
+          "a": "No. Escanean el QR con la cámara del móvil y se abre una página web. No instalan nada ni crean cuenta."
+        },
+        {
+          "q": "¿Y si cambio el enlace de mi carta?",
+          "a": "Puedes cambiarlo cuando quieras. El enlace antiguo lleva al nuevo durante 180 días, así que los carteles que ya imprimiste siguen funcionando mientras los cambias. Pasado ese tiempo, imprime el cartel nuevo."
+        },
+        {
+          "q": "¿Pueden mis clientes pedir o pagar desde la página?",
+          "a": "No. Menu enseña tu carta o tu catálogo con sus precios. No tiene pedidos ni pagos."
+        },
+        {
+          "q": "¿Quién se responsabiliza de los alérgenos?",
+          "a": "Tú: los marcas tú y tú los mantienes al día, Codeqlick no los comprueba. La página de una carta termina siempre con un aviso que pide a quien tenga alguna alergia o intolerancia que pregunte al personal."
+        },
+        {
+          "q": "¿Qué guardáis de quien mira mi carta?",
+          "a": "Nada en la página: no usa cookies, ni análisis, ni scripts de terceros. Como cualquier servidor web, el nuestro guarda un registro de las visitas durante 14 días."
+        }
+      ],
+      "faqPaid": "Si necesitas más, hay un plan de pago opcional con más cartas y más fotos y sin «Hecho con Codeqlick». La tabla de planes de más arriba tiene los datos, y puedes cancelarlo cuando quieras.",
+      "pic": {
+        "business": "Café Ejemplo",
+        "hours": "Lun–sáb 8:00–16:00",
+        "categories": ["Desayunos", "Bocadillos", "Bebidas"],
+        "category": "Bocadillos",
+        "items": [
+          {
+            "name": "Bocadillo de tortilla",
+            "price": "4,50 €"
+          },
+          {
+            "name": "Bocadillo de jamón",
+            "price": "5,00 €"
+          },
+          {
+            "name": "Bocadillo de calamares",
+            "price": "6,50 €"
+          }
+        ]
+      }
+    },
+    "citas": {
+      "picture": "Ejemplo de una página de reservas, con los días y las horas que están libres y un botón para reservar. Los datos son de ejemplo.",
+      "steps": [
+        {
+          "title": "Crea tu página",
+          "text": "Pon el nombre del servicio, cuánto dura y tus horas libres de cada día. Una página por servicio."
+        },
+        {
+          "title": "Comparte el enlace",
+          "text": "Ponlo en tu web, en Instagram o en un mensaje. Tus clientes eligen un día y una hora, sin llamarte y sin cuenta."
+        },
+        {
+          "title": "Recibe la cita",
+          "text": "Los dos recibís un correo con la invitación para el calendario. Tu cliente puede cancelar desde un enlace de ese correo."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Una peluquería",
+          "text": "Una página por servicio, como «Corte» y «Color», cada una con su duración. Una hora reservada en una página deja de estar libre en las demás."
+        },
+        {
+          "title": "Clases particulares",
+          "text": "Una clase de prueba de 30 minutos y otra normal de 60. Si das la clase en línea, cada reserva lleva el enlace de tu sala de Meetings."
+        },
+        {
+          "title": "Una consulta",
+          "text": "Eliges con cuánta antelación se puede reservar (por ejemplo, 24 horas) y hasta cuántos días adelante, hasta 180, para que nadie te reserve para dentro de cinco minutos."
+        }
+      ],
+      "faq": [
+        {
+          "q": "¿Mis clientes necesitan una cuenta?",
+          "a": "No. Dan su nombre y su correo, y su teléfono si tú se lo pides. También pueden dejar una nota."
+        },
+        {
+          "q": "¿Y si mi cliente no puede ir?",
+          "a": "Cancela desde el enlace de su correo (una cita que ya pasó no se puede cancelar). Tú también puedes cancelar desde tu lista. En los dos casos, os llega un correo a los dos."
+        },
+        {
+          "q": "¿La cita puede ser por videollamada?",
+          "a": "Sí. Activa la videollamada en los ajustes de la página y cada reserva lleva el enlace de una sala de Meetings tuya."
+        },
+        {
+          "q": "¿Enviáis recordatorios?",
+          "a": "Sí. Unas 24 horas antes, tu cliente recibe un correo con la hora, el lugar y el enlace de la videollamada, si hay. Si reservó con menos de un día de margen, solo recibe la confirmación."
+        },
+        {
+          "q": "¿Se conecta con mi calendario?",
+          "a": "No en los dos sentidos. Recibes una invitación por correo que añades a tu calendario, pero Citas no lee tu calendario. Si tienes otros compromisos, deja esas horas fuera de tus horas libres."
+        },
+        {
+          "q": "¿Es gratis?",
+          "a": "Sí. Una cuenta gratis puede tener hasta 10 páginas de reservas."
+        }
+      ],
+      "pic": {
+        "owner": "Ana Ejemplo",
+        "service": "Corte de pelo",
+        "slug": "peluqueria-ejemplo",
+        "counts": [5, 6, 3, 4],
+        "times": ["10:00", "10:30", "11:00", "11:30", "16:00", "16:30"]
+      }
+    },
+    "meetings": {
+      "picture": "Ejemplo de una reunión con cuatro personas, un aviso de alguien que espera para entrar y los botones de la llamada. Los datos son de ejemplo.",
+      "steps": [
+        {
+          "title": "Crea tu sala",
+          "text": "Con una cuenta gratis puedes tener hasta 20 salas, cada una con su enlace fijo."
+        },
+        {
+          "title": "Comparte el enlace",
+          "text": "Mándalo por mensaje o por correo. Tus invitados lo abren en el navegador, escriben su nombre y entran. Sin instalar nada y sin cuenta."
+        },
+        {
+          "title": "Deja pasar y habla",
+          "text": "Con la sala de espera activada, ves quién llama y lo dejas pasar con un clic. Hasta 6 personas, con vídeo, voz, chat y pantalla compartida."
+        }
+      ],
+      "examples": [
+        {
+          "title": "La reunión semanal del equipo",
+          "text": "La sala conserva su enlace: lo guardas una vez y lo usas cada semana."
+        },
+        {
+          "title": "Una llamada con un cliente",
+          "text": "Tu cliente entra sin cuenta. Con la sala de espera activada, nadie entra hasta que tú lo dejes pasar."
+        },
+        {
+          "title": "Una clase o tutoría pequeña",
+          "text": "Hasta 6 personas a la vez, y puedes compartir la pantalla desde un ordenador para enseñar un documento."
+        }
+      ],
+      "faq": [
+        {
+          "q": "¿Mis invitados necesitan cuenta o instalar algo?",
+          "a": "No. Abren el enlace en el navegador, escriben un nombre de 2 a 40 caracteres y entran."
+        },
+        {
+          "q": "¿Cuántas personas caben?",
+          "a": "Hasta 6 a la vez, contigo incluido. A quien intente entrar en una sala llena se le avisa de que está llena."
+        },
+        {
+          "q": "¿Grabáis la reunión?",
+          "a": "No. No grabamos vídeo ni voz, y el chat no se guarda: desaparece al salir. Lo único que anotamos es cuándo se usó la sala por última vez."
+        },
+        {
+          "q": "¿Es privado el vídeo?",
+          "a": "El vídeo y la voz van cifrados de navegador a navegador. Si una red no permite la conexión directa, pasan por nuestro servidor de apoyo, también cifrados."
+        },
+        {
+          "q": "¿Qué es la sala de espera?",
+          "a": "Cuando está activada, quien abre tu enlace espera hasta que lo dejes pasar, y a ti te sale un aviso con «Dejar pasar» y «Rechazar». Tú entras directo; si aún no estás dentro, esperan a que llegues. Puedes desactivarla desde la sala, y entonces entra cualquiera que tenga el enlace."
+        },
+        {
+          "q": "¿Es gratis?",
+          "a": "Sí. Una cuenta gratis puede tener hasta 20 salas."
+        }
+      ],
+      "pic": {
+        "room": "Reunión semanal",
+        "code": "abc-defg-hjk",
+        "people": ["Marta Ejemplo", "Luis Ejemplo", "Carmen Ejemplo", "Iván Ejemplo"],
+        "knock": "Pablo Ejemplo"
+      }
     }
   }
 }

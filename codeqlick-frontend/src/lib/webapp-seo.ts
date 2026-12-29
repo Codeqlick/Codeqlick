@@ -40,7 +40,12 @@ export function webappAlternates(
 }
 
 /**
- * The web apps' public pages, the only ones their host lists in sitemap.xml (locale-less paths).
- * None for Cloud: its pages are the website's now, and its old host lists nothing.
+ * The web apps' public pages, the only ones their host lists in sitemap.xml (locale-less paths):
+ * the home of Meetings and of Citas, the two that explain themselves to people who aren't signed
+ * in (architecture 6.2). Menu lists its own pages, and none for Cloud: its pages are the
+ * website's now, and its old host lists nothing.
  */
-export const WEBAPP_PUBLIC_PATHS: Partial<Record<Webapp, string[]>> = {};
+export const WEBAPP_PUBLIC_PATHS: Partial<Record<Webapp, string[]>> = {
+  meetings: [''],
+  citas: [''],
+};

@@ -5,7 +5,7 @@ import { absoluteUrl } from '@/lib/seo';
 import { isStatusHost } from '@/lib/status-host';
 import { statusOrigin } from '@/lib/status-seo';
 import { webappForHost } from '@/lib/webapps';
-import { webappOrigin } from '@/lib/webapp-seo';
+import { WEBAPP_PUBLIC_PATHS, webappOrigin } from '@/lib/webapp-seo';
 
 /** Pages behind the account on every host (the site's and the web apps'). */
 const ACCOUNT_PAGES = [
@@ -76,6 +76,10 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         disallow: app ? ACCOUNT_PAGES : [...ACCOUNT_PAGES, ...PLATFORM_ACCOUNT_PAGES],
       },
     ],
-    sitemap: absoluteUrl('/sitemap.xml'),
+    // A host that lists its own pages points to its own sitemap, the others to the website's.
+    sitemap:
+      app && WEBAPP_PUBLIC_PATHS[app]
+        ? `${webappOrigin(app)}/sitemap.xml`
+        : absoluteUrl('/sitemap.xml'),
   };
 }

@@ -1,14 +1,16 @@
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { AppMini } from '@/components/apps/AppMini';
 import { Badge } from '@/components/ui/Badge';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { resolveLocale } from '@/i18n/locale';
 import { pageMetadata } from '@/lib/seo';
-import home from '../page.module.css';
-import services from '../services/services.module.css';
 import styles from './apps.module.css';
 
 type PageProps = { params: Promise<{ locale: string }> };
+
+/** The apps, in the order of their cards, with the route each one opens on its subdomain. */
+const APPS = ['meetings', 'citas', 'menu'] as const;
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveLocale((await params).locale);
@@ -29,58 +31,35 @@ export default async function AppsPage({ params }: PageProps) {
 
   return (
     <>
-      <header className={`wrap ${services.header}`}>
-        <div className={home.intro}>
+      <header className={`wrap ${styles.header}`}>
+        <div className={styles.intro}>
           <p className="eyebrow">{t('eyebrow')}</p>
-          <h1 className={home.title}>{t('title')}</h1>
-          <p className={home.lead}>{t('lead')}</p>
+          <h1 className={styles.title}>{t('title')}</h1>
+          <p className={styles.lead}>{t('lead')}</p>
         </div>
       </header>
 
-      <section className={`wrap ${home.section}`} aria-label={t('listLabel')}>
+      <section className={`wrap ${styles.list}`} aria-label={t('listLabel')}>
         <ul className={styles.apps}>
-          <li className={`${home.service} ${styles.card}`}>
-            <div className={styles.head}>
-              <h2 className={home.serviceTitle}>{t('meetings.title')}</h2>
-              <Badge>{t('meetings.badge')}</Badge>
-            </div>
-            <p className={home.serviceBody}>{t('meetings.body')}</p>
-            <a
-              href={`/${locale}/meetings`}
-              className={buttonClassName({})}
-              data-umami-event="apps-meetings"
-            >
-              {t('meetings.open')}
-            </a>
-          </li>
-          <li className={`${home.service} ${styles.card}`}>
-            <div className={styles.head}>
-              <h2 className={home.serviceTitle}>{t('citas.title')}</h2>
-              <Badge>{t('citas.badge')}</Badge>
-            </div>
-            <p className={home.serviceBody}>{t('citas.body')}</p>
-            <a
-              href={`/${locale}/citas`}
-              className={buttonClassName({})}
-              data-umami-event="apps-citas"
-            >
-              {t('citas.open')}
-            </a>
-          </li>
-          <li className={`${home.service} ${styles.card}`}>
-            <div className={styles.head}>
-              <h2 className={home.serviceTitle}>{t('menu.title')}</h2>
-              <Badge>{t('menu.badge')}</Badge>
-            </div>
-            <p className={home.serviceBody}>{t('menu.body')}</p>
-            <a
-              href={`/${locale}/menu`}
-              className={buttonClassName({})}
-              data-umami-event="apps-menu"
-            >
-              {t('menu.open')}
-            </a>
-          </li>
+          {APPS.map((app) => (
+            <li key={app} className={styles.card}>
+              <div className={styles.picture}>
+                <AppMini app={app} locale={locale} />
+              </div>
+              <div className={styles.head}>
+                <h2 className={styles.name}>{t(`${app}.title`)}</h2>
+                <Badge>{t(`${app}.badge`)}</Badge>
+              </div>
+              <p className={styles.body}>{t(`${app}.body`)}</p>
+              <a
+                href={`/${locale}/${app}`}
+                className={buttonClassName({})}
+                data-umami-event={`apps-${app}`}
+              >
+                {t(`${app}.open`)}
+              </a>
+            </li>
+          ))}
         </ul>
       </section>
     </>

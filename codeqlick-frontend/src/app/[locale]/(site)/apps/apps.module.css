@@ -1,23 +1,82 @@
+/* /apps (architecture 6.2, slice 3): a card per app, its small picture on top and its button at the bottom. */
+.header {
+  padding-top: clamp(2rem, 1rem + 4vw, 4rem);
+  padding-bottom: var(--space-8);
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 40rem;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-h1);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.lead {
+  margin: 0;
+  font-size: var(--text-lead);
+  color: var(--color-slate);
+}
+
+.list {
+  padding-bottom: var(--space-section);
+}
+
 .apps {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: var(--space-6);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* On a white section the cards need an outline (on blush they stand out on their own). */
 .card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-4);
-  border: 1px solid var(--color-line);
+  min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+}
+
+/* The pictures differ in height: this keeps the three titles on one line. */
+.picture {
+  align-self: stretch;
+  display: flex;
+  min-height: 11.5rem;
+}
+
+.picture > * {
+  flex: 1;
 }
 
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
+}
+
+.name {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.body {
+  flex: 1;
+  margin: 0;
+  color: var(--color-slate);
+  line-height: 1.6;
 }

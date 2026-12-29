@@ -1,3 +1,6 @@
+import type { Metadata } from 'next';
+import { AppLanding } from '@/components/apps/AppLanding';
+import { CitasPicture } from '@/components/apps/CitasPicture';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { headers } from 'next/headers';
@@ -14,7 +17,9 @@ import {
 } from '@/lib/api/citas';
 import { getCurrentUser } from '@/lib/auth/session';
 import { env } from '@/lib/env';
+import { webappAlternates, webappOrigin } from '@/lib/webapp-seo';
 import { cancelAppointmentAction, deletePageAction, togglePageAction } from './actions';
+import hero from '@/components/apps/AppHero.module.css';
 import appUi from '@/components/layout/AppPage.module.css';
 import styles from './citas.module.css';
 
@@ -22,6 +27,12 @@ type PageProps = {
   params: Promise<{ locale: string }>;
   searchParams: Promise<{ scope?: string }>;
 };
+
+export async function generateMetadata({ params }: Pick<PageProps, 'params'>): Promise<Metadata> {
+  const locale = resolveLocale((await params).locale);
+  // The home is the one page of the app that search engines list, with both languages.
+  return { alternates: webappAlternates('citas', locale), robots: { index: true, follow: true } };
+}
 
 /** This host's public origin (behind Nginx the request says http). */
 async function publicOrigin(): Promise<string> {
@@ -90,24 +101,30 @@ export default async function CitasLandingPage({ params, searchParams }: PagePro
           </details>
         </section>
       ) : (
-        <section className={appUi.split}>
-          <PageHeader
-            variant="hero"
-            eyebrow={t('landing.eyebrow')}
-            title={t('landing.title')}
-            lead={t('landing.lead')}
-            actions={
-              <>
-                <Button href="/register">{t('landing.createAccount')}</Button>
-                <Button href="/login?next=/citas" variant="outline">
-                  {t('signIn')}
-                </Button>
-              </>
-            }
-          />
-          <div className={appUi.card}>{features}</div>
+        <section className={hero.hero}>
+          <div className={hero.text}>
+            <PageHeader
+              variant="hero"
+              eyebrow={t('landing.eyebrow')}
+              title={t('landing.title')}
+              lead={t('landing.lead')}
+              actions={
+                <>
+                  <Button href="/register">{t('landing.createAccount')}</Button>
+                  <Button href="/login?next=/citas" variant="outline">
+                    {t('signIn')}
+                  </Button>
+                </>
+              }
+            />
+          </div>
+          <div className={hero.picture}>
+            <CitasPicture locale={locale} host={new URL(webappOrigin('citas')).host} />
+          </div>
         </section>
       )}
+
+      {user ? null : <AppLanding app="citas" locale={locale} />}
 
       {user ? (
         <section aria-labelledby="pages-title">

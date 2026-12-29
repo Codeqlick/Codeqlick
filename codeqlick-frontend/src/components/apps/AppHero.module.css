@@ -1,0 +1,27 @@
+/* An app's signed-out landing: the header beside its picture, one column on phones. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: center;
+}
+
+@media (min-width: 62rem) {
+  .hero {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: var(--space-10);
+  }
+}
+
+.text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* Not stretched: a header that is given a height wraps its buttons into a second column. */
+  align-items: start;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.picture {
+  min-width: 0;
+}
