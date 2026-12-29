@@ -1,0 +1,42 @@
+import { createTranslator } from 'use-intl';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import en from '@/messages/en.json';
+import es from '@/messages/es.json';
+
+const catalogues = { en, es } as const;
+
+vi.mock('next-intl/server', () => ({
+  getTranslations: async ({ locale, namespace }: { locale: 'en' | 'es'; namespace: string }) =>
+    createTranslator({
+      locale,
+      messages: catalogues[locale] as never,
+      namespace: namespace as never,
+    }),
+}));
+
+const { HeroPicture } = await import('./HeroPicture');
+
+describe('the home page’s first picture', () => {
+  it('is drawn in its finished state, with a text for screen readers and no inline style', async () => {
+    for (const locale of ['en', 'es'] as const) {
+      const html = renderToStaticMarkup(await HeroPicture({ locale, domain: 'codeqlick.app' }));
+      const window = catalogues[locale].Landing.window;
+      for (const label of [
+        window.push,
+        window.connect,
+        window.connectState,
+        window.preview,
+        window.previewState,
+        window.publish,
+        window.publishState,
+      ]) {
+        expect(html, `${locale}: ${label}`).toContain(label);
+      }
+      expect(html).toContain('my-site.codeqlick.app');
+      expect(html.replaceAll('&#x27;', "'")).toContain(catalogues[locale].Landing.hero.picture);
+      expect(html).toMatch(/<figcaption class="visually-hidden">/);
+      expect(html).not.toMatch(/ style=/);
+    }
+  });
+});

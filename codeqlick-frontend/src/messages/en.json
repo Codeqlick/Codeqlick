@@ -84,9 +84,11 @@
       "lead": "Codeqlick builds your site, publishes it with HTTPS and gives you a database, storage and forms. You just write code.",
       "primary": "Start for free",
       "secondary": "Read the docs",
-      "note": "Free plan. No card needed."
+      "note": "Free plan. No card needed.",
+      "picture": "Example of a project's Deployments page in the console: a push goes through the build, the preview and production, and the new deployment shows as published, with the previous one ready to publish again."
     },
     "window": {
+      "push": "git push origin main",
       "connect": "Build",
       "connectState": "Ready",
       "preview": "Preview",
@@ -112,47 +114,46 @@
         "body": "What reaches your main branch goes live by itself, with HTTPS and on your domain."
       }
     },
-    "product": {
+    "products": {
       "title": "Everything your site needs, in one place",
       "lead": "Host static sites and single-page apps, and add the rest when you need it.",
-      "production": "Production",
-      "preview": "Preview",
-      "previews": {
-        "title": "A preview of every branch",
-        "body": "Share a link, get your team's comments and publish when it's ready."
-      },
-      "rollback": {
-        "title": "Instant rollback",
-        "body": "If something goes wrong, the previous version is back in a second."
-      },
-      "database": {
-        "title": "PostgreSQL",
-        "body": "A database ready to connect to over TLS, backed up every day."
-      },
-      "storage": {
-        "title": "Storage",
-        "body": "S3-compatible buckets, private or public."
-      },
-      "domains": {
-        "title": "Your domains",
-        "body": "Add your own and we take care of the HTTPS certificate."
-      },
-      "forms": {
-        "title": "Forms",
-        "body": "Get submissions by email and in the console, without writing a backend."
-      },
-      "analytics": {
-        "title": "Cookieless analytics",
-        "body": "Visits, pages and sources with a single script."
-      },
-      "monitors": {
-        "title": "Monitors",
-        "body": "We tell you when your site goes down, with a public status page."
+      "seeAll": "See all the products",
+      "items": {
+        "hosting": {
+          "line": "Push to GitHub or run one command. Every change gets a preview, and going back to an earlier version takes one click.",
+          "points": [
+            "A preview for every branch and pull request",
+            "Back to an earlier version in one click",
+            "Your own domain, with the HTTPS certificate issued for you"
+          ]
+        },
+        "databases": {
+          "line": "PostgreSQL 18 for your projects, over TLS, with a copy every day."
+        },
+        "storage": {
+          "line": "S3-compatible buckets for your files, private or public."
+        },
+        "forms": {
+          "line": "Paste a form into your page and read each message in the console and by email."
+        },
+        "analytics": {
+          "line": "Visits, pages and sources, with no cookies."
+        },
+        "monitoring": {
+          "line": "Checks every 5 minutes and a public status page."
+        }
       }
     },
-    "cli": {
-      "title": "Prefer the terminal?",
-      "lead": "Sign in, link the folder and publish. It works in your own CI too."
+    "example": {
+      "title": "Add a form and a visit counter to a static page",
+      "lead": "One file. The form posts straight to Codeqlick, the script counts the visits, and both show up in the console. You write no server code.",
+      "file": "index.html",
+      "arrives": "What reaches the console",
+      "messages": "Forms",
+      "visits": "Analytics",
+      "counted": "1 visit counted",
+      "publish": "Then publish the folder",
+      "code": "<form action=\"%API%/cloud/forms/cqf_…\" method=\"POST\">\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Message\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\" tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Send</button>\n</form>\n\n<script defer src=\"%API%/cloud/analytics/script.js\"></script>"
     },
     "pricing": {
       "title": "Start free, grow when you want",
@@ -163,6 +164,27 @@
       "proCta": "Start and go PRO",
       "compare": "Compare both plans",
       "terms": "Terms of the PRO plan"
+    },
+    "faq": {
+      "title": "Questions",
+      "items": [
+        {
+          "q": "What can I host today?",
+          "a": "Static sites and single-page apps: anything your build turns into a folder with an index.html, like Astro, Vite or Next.js exported as a static site. Not yet: servers, functions or apps with a backend. If you need one, run it somewhere else and call it from your site."
+        },
+        {
+          "q": "Do I need a card?",
+          "a": "Not for the free plan. If you move a team to PRO you pay through Stripe, per team and not per person."
+        },
+        {
+          "q": "What happens when I reach a limit?",
+          "a": "Codeqlick deletes nothing. What goes over a limit is refused or dropped, and for form messages and analytics events the team's owners get an email. A database over its size becomes read-only. Each product's page says what happens at its limit."
+        },
+        {
+          "q": "How do I leave with my files?",
+          "a": "Your sources stay in your Git repository: we keep no copy of them. Download any deployment as a .tar.gz from the console or with codeqlick download. Form messages download as CSV, buckets work with any S3 tool and databases with any PostgreSQL tool."
+        }
+      ]
     },
     "final": {
       "title": "Your next site is one push away.",

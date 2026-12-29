@@ -1,0 +1,156 @@
+/* The home page's first picture: an ink stage around the console's Deployments page. The movement
+   is CSS only and plays once; it ends in the state the markup already has. */
+.figure {
+  width: 100%;
+  max-width: 62rem;
+  margin: var(--space-6) 0 0;
+  text-align: left;
+}
+
+.stage {
+  position: relative;
+  padding: clamp(0.75rem, 0.25rem + 2.5vw, 2.25rem);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(40rem 20rem at 90% 0, rgba(217, 23, 126, 0.35), transparent 70%),
+    var(--color-ink);
+  box-shadow: 0 30px 70px -30px rgba(20, 16, 31, 0.55);
+}
+
+.symbol {
+  position: absolute;
+  right: clamp(0.75rem, 1rem + 1vw, 1.75rem);
+  top: -1.5rem;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 18px;
+  background: var(--color-fuchsia);
+}
+
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.6rem 0.75rem 0.75rem;
+  overflow: hidden;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  animation: settle 0.5s ease-out both;
+}
+
+.stepName {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.stepState {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  color: var(--color-success);
+}
+
+.stepState::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+.bar {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: var(--color-success);
+  transform-origin: left;
+  animation: fill 0.6s ease-out both;
+}
+
+.step1,
+.step1 .bar {
+  animation-delay: 0.2s;
+}
+
+.step2,
+.step2 .bar {
+  animation-delay: 0.9s;
+}
+
+.step3,
+.step3 .bar {
+  animation-delay: 1.6s;
+}
+
+.fresh {
+  animation: arrive 0.5s ease-out 2.3s both;
+}
+
+@keyframes settle {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .earlier {
+    display: none;
+  }
+
+  .symbol {
+    display: none;
+  }
+
+  .stepName {
+    font-size: 0.8125rem;
+  }
+
+  .step {
+    padding-inline: 0.55rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step,
+  .bar,
+  .fresh {
+    animation: none;
+  }
+}

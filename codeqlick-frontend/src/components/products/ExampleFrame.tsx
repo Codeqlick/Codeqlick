@@ -12,6 +12,7 @@ export function ExampleFrame({
   example,
   tabs,
   compact,
+  tabsFromTablet,
   children,
 }: {
   crumb: string;
@@ -21,6 +22,8 @@ export function ExampleFrame({
   example: string;
   tabs?: { label: string; active?: boolean }[];
   compact?: boolean;
+  /** Leaves the tabs out on phones, where the picture would be too tall. */
+  tabsFromTablet?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -38,7 +41,7 @@ export function ExampleFrame({
         <span className={styles.example}>{example}</span>
       </div>
       {tabs && !compact ? (
-        <div className={styles.tabs}>
+        <div className={`${styles.tabs} ${tabsFromTablet ? styles.tabsWide : ''}`}>
           {tabs.map((tab) => (
             <span key={tab.label} className={`${styles.tab} ${tab.active ? styles.tabActive : ''}`}>
               {tab.label}

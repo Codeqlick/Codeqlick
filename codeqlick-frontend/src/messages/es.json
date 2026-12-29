@@ -84,9 +84,11 @@
       "lead": "Codeqlick compila tu web, la publica con HTTPS y te da base de datos, almacenamiento y formularios. Tú solo programas.",
       "primary": "Empieza gratis",
       "secondary": "Leer la documentación",
-      "note": "Plan gratuito. Sin tarjeta."
+      "note": "Plan gratuito. Sin tarjeta.",
+      "picture": "Ejemplo de la página Despliegues de un proyecto en la consola: un push pasa por la compilación, la vista previa y producción, y el despliegue nuevo aparece como publicado, con el anterior listo para volver a publicarlo."
     },
     "window": {
+      "push": "git push origin main",
       "connect": "Compilación",
       "connectState": "Lista",
       "preview": "Vista previa",
@@ -112,47 +114,46 @@
         "body": "Lo que llega a tu rama principal se publica solo, con HTTPS y en tu dominio."
       }
     },
-    "product": {
+    "products": {
       "title": "Todo lo que tu web necesita, en un sitio",
       "lead": "Aloja webs estáticas y aplicaciones de una sola página, y añade lo demás cuando te haga falta.",
-      "production": "Producción",
-      "preview": "Vista previa",
-      "previews": {
-        "title": "Vista previa de cada rama",
-        "body": "Comparte un enlace, recibe comentarios de tu equipo y publica cuando esté listo."
-      },
-      "rollback": {
-        "title": "Vuelta atrás al instante",
-        "body": "Si algo sale mal, la versión anterior vuelve en un segundo."
-      },
-      "database": {
-        "title": "PostgreSQL",
-        "body": "Una base de datos lista para conectar por TLS, con copia diaria."
-      },
-      "storage": {
-        "title": "Almacenamiento",
-        "body": "Buckets compatibles con S3, privados o públicos."
-      },
-      "domains": {
-        "title": "Tus dominios",
-        "body": "Añade el tuyo y nos encargamos del certificado HTTPS."
-      },
-      "forms": {
-        "title": "Formularios",
-        "body": "Recibe los envíos por email y en la consola, sin programar un backend."
-      },
-      "analytics": {
-        "title": "Analítica sin cookies",
-        "body": "Visitas, páginas y procedencia con un solo script."
-      },
-      "monitors": {
-        "title": "Monitores",
-        "body": "Te avisamos si tu web se cae, con página de estado pública."
+      "seeAll": "Ver todos los productos",
+      "items": {
+        "hosting": {
+          "line": "Haz push a GitHub o ejecuta un comando. Cada cambio tiene su vista previa y volver a una versión anterior lleva un clic.",
+          "points": [
+            "Una vista previa por cada rama y cada pull request",
+            "Volver a una versión anterior con un clic",
+            "Tu propio dominio, con el certificado HTTPS emitido por nosotros"
+          ]
+        },
+        "databases": {
+          "line": "PostgreSQL 18 para tus proyectos, por TLS y con una copia cada día."
+        },
+        "storage": {
+          "line": "Buckets compatibles con S3 para tus archivos, privados o públicos."
+        },
+        "forms": {
+          "line": "Pega un formulario en tu página y lee cada mensaje en la consola y por email."
+        },
+        "analytics": {
+          "line": "Visitas, páginas y orígenes, sin cookies."
+        },
+        "monitoring": {
+          "line": "Comprobaciones cada 5 minutos y una página de estado pública."
+        }
       }
     },
-    "cli": {
-      "title": "¿Prefieres la terminal?",
-      "lead": "Inicia sesión, enlaza la carpeta y publica. Sirve también para tu propio CI."
+    "example": {
+      "title": "Un formulario y un contador de visitas en una página estática",
+      "lead": "Un solo archivo. El formulario envía directamente a Codeqlick, el script cuenta las visitas y las dos cosas aparecen en la consola. No escribes ningún código de servidor.",
+      "file": "index.html",
+      "arrives": "Lo que llega a la consola",
+      "messages": "Formularios",
+      "visits": "Analítica",
+      "counted": "1 visita contada",
+      "publish": "Después, publica la carpeta",
+      "code": "<form action=\"%API%/cloud/forms/cqf_…\" method=\"POST\">\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Mensaje\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\" tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Enviar</button>\n</form>\n\n<script defer src=\"%API%/cloud/analytics/script.js\"></script>"
     },
     "pricing": {
       "title": "Empieza gratis, crece cuando quieras",
@@ -163,6 +164,27 @@
       "proCta": "Empieza y pasa a PRO",
       "compare": "Comparar los dos planes",
       "terms": "Condiciones del plan PRO"
+    },
+    "faq": {
+      "title": "Preguntas",
+      "items": [
+        {
+          "q": "¿Qué puedo alojar hoy?",
+          "a": "Webs estáticas y aplicaciones de una sola página: todo lo que tu compilación convierta en una carpeta con un index.html, como Astro, Vite o Next.js exportado como web estática. Todavía no: servidores, funciones ni aplicaciones con backend. Si lo necesitas, ponlo en otro sitio y llámalo desde tu web."
+        },
+        {
+          "q": "¿Necesito tarjeta?",
+          "a": "No para el plan gratuito. Si pasas un equipo a PRO, pagas con Stripe, por equipo y no por persona."
+        },
+        {
+          "q": "¿Qué pasa si llego a un límite?",
+          "a": "Codeqlick no borra nada. Lo que pasa de un límite se rechaza o se descarta, y en los mensajes de formularios y los eventos de analítica los propietarios del equipo reciben un email. Una base de datos que se pasa de tamaño queda en solo lectura. La página de cada producto cuenta qué pasa en su límite."
+        },
+        {
+          "q": "¿Cómo me llevo mis archivos?",
+          "a": "Tus fuentes siguen en tu repositorio de Git: no guardamos copia. Descarga cualquier despliegue en un .tar.gz desde la consola o con codeqlick download. Los mensajes de formularios se bajan en CSV, los buckets funcionan con cualquier herramienta S3 y las bases de datos con cualquier herramienta de PostgreSQL."
+        }
+      ]
     },
     "final": {
       "title": "Tu próxima web, a un push.",

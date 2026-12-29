@@ -1,0 +1,208 @@
+/* The home page's products: six cards of three sizes in a six-column grid. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+  padding: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+}
+
+.hosting {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-8);
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-white);
+}
+
+.half {
+  grid-column: span 3;
+}
+
+.third {
+  grid-column: span 2;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.hosting .text {
+  flex: 1 1 22rem;
+}
+
+.name {
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.hosting .name {
+  font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+  letter-spacing: -0.03em;
+}
+
+.line {
+  margin: 0;
+  color: var(--color-slate);
+}
+
+.hosting .line {
+  color: var(--color-muted-on-ink);
+  font-size: 1.0625rem;
+}
+
+.points {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.9375rem;
+}
+
+.points li {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.points li::before {
+  content: '';
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-top: 0.55em;
+  border-radius: 50%;
+  background: var(--color-fuchsia-light);
+}
+
+/* The whole card is the link: the one real link stretches over it. */
+.link {
+  margin-top: var(--space-2);
+  color: var(--color-fuchsia-dark);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.hosting .link {
+  color: var(--color-fuchsia-light);
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: 2px solid var(--color-fuchsia);
+  outline-offset: 3px;
+}
+
+.card:hover {
+  border-color: var(--color-line-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.picture {
+  min-width: 0;
+  pointer-events: none;
+}
+
+/* A piece of the picture only: its top, fading out, so the small cards stay short. */
+.half .picture,
+.third .picture {
+  max-height: 11.5rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
+  mask-image: linear-gradient(to bottom, #000 65%, transparent);
+}
+
+.hosting .picture {
+  flex: 1 1 24rem;
+}
+
+@media (max-width: 900px) {
+  .hosting {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .third {
+    grid-column: span 3;
+  }
+
+  .third:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .half,
+  .third,
+  .third:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .card {
+    gap: var(--space-3);
+    padding: 1.1rem;
+  }
+
+  /* On phones only hosting keeps its picture: six would be six screens of pictures. */
+  .half .picture,
+  .third .picture {
+    display: none;
+  }
+
+  .half,
+  .third {
+    padding: 0.9rem 1.1rem;
+  }
+
+  .half .name,
+  .third .name {
+    font-size: 1.125rem;
+  }
+
+  .half .line,
+  .third .line {
+    font-size: 0.9375rem;
+  }
+
+  .half .link,
+  .third .link {
+    margin-top: 0;
+    font-size: 0.9375rem;
+  }
+
+  .hosting .picture {
+    display: none;
+  }
+}

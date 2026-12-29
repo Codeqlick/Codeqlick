@@ -1,0 +1,90 @@
+/* The home page's example, on the dark band: the code, what arrives and the command. */
+.example {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-5) var(--space-6);
+  align-items: start;
+}
+
+.code {
+  min-width: 0;
+}
+
+.file,
+.arrivesTitle,
+.publish {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-code-comment);
+}
+
+.arrives {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--color-ink);
+}
+
+.arrives > * + * {
+  margin-top: 0;
+}
+
+.panel {
+  --pic-line: var(--color-line);
+  background: var(--color-white);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.terminal {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.pre {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  border: 1px solid var(--color-code-dot);
+  border-radius: var(--radius-lg);
+  background: var(--color-ink-hover);
+  font-family: var(--font-family-mono);
+  font-size: 0.9rem;
+  line-height: 1.9;
+  color: var(--color-code-text);
+}
+
+.accent {
+  color: var(--color-fuchsia-light);
+}
+
+@media (max-width: 900px) {
+  .example {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .file {
+    display: none;
+  }
+
+  .pre {
+    padding: 0.75rem 1rem;
+    line-height: 1.7;
+  }
+}
+
+.message {
+  margin: 0;
+}
+
+.second {
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-line);
+}

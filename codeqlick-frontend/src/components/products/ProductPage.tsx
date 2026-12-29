@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { Markdown } from '@/components/markdown/Markdown';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { Button } from '@/components/ui/Button';
+import { Faq, type Question } from '@/components/products/Faq';
 import { ProductPicture } from '@/components/products/ProductPicture';
 import {
   EXTRA_LIMITS,
@@ -21,7 +22,6 @@ import { pricingHref, signUpHref } from '@/lib/site';
 import styles from './ProductPage.module.css';
 
 type Point = { title: string; text: string };
-type Question = { q: string; a: string };
 
 /** Bytes limits are shown as sizes, the others as numbers. */
 const BYTES = new Set([
@@ -250,14 +250,7 @@ export async function ProductPage({
         <h2 id="faq" className={styles.sectionTitle}>
           {t('faqTitle')}
         </h2>
-        <div className={styles.faq}>
-          {faq.map((item) => (
-            <details key={item.q}>
-              <summary>{item.q}</summary>
-              <p>{item.a}</p>
-            </details>
-          ))}
-        </div>
+        <Faq items={faq} />
       </section>
 
       <section className={`wrap ${styles.section}`} aria-labelledby="related">

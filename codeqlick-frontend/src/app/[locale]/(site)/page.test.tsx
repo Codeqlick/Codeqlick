@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createTranslator } from 'use-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,8 +26,16 @@ vi.mock('@/components/home/Plans', () => ({
     <p>plans from the API: {offer.price.amount}</p>
   ),
 }));
+// The three async pictures and the example have their own tests next to them.
+vi.mock('@/components/home/HeroPicture', () => ({ HeroPicture: () => <figure data-hero /> }));
+vi.mock('@/components/home/HomeProducts', () => ({ HomeProducts: () => <ul data-products /> }));
+vi.mock('@/components/home/CodeExample', () => ({ CodeExample: () => <div data-example /> }));
 vi.mock('@/lib/env', () => ({
-  env: { SITE_URL: 'https://codeqlick.com', CLOUD_HOSTING_DOMAIN: 'codeqlick.app' },
+  env: {
+    SITE_URL: 'https://codeqlick.com',
+    CLOUD_HOSTING_DOMAIN: 'codeqlick.app',
+    PUBLIC_API_URL: 'https://api.codeqlick.com/v1',
+  },
 }));
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
@@ -68,5 +77,77 @@ describe('the home page and its plans', () => {
     expect(html).toContain('href="/en/pricing"');
     expect(html).toContain('href="/en/terms-of-use#');
     expect(html).toContain('plans from the API: 987');
+  });
+
+  it('has one h1 and its sections in order: picture, frameworks, steps, products, example, prices, questions', async () => {
+    api.offer.mockResolvedValue(offer);
+    for (const locale of ['en', 'es'] as const) {
+      const html = await render(locale);
+      expect(html.match(/<h1[ >]/g), locale).toHaveLength(1);
+      const marks = [
+        'data-hero',
+        'frameworks-title',
+        'how-title',
+        'data-products',
+        'data-example',
+        'id="pricing"',
+        'faq-title',
+        'cta-title',
+      ].map((mark) => html.indexOf(mark));
+      expect(
+        marks.every((position) => position > -1),
+        locale,
+      ).toBe(true);
+      expect(marks, locale).toEqual(marks.toSorted((a, b) => a - b));
+      expect(html.replace(/<pre[\s\S]*?<\/pre>/g, ''), locale).not.toMatch(/<[a-z][^>]* style=/);
+    }
+  });
+
+  it('stops every movement of the first picture under reduced motion', () => {
+    const css = readFileSync('src/components/home/HeroPicture.module.css', 'utf8');
+    const block = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(block).toMatch(/\.step,\s*\.bar,\s*\.fresh\s*\{\s*animation: none;/);
+    // Only paint, opacity and position move: nothing that changes the layout.
+    const keyframes = [...css.matchAll(/@keyframes [^{]+\{([\s\S]*?)\n\}/g)]
+      .map((m) => m[1])
+      .join('');
+    expect(keyframes).not.toMatch(/\b(width|height|margin|padding|top|left|right|bottom)\s*:/);
+  });
+
+  it('shows in the page, word for word, the questions it gives search engines', async () => {
+    api.offer.mockResolvedValue(offer);
+    const unescape = (text: string) =>
+      text
+        .replace(/&quot;/g, '"')
+        .replace(/&#x27;/g, "'")
+        .replace(/&amp;/g, '&');
+    for (const locale of ['en', 'es'] as const) {
+      const html = await render(locale);
+      const ld = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+        .map(
+          (m) =>
+            JSON.parse(m[1]!) as {
+              '@type': string;
+              mainEntity?: { name: string; acceptedAnswer: { text: string } }[];
+            },
+        )
+        .find((data) => data['@type'] === 'FAQPage')!;
+      expect(ld.mainEntity, locale).toHaveLength(4);
+      const visible = unescape(html);
+      for (const item of ld.mainEntity!) {
+        expect(visible, `${locale}: ${item.name}`).toContain(
+          `<summary>${item.name}</summary><p>${item.acceptedAnswer.text}</p>`,
+        );
+      }
+    }
+  });
+
+  it('says what can be hosted and what cannot yet, in the first question', () => {
+    expect(catalogues.en.Landing.faq.items[0]!.a).toMatch(
+      /servers, functions or apps with a backend/,
+    );
+    expect(catalogues.es.Landing.faq.items[0]!.a).toMatch(
+      /servidores, funciones ni aplicaciones con backend/,
+    );
   });
 });
