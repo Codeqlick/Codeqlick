@@ -13,15 +13,34 @@ describe('the forms in the platform’s terms (architecture 4.13)', () => {
     const { markdown } = cloudTermsDocument(OWNER, locale, 'codeqlick.app');
     expect(markdown).toContain(`${submission}; `);
     expect(markdown).toContain(log);
+    // The old sentence was not true.
+    expect(markdown).not.toMatch(/No guardamos su IP\.|We don't keep their IP\./);
   });
 
   it.each([
-    ['es', 'Si activas la **analítica**', ['No usa cookies', 'durante 14 días', '365 días']],
-    ['en', 'If you turn on the **analytics**', ['no cookies', 'for 14 days', '365 days']],
+    [
+      'es',
+      'Si activas la **analítica**',
+      ['los eventos que tú definas', 'No usa cookies', 'durante 14 días', '365 días'],
+    ],
+    [
+      'en',
+      'If you turn on the **analytics**',
+      ['the events you define', 'no cookies', 'for 14 days', '365 days'],
+    ],
   ] as const)('say what the analytics keep and for how long (%s)', (locale, start, parts) => {
     const { markdown } = cloudTermsDocument(OWNER, locale, 'codeqlick.app');
     const paragraph = markdown.split('\n').find((line) => line.startsWith(start));
     for (const part of parts) expect(paragraph).toContain(part);
+  });
+
+  it('ask to accept them again because of it, and no longer say that they did not change', () => {
+    const es = cloudTermsDocument(OWNER, 'es', 'codeqlick.app').markdown;
+    const en = cloudTermsDocument(OWNER, 'en', 'codeqlick.app').markdown;
+    expect(es).toContain('te pedimos que las aceptes de nuevo');
+    expect(en).toContain('we ask you to accept them again');
+    expect(es).not.toContain('no obliga a aceptarlas');
+    expect(en).not.toContain("doesn't require accepting");
   });
 
   it.each([
@@ -30,7 +49,11 @@ describe('the forms in the platform’s terms (architecture 4.13)', () => {
   ] as const)(
     'the privacy policy says it for the status pages’ subscribers (%s)',
     (locale, text) => {
-      expect(legalDocument('privacy', OWNER, locale).markdown).toContain(text);
+      const { markdown } = legalDocument('privacy', OWNER, locale);
+      expect(markdown).toContain(text);
+      expect(markdown).not.toMatch(
+        /No guardamos tu dirección IP\.|We don't keep your IP address\./,
+      );
     },
   );
 });

@@ -33,7 +33,7 @@ test('a team invitation’s email link opens on the main host and survives signi
     const slug = `e2e-invite-${tag}`;
     const team = await request.post(`${API_URL}/cloud/teams`, {
       headers: auth,
-      data: { name: `Invite ${tag}`, slug, acceptTerms: true, termsVersion: '2026-12-22' },
+      data: { name: `Invite ${tag}`, slug, acceptTerms: true, termsVersion: '2026-12-29' },
     });
     expect(team.status()).toBe(201);
     const invited = await request.post(`${API_URL}/cloud/teams/${slug}/invites`, {
