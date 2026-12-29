@@ -37,6 +37,7 @@ import {
   formatApiError,
   formatConfigErrors,
 } from './api.ts';
+import { client } from './client.ts';
 import {
   DEFAULT_API,
   ProjectFileError,
@@ -194,6 +195,19 @@ Databases (PostgreSQL) and storage (S3 buckets), by id or exact name:
   buckets cors <bucket> clear     Remove the CORS rule
       -y, --yes               don't ask (needed without a terminal, as in CI)
       --json                  (db, buckets) print the API's answer
+
+Client projects of the Codeqlick studio (no sign-in: the project's release key goes in
+CODEQLICK_RELEASE_KEY, never on the command line):
+  client brief              The client's brief as Markdown (--json: the API's answer)
+  client draft <title> [since-ref]
+                            Send the commits since a ref (the latest tag by default) as a draft
+                            update for the team to review. CODEQLICK_VERSION with
+                            CODEQLICK_ENVIRONMENT (STAGING or PRODUCTION) makes it a release,
+                            CODEQLICK_URL says where to try it; DRY_RUN=1 only prints it
+  client tasks [list|all]   The open tasks (the default), or every one
+  client tasks show <id>    One task with its details, as JSON
+  client tasks start|done <id>   Change its status (done resolves the request it came from)
+  client tasks add <title> [details]   Add a task
 
 Redirects, rewrites and headers: add them to ${PROJECT_FILE} (cleanUrls, trailingSlash,
 redirects, rewrites, headers); \`deploy\` sends them, \`config check\` validates them.
@@ -2147,6 +2161,9 @@ export async function main(argv: string[]): Promise<number> {
         return await db(rest[0], rest[1], options);
       case 'buckets':
         return await buckets(rest, options);
+      case 'client':
+        await client(rest, options);
+        break;
       default:
         throw new UsageError(`Unknown command "${command}". Run codeqlick --help.`);
     }

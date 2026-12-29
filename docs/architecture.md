@@ -26,7 +26,7 @@ Two independent deployables in one repository:
 | `codeqlick-frontend/` | Public website (EN/ES), blog, portfolio, contact form, client portal and admin panel | Node 24, port 3000 |
 | `codeqlick-sites/` | The basic-website template (`web-basica`) and the service that builds managed client sites from it | Node 24, internal port 4100 |
 | `codeqlick-backend/` | REST API: auth, leads, blog, portfolio, client projects (updates, files, tasks, hours, briefs, reviews, access, monitoring), proposals, support, bookings, settings, users | Node 24, port 4000 |
-| `codeqlick-cli/` | The `codeqlick` command of Codeqlick (section 4.13): sign-in, projects, deployments, domains; published to npm as `@codeqlick/cli` | Node 24 on developers' machines and CI |
+| `codeqlick-cli/` | The `codeqlick` command of Codeqlick (section 4.13): sign-in, projects, deployments, domains, and `codeqlick client` for the studio's client projects (section 8.1); published to npm as `@codeqlick/cli` | Node 24 on developers' machines and CI |
 
 Client websites hosted by Codeqlick are static sites next to them (section 8.2).
 
@@ -1031,6 +1031,16 @@ Ships with the next CLI release (roadmap item "CLI: codeqlick monitors (list, pa
   - `codeqlick buckets public <bucket> on|off`: `on` asks first ("Anyone with the address will be able to read every file in <bucket>.") and prints the public address; `off` doesn't ask.
   - `codeqlick buckets cors <bucket>` prints the rule; `codeqlick buckets cors <bucket> set <origin...> [--methods GET,HEAD,PUT] [--headers a,b] [--max-age <seconds>]` replaces it; `codeqlick buckets cors <bucket> clear` removes it.
 - **Who:** members list; the rest needs ADMIN (the API's `403`). A read-only token lists only.
+
+#### Command line for client projects
+
+Ships with the next CLI release and replaces the shell scripts of `tools/` (section 8.1), which needed `curl` and `jq` and had no tests. `codeqlick client` is for the repositories of the studio's client projects, not for the platform's customers, so the public documentation doesn't list it. No API change: it uses `GET /brief`, `POST /drafts` and `GET` / `POST` / `PATCH /tasks` of section 5.
+
+- **Key:** only the project's release key, in `CODEQLICK_RELEASE_KEY`. It works without `codeqlick login` and never reads or sends the signed-in session or `CODEQLICK_TOKEN`. The key is never an argument (`--token`, or an argument that starts with `cqr_`, is refused) and is never printed. The API's address is `CODEQLICK_API` (the scripts' variable), else `CODEQLICK_API_URL`, else `https://api.codeqlick.com/v1`; the one saved by the session isn't used.
+- **`codeqlick client brief [--json]`:** the client's brief as Markdown: the project, the status and the answered questions in the portal's order. `--json` prints the API's answer.
+- **`codeqlick client draft "<title>" [since-ref]`:** sends a draft update whose body has one line per commit subject since `since-ref`, oldest first, without merges, with the Conventional Commit prefix dropped and the first letter capitalised. Without `since-ref` it starts at the latest tag, or covers the whole history when there is none. No commits is an error. `CODEQLICK_VERSION` with `CODEQLICK_ENVIRONMENT` (`STAGING` or `PRODUCTION`) makes it a release, `CODEQLICK_URL` adds where to try it, and `DRY_RUN=1` prints the JSON without sending it (no key needed). Git runs without a shell; `since-ref` may not start with `-` and is resolved to a commit before it is used.
+- **`codeqlick client tasks [list | all | show <id> | start <id> | done <id> | add "<title>" ["<details>"]]`:** `list` (the default) prints the open tasks and `all` every one, a line each: id, status, title and the request it came from, separated by tabs. `show` prints one task as JSON, and fails when the project has no task with that id. `start` sets `IN_PROGRESS` and `done` sets `DONE`, which resolves the support request the task came from.
+- **Exit codes:** `0` on success, `1` on any error: no key, a key the API refuses (`401`), missing or extra arguments, an unknown action or ref, and the API's own errors.
 
 #### Preview comments (phase 2)
 
@@ -2793,9 +2803,11 @@ Client projects are built and deployed by Codeqlick, so each deploy can publish 
 
 `notifyClient: true` emails the client; `requestApproval: true` asks them to approve it in the portal.
 
-To review before anything reaches the client, send a **draft** instead: `tools/codeqlick-draft.sh "<title>" [since-ref]` builds the body from the commit subjects since `since-ref` (default: the latest tag; Conventional Commit prefixes dropped) and posts it to `/v1/drafts` with `CODEQLICK_RELEASE_KEY`; `CODEQLICK_VERSION`, `CODEQLICK_ENVIRONMENT` and `CODEQLICK_URL` make it a release, `DRY_RUN=1` prints it. The team gets an email, reviews the text on the project page (or in Admin → "Borradores por revisar") and publishes or discards it.
+To review before anything reaches the client, send a **draft** instead: `codeqlick client draft "<title>" [since-ref]` builds the body from the commit subjects since `since-ref` (default: the latest tag; Conventional Commit prefixes dropped) and posts it to `/v1/drafts` with `CODEQLICK_RELEASE_KEY`; `CODEQLICK_VERSION`, `CODEQLICK_ENVIRONMENT` and `CODEQLICK_URL` make it a release, `DRY_RUN=1` prints it. The team gets an email, reviews the text on the project page (or in Admin → "Borradores por revisar") and publishes or discards it.
 
-The project's **tasks** (changes the client asked for, planned work) can be followed from the repository with the same key: `tools/codeqlick-tasks.sh list | all | show <id> | start <id> | done <id> | add "<title>" ["<details>"]`. Marking a task done resolves the support request it came from. The client's **brief** prints as Markdown with `tools/codeqlick-brief.sh` (`--json` for the raw answers).
+The project's **tasks** (changes the client asked for, planned work) can be followed from the repository with the same key: `codeqlick client tasks list | all | show <id> | start <id> | done <id> | add "<title>" ["<details>"]`. Marking a task done resolves the support request it came from. The client's **brief** prints as Markdown with `codeqlick client brief` (`--json` for the raw answers).
+
+These commands are part of `@codeqlick/cli` (section 4.13 "Command line for client projects"), so a repository or its CI runs them with `npx @codeqlick/cli client …`. Until the CLI version that has them is published, the scripts they replace (`codeqlick-draft.sh`, `codeqlick-tasks.sh` and `codeqlick-brief.sh`) stay in `tools/`, with the same arguments and variables; then they are deleted.
 
 ### 8.2 Hosting client sites
 
