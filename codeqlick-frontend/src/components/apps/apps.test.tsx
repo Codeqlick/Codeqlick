@@ -160,7 +160,7 @@ describe('the text under each app’s header', () => {
     );
     expect(html).toContain(es.Meetings.room.peopleTitle);
     expect(html).toContain('sharedScreen');
-    expect(html).not.toContain('>IV<');
+    expect(html).not.toContain('>IE<');
   });
 
   it('calls the examples what they are, not customers', () => {
