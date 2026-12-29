@@ -286,9 +286,17 @@ describe('the platform on the main host (architecture 6.3.1)', () => {
 
   it('is exactly the folders of the platform, and none of them is a section of the site', () => {
     const root = fileURLToPath(new URL('../app/[locale]/cloud/', import.meta.url));
-    const folders = readdirSync(root, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name);
+    // The two route groups, `(console)` and `(public)`, are not part of an address: the sections
+    // are the folders inside them, and nothing else sits beside the groups.
+    const entries = readdirSync(root, { withFileTypes: true }).filter((entry) =>
+      entry.isDirectory(),
+    );
+    expect(entries.map((entry) => entry.name).toSorted()).toEqual(['(console)', '(public)']);
+    const folders = entries.flatMap((group) =>
+      readdirSync(join(root, group.name), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name),
+    );
     expect(folders.toSorted()).toEqual([...PLATFORM_SECTIONS].toSorted());
     for (const section of PLATFORM_SECTIONS) {
       expect(SITE_SECTIONS, section).not.toContain(section);

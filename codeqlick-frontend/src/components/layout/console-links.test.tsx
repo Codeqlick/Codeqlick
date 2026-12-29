@@ -25,9 +25,14 @@ vi.mock('@/i18n/navigation', () => ({
       {children}
     </a>
   ),
+  usePathname: () => '/es/docs',
 }));
+// The language switch may stay a client link.
+vi.mock('./LocaleSwitcher', () => ({ LocaleSwitcher: () => null }));
 
 const { AppHeader } = await import('./AppHeader');
+const { SiteHeader } = await import('./SiteHeader');
+const { SiteFooter } = await import('./SiteFooter');
 const { NotFoundContent } = await import('@/app/[locale]/(site)/NotFoundContent');
 
 const config = {
@@ -70,5 +75,31 @@ describe('links from the console to the website', () => {
     // Anywhere else it is as it was.
     const other = renderToStaticMarkup(await NotFoundContent({ locale: 'en', inApp: true }));
     expect(other).toContain('data-client-link');
+  });
+});
+
+/** The other way round: the website's frame inside the platform's own pages (docs, terms, report). */
+describe('links from the platform’s public pages to the website', () => {
+  it('the header and the footer are plain links to full addresses, with the locale', async () => {
+    const html = renderToStaticMarkup(
+      <>
+        {await SiteHeader({ locale: 'es', plain: true })}
+        {await SiteFooter({ locale: 'es', plain: true })}
+      </>,
+    );
+    expect(html).not.toContain('data-client-link');
+    for (const path of ['/es', '/es/apps', '/es/blog', '/es/about', '/es/security', '/es/login']) {
+      expect(html, path).toContain(`href="${path}"`);
+    }
+  });
+
+  it('on the website itself they stay client links, but the terms and the report form are plain', async () => {
+    const header = renderToStaticMarkup(await SiteHeader({ locale: 'es' }));
+    expect(header).toContain('data-client-link');
+    const footer = renderToStaticMarkup(await SiteFooter({ locale: 'es' }));
+    expect(footer).toContain('data-client-link');
+    for (const path of ['/es/terms-of-use', '/es/report']) {
+      expect(footer).toMatch(new RegExp(`<a href="${path}"(?! data-client-link)`));
+    }
   });
 });

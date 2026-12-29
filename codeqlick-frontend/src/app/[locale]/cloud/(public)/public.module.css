@@ -1,0 +1,5 @@
+/* The site's spacing around a page at --wrap (as the pricing page): a section above and below. */
+.page {
+  padding-top: var(--space-section);
+  padding-bottom: var(--space-section);
+}

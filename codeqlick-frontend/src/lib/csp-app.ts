@@ -22,3 +22,5 @@ export function cspApp(host: string, pathname: string): string | null {
  * (architecture 6.3.1). The proxy deletes a visitor's own copy first.
  */
 export const PLATFORM_PAGE_HEADER = 'x-platform-page';
+/** Its value for the documentation, the terms and the report form (the website's frame). */
+export const PLATFORM_PUBLIC_VALUE = 'public';

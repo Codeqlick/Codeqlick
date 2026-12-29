@@ -147,6 +147,9 @@ test.describe('public site', () => {
       '/security-check',
       '/privacy',
       '/legal',
+      '/docs',
+      '/report',
+      '/terms-of-use',
     ]) {
       test(`/${locale}${path}`, async ({ page }) => {
         await scanPath(page, `/${locale}${path}`);

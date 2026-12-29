@@ -125,7 +125,7 @@ describe('the console shows text written by others as text (architecture 6.3.1)'
       termsVersion: '1',
       teams: [{ id: 't1', slug: 'acme', name: PAYLOAD, role: 'OWNER', twoFactorBlocked: false }],
     });
-    const { default: ConsolePage } = await import('./console/page');
+    const { default: ConsolePage } = await import('./(console)/console/page');
     const html = renderToStaticMarkup(
       await ConsolePage({ params: Promise.resolve({ locale: 'en' }) }),
     );
@@ -157,7 +157,8 @@ describe('the console shows text written by others as text (architecture 6.3.1)'
       audit: null,
       log: `npm ERR! ${PAYLOAD}`,
     });
-    const { default: BuildPage } = await import('./console/[team]/[project]/builds/[number]/page');
+    const { default: BuildPage } =
+      await import('./(console)/console/[team]/[project]/builds/[number]/page');
     const html = renderToStaticMarkup(
       await BuildPage({
         params: Promise.resolve({ locale: 'en', team: 'acme', project: 'site', number: '3' }),
@@ -201,7 +202,7 @@ describe('the console shows text written by others as text (architecture 6.3.1)'
       page: 1,
       totalPages: 1,
     });
-    const { FormsTab } = await import('./console/[team]/[project]/FormsTab');
+    const { FormsTab } = await import('./(console)/console/[team]/[project]/FormsTab');
     const tab = (await FormsTab({
       locale: 'en',
       teamSlug: 'acme',
@@ -225,7 +226,8 @@ describe('the console shows text written by others as text (architecture 6.3.1)'
 
   it('analytics: pages, referrers and events sent by anonymous visitors', async () => {
     const rows = [{ key: PAYLOAD, visitors: 1, count: 2 }];
-    const { AnalyticsReport } = await import('./console/[team]/[project]/AnalyticsReport');
+    const { AnalyticsReport } =
+      await import('./(console)/console/[team]/[project]/AnalyticsReport');
     const html = renderToStaticMarkup(
       await AnalyticsReport({
         locale: 'en',
@@ -265,7 +267,7 @@ describe('the console shows text written by others as text (architecture 6.3.1)'
       ],
       invites: [{ id: 'i1', email: PAYLOAD, role: 'MEMBER', expiresAt: '2026-12-30T10:00:00Z' }],
     });
-    const { default: MembersPage } = await import('./console/[team]/members/page');
+    const { default: MembersPage } = await import('./(console)/console/[team]/members/page');
     const html = renderToStaticMarkup(
       await MembersPage({ params: Promise.resolve({ locale: 'en', team: 'acme' }) }),
     );
@@ -289,7 +291,7 @@ describe('the console shows text written by others as text (architecture 6.3.1)'
         },
       ],
     });
-    const { default: MonitorsPage } = await import('./console/[team]/monitors/page');
+    const { default: MonitorsPage } = await import('./(console)/console/[team]/monitors/page');
     const html = renderToStaticMarkup(
       await MonitorsPage({ params: Promise.resolve({ locale: 'en', team: 'acme' }) }),
     );
@@ -320,7 +322,8 @@ describe('the console shows text written by others as text (architecture 6.3.1)'
         },
       ],
     };
-    const { NoticesSection } = await import('./console/[team]/status-page/NoticesSection');
+    const { NoticesSection } =
+      await import('./(console)/console/[team]/status-page/NoticesSection');
     const html = renderToStaticMarkup(
       await settle(
         await NoticesSection({
@@ -359,7 +362,7 @@ describe('the console shows text written by others as text (architecture 6.3.1)'
       page: 1,
       totalPages: 1,
     });
-    const { default: EventsPage } = await import('./console/[team]/events/page');
+    const { default: EventsPage } = await import('./(console)/console/[team]/events/page');
     const html = renderToStaticMarkup(
       await EventsPage({
         params: Promise.resolve({ locale: 'en', team: 'acme' }),

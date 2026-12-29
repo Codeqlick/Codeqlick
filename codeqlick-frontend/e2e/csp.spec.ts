@@ -7,7 +7,18 @@ import { expect, test } from '@playwright/test';
  */
 
 const PAGES: Record<string, string[]> = {
-  '': ['/en', '/es/blog', '/en/contact', '/en/login', '/en/register', '/en/security', '/en/apps'],
+  '': [
+    '/en',
+    '/en/docs',
+    '/en/report',
+    '/en/terms-of-use',
+    '/es/blog',
+    '/en/contact',
+    '/en/login',
+    '/en/register',
+    '/en/security',
+    '/en/apps',
+  ],
   meetings: ['/en'],
   citas: ['/en'],
   menu: ['/en', '/en/reportar'],
