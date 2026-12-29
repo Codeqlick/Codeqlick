@@ -172,8 +172,12 @@ test.describe('a product page', () => {
     await expect(question).toHaveAttribute('open', '');
     // The link to the documentation lands on a heading that exists.
     const docs = page.getByRole('link', { name: /Documentation: Deployments and previews/ });
-    await expect(docs).toHaveAttribute('href', '/en/docs#deployments-and-previews');
-    await docs.click();
+    // One link after the code; without the public offer, another in the place of the limits.
+    await expect(docs.first()).toBeVisible();
+    for (const link of await docs.all()) {
+      await expect(link).toHaveAttribute('href', '/en/docs#deployments-and-previews');
+    }
+    await docs.first().click();
     await page.waitForURL(/\/en\/docs#deployments-and-previews$/);
     await expect(page.locator('#deployments-and-previews')).toBeVisible();
   });
