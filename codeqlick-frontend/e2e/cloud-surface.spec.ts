@@ -66,7 +66,8 @@ test('a pending domain has no security monitor switch, and its security page exp
     );
     expect(refused.status()).toBe(409);
 
-    const cloud = (baseURL ?? '').replace('://', '://cloud.');
+    // The console is on the website itself (architecture 6.3.1).
+    const cloud = baseURL ?? '';
     await page.context().addCookies([{ name: 'cq_at', value: token, url: cloud, httpOnly: true }]);
 
     // Domains tab, in Spanish: the domain is listed and has no security monitor.

@@ -115,7 +115,8 @@ export function cloudMenu(
       id: 'cloud',
       heading: 'Cloud.brand',
       items: items(
-        { id: 'home', href: '/cloud', label: 'AppMenu.home' },
+        // Cloud has no landing of its own now (architecture 6.3.1): its home is the website's.
+        { id: 'home', href: `/${locale}`, label: 'AppMenu.home', external: true },
         {
           id: 'docs',
           href: docsHref,
@@ -126,7 +127,7 @@ export function cloudMenu(
       ),
     }),
     footer: [],
-    signInHref: `/login?next=/${locale}/cloud/console`,
+    signInHref: `/login?next=/${locale}/console`,
     registerHref: REGISTER,
     // Cloud has no profile: the console's home (my teams) is the person's own place.
     profile: signedIn

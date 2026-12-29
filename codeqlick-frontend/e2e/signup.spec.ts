@@ -2,7 +2,10 @@ import { expect, test } from '@playwright/test';
 import { accountUrl, linkIn, mailTo, runTag } from './helpers';
 import { testPng } from './images';
 
-test('"Start for free" on the home page ends in the console', async ({ page }) => {
+test('"Start for free" on the home page ends in the console, on codeqlick.com', async ({
+  page,
+  baseURL,
+}) => {
   const tag = runTag();
   const email = `e2e-start-${tag}@codeqlick.test`;
 
@@ -20,7 +23,11 @@ test('"Start for free" on the home page ends in the console', async ({ page }) =
   const mail = await mailTo(email, /Confirma/);
   await page.goto(linkIn(mail, accountUrl('/es/register/confirm')));
   await page.getByRole('button', { name: 'Confirmar y entrar' }).click();
-  await page.waitForURL(/\/\/cloud\.[^/]+\/es\/console/);
+  // Not the client portal (the website's usual landing): the sign-up carried on to the console,
+  // as the website's own client, and on the main host (architecture 6.3.1).
+  const main = new URL(baseURL ?? 'http://localhost:3000');
+  await page.waitForURL((url) => url.host === main.host && url.pathname === '/es/console');
+  await expect(page).not.toHaveURL(/\/portal/);
 });
 
 test('a visitor signs up, confirms their email and lands in the portal', async ({ page }) => {

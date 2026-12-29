@@ -39,6 +39,12 @@ export async function onAccountHost(): Promise<boolean> {
  * for redirects: a Server Action's redirect doesn't pass through the proxy's redirect of old addresses.
  */
 export async function appPath(path: string, locale: string): Promise<string> {
+  // The console's route folder is no address on any host (architecture 6.3.1): its paths are
+  // always the short ones, whichever host the request came to.
+  const folder = `/${locale}/cloud`;
+  if (path === folder || path.startsWith(`${folder}/`) || path.startsWith(`${folder}?`)) {
+    return `/${locale}${publicPath('cloud', path.slice(locale.length + 1))}`;
+  }
   if ((await onAccountHost()) && path.startsWith(`/${locale}/${ACCOUNT}`)) {
     const rest = path.slice(locale.length + ACCOUNT.length + 2);
     if (rest === '' || rest.startsWith('/') || rest.startsWith('?')) return `/${locale}${rest}`;

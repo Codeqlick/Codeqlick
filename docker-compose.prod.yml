@@ -127,7 +127,10 @@ services:
       CLOUD_PLATFORM_DOMAINS: ${CLOUD_PLATFORM_DOMAINS:-}
       CLOUD_PLATFORM_TEAM_ID: ${CLOUD_PLATFORM_TEAM_ID:-}
       CLOUD_ROOT: /cloud
-      CLOUD_URL: ${CLOUD_URL:-https://cloud.codeqlick.com}
+      # The console's address, for links in emails, Stripe's returns, GitHub and the CLI's sign-in
+      # page. The old cloud host answers 410, so the server's old `CLOUD_URL` line isn't read any
+      # more (like CSP_ENFORCE below): to point elsewhere set CONSOLE_URL.
+      CLOUD_URL: ${CONSOLE_URL:-https://codeqlick.com}
       # Password protection (architecture 4.13): the key the hosting sites' Nginx sends; created in
       # .env by deploy/setup-cloud.sh. Protection can't be turned on while it is empty.
       CLOUD_PROTECTION_KEY: ${CLOUD_PROTECTION_KEY:-}

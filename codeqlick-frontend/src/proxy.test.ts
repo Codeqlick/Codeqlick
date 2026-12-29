@@ -366,21 +366,24 @@ describe('proxy: the console on the main host (architecture 6.3.1)', () => {
     }
   });
 
-  it('keeps sending /{locale}/cloud/… to the cloud host, which does not send it back', async () => {
+  // Changed by the owner's decision of 2026-12-29 (architecture 6.3.1): no redirects. The old
+  // `/{locale}/cloud/…` addresses are a 404 and the cloud host answers 410 (the tests in
+  // `proxy-switch.test.ts` cover every case).
+  it('answers 404, not a redirect, for /{locale}/cloud/…, and 410 on the cloud host', async () => {
     const away = await visit('codeqlick.com', '/es/cloud/console/acme?tab=git');
-    expect(away.headers.get('location')).toBe('http://cloud.codeqlick.com/es/console/acme?tab=git');
-    const there = await signedIn('cloud.codeqlick.com', '/es/console/acme?tab=git');
-    expect(there.headers.get('location')).toBeNull();
-    expect(new URL(there.headers.get('x-middleware-rewrite')!).pathname).toBe(
-      '/es/cloud/console/acme',
+    expect(away.headers.get('location')).toBeNull();
+    expect(new URL(away.headers.get('x-middleware-rewrite')!).pathname).toBe(
+      '/es/status-not-found',
     );
+    const there = await visit('cloud.codeqlick.com', '/es/console/acme?tab=git');
+    expect(there.status).toBe(410);
+    expect(there.headers.get('location')).toBeNull();
   });
 
-  it('does not change where the cloud host sends a signed-out visitor', async () => {
+  it('does not ask a signed-out visitor of the cloud host to sign in: nothing is served there', async () => {
     const response = await visit('cloud.codeqlick.com', '/es/console');
-    const login = new URL(response.headers.get('location')!);
-    expect(login.origin).toBe('http://cloud.codeqlick.com');
-    expect(login.searchParams.get('next')).toBe('/es/cloud/console');
+    expect(response.status).toBe(410);
+    expect(response.headers.get('location')).toBeNull();
   });
 
   it('serves a menu and a Citas page called status, and a team called blog', async () => {
@@ -426,7 +429,6 @@ describe('proxy: the console on the main host (architecture 6.3.1)', () => {
     for (const path of ['/es/blog', '/es/pricing', '/es', '/es/about']) {
       expect(await images('codeqlick.com', path), path).toContain('https:');
     }
-    expect(await images('cloud.codeqlick.com', '/es/console')).not.toContain('https:');
   });
 });
 
@@ -517,8 +519,11 @@ describe('proxy: which paths reach it', () => {
     expect(publicFolders.toSorted()).toEqual(['demos', 'email', 'og-fonts', 'presets']);
     for (const folder of [...publicFolders, 'media', 'menu-photo', 'avatar', '.well-known']) {
       expect(matches(`/${folder}/some/file.png`), folder).toBe(false);
-      expect(matches(`/${folder}/file`), folder).toBe(false);
+      // `email/` holds files only, but `/email/unsubscribe` is a page that needs its language.
+      if (folder !== 'email') expect(matches(`/${folder}/file`), folder).toBe(false);
     }
+    expect(matches('/email/unsubscribe')).toBe(true);
+    expect(matches('/email/logo.png')).toBe(false);
     // Single-segment files of the root.
     for (const file of [
       'favicon.ico',
@@ -575,10 +580,11 @@ describe('proxy: which paths reach it', () => {
         expect(login.pathname, path).toMatch(/^\/(en|es)\/login$/);
         expect(response.headers.get('content-security-policy'), path).toContain("'nonce-");
       }
-      // The console's own host too.
+      // The old console host answers 410 (with its own strict policy: no scripts at all).
       const cloud = await visit('cloud.codeqlick.com', '/es/console/acme/site/builds/3.0');
-      expect(new URL(cloud.headers.get('location')!).pathname).toBe('/es/login');
-      expect(cloud.headers.get('content-security-policy')).toContain("'nonce-");
+      expect(cloud.status).toBe(410);
+      expect(cloud.headers.get('location')).toBeNull();
+      expect(cloud.headers.get('content-security-policy')).toContain("default-src 'none'");
     } finally {
       vi.unstubAllEnvs();
     }

@@ -9,7 +9,7 @@ Esta página te lleva de cero a una web en línea. Necesitas Node 20 o posterior
 
 ## 1. Inicia sesión
 
-Crea tu equipo en la [consola](https://cloud.codeqlick.com) si no tienes uno y luego inicia sesión desde tu terminal:
+Crea tu equipo en la [consola](https://codeqlick.com/es/console) si no tienes uno y luego inicia sesión desde tu terminal:
 
 ```sh
 npx @codeqlick/cli login

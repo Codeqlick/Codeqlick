@@ -51,7 +51,11 @@ export async function AppNotFound({ app, locale }: { app: NotFoundApp; locale: A
             // Any unknown address on the menu host reads as a menu that isn't there.
             <MenuUnavailable locale={locale} />
           ) : (
-            <NotFoundContent locale={locale} inApp />
+            <NotFoundContent
+              locale={locale}
+              inApp
+              homeHref={app === 'cloud' ? `/${locale}` : undefined}
+            />
           )}
         </AppFrame>
       </WebappProvider>

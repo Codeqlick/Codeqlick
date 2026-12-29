@@ -421,6 +421,8 @@
   margin: 0;
   font-weight: 600;
   text-align: right;
+  /* "512 MB" stays on one line; the name wraps instead. */
+  white-space: nowrap;
 }
 
 .plan > :last-child {

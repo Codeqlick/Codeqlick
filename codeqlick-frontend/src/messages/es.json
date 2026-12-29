@@ -173,7 +173,8 @@
     "eyebrow": "Precios",
     "title": "Empieza gratis, pasa a PRO cuando necesites más",
     "lead": "Se paga por equipo, no por persona, y sin permanencia. Estos son los límites de cada plan.",
-    "plansLead": "Activa PRO cuando quieras desde la consola.",
+    "plans": "Planes",
+    "compare": "Comparar los dos planes",
     "terms": "Condiciones del plan PRO",
     "start": "Empieza gratis",
     "unavailable": "Los planes y sus precios no están disponibles ahora mismo. Inténtalo de nuevo en unos minutos."
@@ -1820,6 +1821,9 @@
         "cta-home-docs": "Portada: documentación",
         "cta-home-plan-free": "Portada: plan gratuito",
         "cta-home-plan-pro": "Portada: plan PRO",
+        "cta-pricing-plan-free": "Precios: plan gratuito",
+        "cta-pricing-plan-pro": "Precios: plan PRO",
+        "cta-pricing-start": "Precios: empezar gratis",
         "cta-home-bottom": "Portada: botón final",
         "cta-home-signup-bottom": "Portada: Empieza gratis (final)",
         "cta-basic-website-top": "Web básica: pedir (arriba)",
@@ -5568,7 +5572,6 @@
         "bucketsPerProject": "Buckets por proyecto",
         "bucketBytes": "Tamaño de un bucket"
       },
-      "priceRow": "Precio",
       "monthly": "{price} al mes + IVA",
       "withVat": "{total} con IVA ({vat} %)"
     },

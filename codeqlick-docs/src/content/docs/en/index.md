@@ -25,7 +25,7 @@ Codeqlick Cloud is a set of developer tools for web projects. You build your sit
 
 You work in a **team**. A team owns **projects**, and each project is one deployable thing, such as a site. A project's name becomes its address: a project called `web` lives at `https://web.codeqlick.app`.
 
-Everything in the console at [cloud.codeqlick.com](https://cloud.codeqlick.com) is also available through the CLI and the HTTP API under `https://api.codeqlick.com/v1/cloud`. Scripts and CI jobs sign in with an [API token](/en/api-tokens/).
+Everything in the console at [codeqlick.com](https://codeqlick.com/en/console) is also available through the CLI and the HTTP API under `https://api.codeqlick.com/v1/cloud`. Scripts and CI jobs sign in with an [API token](/en/api-tokens/).
 
 ## What is free
 

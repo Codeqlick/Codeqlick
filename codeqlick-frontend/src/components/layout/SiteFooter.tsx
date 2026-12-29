@@ -4,7 +4,7 @@ import { Logo } from '@/components/brand/Logo';
 import { Link } from '@/i18n/navigation';
 import { legalOwner } from '@/lib/env';
 import { absoluteUrl } from '@/lib/seo';
-import { CONTACT_EMAIL, consoleHref, docsHref, SOCIAL_LINKS } from '@/lib/site';
+import { CONTACT_EMAIL, consoleHref, docsHref, pricingHref, SOCIAL_LINKS } from '@/lib/site';
 import styles from './SiteFooter.module.css';
 
 function NavItems({ items }: { items: { href: string; label: string; raw?: boolean }[] }) {
@@ -38,7 +38,7 @@ export async function SiteFooter({ locale }: { locale: AppLocale }) {
       title: t('platform'),
       links: [
         { href: absoluteUrl(`/${locale}#product`), label: tn('product'), raw: true },
-        { href: absoluteUrl(`/${locale}#pricing`), label: tn('pricing'), raw: true },
+        { href: pricingHref(locale), label: tn('pricing'), raw: true },
         { href: docsHref(locale), label: tn('docs'), raw: true },
         { href: consoleHref(locale), label: tn('console'), raw: true },
         { href: '/blog', label: tn('blog') },

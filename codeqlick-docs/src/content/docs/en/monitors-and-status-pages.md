@@ -49,7 +49,7 @@ When a monitor goes down and when it comes back up, Codeqlick emails the team me
 
 ## Status pages
 
-Each team can publish one status page at `https://cloud.codeqlick.com/en/status/<team>`. You choose a title, an optional intro and the monitors to show, in your order, each with a public name. Visitors see:
+Each team can publish one status page at `https://codeqlick.com/en/status/<team>`. You choose a title, an optional intro and the monitors to show, in your order, each with a public name. Visitors see:
 
 - the overall state: all systems operational, partial outage or major outage;
 - each monitor's current state and its uptime over 90 days, one bar per day;

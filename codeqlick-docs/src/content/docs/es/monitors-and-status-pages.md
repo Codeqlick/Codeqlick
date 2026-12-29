@@ -49,7 +49,7 @@ Cuando un monitor se cae y cuando se recupera, Codeqlick envía un email, en su 
 
 ## Páginas de estado
 
-Cada equipo puede publicar una página de estado en `https://cloud.codeqlick.com/es/status/<team>`. Eliges un título, una introducción opcional y los monitores que se muestran, en tu orden, cada uno con un nombre público. Los visitantes ven:
+Cada equipo puede publicar una página de estado en `https://codeqlick.com/es/status/<team>`. Eliges un título, una introducción opcional y los monitores que se muestran, en tu orden, cada uno con un nombre público. Los visitantes ven:
 
 - el estado general: todos los sistemas operativos, caída parcial o caída grave;
 - el estado actual de cada monitor y su disponibilidad en 90 días, una barra por día;

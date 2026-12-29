@@ -35,15 +35,19 @@ import { cspHeaders, makeNonce, type CspContext } from './lib/security-headers';
 import {
   NATIVE_REDIRECT_SOURCE,
   SSO_COOKIE_MAX_AGE,
+  SSO_COOKIE_PREFIX,
   routeSignIn,
   ssoClientForHost,
   startSso,
 } from './lib/sso';
 import { localeOf } from './lib/locales';
+import { oldHostHeaders, oldHostLocale, oldHostPage, oldHostTarget } from './lib/old-host';
 import { PAGE_LANG_HEADER, isMenuPagePath, translationQuery } from './lib/menu';
 import {
   WEBAPPS,
+  isOldHost,
   isPlatformPath,
+  isRouteFolderPath,
   routeWebapp,
   webappForHost,
   webappHost,
@@ -65,7 +69,29 @@ function visitorAddress(request: NextRequest): { host: string; protocol: string 
   return { host, protocol };
 }
 
+/**
+ * The old host, cloud.codeqlick.com, serves nothing (architecture 6.3.1, owner's decision of
+ * 2026-12-29): every request, whatever its method and path, gets `410` and a page that says where
+ * the console is, with no `Location`. It clears the host's own session and single sign-on cookies
+ * on the way, since nothing is served there any more.
+ */
+function goneResponse(request: NextRequest, host: string, protocol: string): NextResponse {
+  const locale = oldHostLocale(request.nextUrl.pathname, request.headers.get('accept-language'));
+  const body = oldHostPage(locale, oldHostTarget(host, protocol, locale));
+  const response = new NextResponse(request.method === 'HEAD' ? null : body, {
+    status: 410,
+    headers: oldHostHeaders(),
+  });
+  clearTokenCookies(response);
+  for (const cookie of request.cookies.getAll()) {
+    if (cookie.name.startsWith(SSO_COOKIE_PREFIX)) response.cookies.delete(cookie.name);
+  }
+  return response;
+}
+
 export default async function proxy(request: NextRequest) {
+  const address = visitorAddress(request);
+  if (isOldHost(address.host)) return goneResponse(request, address.host, address.protocol);
   // The page's language for `<html lang>` is the proxy's to say (`handle`): a visitor's own
   // header is dropped.
   request.headers.delete(PAGE_LANG_HEADER);
@@ -167,12 +193,14 @@ const REQUEST_HEADER_PREFIX = 'x-middleware-request-';
 async function route(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
   const { host, protocol } = visitorAddress(request);
-  // Old addresses are redirected only on navigations; images and form posts are just served. So
-  // is a request Next.js sends itself (Host is the server's own): when it can't tell its address
+  // Old addresses of the apps are redirected only on navigations; images and form posts are just
+  // served. So is a request Next.js sends itself (Host is the server's own): when it can't tell its address
   // is this one's, Next.js serves a rewrite by fetching the route from itself.
   const dest = request.headers.get('sec-fetch-dest');
   const navigation =
-    request.method === 'GET' && dest !== 'image' && request.headers.get('host') === host;
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    dest !== 'image' &&
+    request.headers.get('host') === host;
   // Single sign-on (decision 108): signing in, up and recovering an account happen on the
   // account host; every other host starts the flow or sends the page there. Staging has no
   // account host and turns it off (ACCOUNT_SSO=false).
@@ -202,11 +230,15 @@ async function route(request: NextRequest): Promise<NextResponse> {
   }
 
   // The status host (decision 151) is served wherever it is asked, with or without single sign-on.
-  const routed = isStatusHost(host)
-    ? routeStatus(pathname, host, protocol, navigation)
-    : sso && isAccountHost(host)
-      ? routeAccount(pathname, host, protocol, navigation)
-      : routeWebapp(pathname, host, protocol, navigation);
+  // The console's route folder (`/{locale}/cloud/…`, `/cloud/…`) is no address on any host: a 404,
+  // never served and never redirected (architecture 6.3.1).
+  const routed: WebappRoute = isRouteFolderPath(pathname)
+    ? { action: 'notfound' }
+    : isStatusHost(host)
+      ? routeStatus(pathname, host, protocol, navigation)
+      : sso && isAccountHost(host)
+        ? routeAccount(pathname, host, protocol, navigation)
+        : routeWebapp(pathname, host, protocol, navigation);
   // A path no page answers is rewritten to a route that doesn't exist: the 404 page, with its
   // status code, in the visitor's language.
   const webapp: WebappRoute =
@@ -336,6 +368,10 @@ export const config = {
   // Anchored: a menu's slug such as `apio-verde` must still reach the proxy. The matcher has to
   // be a literal, so the list of folders is written here and tested against `public/`.
   matcher: [
-    '/((?!api(?:/|$)|site-draft(?:/|$)|_next(?:/|$)|_vercel(?:/|$)|\\.well-known/|(?:media|menu-photo|avatar|demos|presets|email|og-fonts)/|[^/]*\\.[^/]*$).*)',
+    '/((?!api(?:/|$)|site-draft(?:/|$)|_next(?:/|$)|_vercel(?:/|$)|\\.well-known/|(?:media|menu-photo|avatar|demos|presets|og-fonts)/|email/.*\\.[^/]*$|[^/]*\\.[^/]*$).*)',
+    // The old host answers 410 to everything (`goneResponse`), what the first pattern skips too:
+    // `robots.txt` (a 4xx there allows crawling, so search engines see the 410 of the pages),
+    // `/api`, `/_next` and the files of `public/`.
+    { source: '/:path*', has: [{ type: 'host', value: 'cloud\\..+' }] },
   ],
 };

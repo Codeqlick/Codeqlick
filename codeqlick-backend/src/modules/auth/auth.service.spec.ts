@@ -169,6 +169,8 @@ describe('AuthService', () => {
       refreshTokenTtlDays: 30,
       siteUrl: 'https://codeqlick.com',
       accountUrl: 'https://account.codeqlick.com',
+      cloudUrl: 'https://codeqlick.com',
+      webappUrl: (app: string) => `https://${app}.codeqlick.com`,
       jwtAccessSecret: 'unit-test-secret-unit-test-secret-1234',
     } as AppConfigService;
 
@@ -588,6 +590,20 @@ describe('AuthService', () => {
         expect.objectContaining({ email: 'ada@example.com', username: 'Ada.L' }),
       );
       expect(mail.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends someone who already has an account to where they started: the console, or the app', async () => {
+      repository.findUserByEmail.mockResolvedValue(makeUser({ email: 'ada@example.com' }));
+      await service.register(signup({ app: 'cloud', locale: 'es' }));
+      await service.register(signup({ app: 'meetings', locale: 'es' }));
+      await service.register(signup({ locale: 'es' }));
+      const text = (call: number) => JSON.stringify(mail.send.mock.calls[call]);
+      // The console is on the website itself: sign in there and come back to it, not the portal.
+      expect(text(0)).toContain('https://codeqlick.com/es/login?next=/es/console');
+      expect(text(0)).not.toContain('cloud.codeqlick.com');
+      expect(text(1)).toContain('https://meetings.codeqlick.com/es/login');
+      expect(text(2)).toContain('https://codeqlick.com/es/login');
+      expect(repository.createSignupToken).not.toHaveBeenCalled();
     });
 
     it('refuses a username taken in other capitals before looking the email up', async () => {

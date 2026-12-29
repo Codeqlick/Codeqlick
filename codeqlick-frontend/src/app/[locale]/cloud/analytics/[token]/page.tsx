@@ -3,7 +3,6 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/locale';
 import { getSharedAnalytics, type CloudAnalyticsPeriod } from '@/lib/api/cloud';
 import { isApiError } from '@/lib/api/errors';
@@ -60,7 +59,8 @@ export default async function SharedAnalyticsPage({ params, searchParams }: Page
         periodHref={(key) => `/cloud/analytics/${token}?period=${key}`}
       />
       <p className={styles.small}>
-        <Link href="/cloud">{t('by')}</Link>
+        {/* A full page load: this page is the console's, the home page is the website's. */}
+        <a href={`/${locale}`}>{t('by')}</a>
       </p>
     </div>
   );

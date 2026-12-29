@@ -173,7 +173,8 @@
     "eyebrow": "Pricing",
     "title": "Start for free, go PRO when you need more",
     "lead": "You pay per team, not per person, with no minimum term. These are the limits of each plan.",
-    "plansLead": "Switch PRO on whenever you like from the console.",
+    "plans": "Plans",
+    "compare": "Compare both plans",
     "terms": "Terms of the PRO plan",
     "start": "Start for free",
     "unavailable": "The plans and their prices aren't available right now. Please try again in a few minutes."
@@ -1820,6 +1821,9 @@
         "cta-home-docs": "Home: documentation",
         "cta-home-plan-free": "Home: free plan",
         "cta-home-plan-pro": "Home: PRO plan",
+        "cta-pricing-plan-free": "Pricing: free plan",
+        "cta-pricing-plan-pro": "Pricing: PRO plan",
+        "cta-pricing-start": "Pricing: start for free",
         "cta-home-bottom": "Home: final button",
         "cta-home-signup-bottom": "Home: Start for free (end)",
         "cta-basic-website-top": "Basic website: request (top)",
@@ -5568,7 +5572,6 @@
         "bucketsPerProject": "Buckets per project",
         "bucketBytes": "Size of a bucket"
       },
-      "priceRow": "Price",
       "monthly": "{price} a month + VAT",
       "withVat": "{total} with VAT ({vat}%)"
     },

@@ -29,16 +29,50 @@ describe('internalTarget', () => {
     expect(target('/constructor')).toEqual({ kind: 'page', exists: false });
   });
 
+  it('knows the platform’s pages on the website (the console’s short addresses)', () => {
+    for (const path of [
+      '/es/docs',
+      '/en/pricing',
+      '/en/report',
+      '/es/terms-of-use',
+      '/en/cli',
+      '/en/invite',
+      '/es/github/setup',
+      '/en/status-updates/confirm',
+    ]) {
+      expect(target(path)).toEqual({ kind: 'page', exists: true });
+    }
+    // Behind a login or with a parameter: unknown, never broken.
+    for (const path of [
+      '/es/console',
+      '/es/console/acme/site',
+      '/en/status/acme',
+      '/es/analytics/cqa_x',
+    ]) {
+      expect(target(path)).toEqual({ kind: 'unknown' });
+    }
+    // A missing page stays missing, and a post called like one of them is a post.
+    for (const path of [
+      '/es/cloud/docs',
+      '/es/cloud/console/x',
+      '/en/consolex',
+      '/en/invite/x',
+      '/es/github',
+      '/es/status-updates/x',
+    ]) {
+      expect(target(path)).toEqual({ kind: 'page', exists: false });
+    }
+    expect(target('/en/blog/console')).toEqual({ kind: 'post', slug: 'console', locale: 'EN' });
+  });
+
   it('can’t tell dynamic pages and the website’s files: unknown, never broken', () => {
     for (const path of [
       '/es/citas/ana-lopez',
       '/citas/editar/3f2a',
-      '/en/cloud/status/acme',
       '/es/meetings/abc-defg-hij',
       '/en/website-check/0b5e6f2a-1c3d-4e5f-8a9b-0c1d2e3f4a5b',
       '/es/basic-website/request/preview/bar-pepe/buy',
       '/en/portal/projects/123',
-      '/es/cloud/console/x',
       '/avatar/abc.webp',
       '/api/stats/x',
       '/demos/restaurant/logo.png',

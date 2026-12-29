@@ -56,7 +56,7 @@ A webhook channel receives a `POST` with JSON:
     "status": "FAILED",
     "error": "The build exited with code 1",
     "durationMs": 48213,
-    "url": "https://cloud.codeqlick.com/…"
+    "url": "https://codeqlick.com/…"
   },
   "deployment": null,
   "sentAt": "2026-11-14T10:15:00.000Z"

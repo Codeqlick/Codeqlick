@@ -6,6 +6,7 @@ import { me } from '@/lib/api/auth';
 import { isApiError } from '@/lib/api/errors';
 import type { AuthTokens, AuthUser, Role } from '@/lib/api/types';
 import { env } from '@/lib/env';
+import { isRouteFolderPath } from '@/lib/webapps';
 import { ACCESS_COOKIE, REFRESH_COOKIE } from './constants';
 import { accessCookieOptions, refreshCookieOptions } from './refresh';
 
@@ -59,6 +60,8 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
 export function safeNextPath(next: unknown, locale: string): string | null {
   if (typeof next !== 'string') return null;
   if (!next.startsWith(`/${locale}/`)) return null;
+  // The console's route folder is no address (architecture 6.3.1).
+  if (isRouteFolderPath(next.split(/[?#]/)[0] ?? next)) return null;
   if (next.startsWith('//') || next.includes('\\')) return null;
   // Reject anything that would resolve to another origin.
   try {

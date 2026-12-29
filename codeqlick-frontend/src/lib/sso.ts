@@ -18,7 +18,14 @@
 import { ACCOUNT, accountHostFor, isAccountHost, mainHostOf } from './account-host';
 import { isStatusHost } from './status-host';
 import { localeOf } from './locales';
-import { WEBAPPS, publicPath, webappForHost, type Webapp } from './webapps';
+import {
+  WEBAPPS,
+  isPlatformPath,
+  isRouteFolderPath,
+  publicPath,
+  webappForHost,
+  type Webapp,
+} from './webapps';
 
 /** The hosts that get sessions from the account host: the website and every web app. */
 export const SSO_CLIENTS = ['site', ...WEBAPPS] as const;
@@ -155,6 +162,8 @@ export function safeReturnPath(value: unknown, locale: string): string | null {
   }
   const section = localeOf(value.split(/[?#]/)[0] ?? value)?.section;
   if (section === 'auth' || section === 'login') return null;
+  // The console's route folder is no address (architecture 6.3.1): never a way back.
+  if (isRouteFolderPath(value.split(/[?#]/)[0] ?? value)) return null;
   return value;
 }
 
@@ -260,6 +269,11 @@ export async function startSso(input: {
     code_challenge_method: 'S256',
   });
   if (input.register) query.set('screen', 'register');
+  // A flow from the website that ends in the console (architecture 6.3.1), a sign-up or a sign-in
+  // that may turn into one ("Create an account" on the sign-in page): the account site keeps it,
+  // so the confirmation email leads on to the console and not to the client portal (someone
+  // invited to a team opens the invitation's link again). `returnTo` may carry a query: `isPlatformPath` cuts it.
+  if (input.client === 'site' && returnTo && isPlatformPath(returnTo)) query.set('app', 'cloud');
   return {
     url: `${input.protocol}//${accountHostFor(input.host)}/${input.locale}/authorize?${query}`,
     cookie: { name: ssoCookieName(state), value: encodeSsoCookie({ state, verifier, returnTo }) },
@@ -278,11 +292,7 @@ export function landingPath(
 ): string {
   const path = safeReturnPath(returnTo, locale);
   if (client === 'site') {
-    if (!path) return `/${locale}/${role === 'ADMIN' ? 'admin' : 'portal'}`;
-    // The console is on the main host too (architecture 6.3.1): its pages, written with the
-    // route's folder (`/cloud/console/x`), come back as the short address.
-    const rest = path.slice(locale.length + 1);
-    return rest.startsWith('/cloud/') ? `/${locale}${publicPath('cloud', rest)}` : path;
+    return path ?? `/${locale}/${role === 'ADMIN' ? 'admin' : 'portal'}`;
   }
   if (!path) return `/${locale}`;
   const rest = path.slice(locale.length + 1);
@@ -346,4 +356,23 @@ export function routeSignIn(
   }
   if (section === ACCOUNT) return account(pathname.slice(locale.length + 1 + ACCOUNT.length + 1));
   return { action: 'pass' };
+}
+
+/**
+ * The app a sign-in address of the account site was started for (`app=` of an authorize address,
+ * the way back the sign-in page carries as `next`), so "Create an account" goes on to it. Null for
+ * anything else, a client-portal sign-in included.
+ */
+export function appOfAuthorizeNext(next: string | null | undefined): Webapp | null {
+  if (!next) return null;
+  let url: URL;
+  try {
+    url = new URL(next, 'http://account.invalid');
+  } catch {
+    return null;
+  }
+  if (url.origin !== 'http://account.invalid' || !/^\/(?:en|es)\/authorize$/.test(url.pathname)) {
+    return null;
+  }
+  return WEBAPPS.find((name) => name === url.searchParams.get('app')) ?? null;
 }

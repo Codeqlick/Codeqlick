@@ -9,7 +9,7 @@ Connect a GitHub repository to a project and Codeqlick builds and deploys it on 
 
 ## Connect GitHub
 
-1. Open the project's **Git** tab in the [console](https://cloud.codeqlick.com) and press **Connect GitHub**. Only team owners and admins can do this.
+1. Open the project's **Git** tab in the [console](https://codeqlick.com/en/console) and press **Connect GitHub**. Only team owners and admins can do this.
 2. Install the _Codeqlick Cloud_ GitHub app on the repositories you choose. Installing happens in your browser.
 3. Choose the repository and the **production branch**.
 

@@ -82,10 +82,14 @@ export const PLATFORM_SECTIONS = [
   'terms-of-use',
 ];
 
-/** Whether a path is one of the platform's pages, in either form (`/es/console`, `/es/cloud/…`). */
+/**
+ * Whether a path is one of the platform's pages (`/es/console`, `/es/invite?token=x`). The path may
+ * carry its query or fragment: they are cut first. The route's folder (`/es/cloud/…`) is not a
+ * page: nothing serves it (architecture 6.3.1).
+ */
 export function isPlatformPath(pathname: string): boolean {
-  const section = localeOf(pathname)?.section;
-  return section !== undefined && (section === 'cloud' || PLATFORM_SECTIONS.includes(section));
+  const section = localeOf(pathname.split(/[?#]/, 1)[0]!)?.section;
+  return section !== undefined && PLATFORM_SECTIONS.includes(section);
 }
 
 /** Menu's own routes (architecture 4.20): never read as a menu's short link. */
@@ -158,7 +162,29 @@ export type WebappRoute =
   /** Serve this route (a path) while the browser keeps its address. */
   | { action: 'rewrite'; to: string }
   /** Send the browser elsewhere: a path on this host, or a full URL. */
-  | { action: 'redirect'; to: string };
+  | { action: 'redirect'; to: string }
+  /** Nothing answers here: the 404 page, with its status code. */
+  | { action: 'notfound' };
+
+/**
+ * The old host, cloud.codeqlick.com, is gone (architecture 6.3.1, owner's decision of 2026-12-29):
+ * the proxy answers every request to it with `410` and a page that says where the console is.
+ */
+export function isOldHost(host: string | null | undefined): boolean {
+  if (!host) return false;
+  const labels = host.split(':')[0]!.toLowerCase().split('.');
+  return labels[0] === 'cloud' && labels.length > 1 && !isIpHost(host);
+}
+
+/**
+ * Whether a path names the console's route folder (`/cloud`, `/es/cloud`, `/es/cloud/console/x`):
+ * an internal name nothing may serve or link to, on any host. The short addresses (`/es/console`)
+ * are the only ones.
+ */
+export function isRouteFolderPath(pathname: string): boolean {
+  if (/^\/cloud(?:[/?#]|$)/.test(pathname)) return true;
+  return localeOf(pathname)?.section === 'cloud';
+}
 
 /**
  * Where a request goes, for web apps:
@@ -192,6 +218,7 @@ export function routeWebapp(
 
   if (app) {
     if (SHARED_PAGES.includes(section)) return { action: 'pass' };
+    if (section === 'cloud') return { action: 'notfound' };
     if (section === app) {
       if (!redirectOld) return { action: 'pass' };
       return { action: 'redirect', to: `/${locale}${publicPath(app, rest)}` };
@@ -203,6 +230,9 @@ export function routeWebapp(
     return { action: 'rewrite', to: `/${locale}/${app}${rest === '/' ? '' : rest}` };
   }
 
+  // The route's folder is not an address (architecture 6.3.1): a 404 on every host, whatever the
+  // method; the short ones (`/{locale}/console`) are rewritten to it below.
+  if (section === 'cloud') return { action: 'notfound' };
   const target = WEBAPPS.find((name) => name === section);
   if (!target && PLATFORM_SECTIONS.includes(section)) {
     return { action: 'rewrite', to: `/${locale}/cloud${rest === '/' ? '' : rest}` };

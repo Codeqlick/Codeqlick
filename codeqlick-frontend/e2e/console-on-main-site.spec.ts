@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { accountUrl, adminHeaders, API_URL, apiLogin, runTag, signIn } from './helpers';
+import { accountUrl, adminHeaders, API_URL, apiLogin, runTag, signIn, signInHere } from './helpers';
 
 /**
  * The console on codeqlick.com (architecture 6.3.1, slice 2): the same pages as on the cloud host,
@@ -23,9 +23,7 @@ test.describe('the console on the main host', () => {
       // Single sign-on: the account host's sign-in, never a page of the console.
       await expect(page).toHaveURL(/account\.[^/]+\/es\/login/);
 
-      await page.getByLabel('Correo electrónico').fill(user.email);
-      await page.getByLabel('Contraseña', { exact: true }).fill(user.password);
-      await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await signInHere(page, user);
 
       // Back at the address asked for, on the main host and in its short form.
       await page.waitForURL(/\/es\/console\/some-team\?tab=git$/);
@@ -118,7 +116,7 @@ test.describe('the console on the main host', () => {
     }
   });
 
-  test('the public pages of the platform open on the main host, with their canonical on the console’s host', async ({
+  test('the public pages of the platform open on the main host, with their canonical there too', async ({
     page,
   }) => {
     for (const path of ['/es/docs', '/es/terms-of-use', '/en/report']) {
@@ -126,8 +124,12 @@ test.describe('the console on the main host', () => {
       expect(response?.status(), path).toBe(200);
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
-      expect(canonical, path).toMatch(/^https?:\/\/cloud\./);
+      expect(canonical, path).toBe(`${new URL(page.url()).origin}${path}`);
     }
+    // The rest must not call themselves the home page: they have none.
+    await page.goto('/en/status-updates/confirm');
+    await expect(page).toHaveURL(/\/en\/status-updates\/confirm$/);
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
     const robots = await page.request.get('/robots.txt');
     const text = await robots.text();
     for (const name of ['console', 'cli', 'invite', 'github']) {
@@ -140,13 +142,28 @@ test.describe('the console on the main host', () => {
     expect(text).not.toContain('Disallow: /*/github');
   });
 
-  test('the cloud host keeps working as it always has', async ({ page, baseURL }) => {
+  test('the old cloud host answers 410 with a page, and the route folder 404', async ({
+    page,
+    baseURL,
+  }) => {
     const cloud = (baseURL ?? '').replace('://', '://cloud.');
-    const response = await page.goto(`${cloud}/es`);
-    expect(response?.status()).toBe(200);
-    await expect(page).toHaveURL(/\/\/cloud\.[^/]+\/es$/);
-    // The old address with the folder's name still goes to the short one, on its own host.
-    await page.goto(`${cloud}/es/cloud/docs`);
-    await expect(page).toHaveURL(/\/\/cloud\.[^/]+\/es\/docs$/);
+    const main = new URL(baseURL ?? 'http://localhost:3000');
+    // Every address of the old host: 410 and a page that says where the console is, no redirect.
+    for (const path of ['/es/docs?x=1', '/es', '/', '/en/console/acme', '/robots.txt']) {
+      const response = await page.request.get(`${cloud}${path}`, { maxRedirects: 0 });
+      expect(response.status(), path).toBe(410);
+      expect(response.headers()['location'], path).toBeUndefined();
+    }
+    await page.goto(`${cloud}/es/console`);
+    await expect(
+      page.getByRole('heading', { name: 'La consola ya está en codeqlick.com' }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Ir a codeqlick.com' }).click();
+    await expect(page).toHaveURL(`${main.origin}/es`);
+    // The route folder is a 404 on the main host, never a redirect and never served.
+    for (const path of ['/es/cloud/docs', '/es/cloud', '/cloud/console']) {
+      const response = await page.request.get(`${main.origin}${path}`, { maxRedirects: 0 });
+      expect(response.status(), path).toBe(404);
+    }
   });
 });

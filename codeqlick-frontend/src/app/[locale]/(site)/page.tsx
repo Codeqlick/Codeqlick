@@ -14,7 +14,16 @@ import { resolveLocale } from '@/i18n/locale';
 import { getPublicCloudPlan } from '@/lib/api/cloud';
 import { env } from '@/lib/env';
 import { absoluteUrl, localeAlternates } from '@/lib/seo';
-import { CONTACT_EMAIL, docsHref, signUpHref, SITE_NAME, SOCIAL_LINKS, TAGLINE } from '@/lib/site';
+import {
+  CONTACT_EMAIL,
+  docsHref,
+  pricingHref,
+  signUpHref,
+  SITE_NAME,
+  SOCIAL_LINKS,
+  TAGLINE,
+  termsHref,
+} from '@/lib/site';
 import home from './page.module.css';
 
 /** The frameworks the platform recognises in a repository (`cloud-detect.ts` in the API). */
@@ -257,12 +266,10 @@ export default async function HomePage({ params }: PageProps) {
         </div>
         {offer ? (
           <>
-            <Plans offer={offer} locale={locale} signUp={signUp} />
+            <Plans offer={offer} locale={locale} signUp={signUp} page="home" />
             <p className={styles.links}>
-              <a href={`/${locale}/cloud#plans-title`}>{t('pricing.compare')}</a>
-              <a href={`/${locale}/cloud/terms-of-use#${CLOUD_PRO_TERMS_ANCHOR[locale]}`}>
-                {t('pricing.terms')}
-              </a>
+              <a href={pricingHref(locale)}>{t('pricing.compare')}</a>
+              <a href={termsHref(locale, CLOUD_PRO_TERMS_ANCHOR[locale])}>{t('pricing.terms')}</a>
             </p>
           </>
         ) : (

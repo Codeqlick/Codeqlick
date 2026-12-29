@@ -13,7 +13,7 @@ function terms(owner: LegalOwner, locale: SiteLocale, hostingDomain: string): st
   if (locale === 'es') {
     return `## Quién presta el servicio
 
-Codeqlick Cloud (cloud.codeqlick.com) es un servicio de:
+Codeqlick Cloud (codeqlick.com) es un servicio de:
 
 ${ownerLines(owner, locale)}
 
@@ -53,7 +53,7 @@ Tampoco se permite abusar del servicio (por ejemplo, usarlo como almacén de arc
 
 ## Denuncias y suspensión
 
-Cualquiera puede denunciar una página alojada en cloud.codeqlick.com/es/report. Revisamos cada denuncia. Si un proyecto incumple estas condiciones lo suspendemos: sus direcciones muestran un aviso y no admite despliegues. Avisamos a los propietarios con el motivo, y pueden responder para que lo revisemos. En casos graves o repetidos podemos borrar el proyecto o el equipo.
+Cualquiera puede denunciar una página alojada en codeqlick.com/es/report. Revisamos cada denuncia. Si un proyecto incumple estas condiciones lo suspendemos: sus direcciones muestran un aviso y no admite despliegues. Avisamos a los propietarios con el motivo, y pueden responder para que lo revisemos. En casos graves o repetidos podemos borrar el proyecto o el equipo.
 
 ## Disponibilidad y copias
 
@@ -89,7 +89,7 @@ Para cualquier duda, escribe a ${MAIL}.`;
   }
   return `## Who provides the service
 
-Codeqlick Cloud (cloud.codeqlick.com) is a service of:
+Codeqlick Cloud (codeqlick.com) is a service of:
 
 ${ownerLines(owner, locale)}
 
@@ -129,7 +129,7 @@ Abusing the service is not allowed either (for example, using it as file storage
 
 ## Reports and suspension
 
-Anyone can report a hosted page at cloud.codeqlick.com/en/report. We review every report. If a project breaks these terms we suspend it: its addresses show a notice and it takes no deployments. We tell the owners why, and they can reply so we review it. In serious or repeated cases we may delete the project or the team.
+Anyone can report a hosted page at codeqlick.com/en/report. We review every report. If a project breaks these terms we suspend it: its addresses show a notice and it takes no deployments. We tell the owners why, and they can reply so we review it. In serious or repeated cases we may delete the project or the team.
 
 ## Availability and backups
 

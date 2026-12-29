@@ -9,7 +9,7 @@ import { listMenuSitemap } from '@/lib/api/menus';
 import { listPosts } from '@/lib/api/posts';
 import { getCalculator } from '@/lib/api/calculator';
 import { getBookingSlots } from '@/lib/api/bookings';
-import { legalOwner } from '@/lib/env';
+import { env, legalOwner } from '@/lib/env';
 import { menuLanguageAddresses, menuLocale } from '@/lib/menu';
 import { absoluteUrl } from '@/lib/seo';
 import { isStatusHost } from '@/lib/status-host';
@@ -31,6 +31,9 @@ const STATIC_PATHS = [
   '/blog',
   '/about',
   '/apps',
+  '/pricing',
+  '/terms-of-use',
+  ...(env.CLOUD_DOCS_URL ? [] : ['/docs']),
   '/contact',
   '/security',
   ...(legalOwner ? ['/legal', '/privacy'] : []),

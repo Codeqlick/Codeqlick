@@ -6,23 +6,22 @@ import { CLOUD_PRO_TERMS_ANCHOR } from '@/content/legal/anchors';
 import { resolveLocale } from '@/i18n/locale';
 import { getPublicCloudPlan } from '@/lib/api/cloud';
 import { pageMetadata } from '@/lib/seo';
-import { signUpHref } from '@/lib/site';
+import { signUpHref, termsHref } from '@/lib/site';
 import { PlanTable, SUMMARY_ROWS } from '@/app/[locale]/cloud/PlanTable';
+import { Plans } from '@/components/home/Plans';
 import home from '../page.module.css';
-import services from '../services/services.module.css';
+import styles from './pricing.module.css';
 
 type PageProps = { params: Promise<{ locale: string }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'Pricing' });
-  // Not indexed until the switch of the console's address (architecture 6.3.1, slice 3).
   return pageMetadata({
     locale,
     path: '/pricing',
     title: t('metaTitle'),
     description: t('metaDescription'),
-    noindex: true,
   });
 }
 
@@ -43,7 +42,7 @@ export default async function PricingPage({ params }: PageProps) {
 
   return (
     <>
-      <header className={`wrap ${services.header}`}>
+      <header className={`wrap ${styles.header}`}>
         <div className={home.intro}>
           <p className="eyebrow">{t('eyebrow')}</p>
           <h1 id="pricing-title" className={home.title}>
@@ -53,32 +52,39 @@ export default async function PricingPage({ params }: PageProps) {
         </div>
       </header>
 
-      <section className={`wrap ${home.section}`} aria-labelledby="pricing-title">
+      <div className={`wrap ${styles.section}`}>
         {offer ? (
           <>
-            <p>{t('plansLead')}</p>
-            <PlanTable
-              t={tPlan}
-              limits={offer.limits}
-              price={offer.price}
-              rows={SUMMARY_ROWS}
-              locale={locale}
-            />
-            <p>
-              <a href={`/${locale}/cloud/terms-of-use#${CLOUD_PRO_TERMS_ANCHOR[locale]}`}>
-                {t('terms')}
-              </a>
+            <h2 className="visually-hidden">{t('plans')}</h2>
+            {/* The same cards as the home page. */}
+            <Plans offer={offer} locale={locale} signUp={signUpHref(locale)} page="pricing" />
+            <p className={styles.links}>
+              <a href={termsHref(locale, CLOUD_PRO_TERMS_ANCHOR[locale])}>{t('terms')}</a>
             </p>
+            <section className={styles.compare} aria-labelledby="pricing-compare">
+              <h2 id="pricing-compare" className={styles.h2}>
+                {t('compare')}
+              </h2>
+              <PlanTable
+                t={tPlan}
+                limits={offer.limits}
+                rows={SUMMARY_ROWS}
+                locale={locale}
+                captionHidden
+              />
+            </section>
           </>
         ) : (
-          <p>{t('unavailable')}</p>
+          <>
+            <p>{t('unavailable')}</p>
+            <p>
+              <Button href={signUpHref(locale)} external data-umami-event="cta-pricing-start">
+                {t('start')}
+              </Button>
+            </p>
+          </>
         )}
-        <p>
-          <Button href={signUpHref(locale)} external data-umami-event="cta-pricing-start">
-            {t('start')}
-          </Button>
-        </p>
-      </section>
+      </div>
     </>
   );
 }

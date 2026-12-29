@@ -204,10 +204,10 @@ block (proxying `/v1/account/ws`), delete those lines, then `sudo nginx -t && su
 staging does not.
 
 Until the page has content it answers `404`. In the Codeqlick team's console on
-https://cloud.codeqlick.com (no code, once):
+https://codeqlick.com/en/console (no code, once):
 
 1. Create the monitors: `https://codeqlick.com` (Website), `https://api.codeqlick.com/v1/health`
-   (API), `https://cloud.codeqlick.com` (Cloud console), `https://account.codeqlick.com`
+   (API), `https://codeqlick.com/en/console` (Cloud console, which redirects to sign-in), `https://account.codeqlick.com`
    (Account), `https://meetings.codeqlick.com` (Meetings), `https://menu.codeqlick.com` (Menu),
    `https://docs.codeqlick.com` (Documentation) and one address of a project served by Cloud's
    hosting (Cloud hosting).
@@ -447,7 +447,7 @@ Check them on every host:
 
 ```bash
 for h in codeqlick.com meetings.codeqlick.com citas.codeqlick.com menu.codeqlick.com account.codeqlick.com status.codeqlick.com \
-  cloud.codeqlick.com api.codeqlick.com; do
+  api.codeqlick.com; do
   echo "== $h"; curl -sI "https://$h/en" | grep -iE '^(content-security|strict-transport|permissions|x-frame|cross-origin-opener|referrer)'
 done
 ```
@@ -711,14 +711,16 @@ GitHub App**:
 | Setting | Value |
 |---|---|
 | Name | `Codeqlick Cloud` (its slug, e.g. `codeqlick-cloud`, goes in `GITHUB_APP_SLUG`) |
-| Homepage URL | `https://cloud.codeqlick.com` |
-| Callback URL | `https://cloud.codeqlick.com/github/setup` |
+| Homepage URL | `https://codeqlick.com` |
+| Callback URL | `https://codeqlick.com/github/setup` |
 | Request user authorization (OAuth) during installation | **on** |
 | Setup URL | (greyed out with the above: GitHub uses the callback) |
 | Webhook | active, URL `https://api.codeqlick.com/v1/cloud/github/webhook`, a secret (`openssl rand -hex 32`) |
 | Repository permissions | Contents: Read-only · Metadata: Read-only · Pull requests: Read and write · Commit statuses: Read and write |
 | Subscribe to events | Push · Pull request (installation events are always sent) |
 | Where can it be installed | Any account |
+
+**After the console moved to codeqlick.com** (done on 2026-12-29, before the switch): the two fields above of the App already created were changed to these values in its settings page on GitHub (the second is called "Redirect URI" there now). The old host answers `410` and redirects nothing, so installing the App from GitHub would fail with the old ones. No `.env` step is left: the API reads the console's address from `CONSOLE_URL` (default `https://codeqlick.com`) and ignores an older `CLOUD_URL` line of `/srv/codeqlick/.env`.
 
 Then: note the **App ID** and the **Client ID**, generate a **client secret** and a **private key**
 (a `.pem` file), and add to `/srv/codeqlick/.env`:
@@ -871,7 +873,7 @@ it, and `.github/workflows/docs.yml` only gates pull requests. Until the steps b
 nothing changes: the console keeps its own `/docs` page. Run them once, in order, after the pull
 request is merged and deployed:
 
-1. **Create the project.** In the console (cloud.codeqlick.com) open the Codeqlick team and create
+1. **Create the project.** In the console (codeqlick.com/en/console) open the Codeqlick team and create
    a project with the slug `codeqlick-docs` (`docs` itself is reserved).
 2. **Connect the repository.** In the project's Git tab connect this repository (the GitHub App
    must be installed on it, see "Codeqlick Cloud: builds from Git") and set: root folder
@@ -937,7 +939,7 @@ names. Safe to run again; if the names don't resolve here yet, run it again a fe
 
 Developers' static sites (architecture 4.13 and 8.3) are served from `/srv/codeqlick/cloud`
 under a hosting domain of their own (`CLOUD_HOSTING_DOMAIN`, decision 33: never codeqlick.com).
-The console (cloud.codeqlick.com) is a web app and publishes itself; **deploying stays off**
+The console (codeqlick.com/en/console, a part of the website) publishes itself; **deploying stays off**
 (the API answers 503) until this one-time setup is done.
 
 1. Register the hosting domain (e.g. `codeqlick.app`) at OVH with the team's account, so its DNS
@@ -966,6 +968,11 @@ The console (cloud.codeqlick.com) is a web app and publishes itself; **deploying
    fails) and reloads Nginx; every other step skips what is already done. The branch addresses
    (`<project>--b-<branch>.<domain>`) changed the template, so run it once after that release is
    merged, or those addresses won't resolve.
+
+   The pages visitors see on a hosted address (`deploy/cloud/pages`: nothing published, not found,
+   suspended) are copied to `/srv/codeqlick/cloud/pages` by this script, and by nothing else: a
+   change to them reaches the server only when it runs again (it links to codeqlick.com since the
+   old host went away; until then they show the old address).
 
 Custom domains of Cloud projects are published by the same cron as client sites
 (`sync-sites.sh`, through `cq-site add <domain> cloud <slug>`) once the API has verified them.

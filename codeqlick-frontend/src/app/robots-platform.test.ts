@@ -29,11 +29,9 @@ describe('the platform in robots.txt (architecture 6.3.1)', () => {
     }
   });
 
-  it('is as it was on the apps’ hosts, the console’s own included', async () => {
-    for (const host of ['cloud.codeqlick.com', 'meetings.codeqlick.com']) {
-      const paths = await disallow(host);
-      expect(paths).not.toContain('/es/console$');
-      expect(paths).toContain('/*/admin');
-    }
+  it('is as it was on the apps’ hosts', async () => {
+    const paths = await disallow('meetings.codeqlick.com');
+    expect(paths).not.toContain('/es/console$');
+    expect(paths).toContain('/*/admin');
   });
 });

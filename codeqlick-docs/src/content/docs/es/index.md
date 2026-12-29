@@ -25,7 +25,7 @@ Codeqlick Cloud es un conjunto de herramientas para desarrolladores de proyectos
 
 Trabajas en un **equipo**. Un equipo tiene **proyectos**, y cada proyecto es una cosa desplegable, como una web. El nombre de un proyecto se convierte en su dirección: un proyecto llamado `web` vive en `https://web.codeqlick.app`.
 
-Todo lo que ves en la consola de [cloud.codeqlick.com](https://cloud.codeqlick.com) también está disponible con la CLI y con la API HTTP en `https://api.codeqlick.com/v1/cloud`. Los scripts y los trabajos de CI inician sesión con un [token de API](/es/api-tokens/).
+Todo lo que ves en la consola de [codeqlick.com](https://codeqlick.com/es/console) también está disponible con la CLI y con la API HTTP en `https://api.codeqlick.com/v1/cloud`. Los scripts y los trabajos de CI inician sesión con un [token de API](/es/api-tokens/).
 
 ## Qué es gratis
 

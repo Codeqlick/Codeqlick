@@ -25,7 +25,13 @@ export async function AppHeader({ app, locale, config, user }: AppHeaderProps) {
   return (
     <header className={styles.header}>
       <div className={styles.brand}>
-        <Logo href={`/${app}`} size="sm" label={t('homeLabel')} />
+        {app === 'cloud' ? (
+          // The console and the website are two documents with two policies (architecture 6.3.1):
+          // the way to the website's home page is a full page load, not a client-side navigation.
+          <Logo href={`/${locale}`} plain size="sm" label={t('homeLabel')} />
+        ) : (
+          <Logo href={`/${app}`} size="sm" label={t('homeLabel')} />
+        )}
         <span className={styles.brandApp}>{t('brand')}</span>
       </div>
       <div className={styles.actions}>

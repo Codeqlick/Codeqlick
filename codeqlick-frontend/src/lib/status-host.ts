@@ -29,7 +29,7 @@ export function statusHostFor(host: string): string {
   return `${STATUS}.${mainHostOf(host)}`;
 }
 
-export type StatusRoute = WebappRoute | { action: 'notfound' };
+export type StatusRoute = WebappRoute;
 
 /**
  * Where a request goes on the status host:
@@ -62,6 +62,8 @@ export function routeStatus(
   if (section === 'login' || section === 'register') {
     return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${pathname}` };
   }
+  // The console's route folder is no address on any host (architecture 6.3.1).
+  if (section === 'cloud') return { action: 'notfound' };
   if (SITE_SECTIONS.includes(section) || WEBAPPS.some((app) => app === section)) {
     return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${pathname}` };
   }

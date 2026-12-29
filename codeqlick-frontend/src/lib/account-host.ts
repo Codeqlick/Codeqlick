@@ -99,6 +99,8 @@ export function routeAccount(
     if (!redirectOld) return { action: 'pass' };
     return { action: 'redirect', to: `/${locale}${rest.slice(ACCOUNT.length + 1)}` };
   }
+  // The console's route folder is no address on any host (architecture 6.3.1).
+  if (section === 'cloud') return { action: 'notfound' };
   if (SITE_SECTIONS.includes(section) || WEBAPPS.some((app) => app === section)) {
     return { action: 'redirect', to: `${protocol}//${mainHostOf(host)}${pathname}` };
   }

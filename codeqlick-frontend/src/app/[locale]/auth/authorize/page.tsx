@@ -61,7 +61,7 @@ export default async function AuthorizePage({ params, searchParams }: PageProps)
   const self = `/${locale}/authorize?${query.toString()}`;
   const signIn = (): never => {
     if (!authorize.register) redirect(`/${locale}/login?next=${encodeURIComponent(self)}`);
-    const app = WEBAPPS.find((name) => name === authorize.client);
+    const app = WEBAPPS.find((name) => name === authorize.client || name === query.get('app'));
     redirect(`/${locale}/register?next=${encodeURIComponent(self)}${app ? `&app=${app}` : ''}`);
   };
 

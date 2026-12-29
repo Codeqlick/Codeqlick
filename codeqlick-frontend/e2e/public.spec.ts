@@ -10,11 +10,11 @@ test.describe('public site', () => {
     const header = page.getByRole('navigation', { name: 'Principal' });
     await expect(header.getByRole('link', { name: 'Entrar' })).toHaveAttribute(
       'href',
-      '/es/cloud/console',
+      '/es/console',
     );
     await expect(header.getByRole('link', { name: 'Empieza gratis' })).toHaveAttribute(
       'href',
-      '/es/cloud/register?next=/es/cloud/console',
+      '/es/register?next=/es/console',
     );
     // The page is only about the platform: the apps and the studio are a link away.
     const main = page.locator('#main');

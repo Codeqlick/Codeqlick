@@ -17,6 +17,7 @@ import {
   safeReturnPath,
   ssoClientForHost,
   ssoCookieName,
+  appOfAuthorizeNext,
   startSso,
 } from './sso';
 
@@ -52,6 +53,8 @@ describe('single sign-on helpers (decision 108)', () => {
       '/en/portal',
       'es/portal',
       '/es/auth/callback',
+      '/es/cloud/console/acme',
+      '/es/cloud',
       '/es/login?next=/es/portal',
       '/es/portal\n',
       `/es/${'a'.repeat(2050)}`,
@@ -247,6 +250,48 @@ describe('single sign-on helpers (decision 108)', () => {
     expect(decodeSsoCookie(open.cookie.value)?.returnTo).toBe('');
   });
 
+  it('carries a sign-up that ends in the console, so the email leads there and not to the portal', async () => {
+    const fromWebsite = async (next: string | null, register = true) =>
+      new URL(
+        (
+          await startSso({
+            client: 'site',
+            host: 'codeqlick.com',
+            protocol: 'https:',
+            locale: 'es',
+            next,
+            register,
+          })
+        ).url,
+      );
+    expect((await fromWebsite('/es/console')).searchParams.get('app')).toBe('cloud');
+    // The route's folder is no address, so it is no way back either.
+    expect((await fromWebsite('/es/cloud/console')).searchParams.get('app')).toBeNull();
+    // Anything else keeps its way: the client portal, a sign-in, no way back at all.
+    expect((await fromWebsite('/es/portal')).searchParams.get('app')).toBeNull();
+    // A sign-in that may turn into a sign-up carries it too; with a query, as an invitation has.
+    expect((await fromWebsite('/es/console', false)).searchParams.get('app')).toBe('cloud');
+    expect((await fromWebsite('/es/invite?token=x')).searchParams.get('app')).toBe('cloud');
+    expect((await fromWebsite('/es/console?x=1', false)).searchParams.get('app')).toBe('cloud');
+    expect((await fromWebsite('/es/portal?x=1')).searchParams.get('app')).toBeNull();
+    expect((await fromWebsite(null)).searchParams.get('app')).toBeNull();
+    // And the flow still comes back to the console on the main host.
+    expect(landingPath('site', 'es', '/es/console', 'CLIENT')).toBe('/es/console');
+  });
+
+  it('reads the app a sign-in address was started for, for "Create an account"', () => {
+    const authorize = (query: string) =>
+      `/es/authorize?client=site&state=${'s'.repeat(43)}${query}`;
+    expect(appOfAuthorizeNext(authorize('&app=cloud'))).toBe('cloud');
+    // The client portal's, and anything that is not an authorize address, carry nothing.
+    expect(appOfAuthorizeNext(authorize(''))).toBeNull();
+    expect(appOfAuthorizeNext(authorize('&app=admin'))).toBeNull();
+    expect(appOfAuthorizeNext('/es/console?app=cloud')).toBeNull();
+    expect(appOfAuthorizeNext('https://evil.example/es/authorize?app=cloud')).toBeNull();
+    expect(appOfAuthorizeNext('//evil.example/es/authorize?app=cloud')).toBeNull();
+    expect(appOfAuthorizeNext(null)).toBeNull();
+  });
+
   it('refuses a tampered cookie', () => {
     expect(decodeSsoCookie(undefined)).toBeNull();
     expect(decodeSsoCookie('not-base64-json')).toBeNull();
@@ -267,16 +312,15 @@ describe('single sign-on helpers (decision 108)', () => {
     expect(landingPath('site', 'es', '/es/console/acme?tab=git', 'CLIENT')).toBe(
       '/es/console/acme?tab=git',
     );
+    // The route's folder is no address: it is no way back, and the person lands in their area.
     expect(landingPath('site', 'es', '/es/cloud/console/acme?tab=git', 'CLIENT')).toBe(
-      '/es/console/acme?tab=git',
+      '/es/portal',
     );
-    expect(landingPath('site', 'en', '/en/cloud/terms-of-use', 'ADMIN')).toBe('/en/terms-of-use');
-    // The old landing and other paths are not touched; an open redirect still isn't one.
-    expect(landingPath('site', 'en', '/en/cloud', 'CLIENT')).toBe('/en/cloud');
+    expect(landingPath('site', 'en', '/en/cloud/terms-of-use', 'ADMIN')).toBe('/en/admin');
+    expect(landingPath('site', 'en', '/en/cloud', 'CLIENT')).toBe('/en/portal');
+    // Other paths are not touched; an open redirect still isn't one.
     expect(landingPath('site', 'en', '/en/cloudy/x', 'CLIENT')).toBe('/en/cloudy/x');
     expect(landingPath('site', 'en', '//evil.example', 'CLIENT')).toBe('/en/portal');
-    // The cloud host's own landing is the same as before.
-    expect(landingPath('cloud', 'es', '/es/cloud/console/acme', 'CLIENT')).toBe('/es/console/acme');
   });
 
   it('routes the sign-in addresses of a client host', () => {

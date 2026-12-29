@@ -136,7 +136,7 @@ export async function AppMenu({ app, locale, config, user }: AppMenuProps) {
             {switcherApps(app).map(({ app: other }) => (
               <li key={other}>
                 <a
-                  href={webappUrl(other, locale)}
+                  href={webappUrl(other, locale, other === 'cloud' ? '/console' : '')}
                   className={styles.appItem}
                   data-umami-event="app-switcher"
                   data-umami-event-from={app}

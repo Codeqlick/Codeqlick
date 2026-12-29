@@ -3,7 +3,7 @@ import type { AppLocale } from '@/i18n/routing';
 import { Logo } from '@/components/brand/Logo';
 import { Button } from '@/components/ui/Button';
 import { absoluteUrl } from '@/lib/seo';
-import { consoleHref, docsHref, signUpHref } from '@/lib/site';
+import { consoleHref, docsHref, pricingHref, signUpHref } from '@/lib/site';
 import { LocaleSwitcher } from './LocaleSwitcher';
 import { MobileNav } from './MobileNav';
 import { NavLinks } from './NavLinks';
@@ -15,7 +15,7 @@ export async function SiteHeader({ locale }: { locale: AppLocale }) {
 
   const links = [
     { href: absoluteUrl(`/${locale}#product`), label: t('product'), raw: true },
-    { href: absoluteUrl(`/${locale}#pricing`), label: t('pricing'), raw: true },
+    { href: pricingHref(locale), label: t('pricing'), raw: true },
     { href: docsHref(locale), label: t('docs'), raw: true },
     { href: '/apps', label: t('apps') },
     { href: '/blog', label: t('blog') },

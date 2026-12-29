@@ -23,12 +23,17 @@ export const STACK = [
 ] as const;
 
 /**
- * Creating an account and landing in the platform's console. It starts on the console's host, so the
- * confirmation email knows where to take the person: a plain link, since it leaves this host.
+ * Creating an account and landing in the platform's console, on this same host (architecture
+ * 6.3.1): the sign-up carries on to the console as the site's own client, and the confirmation
+ * email leads there too (not to the client portal). A plain link: the console has its own policy.
  */
-export const signUpHref = (locale: string) =>
-  `/${locale}/cloud/register?next=/${locale}/cloud/console`;
+export const signUpHref = (locale: string) => `/${locale}/register?next=/${locale}/console`;
 /** The console: it asks a signed-out visitor to sign in. */
-export const consoleHref = (locale: string) => `/${locale}/cloud/console`;
-/** The documentation; `/cloud/docs` redirects to its own site once it has one. */
-export const docsHref = (locale: string) => `/${locale}/cloud/docs`;
+export const consoleHref = (locale: string) => `/${locale}/console`;
+/** The documentation; `/docs` redirects to its own site once it has one. */
+export const docsHref = (locale: string) => `/${locale}/docs`;
+/** The plans and prices. */
+export const pricingHref = (locale: string) => `/${locale}/pricing`;
+/** The terms of use of the platform, from an anchor if given. */
+export const termsHref = (locale: string, anchor?: string) =>
+  `/${locale}/terms-of-use${anchor ? `#${anchor}` : ''}`;

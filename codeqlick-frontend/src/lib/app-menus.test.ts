@@ -66,7 +66,7 @@ describe('the apps', () => {
     expect(cloudMenu('es', { signedIn: true }, '/cloud/docs').sections[0]!.items[1]!.external).toBe(
       undefined,
     );
-    expect(menu.signInHref).toBe('/login?next=/es/cloud/console');
+    expect(menu.signInHref).toBe('/login?next=/es/console');
   });
 
   it('only uses messages that exist', () => {
