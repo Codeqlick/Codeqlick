@@ -503,3 +503,15 @@
     display: none;
   }
 }
+
+/* On the narrowest screens the dots give way, so the window's title and its "example" tag fit whole. */
+@media (max-width: 380px) {
+  .dots {
+    display: none;
+  }
+
+  .bar {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+}
