@@ -38,7 +38,11 @@ export function CodeBlock({ children, labels }: { children: ReactNode; labels: C
 
   return (
     <div className={styles.codeBlock}>
-      <pre ref={pre}>{children}</pre>
+      {/* Focusable, so a long line can be scrolled with the keyboard (WCAG 2.1.1). */}
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <pre ref={pre} tabIndex={0}>
+        {children}
+      </pre>
       {supported ? (
         <>
           <button

@@ -29,7 +29,7 @@ import {
   mainHostOf,
   routeAccount,
 } from './lib/account-host';
-import { PLATFORM_PAGE_HEADER, cspApp } from './lib/csp-app';
+import { PLATFORM_PAGE_HEADER, PLATFORM_PUBLIC_VALUE, cspApp } from './lib/csp-app';
 import { isStatusHost, routeStatus } from './lib/status-host';
 import { cspHeaders, makeNonce, type CspContext } from './lib/security-headers';
 import {
@@ -47,6 +47,7 @@ import {
   WEBAPPS,
   isOldHost,
   isPlatformPath,
+  isPlatformPublicPath,
   isRouteFolderPath,
   routeWebapp,
   webappForHost,
@@ -263,7 +264,12 @@ async function route(request: NextRequest): Promise<NextResponse> {
     // back to it, not to the route it is rewritten to (architecture 6.3.1).
     const onMainHost = !isStatusHost(host) && !(sso && isAccountHost(host)) && !webappForHost(host);
     const visible = onMainHost && isPlatformPath(pathname) ? pathname : undefined;
-    if (visible) routed.headers.set(PLATFORM_PAGE_HEADER, '1');
+    if (visible) {
+      routed.headers.set(
+        PLATFORM_PAGE_HEADER,
+        isPlatformPublicPath(pathname) ? PLATFORM_PUBLIC_VALUE : '1',
+      );
+    }
     return rewritten(await handle(routed, visible), url, routed.headers);
   }
   return handle(request);

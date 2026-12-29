@@ -92,6 +92,15 @@ export function isPlatformPath(pathname: string): boolean {
   return section !== undefined && PLATFORM_SECTIONS.includes(section);
 }
 
+/** The platform's public pages, which wear the website's frame (architecture 6.3.1). */
+export const PLATFORM_PUBLIC_SECTIONS = ['docs', 'report', 'terms-of-use'] as const;
+
+/** True for the documentation, the terms and the report form (and anything below them). */
+export function isPlatformPublicPath(pathname: string): boolean {
+  const section = localeOf(pathname.split(/[?#]/, 1)[0]!)?.section;
+  return section !== undefined && (PLATFORM_PUBLIC_SECTIONS as readonly string[]).includes(section);
+}
+
 /** Menu's own routes (architecture 4.20): never read as a menu's short link. */
 const MENU_ROUTES = [
   'editar',

@@ -304,6 +304,11 @@ describe('proxy: the console on the main host (architecture 6.3.1)', () => {
   it('tells the not-found page it is the console’s, with a header a visitor can’t send', async () => {
     const console = await signedIn('codeqlick.com', '/es/console/nada');
     expect(console.headers.get('x-middleware-request-x-platform-page')).toBe('1');
+    // The documentation, the terms and the report form wear the website's frame, 404 included.
+    for (const path of ['/es/docs/nada', '/es/report/nada', '/en/terms-of-use/nada']) {
+      const page = await signedIn('codeqlick.com', path);
+      expect(page.headers.get('x-middleware-request-x-platform-page'), path).toBe('public');
+    }
     // A forged header on any other page is dropped.
     const forged = await proxy(
       new NextRequest('http://codeqlick.com/es/about', {

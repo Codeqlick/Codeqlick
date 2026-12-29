@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import type { ReactNode } from 'react';
 import type { AppLocale } from '@/i18n/routing';
 import { Logo } from '@/components/brand/Logo';
 import { Link } from '@/i18n/navigation';
@@ -23,7 +24,29 @@ function NavItems({ items }: { items: { href: string; label: string; raw?: boole
   ));
 }
 
-export async function SiteFooter({ locale }: { locale: AppLocale }) {
+function FooterLink({
+  href,
+  locale,
+  plain,
+  children,
+}: {
+  href: string;
+  locale: string;
+  plain?: boolean;
+  children: ReactNode;
+}) {
+  return plain ? (
+    <a href={`/${locale}${href}`} className={styles.link}>
+      {children}
+    </a>
+  ) : (
+    <Link href={href} className={styles.link}>
+      {children}
+    </Link>
+  );
+}
+
+export async function SiteFooter({ locale, plain }: { locale: AppLocale; plain?: boolean }) {
   const t = await getTranslations({ locale, namespace: 'Footer' });
   const tc = await getTranslations({ locale, namespace: 'Common' });
   const tn = await getTranslations({ locale, namespace: 'Nav' });
@@ -32,6 +55,9 @@ export async function SiteFooter({ locale }: { locale: AppLocale }) {
   // oxlint-disable-next-line react/purity
   const year = new Date().getFullYear();
 
+  // The website's pages: client links, or plain ones (a full page load) in the platform's frame.
+  const page = (path: string, label: string) =>
+    plain ? { href: `/${locale}${path}`, label, raw: true } : { href: path, label };
   const columns = [
     {
       id: 'platform',
@@ -41,7 +67,7 @@ export async function SiteFooter({ locale }: { locale: AppLocale }) {
         { href: pricingHref(locale), label: tn('pricing'), raw: true },
         { href: docsHref(locale), label: tn('docs'), raw: true },
         { href: consoleHref(locale), label: tn('console'), raw: true },
-        { href: '/blog', label: tn('blog') },
+        page('/blog', tn('blog')),
       ],
     },
     {
@@ -51,20 +77,20 @@ export async function SiteFooter({ locale }: { locale: AppLocale }) {
         { href: `/${locale}/menu`, label: 'Menu', raw: true },
         { href: `/${locale}/citas`, label: 'Citas', raw: true },
         { href: `/${locale}/meetings`, label: 'Meetings', raw: true },
-        { href: '/website-check', label: t('websiteCheck') },
-        { href: '/security-check', label: t('securityCheck') },
+        page('/website-check', t('websiteCheck')),
+        page('/security-check', t('securityCheck')),
       ],
     },
     {
       id: 'company',
       title: t('company'),
       links: [
-        { href: '/about', label: tn('about') },
-        { href: '/contact', label: tn('contact') },
-        { href: '/services', label: t('services') },
-        { href: '/basic-website', label: tw('footerLink') },
-        { href: '/work', label: tn('work') },
-        { href: '/login', label: t('login') },
+        page('/about', tn('about')),
+        page('/contact', tn('contact')),
+        page('/services', t('services')),
+        page('/basic-website', tw('footerLink')),
+        page('/work', tn('work')),
+        page('/login', t('login')),
       ],
     },
   ];
@@ -73,7 +99,7 @@ export async function SiteFooter({ locale }: { locale: AppLocale }) {
     <footer className={styles.footer}>
       <div className={`wrap ${styles.grid}`}>
         <div className={styles.brand}>
-          <Logo href="/" label={tc('homeLabel')} />
+          <Logo href={plain ? `/${locale}` : '/'} plain={plain} label={tc('homeLabel')} />
           <ul className={styles.social} aria-label={t('social')}>
             {SOCIAL_LINKS.map((link) => (
               <li key={link.name}>
@@ -112,31 +138,31 @@ export async function SiteFooter({ locale }: { locale: AppLocale }) {
           {legalOwner ? (
             <>
               <li>
-                <Link href="/legal" className={styles.link}>
+                <FooterLink href="/legal" locale={locale} plain={plain}>
                   {t('legal')}
-                </Link>
+                </FooterLink>
               </li>
               <li>
-                <Link href="/privacy" className={styles.link}>
+                <FooterLink href="/privacy" locale={locale} plain={plain}>
                   {t('privacy')}
-                </Link>
+                </FooterLink>
               </li>
             </>
           ) : null}
           <li>
-            <Link href="/security" className={styles.link}>
+            <FooterLink href="/security" locale={locale} plain={plain}>
               {t('security')}
-            </Link>
+            </FooterLink>
           </li>
           <li>
-            <Link href="/terms-of-use" className={styles.link}>
+            <a href={`/${locale}/terms-of-use`} className={styles.link}>
               {t('platformTerms')}
-            </Link>
+            </a>
           </li>
           <li>
-            <Link href="/report" className={styles.link}>
+            <a href={`/${locale}/report`} className={styles.link}>
               {t('report')}
-            </Link>
+            </a>
           </li>
         </ul>
       </div>

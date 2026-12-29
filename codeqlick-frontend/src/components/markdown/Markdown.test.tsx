@@ -97,7 +97,7 @@ describe('Markdown with copyCode', () => {
       <Markdown copyCode={labels}>{`Run \`this\`:\n\n${block}`}</Markdown>,
     );
     expect(html).toMatch(
-      /<div[^>]*><pre><code class="language-sh">npx @codeqlick\/cli login\n<\/code><\/pre><\/div>/,
+      /<div[^>]*><pre tabindex="0"><code class="language-sh">npx @codeqlick\/cli login\n<\/code><\/pre><\/div>/,
     );
     // Rendered on the server (no Clipboard API yet): no button, so hydration matches.
     expect(html).not.toContain('<button');
@@ -110,7 +110,7 @@ describe('Markdown with copyCode', () => {
     const html = renderToStaticMarkup(
       <Markdown copyCode={labels}>{'Run:\n\n    npm ci\n'}</Markdown>,
     );
-    expect(html).toMatch(/<div[^>]*><pre><code>npm ci\n<\/code><\/pre><\/div>/);
+    expect(html).toMatch(/<div[^>]*><pre tabindex="0"><code>npm ci\n<\/code><\/pre><\/div>/);
   });
 
   it('leaves code blocks unwrapped without it', () => {
@@ -126,7 +126,7 @@ describe('Markdown with copyCode', () => {
       </Markdown>,
     );
     expect(html).toMatch(/<h2 id="install"[^>]*>Install<a href="#install"/);
-    expect(html).toMatch(/<div[^>]*><pre><code class="language-sh">/);
+    expect(html).toMatch(/<div[^>]*><pre tabindex="0"><code class="language-sh">/);
     expect(html.match(/<div/g)).toHaveLength(2);
   });
 });

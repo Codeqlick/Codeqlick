@@ -6,7 +6,7 @@ import { SiteHeader } from '@/components/layout/SiteHeader';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { localeOrDefault } from '@/i18n/locale';
 import { headers } from 'next/headers';
-import { PLATFORM_PAGE_HEADER } from '@/lib/csp-app';
+import { PLATFORM_PAGE_HEADER, PLATFORM_PUBLIC_VALUE } from '@/lib/csp-app';
 import { requestWebapp } from '@/lib/webapp-request';
 import { NotFoundContent } from './[locale]/(site)/NotFoundContent';
 import { fontVariables } from './fonts';
@@ -23,7 +23,11 @@ export default async function RootNotFound() {
   // handles). The paths its matcher skips are files (a single segment with a dot, `/x.y`, or a
   // file under the file folders): `/x.y` is skipped and does render this page, but never as the
   // console's, which has no such address.
-  const platform = (await headers()).get(PLATFORM_PAGE_HEADER) === '1';
+  const mark = (await headers()).get(PLATFORM_PAGE_HEADER);
+  // The documentation, the terms and the report form wear the website's frame, with its links as
+  // plain links (they are the platform's document): so does their 404.
+  const publicPage = mark === PLATFORM_PUBLIC_VALUE;
+  const platform = mark === '1';
   const app = platform ? 'cloud' : await requestWebapp();
 
   return (
@@ -40,11 +44,11 @@ export default async function RootNotFound() {
             <a className="skip-link" href="#main">
               {t('skipToContent')}
             </a>
-            <SiteHeader locale={locale} />
+            <SiteHeader locale={locale} plain={publicPage} />
             <main id="main">
-              <NotFoundContent locale={locale} />
+              <NotFoundContent locale={locale} homeHref={publicPage ? `/${locale}` : undefined} />
             </main>
-            <SiteFooter locale={locale} />
+            <SiteFooter locale={locale} plain={publicPage} />
           </ClientMessages>
         )}
       </body>
