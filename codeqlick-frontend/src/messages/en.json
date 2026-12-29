@@ -120,12 +120,13 @@
       "seeAll": "See all the products",
       "items": {
         "hosting": {
-          "line": "Push to GitHub or run one command. Every change gets a preview, and going back to an earlier version takes one click.",
+          "line": "Push to GitHub or run one command, and your site is online.",
           "points": [
-            "A preview for every branch and pull request",
+            "A preview for every branch and pull request, where your team can comment",
             "Back to an earlier version in one click",
-            "Your own domain, with the HTTPS certificate issued for you"
-          ]
+            "Your own domain, with HTTPS included"
+          ],
+          "comment": "The footer link still goes to the old page."
         },
         "databases": {
           "line": "PostgreSQL 18 for your projects, over TLS, with a copy every day."
@@ -153,7 +154,7 @@
       "visits": "Analytics",
       "counted": "1 visit counted",
       "publish": "Then publish the folder",
-      "code": "<form action=\"%API%/cloud/forms/cqf_…\" method=\"POST\">\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Message\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\" tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Send</button>\n</form>\n\n<script defer src=\"%API%/cloud/analytics/script.js\"></script>"
+      "code": "<form\n  action=\"%API%/cloud/forms/cqf_…\"\n  method=\"POST\"\n>\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Message\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\"\n         tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Send</button>\n</form>\n\n<script\n  defer\n  src=\"%API%/cloud/analytics/script.js\"\n></script>"
     },
     "pricing": {
       "title": "Start free, grow when you want",

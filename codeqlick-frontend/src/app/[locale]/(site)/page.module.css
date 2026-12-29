@@ -173,7 +173,15 @@ h1.title {
     display: grid;
     grid-template-columns: auto 1fr;
     column-gap: 0.75rem;
-    padding-top: 0.75rem;
+    padding-top: 0.6rem;
+  }
+
+  .stepTitle {
+    font-size: 1.05rem;
+  }
+
+  .steps {
+    gap: 0.5rem;
   }
 
   .stepBody {

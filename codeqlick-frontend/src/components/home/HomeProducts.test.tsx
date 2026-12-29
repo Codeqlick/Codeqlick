@@ -28,6 +28,10 @@ vi.mock('@/components/products/ProductPicture', () => ({
   ),
 }));
 
+vi.mock('./HostingHomePicture', () => ({
+  HostingHomePicture: () => <i data-picture="hosting" data-compact="own" />,
+}));
+
 const { HomeProducts } = await import('./HomeProducts');
 
 const render = async (locale: 'en' | 'es') =>
@@ -41,7 +45,10 @@ describe('the home page’s products', () => {
         expect(html, `${locale}/${slug}`).toMatch(
           new RegExp(`href="/products/${slug}"[^>]*data-umami-event="cta-home-product-${slug}"`),
         );
-        expect(html, `${locale}/${slug}`).toContain(`data-picture="${slug}" data-compact="yes"`);
+        // Hosting has its own picture (a comment on a preview), the first one shows the deployments.
+        expect(html, `${locale}/${slug}`).toContain(
+          `data-picture="${slug}" data-compact="${slug === 'hosting' ? 'own' : 'yes'}"`,
+        );
       }
       expect(html.match(/<h3/g), locale).toHaveLength(6);
     }
@@ -58,6 +65,10 @@ describe('the home page’s products', () => {
       for (const slug of PRODUCT_SLUGS) expect(html, slug).toContain(items[slug].line);
       // A promise about speed we can't prove isn't made.
       expect(html).not.toMatch(/in a second|en un segundo/i);
+      // We don't issue the certificates ourselves.
+      expect(html).not.toMatch(/certificat/i);
+      // Each thing is said once: going back to an earlier version is in the points, not the line.
+      expect(items.hosting.line).not.toMatch(/one click|un clic/i);
     }
   });
 });

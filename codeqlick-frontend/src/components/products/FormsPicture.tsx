@@ -16,34 +16,38 @@ export async function FormsPicture({ locale, compact }: PictureProps) {
       compact={compact}
     >
       <div className={compact ? undefined : styles.split}>
-        <div className={styles.card}>
-          <p className={styles.title}>
-            <span>Contact</span>
-            <span className={`${styles.badge} ${styles.ok}`}>{t('forms.on')}</span>
-          </p>
-          <p className={styles.small}>{t('forms.snippet')}</p>
-          <pre className={styles.code}>
-            <span className={styles.tag}>&lt;form</span> <span className={styles.attr}>action</span>
-            =<span className={styles.str}>&quot;…/forms/cqf_…&quot;</span>{' '}
-            <span className={styles.attr}>method</span>=
-            <span className={styles.str}>&quot;POST&quot;</span>
-            <span className={styles.tag}>&gt;</span>
-            {'\n  '}
-            <span className={styles.tag}>&lt;input</span> <span className={styles.attr}>name</span>=
-            <span className={styles.str}>&quot;email&quot;</span>{' '}
-            <span className={styles.attr}>required</span>
-            <span className={styles.tag}>&gt;</span>
-            {'\n  '}
-            <span className={styles.tag}>&lt;textarea</span>{' '}
-            <span className={styles.attr}>name</span>=
-            <span className={styles.str}>&quot;message&quot;</span>
-            <span className={styles.tag}>&gt;&lt;/textarea&gt;</span>
-            {'\n  '}
-            <span className={styles.tag}>&lt;button&gt;</span>
-            {'\n'}
-            <span className={styles.tag}>&lt;/form&gt;</span>
-          </pre>
-        </div>
+        {compact ? null : (
+          <div className={styles.card}>
+            <p className={styles.title}>
+              <span>Contact</span>
+              <span className={`${styles.badge} ${styles.ok}`}>{t('forms.on')}</span>
+            </p>
+            <p className={styles.small}>{t('forms.snippet')}</p>
+            <pre className={styles.code}>
+              <span className={styles.tag}>&lt;form</span>{' '}
+              <span className={styles.attr}>action</span>=
+              <span className={styles.str}>&quot;…/forms/cqf_…&quot;</span>{' '}
+              <span className={styles.attr}>method</span>=
+              <span className={styles.str}>&quot;POST&quot;</span>
+              <span className={styles.tag}>&gt;</span>
+              {'\n  '}
+              <span className={styles.tag}>&lt;input</span>{' '}
+              <span className={styles.attr}>name</span>=
+              <span className={styles.str}>&quot;email&quot;</span>{' '}
+              <span className={styles.attr}>required</span>
+              <span className={styles.tag}>&gt;</span>
+              {'\n  '}
+              <span className={styles.tag}>&lt;textarea</span>{' '}
+              <span className={styles.attr}>name</span>=
+              <span className={styles.str}>&quot;message&quot;</span>
+              <span className={styles.tag}>&gt;&lt;/textarea&gt;</span>
+              {'\n  '}
+              <span className={styles.tag}>&lt;button&gt;</span>
+              {'\n'}
+              <span className={styles.tag}>&lt;/form&gt;</span>
+            </pre>
+          </div>
+        )}
         <div className={styles.col}>
           <div className={`${styles.card} ${styles.pop}`}>
             <p className={styles.title}>

@@ -134,7 +134,7 @@ export default async function HomePage({ params }: PageProps) {
           <h2 id="how-title" className={styles.title}>
             {t('how.title')}
           </h2>
-          <p className={`${styles.lead} ${styles.leadOptional}`}>{t('how.lead')}</p>
+          <p className={styles.lead}>{t('how.lead')}</p>
         </div>
         <ol className={home.steps}>
           {STEPS.map((key, index) => (
@@ -155,7 +155,7 @@ export default async function HomePage({ params }: PageProps) {
             <h2 id="product-title" className={styles.title}>
               {t('products.title')}
             </h2>
-            <p className={`${styles.lead} ${styles.leadOptional}`}>{t('products.lead')}</p>
+            <p className={styles.lead}>{t('products.lead')}</p>
           </div>
           <HomeProducts locale={locale} domain={domain} free={offer?.limits.FREE} />
           <p className={styles.links}>
@@ -202,7 +202,10 @@ export default async function HomePage({ params }: PageProps) {
         )}
       </section>
 
-      <section className={`wrap ${styles.sectionTight}`} aria-labelledby="faq-title">
+      <section
+        className={`wrap ${styles.sectionTight} ${styles.followsWhite}`}
+        aria-labelledby="faq-title"
+      >
         <h2 id="faq-title" className={styles.title}>
           {t('faq.title')}
         </h2>

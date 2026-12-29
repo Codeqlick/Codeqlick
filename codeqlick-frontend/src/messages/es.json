@@ -120,12 +120,13 @@
       "seeAll": "Ver todos los productos",
       "items": {
         "hosting": {
-          "line": "Haz push a GitHub o ejecuta un comando. Cada cambio tiene su vista previa y volver a una versión anterior lleva un clic.",
+          "line": "Haz push a GitHub o ejecuta un comando, y tu web está en línea.",
           "points": [
-            "Una vista previa por cada rama y cada pull request",
+            "Una vista previa por cada rama y cada pull request, donde tu equipo puede comentar",
             "Volver a una versión anterior con un clic",
-            "Tu propio dominio, con el certificado HTTPS emitido por nosotros"
-          ]
+            "Tu propio dominio, con HTTPS incluido"
+          ],
+          "comment": "El enlace del pie sigue yendo a la página antigua."
         },
         "databases": {
           "line": "PostgreSQL 18 para tus proyectos, por TLS y con una copia cada día."
@@ -153,7 +154,7 @@
       "visits": "Analítica",
       "counted": "1 visita contada",
       "publish": "Después, publica la carpeta",
-      "code": "<form action=\"%API%/cloud/forms/cqf_…\" method=\"POST\">\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Mensaje\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\" tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Enviar</button>\n</form>\n\n<script defer src=\"%API%/cloud/analytics/script.js\"></script>"
+      "code": "<form\n  action=\"%API%/cloud/forms/cqf_…\"\n  method=\"POST\"\n>\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Mensaje\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\"\n         tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Enviar</button>\n</form>\n\n<script\n  defer\n  src=\"%API%/cloud/analytics/script.js\"\n></script>"
     },
     "pricing": {
       "title": "Empieza gratis, crece cuando quieras",

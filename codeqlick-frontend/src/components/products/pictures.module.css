@@ -474,3 +474,8 @@
     display: none;
   }
 }
+
+/* Without its numbers, the chart is the whole picture: give it room. */
+.compact .chart {
+  height: 6rem;
+}

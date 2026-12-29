@@ -132,16 +132,8 @@
 
 .picture {
   min-width: 0;
+  margin-top: auto;
   pointer-events: none;
-}
-
-/* A piece of the picture only: its top, fading out, so the small cards stay short. */
-.half .picture,
-.third .picture {
-  max-height: 11.5rem;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
-  mask-image: linear-gradient(to bottom, #000 65%, transparent);
 }
 
 .hosting .picture {
@@ -154,6 +146,12 @@
     align-items: stretch;
   }
 
+  /* In a column the flex basis would be a height: let the content decide. */
+  .hosting .text,
+  .hosting .picture {
+    flex: none;
+  }
+
   .third {
     grid-column: span 3;
   }
@@ -161,6 +159,11 @@
   .third:last-child {
     grid-column: 1 / -1;
   }
+}
+
+.icon {
+  display: none;
+  color: var(--color-fuchsia-dark);
 }
 
 @media (max-width: 640px) {
@@ -171,19 +174,38 @@
   }
 
   .card {
-    gap: var(--space-3);
     padding: 1.1rem;
   }
 
-  /* On phones only hosting keeps its picture: six would be six screens of pictures. */
+  /* The small products are a list with an icon each; only Hosting keeps its picture. */
+  .half,
+  .third {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0 var(--space-4);
+    padding: 0.8rem 1rem;
+  }
+
+  .half .line,
+  .third .line {
+    font-size: 0.9rem;
+  }
+
+  .half .text,
+  .third .text {
+    gap: 0.15rem;
+  }
+
+  .half .icon,
+  .third .icon {
+    display: block;
+    margin-top: 0.15rem;
+  }
+
   .half .picture,
   .third .picture {
     display: none;
-  }
-
-  .half,
-  .third {
-    padding: 0.9rem 1.1rem;
   }
 
   .half .name,
@@ -191,18 +213,12 @@
     font-size: 1.125rem;
   }
 
-  .half .line,
-  .third .line {
-    font-size: 0.9375rem;
-  }
-
   .half .link,
   .third .link {
-    margin-top: 0;
-    font-size: 0.9375rem;
+    margin-top: 0.25rem;
   }
 
   .hosting .picture {
-    display: none;
+    max-height: none;
   }
 }

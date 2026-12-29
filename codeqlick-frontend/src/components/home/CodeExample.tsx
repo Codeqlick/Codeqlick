@@ -27,30 +27,32 @@ export async function CodeExample({ locale, domain }: { locale: AppLocale; domai
           {`\`\`\`html\n${code}\n\`\`\``}
         </Markdown>
       </div>
-      <div className={styles.arrives}>
-        <p className={styles.arrivesTitle}>{t('arrives')}</p>
-        <div className={`${pictures.card} ${styles.panel}`}>
-          <p className={pictures.title}>
-            <span>{t('messages')}</span>
-            <span className={`${pictures.badge} ${pictures.ok}`}>{tp('pic.arrived')}</span>
-          </p>
-          <p className={pictures.small}>ada@example.com</p>
-          <p className={styles.message}>{tp('pic.formAdaText')}</p>
-          <p className={`${pictures.title} ${styles.second}`}>
-            <span>{t('visits')}</span>
-            <span className={`${pictures.badge} ${pictures.ok}`}>{tc('analytics.on')}</span>
-          </p>
-          <p className={pictures.small}>
-            <span className={pictures.mono}>/</span> · {t('counted')}
-          </p>
+      <div className={styles.side}>
+        <div className={styles.arrives}>
+          <p className={styles.arrivesTitle}>{t('arrives')}</p>
+          <div className={`${pictures.card} ${styles.panel}`}>
+            <p className={pictures.title}>
+              <span>{t('messages')}</span>
+              <span className={`${pictures.badge} ${pictures.ok}`}>{tp('pic.arrived')}</span>
+            </p>
+            <p className={pictures.small}>ada@example.com</p>
+            <p className={styles.message}>{tp('pic.formAdaText')}</p>
+            <p className={`${pictures.title} ${styles.second}`}>
+              <span>{t('visits')}</span>
+              <span className={`${pictures.badge} ${pictures.ok}`}>{tc('analytics.on')}</span>
+            </p>
+            <p className={pictures.small}>
+              <span className={pictures.mono}>/</span> · {t('counted')}
+            </p>
+          </div>
         </div>
-      </div>
-      <div className={styles.terminal}>
-        <p className={styles.publish}>{t('publish')}</p>
-        <pre className={styles.pre}>
-          <span className={styles.accent}>$ </span>npx @codeqlick/cli deploy dist --prod{'\n'}
-          <span className={styles.accent}>✓ </span>https://my-site.{domain}
-        </pre>
+        <div className={styles.terminal}>
+          <p className={styles.publish}>{t('publish')}</p>
+          <pre className={styles.pre}>
+            <span className={styles.accent}>$ </span>npx @codeqlick/cli deploy dist --prod{'\n'}
+            <span className={styles.accent}>✓ </span>https://my-site.{domain}
+          </pre>
+        </div>
       </div>
     </div>
   );
