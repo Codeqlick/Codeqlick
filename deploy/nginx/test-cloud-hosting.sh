@@ -1,12 +1,16 @@
 #!/bin/sh
 # Serves the platform's hosting site (cloud-hosting.conf.template and the snippets it includes) with a
 # real Nginx in a temporary folder, and checks what a visitor receives. Needs nginx, openssl and
-# curl; runs without root and touches nothing outside its folder.
+# curl; runs as a normal user and touches nothing outside its folder.
 #   sh deploy/nginx/test-cloud-hosting.sh
 set -eu
 
 cd "$(dirname "$0")"
 PATH="$PATH:/usr/sbin"
+if [ "$(id -u)" = 0 ]; then
+  echo "Run it as a normal user: as root, Nginx's workers can't read the temporary folder." >&2
+  exit 1
+fi
 T="$(mktemp -d)"
 PORT="${TEST_HTTPS_PORT:-18443}"
 HTTP_PORT="${TEST_HTTP_PORT:-18080}"
@@ -15,10 +19,11 @@ stop() {
   rm -rf "$T"
 }
 trap stop EXIT
+trap 'exit 1' INT TERM HUP
 
 # --- The site, rendered like setup-cloud.sh does, with the server's paths moved to the folder -----
 render() {
-  sed -e 's/__DOMAIN_RE__/example\\\\.test/g' -e 's/__DOMAIN__/example.test/g' \
+  sed -e 's/__DOMAIN_RE__/example\\.test/g' -e 's/__DOMAIN__/example.test/g' \
     -e "s|/srv/codeqlick|$T/srv|g" -e "s|/etc/nginx/|$T/etc/|g" \
     -e "s|/etc/letsencrypt/live/example.test|$T/cert|g" \
     -e "s|/etc/letsencrypt/options-ssl-nginx.conf|$T/etc/ssl.conf|g" \
@@ -49,6 +54,21 @@ http {
   uwsgi_temp_path $T/tmp/uwsgi;
   scgi_temp_path $T/tmp/scgi;
   include $T/etc/site.conf;
+  # A custom domain's site, in the shape that deploy/sites/cq-site gives it (kind "cloud").
+  server {
+    listen 127.0.0.1:$PORT ssl;
+    server_name custom.test;
+    ssl_certificate $T/cert/fullchain.pem;
+    ssl_certificate_key $T/cert/privkey.pem;
+    root $T/srv/cloud/hosts/my-site;
+    index index.html;
+    set \$cq_slug "my-site";
+    set \$cq_kind "production";
+    include $T/etc/snippets/cq-cloud-protection.conf;
+    location / {
+      try_files \$cq_path \$cq_path.html \$cq_path/ =404;
+    }
+  }
 }
 EOF
 
@@ -69,10 +89,10 @@ nginx -e "$T/error.log" -c "$T/nginx.conf" || {
 }
 
 failed=0
-# check <host label> <path> <status> <content type>
+# check <host> <path> <status> <content type>
 check() {
-  got="$(curl -sk --max-time 10 --retry 5 --retry-connrefused --resolve "$1.example.test:$PORT:127.0.0.1" \
-    -o "$T/body" -w '%{http_code} %{content_type}' "https://$1.example.test:$PORT$2" || true)"
+  got="$(curl -sk --max-time 10 --retry 5 --retry-connrefused --resolve "$1:$PORT:127.0.0.1" \
+    -o "$T/body" -w '%{http_code} %{content_type}' "https://$1:$PORT$2" || true)"
   if [ "$got" = "$3 $4" ]; then
     echo "ok    $1$2: $got"
   else
@@ -81,15 +101,17 @@ check() {
   fi
 }
 
-check my-site / 200 'text/html; charset=utf-8'
+check my-site.example.test / 200 'text/html; charset=utf-8'
 cmp "$T/body" "$DEPLOYMENT/index.html" || failed=1 # served as it is, never converted
-check my-site /style.css 200 'text/css; charset=utf-8'
-check my-site /notes.txt 200 'text/plain; charset=utf-8'
-check my-site /_astro/app.js 200 "$(sed -n 's/^ *\([a-z]*\/javascript\) .*/\1/p' /etc/nginx/mime.types | head -n 1); charset=utf-8"
-check my-site /data.json 200 'application/json'
-check my-site /photo.png 200 'image/png'
-check my-site /nothing 404 'text/html; charset=utf-8'
-check no-site / 404 'text/html; charset=utf-8'
+check my-site.example.test /style.css 200 'text/css; charset=utf-8'
+check my-site.example.test /notes.txt 200 'text/plain; charset=utf-8'
+check my-site.example.test /_astro/app.js 200 "$(sed -n 's/^ *\([a-z]*\/javascript\) .*/\1/p' /etc/nginx/mime.types | head -n 1); charset=utf-8"
+check my-site.example.test /data.json 200 'application/json'
+check my-site.example.test /photo.png 200 'image/png'
+check my-site.example.test /nothing 404 'text/html; charset=utf-8'
+check no-site.example.test / 404 'text/html; charset=utf-8'
+check custom.test / 200 'text/html; charset=utf-8'
+check custom.test /style.css 200 'text/css; charset=utf-8'
 
 if [ "$failed" != 0 ]; then
   cat "$T/error.log" >&2

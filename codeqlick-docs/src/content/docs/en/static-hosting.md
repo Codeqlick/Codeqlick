@@ -73,7 +73,7 @@ The answer says why: `400` for an invalid folder, `413` for size and `429` for t
 - When a file doesn't exist, Codeqlick serves your `404.html` with status 404, if you have one.
 - When you have a `200.html`, it is served instead for every missing path. Single-page apps use this for client-side routing: copy your app's `index.html` to `200.html`.
 - Files under `/_astro/`, `/assets/` and `/_next/static/` are cached for a year. HTML is revalidated on every visit.
-- HTML, CSS, JavaScript and plain text are served as UTF-8, also when the page has no `<meta charset>`. If a file is saved in another encoding, convert it to UTF-8 before deploying.
+- HTML, CSS, JavaScript, plain text, XML and RSS feeds are served as UTF-8, also when the page has no `<meta charset>`. If a file is saved in another encoding, convert it to UTF-8 before deploying.
 - Every response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and `Strict-Transport-Security`. HTTP requests are redirected to HTTPS.
 
 A project without a production deployment answers a "nothing here" page. A suspended project answers a "suspended" page.

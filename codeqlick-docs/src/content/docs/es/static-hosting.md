@@ -73,7 +73,7 @@ La respuesta indica el motivo: `400` para una carpeta no válida, `413` para el 
 - Cuando un archivo no existe, Codeqlick sirve tu `404.html` con estado 404, si tienes uno.
 - Cuando tienes un `200.html`, se sirve en su lugar para cada ruta que falta. Las aplicaciones de una página lo usan para el enrutado en el cliente: copia el `index.html` de tu app como `200.html`.
 - Los archivos bajo `/_astro/`, `/assets/` y `/_next/static/` se guardan en caché un año. El HTML se revalida en cada visita.
-- El HTML, el CSS, el JavaScript y el texto plano se sirven como UTF-8, también cuando la página no tiene `<meta charset>`. Si un archivo está guardado con otra codificación, conviértelo a UTF-8 antes de desplegar.
+- El HTML, el CSS, el JavaScript, el texto plano, el XML y los feeds RSS se sirven como UTF-8, también cuando la página no tiene `<meta charset>`. Si un archivo está guardado con otra codificación, conviértelo a UTF-8 antes de desplegar.
 - Cada respuesta lleva `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` y `Strict-Transport-Security`. Las peticiones HTTP se redirigen a HTTPS.
 
 Un proyecto sin despliegue de producción responde una página de "aquí no hay nada". Un proyecto suspendido responde una página de "suspendido".
