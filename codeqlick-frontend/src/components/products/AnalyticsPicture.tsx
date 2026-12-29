@@ -29,22 +29,24 @@ export async function AnalyticsPicture({ locale, compact }: PictureProps) {
         <span className={`${styles.badge} ${styles.ok}`}>{t('analytics.on')}</span>
         <span className={styles.badge}>{t('analytics.periods.30d')}</span>
       </div>
-      <div className={styles.stats}>
-        <div className={styles.stat}>
-          <span className={styles.small}>{t('analytics.visitors')}</span>
-          <span className={styles.statValue}>{number.format(1240)}</span>
-          <span className={styles.small}>
-            {t('analytics.changeVs', { value: '+12 %', previous })}
-          </span>
+      {compact ? null : (
+        <div className={styles.stats}>
+          <div className={styles.stat}>
+            <span className={styles.small}>{t('analytics.visitors')}</span>
+            <span className={styles.statValue}>{number.format(1240)}</span>
+            <span className={styles.small}>
+              {t('analytics.changeVs', { value: '+12 %', previous })}
+            </span>
+          </div>
+          <div className={styles.stat}>
+            <span className={styles.small}>{t('analytics.pageviews')}</span>
+            <span className={styles.statValue}>{number.format(3870)}</span>
+            <span className={styles.small}>
+              {t('analytics.changeVs', { value: '+8 %', previous })}
+            </span>
+          </div>
         </div>
-        <div className={styles.stat}>
-          <span className={styles.small}>{t('analytics.pageviews')}</span>
-          <span className={styles.statValue}>{number.format(3870)}</span>
-          <span className={styles.small}>
-            {t('analytics.changeVs', { value: '+8 %', previous })}
-          </span>
-        </div>
-      </div>
+      )}
       <svg className={styles.chart} viewBox="0 0 300 50" preserveAspectRatio="none">
         <line className={styles.chartAxis} x1="0" y1="49.5" x2="300" y2="49.5" />
         {DAYS.map((value, index) => (

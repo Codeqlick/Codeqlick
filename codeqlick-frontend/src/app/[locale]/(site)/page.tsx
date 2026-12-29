@@ -1,16 +1,18 @@
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { connection } from 'next/server';
-import { BrandSymbol } from '@/components/brand/Symbol';
-import { ServiceIcon } from '@/components/content/services';
+import { CodeExample } from '@/components/home/CodeExample';
+import { HeroPicture } from '@/components/home/HeroPicture';
+import { HomeProducts } from '@/components/home/HomeProducts';
 import { Plans } from '@/components/home/Plans';
 import styles from '@/components/home/landing.module.css';
+import { Faq, type Question } from '@/components/products/Faq';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { Button } from '@/components/ui/Button';
 import { buttonClassName } from '@/components/ui/buttonStyles';
 import { CLOUD_PRO_TERMS_ANCHOR } from '@/content/legal/anchors';
 import { resolveLocale } from '@/i18n/locale';
+import { Link } from '@/i18n/navigation';
 import { getPublicCloudPlan } from '@/lib/api/cloud';
 import { env } from '@/lib/env';
 import { absoluteUrl, localeAlternates } from '@/lib/seo';
@@ -40,31 +42,6 @@ const FRAMEWORKS = [
 ];
 const STEPS = ['connect', 'preview', 'publish'] as const;
 
-/** Icon paths (24×24, stroked), like the services'. */
-const ICONS = {
-  previews: (
-    <path d="M6 3v12M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9" />
-  ),
-  rollback: <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />,
-  database: (
-    <>
-      <ellipse cx="12" cy="5" rx="8" ry="3" />
-      <path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
-    </>
-  ),
-  storage: <path d="M3 7l2-4h14l2 4v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 7h18M10 12h4" />,
-  domains: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
-    </>
-  ),
-  forms: <path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h4" />,
-  analytics: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
-  monitors: <path d="M2 12h5l3-8 4 16 3-8h5" />,
-} satisfies Record<string, ReactNode>;
-const SMALL = ['database', 'storage', 'domains', 'forms', 'analytics', 'monitors'] as const;
-
 type PageProps = { params: Promise<{ locale: string }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -87,7 +64,8 @@ export default async function HomePage({ params }: PageProps) {
     getPublicCloudPlan(),
   ]);
   const signUp = signUpHref(locale);
-  const address = `my-site.${env.CLOUD_HOSTING_DOMAIN}`;
+  const domain = env.CLOUD_HOSTING_DOMAIN;
+  const faq = t.raw('faq.items') as Question[];
 
   return (
     <>
@@ -101,6 +79,18 @@ export default async function HomePage({ params }: PageProps) {
           slogan: TAGLINE,
           email: CONTACT_EMAIL,
           sameAs: SOCIAL_LINKS.map((link) => link.href),
+        }}
+      />
+
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: faq.map((item) => ({
+            '@type': 'Question',
+            name: item.q,
+            acceptedAnswer: { '@type': 'Answer', text: item.a },
+          })),
         }}
       />
 
@@ -121,41 +111,7 @@ export default async function HomePage({ params }: PageProps) {
             </a>
           </div>
           <p className={styles.note}>{t('hero.note')}</p>
-
-          <div className={styles.window} aria-hidden="true">
-            <div className={styles.windowBody}>
-              <div className={styles.bar}>
-                <span />
-                <span />
-                <span />
-                <span className={styles.address}>{address}</span>
-              </div>
-              <div className={styles.panes}>
-                <div className={styles.log}>
-                  <div>
-                    <span className={styles.accent}>$</span> git push origin main
-                  </div>
-                  <div className={styles.dim}>→ Astro</div>
-                  <div className={styles.dim}>→ npm run build</div>
-                  <div className={styles.dim}>→ HTTPS</div>
-                  <div>
-                    <span className={styles.accent}>✓</span> https://{address}
-                  </div>
-                </div>
-                <div className={styles.stages}>
-                  {STEPS.map((key) => (
-                    <div key={key} className={styles.stage}>
-                      {t(`window.${key}`)}
-                      <span className={styles.state}>{t(`window.${key}State`)}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className={styles.symbol}>
-              <BrandSymbol size={48} ringColor="#FFFFFF" />
-            </div>
-          </div>
+          <HeroPicture locale={locale} domain={domain} />
         </div>
       </section>
 
@@ -173,7 +129,7 @@ export default async function HomePage({ params }: PageProps) {
         </div>
       </section>
 
-      <section className={`wrap ${styles.section}`} aria-labelledby="how-title">
+      <section className={`wrap ${styles.sectionTight}`} aria-labelledby="how-title">
         <div className={styles.intro}>
           <h2 id="how-title" className={styles.title}>
             {t('how.title')}
@@ -197,63 +153,28 @@ export default async function HomePage({ params }: PageProps) {
         <section id="product" className={`wrap ${styles.section}`} aria-labelledby="product-title">
           <div className={styles.intro}>
             <h2 id="product-title" className={styles.title}>
-              {t('product.title')}
+              {t('products.title')}
             </h2>
-            <p className={styles.lead}>{t('product.lead')}</p>
+            <p className={styles.lead}>{t('products.lead')}</p>
           </div>
-          <ul className={styles.bento}>
-            <li className={`${styles.cell} ${styles.wide}`}>
-              <ServiceIcon icon={ICONS.previews} className={styles.cellIcon} />
-              <h3 className={styles.cellTitle}>{t('product.previews.title')}</h3>
-              <p className={styles.cellBody}>{t('product.previews.body')}</p>
-              <div className={styles.rows} aria-hidden="true">
-                <div className={styles.row}>
-                  <span>main</span>
-                  <span className={styles.tag}>{t('product.production')}</span>
-                </div>
-                <div className={styles.row}>
-                  <span>new-header</span>
-                  <span className={styles.tag}>{t('product.preview')}</span>
-                </div>
-              </div>
-            </li>
-            <li className={`${styles.cell} ${styles.inkCell}`}>
-              <ServiceIcon icon={ICONS.rollback} className={styles.cellIcon} />
-              <h3 className={styles.cellTitle}>{t('product.rollback.title')}</h3>
-              <p className={styles.cellBody}>{t('product.rollback.body')}</p>
-              <div className={styles.rows} aria-hidden="true">
-                <div className={styles.row}>
-                  <span>
-                    <span className={styles.accent}>$</span> codeqlick rollback
-                  </span>
-                </div>
-              </div>
-            </li>
-            {SMALL.map((key) => (
-              <li key={key} className={styles.cell}>
-                <ServiceIcon icon={ICONS[key]} className={styles.cellIcon} />
-                <h3 className={styles.cellTitle}>{t(`product.${key}.title`)}</h3>
-                <p className={styles.cellBody}>{t(`product.${key}.body`)}</p>
-              </li>
-            ))}
-          </ul>
+          <HomeProducts locale={locale} domain={domain} free={offer?.limits.FREE} />
+          <p className={styles.links}>
+            <Link href="/products" data-umami-event="cta-home-products">
+              {t('products.seeAll')}
+            </Link>
+          </p>
         </section>
       </div>
 
-      <section className={styles.dark} aria-labelledby="cli-title">
-        <div className={`wrap ${styles.section} ${styles.split}`}>
+      <section className={styles.dark} aria-labelledby="example-title">
+        <div className={`wrap ${styles.section}`}>
           <div className={styles.intro}>
-            <h2 id="cli-title" className={styles.title}>
-              {t('cli.title')}
+            <h2 id="example-title" className={styles.title}>
+              {t('example.title')}
             </h2>
-            <p className={styles.lead}>{t('cli.lead')}</p>
+            <p className={styles.lead}>{t('example.lead')}</p>
           </div>
-          <pre className={styles.terminal}>
-            <span className={styles.accent}>$ </span>npx @codeqlick/cli login{'\n'}
-            <span className={styles.accent}>$ </span>npx @codeqlick/cli init{'\n'}
-            <span className={styles.accent}>$ </span>npx @codeqlick/cli deploy dist --prod{'\n'}
-            <span className={styles.accent}>✓ </span>https://{address}
-          </pre>
+          <CodeExample locale={locale} domain={domain} />
         </div>
       </section>
 
@@ -279,6 +200,16 @@ export default async function HomePage({ params }: PageProps) {
             </Button>
           </div>
         )}
+      </section>
+
+      <section
+        className={`wrap ${styles.sectionTight} ${styles.followsWhite}`}
+        aria-labelledby="faq-title"
+      >
+        <h2 id="faq-title" className={styles.title}>
+          {t('faq.title')}
+        </h2>
+        <Faq items={faq} />
       </section>
 
       <section className={home.ctaSection} aria-labelledby="cta-title">

@@ -1,0 +1,146 @@
+/* The home page's example, on the dark band: the code, what arrives and the command. */
+.example {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: var(--space-5) var(--space-6);
+  align-items: start;
+}
+
+.code {
+  position: relative;
+  min-width: 0;
+}
+
+.arrivesTitle,
+.publish {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-code-comment);
+}
+
+.arrives {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--color-ink);
+}
+
+.arrives > * + * {
+  margin-top: 0;
+}
+
+.panel {
+  --pic-line: var(--color-line);
+  background: var(--color-white);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.terminal {
+  min-width: 0;
+  margin-top: auto;
+}
+
+/* The code in a box like the terminal's; the copy button sits above its first line. */
+.example .code div pre {
+  margin: 0;
+  padding: 2.75rem 1.25rem 1rem;
+  border: 1px solid var(--color-code-dot);
+  border-radius: var(--radius-lg);
+  background: var(--color-ink-hover);
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.pre {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--color-code-dot);
+  border-radius: var(--radius-lg);
+  background: var(--color-ink-hover);
+  font-family: var(--font-family-mono);
+  font-size: 0.9rem;
+  line-height: 1.9;
+  color: var(--color-code-text);
+}
+
+.muted {
+  color: var(--color-muted-on-ink);
+}
+
+.accent {
+  color: var(--color-fuchsia-light);
+}
+
+@media (max-width: 900px) {
+  .example {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .pre {
+    padding: 0.75rem 1rem;
+    line-height: 1.6;
+    font-size: 0.8rem;
+  }
+
+  .example .code div pre {
+    padding-top: 2.75rem;
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+
+  .example {
+    gap: var(--space-4);
+  }
+}
+
+.message {
+  margin: 0;
+}
+
+.second {
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-line);
+}
+
+/* The file's name is the header of the box, on the strip where the copy button sits. */
+.file {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0 7rem 0 1.25rem;
+  border-bottom: 1px solid var(--color-code-dot);
+  font-family: var(--font-family-mono);
+  font-size: 0.8125rem;
+  color: var(--color-code-text);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.setup {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-white);
+  font-weight: 600;
+}

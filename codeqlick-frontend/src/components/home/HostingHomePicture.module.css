@@ -1,0 +1,7 @@
+/* The comment is the picture's content, as the Comments tab shows it, not a box in the window. */
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+}

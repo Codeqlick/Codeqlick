@@ -458,3 +458,60 @@
   gap: 0.75rem;
   min-width: 0;
 }
+
+/* Small, the chart is a hint, not the loudest thing on the page. */
+.compact .chartBarSoft {
+  fill: var(--color-fuchsia-light);
+  fill-opacity: 0.35;
+}
+
+.compact .chartBar {
+  fill: var(--color-fuchsia-light);
+}
+
+@media (max-width: 640px) {
+  .tabsWide {
+    display: none;
+  }
+}
+
+/* Without its numbers, the chart is the whole picture: give it room. */
+.compact .chart {
+  height: 6rem;
+}
+
+/* The small pictures: a thin border and a barely visible shadow, not a smudge on white. */
+.compact {
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 1px 2px rgba(20, 16, 31, 0.06);
+}
+
+.compact .body {
+  flex: 1;
+}
+
+/* Small windows say only what fits whole: the section's name, without the project. */
+.compact .scope,
+.compact .sep {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .scope,
+  .sep {
+    display: none;
+  }
+}
+
+/* On the narrowest screens the dots give way, so the window's title and its "example" tag fit whole. */
+@media (max-width: 380px) {
+  .dots {
+    display: none;
+  }
+
+  .bar {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+}
