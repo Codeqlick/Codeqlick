@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { Role } from '../src/generated/prisma/client.js';
+import { CitasRemindersService } from '../src/modules/citas/citas-reminders.service.js';
 import { CitasService } from '../src/modules/citas/citas.service.js';
 import { MailService, type MailMessage } from '../src/modules/mail/mail.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -277,5 +278,36 @@ describe('Citas (e2e)', () => {
     sent.length = 0;
     await citas.sendReminders(now);
     expect(sent.filter((message) => message.subject.startsWith('Recordatorio'))).toHaveLength(0);
+  });
+
+  it('deletes appointments 12 months after their date, cancelled ones too, and keeps the rest', async () => {
+    const slug = `antiguas-${tag}`;
+    await createPage(slug);
+    const [a, b, c, d] = await slotsOf(slug);
+    const ids: string[] = [];
+    for (const slot of [a, b, c, d]) {
+      ids.push(((await book(slug, slot!).expect(201)).body as { id: string }).id);
+    }
+    const now = new Date();
+    const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+    const move = (id: string, days: number, status: 'CONFIRMED' | 'CANCELLED') =>
+      prisma.appointment.update({
+        where: { id },
+        data: { startsAt: daysAgo(days), endsAt: daysAgo(days - 0.02), status },
+      });
+    await move(ids[0]!, 366, 'CONFIRMED');
+    await move(ids[1]!, 366, 'CANCELLED');
+    await move(ids[2]!, 364, 'CONFIRMED');
+    sent.length = 0;
+
+    await app.get(CitasRemindersService).run(now);
+
+    const left = await prisma.appointment.findMany({
+      where: { id: { in: ids } },
+      select: { id: true },
+    });
+    expect(left.map((row) => row.id).sort()).toEqual([ids[2]!, ids[3]!].sort());
+    // Nobody is emailed about it.
+    expect(sent.filter((message) => /cancel/i.test(message.subject))).toHaveLength(0);
   });
 });

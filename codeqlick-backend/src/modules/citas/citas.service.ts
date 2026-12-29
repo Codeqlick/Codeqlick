@@ -111,6 +111,8 @@ const REMINDER_MIN_HOURS = 2;
 /** No reminder for appointments booked this close to their start: the confirmation is fresh. */
 const REMINDER_FRESH_BOOKING_HOURS = 26;
 const HOUR_MS = 3_600_000;
+/** How long an appointment is kept after its date: the privacy policy says up to 12 months. */
+export const KEEP_APPOINTMENTS_DAYS = 365;
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -319,6 +321,7 @@ export class CitasService {
       if (!(await this.repository.claimReminder(row.id, now))) continue;
       const locale = toApiLocale(row.locale);
       this.send(
+        row.id,
         appointmentReminderEmail(
           this.facts(row, locale),
           locale,
@@ -329,6 +332,15 @@ export class CitasService {
       sent += 1;
     }
     return sent;
+  }
+
+  // ---- Retention -------------------------------------------------------------------------------
+
+  /** Deletes for good the appointments older than the privacy policy allows; returns how many. */
+  deleteOldAppointments(now = new Date()): Promise<number> {
+    return this.repository.deleteAppointmentsBefore(
+      new Date(now.getTime() - KEEP_APPOINTMENTS_DAYS * 24 * HOUR_MS),
+    );
   }
 
   // ---- Helpers ---------------------------------------------------------------------------------
@@ -344,6 +356,7 @@ export class CitasService {
     const bookerLocale = toApiLocale(row.locale);
     const locale = by === 'owner' ? bookerLocale : ownerLocale;
     this.send(
+      row.id,
       appointmentCancelledEmail(
         this.facts(row, locale),
         by === 'owner' ? 'booker' : 'owner',
@@ -360,6 +373,7 @@ export class CitasService {
     const ownerLocale = toApiLocale(row.page.owner.locale);
     const cancelUrl = `${this.citasUrl()}/${locale}/cancelar?token=${token}`;
     this.send(
+      row.id,
       appointmentConfirmedEmail(
         this.facts(row, locale),
         cancelUrl,
@@ -369,6 +383,7 @@ export class CitasService {
       ),
     );
     this.send(
+      row.id,
       appointmentOwnerEmail(
         this.facts(row, ownerLocale),
         `${this.citasUrl()}/${ownerLocale}`,
@@ -519,10 +534,13 @@ export class CitasService {
     };
   }
 
-  private send(message: MailMessage): void {
+  /** The log names the appointment, never the person: it has no time limit. */
+  private send(appointmentId: string, message: MailMessage): void {
     this.mail.send(message).catch((error: unknown) => {
       const reason = error instanceof Error ? error.message : String(error);
-      this.logger.error(`Citas email to ${message.to} failed: ${reason}`);
+      this.logger.error(
+        `Citas email of appointment ${appointmentId} failed: ${reason.replace(/\S+@\S+/g, '[email]')}`,
+      );
     });
   }
 }

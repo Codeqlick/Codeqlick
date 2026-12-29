@@ -89,6 +89,17 @@ runs. `SITES_SERVER_IP` must be set: coturn announces it. It asks for sudo.
 The profile was called `videochat` while the video chat existed: `deploy/deploy.sh` renames it in
 `.env` on its own, so an existing coturn keeps running.
 
+**coturn keeps no log**, because the privacy policy says so: its messages carry callers' IP
+addresses and account ids. `docker compose logs coturn` shows
+nothing on purpose (Docker says that it can't read this log). To look into a
+problem, watch it live and don't save the output (calls through the relay drop while it restarts):
+
+```bash
+docker compose -f docker-compose.prod.yml stop coturn
+docker compose -f docker-compose.prod.yml run --rm coturn        # Ctrl+C to stop
+docker compose -f docker-compose.prod.yml up -d coturn
+```
+
 ### Ports shared with the other projects on the VPS
 
 The VPS also runs Neoqlick and CircleSfera (their own folders in `/srv`; never touch them). Ports

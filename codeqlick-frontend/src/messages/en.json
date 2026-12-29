@@ -4184,6 +4184,7 @@
       "showUpcoming": "See upcoming appointments",
       "empty": "No upcoming appointments. When someone books, you'll get an email and it will show here.",
       "emptyPast": "No past appointments yet.",
+      "pastNote": "Appointments are deleted 12 months after their date.",
       "loadError": "We couldn't load your appointments.",
       "cancelled": "Cancelled",
       "cancel": "Cancel",

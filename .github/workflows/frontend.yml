@@ -9,7 +9,8 @@ on:
       - 'codeqlick-frontend/**'
       - '.github/workflows/frontend.yml'
   pull_request:
-    # Also the folders that the guard test `src/content/one-name.test.ts` reads.
+    # Also what the guard tests `src/content/one-name.test.ts` and
+    # `src/content/legal/citas-meetings.test.ts` read.
     paths:
       - 'codeqlick-frontend/**'
       - 'codeqlick-backend/src/**'
@@ -17,6 +18,7 @@ on:
       - 'codeqlick-builder/**'
       - 'codeqlick-cli/**'
       - 'deploy/cloud/pages/**'
+      - 'docker-compose.prod.yml'
       - '.github/workflows/frontend.yml'
 
 concurrency:

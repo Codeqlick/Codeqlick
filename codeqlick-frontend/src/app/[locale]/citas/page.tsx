@@ -208,6 +208,7 @@ export default async function CitasLandingPage({ params, searchParams }: PagePro
               {scope === 'past' ? t('appointments.showUpcoming') : t('appointments.showPast')}
             </Button>
           </div>
+          {scope === 'past' ? <p className={styles.muted}>{t('appointments.pastNote')}</p> : null}
           {appointments === null ? (
             <p className={styles.muted}>{t('appointments.loadError')}</p>
           ) : appointments.length === 0 ? (
