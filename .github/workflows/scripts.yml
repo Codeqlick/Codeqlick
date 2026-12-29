@@ -41,8 +41,11 @@ jobs:
       - name: Backup copy (what stays and what expires)
         run: sh deploy/backup/test-backup.sh
 
-      - name: Release script (deploy.sh with stand-ins for docker and git)
+      - name: Release script (deploy.sh on real git repositories, stand-ins for docker)
         run: sh deploy/test-deploy.sh
+
+      - name: Deploy gate (deploy/gate.sh on recorded runs)
+        run: sh deploy/test-gate.sh
 
       - name: Hosted sites (the Nginx site, served for real)
         run: |

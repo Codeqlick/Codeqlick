@@ -1,33 +1,36 @@
 #!/bin/sh
-# Test of deploy/deploy.sh with stand-ins for docker, git, curl, sudo and sleep in a temporary
-# folder: nothing real is touched. CI runs it (.github/workflows/scripts.yml); run it by hand with
-#   sh deploy/test-deploy.sh
+# Test of deploy/deploy.sh against REAL git repositories (a bare "origin", a clone that plays the
+# server's checkout) with stand-ins for docker, curl, sudo and sleep in a temporary folder: nothing
+# real is touched. CI runs it (.github/workflows/scripts.yml); by hand: sh deploy/test-deploy.sh
 #
-# Covered: a normal release pulls the three images and builds nothing; a pull that fails builds
-# here; a release that doesn't serve leaves the tag as it was; `--tag` goes back (and refuses what
-# isn't a full commit, or images that exist nowhere); `--no-pull`; a checkout with local changes;
-# the previous release's images are kept and older ones removed; `.env`'s other lines survive.
+# Covered: the tag is the last commit that changed an image path (docs and compose commits keep it;
+# several commits in one push; a merge commit; a rewritten history); `--commit` releases exactly that
+# commit, refuses one that isn't main's and stops when the checkout is already past it; images are
+# pulled and nothing is built, or built when the pull fails (and a failed build stops the release);
+# a release that doesn't start, doesn't answer or needs a second `up -d`; `--tag` good, bad and a
+# commit that changed no image; `--no-pull`; local changes; a shallow clone or a history with no image
+# commit; the previous release's images are kept and older ones removed; `.env`'s other lines survive;
+# the workflow's path filters equal deploy/image-paths.
 set -eu
 
 here="$(cd "$(dirname "$0")" && pwd)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT INT TERM
-
-REPO="$T/repo"
 STATE="$T/state"
 BIN="$T/bin"
-mkdir -p "$REPO/deploy/cloud-pg" "$STATE" "$BIN"
-cp "$here/deploy.sh" "$here/image-paths" "$REPO/deploy/"
-printf '#!/bin/sh\n' > "$REPO/deploy/webapps.sh"
-chmod +x "$REPO/deploy/webapps.sh"
-: > "$REPO/deploy/cloud-pg/entrypoint.sh"
-: > "$REPO/deploy/cloud-pg/pg_hba.conf"
+mkdir -p "$STATE" "$BIN"
 : > "$STATE/images"
 : > "$STATE/calls"
 
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.test
+export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.test
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+
+# ---- stand-ins -------------------------------------------------------------------------------
+
 cat > "$BIN/docker" <<'STUB'
 #!/bin/sh
-# Stand-in: logs every call with the RELEASE_TAG it saw, and keeps a list of the local images.
+# Logs every call with the RELEASE_TAG it saw and keeps a list of the local images.
 echo "RELEASE_TAG=${RELEASE_TAG:-} docker $*" >> "$STATE/calls"
 reg=ghcr.io/codeqlick/codeqlick
 add_images() {
@@ -62,13 +65,22 @@ case "$1" in
         shift
         add_images "$@"
         ;;
-      build) add_images api web site-builder ;;
+      build)
+        [ ! -f "$STATE/build_fails" ] || exit 1
+        add_images api web site-builder
+        ;;
+      up) echo up >> "$STATE/ups" ;;
       ps)
         case "$*" in
           *-q*) ;;
           *'{{.Service}} {{.Health}}'*)
             for last in "$@"; do :; done
-            if [ -f "$STATE/unhealthy" ]; then echo "$last starting"; else echo "$last healthy"; fi
+            # unhealthy: never; flaky: only after a second `up`.
+            if [ -f "$STATE/unhealthy" ] || { [ -f "$STATE/flaky" ] && [ "$(wc -l < "$STATE/ups")" -lt 2 ]; }; then
+              echo "$last starting"
+            else
+              echo "$last healthy"
+            fi
             ;;
         esac
         ;;
@@ -77,48 +89,60 @@ case "$1" in
 esac
 exit 0
 STUB
-
-cat > "$BIN/git" <<'STUB'
-#!/bin/sh
-echo "git $*" >> "$STATE/calls"
-case "$1" in
-  rev-parse)
-    case "$2" in
-      HEAD) cat "$STATE/head" ;;
-      --is-shallow-repository) if [ -f "$STATE/shallow" ]; then echo true; else echo false; fi ;;
-      *) echo tree ;;
-    esac
-    ;;
-  log)
-    # The last commit that changed the images' paths: what the test says it is, or nothing.
-    case "$*" in
-      *--format=%H*) [ -f "$STATE/nohistory" ] || cat "$STATE/imagecommit" ;;
-      *) echo "abc1234 a commit" ;;
-    esac
-    ;;
-  diff)
-    [ ! -f "$STATE/dirty" ]
-    exit $?
-    ;;
-esac
-exit 0
-STUB
-
 cat > "$BIN/curl" <<'STUB'
 #!/bin/sh
 [ ! -f "$STATE/down" ]
 STUB
 printf '#!/bin/sh\nexit 0\n' > "$BIN/sudo"
 printf '#!/bin/sh\nexit 0\n' > "$BIN/sleep"
-chmod +x "$BIN/docker" "$BIN/git" "$BIN/curl" "$BIN/sudo" "$BIN/sleep"
+chmod +x "$BIN/docker" "$BIN/curl" "$BIN/sudo" "$BIN/sleep"
 
-sha() { printf '%040d' 0 | tr 0 "$1"; }
-A="$(sha a)"
-B="$(sha b)"
-C="$(sha c)"
-D="$(sha d)"
-E="$(sha e)"
-F="$(sha f)"
+# ---- repositories ----------------------------------------------------------------------------
+
+# make_origin <name>: a bare origin, a work clone (where "developers" commit) and the server's clone.
+n=0
+make_origin() {
+  git init -q --bare -b main "$T/$1.git"
+  git clone -q "$T/$1.git" "$T/$1-work" 2> /dev/null
+  git -C "$T/$1-work" checkout -q -b main 2> /dev/null || true
+  mkdir -p "$T/$1-work/deploy/cloud-pg" "$T/$1-work/docs"
+  cp "$here/deploy.sh" "$here/image-paths" "$T/$1-work/deploy/"
+  printf '#!/bin/sh\n' > "$T/$1-work/deploy/webapps.sh"
+  chmod +x "$T/$1-work/deploy/webapps.sh"
+  : > "$T/$1-work/deploy/cloud-pg/entrypoint.sh"
+  : > "$T/$1-work/deploy/cloud-pg/pg_hba.conf"
+  echo first > "$T/$1-work/docs/readme"
+}
+# commit <work> <file>: a commit that changes <file>; its sha is in $SHA.
+commit() {
+  n=$((n + 1))
+  mkdir -p "$(dirname "$1/$2")"
+  echo "$n" > "$1/$2"
+  git -C "$1" add -A
+  git -C "$1" commit -qm "change $n"
+  SHA="$(git -C "$1" rev-parse HEAD)"
+}
+img() { commit "$W" "${1:-codeqlick-backend}/file"; }
+doc() { commit "$W" docs/readme; }
+compose_only() { commit "$W" docker-compose.prod.yml; }
+push() { git -C "$W" push -q origin main; }
+server_clone() {
+  git clone -q "$T/$1.git" "$T/$2" 2> /dev/null
+  printf '.env\n.deploy-state\n' >> "$T/$2/.git/info/exclude"
+  printf 'WEB_PORT=3010\nCOMPOSE_PROFILES=turn,cloud-data\nSMTP_HOST=smtp.example.test' > "$T/$2/.env"
+}
+
+make_origin main
+W="$T/main-work"
+img
+I1="$SHA"
+doc
+D1="$SHA"
+push
+REPO="$T/repo"
+server_clone main repo
+
+# ---- helpers ---------------------------------------------------------------------------------
 
 failures=0
 fail() {
@@ -126,34 +150,7 @@ fail() {
   failures=$((failures + 1))
 }
 ok() { echo "ok: $*"; }
-
-# release <head> [options]: runs deploy.sh in the stand-in world; its output is in $T/out, its exit
-# status in $status, and the calls it made are the ones logged after this point.
-release() {
-  at="$1"
-  shift
-  release_at "$at" "$at" "$@"
-}
-# release_at <head> <last commit that changed the images> [options]
-release_at() {
-  printf '%s\n' "$1" > "$STATE/head"
-  printf '%s\n' "$2" > "$STATE/imagecommit"
-  shift 2
-  : > "$STATE/calls"
-  status=0
-  (cd "$REPO" && PATH="$BIN:$PATH" STATE="$STATE" sh ./deploy/deploy.sh "$@") > "$T/out" 2>&1 || status=$?
-}
-
-expect_status() {
-  if [ "$status" = "$1" ]; then
-    ok "$2"
-  else
-    fail "$2 (exit status $status, expected $1)"
-    sed 's/^/    /' "$T/out" >&2
-  fi
-}
 check() {
-  # check <description> <command...>: ok when the command succeeds.
   description="$1"
   shift
   if "$@"; then ok "$description"; else fail "$description"; fi
@@ -163,151 +160,280 @@ refute() {
   shift
   if "$@"; then fail "$description"; else ok "$description"; fi
 }
+
+# release [options]: runs deploy.sh in $REPO; its output is in $T/out, its exit status in $status,
+# and the calls it made (the ones after this point) in $STATE/calls.
+release() {
+  : > "$STATE/calls"
+  rm -f "$STATE/ups"
+  : > "$STATE/ups"
+  status=0
+  (cd "$REPO" && PATH="$BIN:$PATH" STATE="$STATE" sh ./deploy/deploy.sh "$@") > "$T/out" 2>&1 || status=$?
+}
+expect_status() {
+  if [ "$status" = "$1" ]; then
+    ok "$2"
+  else
+    fail "$2 (exit status $status, expected $1)"
+    sed 's/^/    /' "$T/out" >&2
+  fi
+}
 has_call() { grep -q -- "$1" "$STATE/calls"; }
 has_output() { grep -q -- "$1" "$T/out"; }
-env_tag() { sed -n 's/^RELEASE_TAG=//p' "$REPO/.env"; }
-env_is() { [ "$(env_tag)" = "$1" ]; }
+env_is() { [ "$(sed -n 's/^RELEASE_TAG=//p' "$REPO/.env")" = "$1" ]; }
 has_image() { grep -qxF "ghcr.io/codeqlick/codeqlick-$1:$2" "$STATE/images"; }
+head_is() { [ "$(git -C "$REPO" rev-parse HEAD)" = "$1" ]; }
+ups_are() { [ "$(wc -l < "$STATE/ups")" -eq "$1" ]; }
 expect_call() { check "$2" has_call "$1"; }
 expect_no_call() { refute "$2" has_call "$1"; }
 expect_output() { check "$2" has_output "$1"; }
 expect_env() { check "$2" env_is "$1"; }
-expect_image() { check "$3" has_image "$1" "$2"; }
-expect_no_image() { refute "$3" has_image "$1" "$2"; }
+expect_head() { check "$2" head_is "$1"; }
+C="docker compose -f docker-compose.prod.yml"
 
-# .env with other settings, the last one without a final newline.
-printf 'WEB_PORT=3010\nCOMPOSE_PROFILES=turn,cloud-data\nSMTP_HOST=smtp.example.test' > "$REPO/.env"
-
-echo "== a normal release pulls the three images and builds nothing"
-release "$A"
-expect_status 0 "release A serves"
-expect_call "docker compose -f docker-compose.prod.yml pull api web site-builder" "pulls api, web and site-builder"
-expect_no_call "docker compose -f docker-compose.prod.yml build" "builds nothing"
-expect_call "RELEASE_TAG=$A docker compose -f docker-compose.prod.yml up -d" "starts the containers with the commit as tag"
-expect_env "$A" "the tag is written to .env once serving"
+echo "== a normal release pulls the three images of the last image commit and builds nothing"
+release
+expect_status 0 "release serves"
+expect_call "RELEASE_TAG=$I1 $C pull api web site-builder" "pulls the images of $I1, not of the docs commit on top"
+expect_no_call "$C build" "builds nothing"
+expect_call "RELEASE_TAG=$I1 $C up -d --no-build" "starts them without building"
+expect_head "$D1" "the checkout is main's head"
+expect_env "$I1" "the tag is written to .env once serving"
 check ".env keeps WEB_PORT" grep -qx 'WEB_PORT=3010' "$REPO/.env"
 check ".env keeps COMPOSE_PROFILES" grep -qx 'COMPOSE_PROFILES=turn,cloud-data' "$REPO/.env"
 check ".env keeps its last line, which had no newline" grep -qx 'SMTP_HOST=smtp.example.test' "$REPO/.env"
 check "one RELEASE_TAG line" test "$(grep -c '^RELEASE_TAG=' "$REPO/.env")" = 1
 
-echo "== the next release keeps the previous release's images and removes older ones"
-release "$B"
-expect_status 0 "release B serves"
-expect_env "$B" "the tag moves to B"
-expect_image api "$A" "A's images stay (to go back)"
-expect_output "deploy.sh --tag $A" "says how to go back"
-release "$C"
-expect_status 0 "release C serves"
-expect_image web "$B" "B's images stay"
-expect_no_image web "$A" "A's images are removed"
-expect_no_image site-builder "$A" "A's site-builder image is removed"
-release "$C"
-expect_status 0 "the same release again serves"
-expect_image api "$B" "the release before it is still kept"
+echo "== a docs or compose commit keeps the tag"
+doc
+push
+release
+expect_status 0 "docs commit serves"
+expect_call "RELEASE_TAG=$I1 $C pull" "pulls the same images"
+expect_env "$I1" "the tag stays $I1"
+compose_only
+push
+release
+expect_env "$I1" "a compose-only commit keeps the tag too"
+expect_head "$SHA" "and the checkout moved to it"
 
-echo "== a commit that changes no image keeps the tag and its images"
-G="$(sha 1)"
-release_at "$G" "$C"
-expect_status 0 "a docs-only commit serves"
-expect_call "RELEASE_TAG=$C docker compose -f docker-compose.prod.yml pull api web site-builder" "pulls the images of the last image commit"
-expect_no_call "RELEASE_TAG=$G" "never uses the docs commit as tag"
-expect_no_call "docker compose -f docker-compose.prod.yml build" "builds nothing"
-expect_env "$C" "the tag stays C"
-expect_image api "$B" "the previous release's images are still kept"
+echo "== several commits in one push"
+img codeqlick-frontend
+I2="$SHA"
+doc
+doc
+push
+release
+expect_env "$I2" "the tag is the last image commit of the push, not its head"
 
-echo "== no usable history builds here, tagged local"
-touch "$STATE/shallow"
-release_at "$G" "$C"
-expect_status 0 "a shallow checkout serves"
+echo "== a merge commit"
+git -C "$W" checkout -q -b feature
+img codeqlick-sites
+img codeqlick-sites
+FB="$SHA"
+git -C "$W" checkout -q main
+git -C "$W" merge -q --no-ff -m merge feature
+doc
+push
+release
+tag="$(sed -n 's/^RELEASE_TAG=//p' "$REPO/.env")"
+check "the tag is an image commit of the merge" git -C "$REPO" diff --quiet "$tag" HEAD -- codeqlick-backend codeqlick-frontend codeqlick-sites
+refute "and not the docs commit on top" test "$tag" = "$(git -C "$REPO" rev-parse HEAD)"
+check "and it is the branch's last commit" test "$tag" = "$FB"
+
+echo "== a squash"
+git -C "$W" checkout -q -b squashed
+img
+img
+git -C "$W" checkout -q main
+git -C "$W" merge -q --squash squashed > /dev/null
+git -C "$W" commit -qm squash
+S="$(git -C "$W" rev-parse HEAD)"
+push
+release
+expect_env "$S" "the tag is the squash commit"
+I4="$S"
+
+echo "== --commit releases exactly that commit"
+doc
+D3="$SHA"
+img
+I5="$SHA"
+doc
+D4="$SHA"
+push
+release --commit "$D3"
+expect_status 0 "releases D3"
+expect_head "$D3" "the checkout stops at D3, not main's head"
+expect_env "$I4" "the tag is the last image commit up to D3"
+release --commit "$I4"
+expect_status 0 "an older commit than the checkout"
+expect_output "already past" "says a newer release is in"
+expect_head "$D3" "touches nothing"
+expect_no_call "docker" "calls no docker"
+release --commit "$D3"
+expect_status 0 "the same commit again releases it again"
+expect_call "$C up -d" "restarts"
+release --commit "$D4"
+expect_head "$D4" "a newer commit moves forward"
+expect_env "$I5" "to its tag"
+git -C "$W" checkout -q -b side
+commit "$W" docs/side
+SIDE="$SHA"
+git -C "$W" push -q origin side
+git -C "$W" checkout -q main
+# The server knows the commit (it fetched that branch), so only the check keeps it out.
+git -C "$REPO" fetch -q origin side
+release --commit "$SIDE"
+expect_status 1 "a commit that isn't in main is refused"
+expect_no_call "docker" "calls no docker"
+release --commit abc
+expect_status 2 "a short commit is refused"
+release --commit "$D4" --no-pull
+expect_status 2 "--commit with --no-pull is refused"
+
+echo "== a rewritten history is followed"
+git -C "$W" commit -q --amend -m "reworded"
+NEW="$(git -C "$W" rev-parse HEAD)"
+git -C "$W" push -q -f origin main
+release
+expect_status 0 "serves"
+expect_head "$NEW" "the checkout follows the new main"
+expect_env "$I5" "the tag is still the image commit"
+
+echo "== the previous release's images stay, older ones go"
+release
+check "the previous release's images stay" has_image api "$I4"
+refute "images of two releases back are removed" has_image web "$I1"
+expect_output "deploy.sh --tag $I4" "says how to go back"
+release
+check "the same release again keeps the one before" has_image api "$I4"
+
+echo "== a pull that fails but images are here: used, nothing built"
+: > "$STATE/pull_fails"
+release --no-pull
+expect_status 0 "serves"
+expect_no_call "$C build" "builds nothing"
+rm -f "$STATE/pull_fails"
+
+echo "== a pull that fails builds here; a failed build stops the release"
+img
+I6="$SHA"
+push
+: > "$STATE/pull_fails"
+release
+expect_status 0 "serves"
+expect_output "Building the images here" "says it builds"
+expect_call "RELEASE_TAG=$I6 $C build" "builds with the commit as tag"
+expect_env "$I6" "the tag is written"
+img
+I7="$SHA"
+push
+: > "$STATE/build_fails"
+release
+expect_status 1 "a failed build fails the release"
+expect_no_call " up -d" "starts nothing"
+expect_env "$I6" "the tag stays"
+rm -f "$STATE/pull_fails" "$STATE/build_fails"
+
+echo "== a release that doesn't serve leaves the tag as it was"
+: > "$STATE/unhealthy"
+release
+expect_status 1 "unhealthy services fail it"
+expect_output "RELEASE FAILED" "says so"
+expect_env "$I6" "the tag stays"
+rm -f "$STATE/unhealthy"
+: > "$STATE/down"
+release
+expect_status 1 "a site that doesn't answer fails it, though every service is healthy"
+expect_env "$I6" "the tag stays"
+rm -f "$STATE/down"
+: > "$STATE/flaky"
+release
+expect_status 0 "a start that needs a second up -d serves"
+check "it started the stack twice" ups_are 2
+rm -f "$STATE/flaky"
+expect_env "$I7" "and writes the tag"
+
+echo "== --tag goes back"
+release --tag "$I4"
+expect_status 0 "going back serves"
+expect_call "RELEASE_TAG=$I4 $C up -d" "starts the images of $I4"
+expect_output "NOT" "warns the migrations aren't undone"
+expect_env "$I4" "the tag is $I4"
+echo "== --tag of a commit that changed no image uses the image commit before it"
+release --tag "$D3"
+expect_status 0 "serves"
+expect_output "changed no image" "says so"
+expect_env "$I4" "the tag is the last image commit up to D3"
+echo "== --tag of a release that exists nowhere"
+F="$(printf '%040d' 0 | tr 0 f)"
+: > "$STATE/pull_fails"
+release --tag "$F"
+expect_status 1 "refuses"
+expect_no_call " up -d" "starts nothing"
+expect_env "$I4" "the tag stays"
+rm -f "$STATE/pull_fails"
+echo "== --tag is strict"
+for bad in abc "${I1}0" "$(printf '%s' "$I1" | tr a-f A-F)" "$(printf '%s' "$I1" | cut -c2-)" "g$(printf '%s' "$I1" | cut -c2-)" "$I1;touch x" ""; do
+  release --tag "$bad"
+  expect_status 2 "refuses --tag '$bad'"
+  expect_no_call "docker" "touches no container"
+done
+release --tag
+expect_status 2 "refuses --tag without a value"
+release --bogus
+expect_status 2 "refuses an unknown option"
+
+echo "== --no-pull releases the current checkout without fetching"
+doc
+push
+before="$(git -C "$REPO" rev-parse HEAD)"
+release --no-pull
+expect_status 0 "serves"
+expect_head "$before" "doesn't move to main's new commit"
+
+echo "== a checkout with local changes is built here, never pulled"
+echo changed >> "$REPO/docs/readme"
+release --no-pull
+expect_status 0 "serves"
+expect_no_call "$C pull" "doesn't pull"
+expect_call "RELEASE_TAG=local $C build" "builds as local"
+expect_output " M docs/readme" "shows git status"
+expect_env "local" "the tag is local"
+git -C "$REPO" checkout -q -- docs/readme
+
+echo "== a shallow clone builds here, tagged local"
+git clone -q --depth 1 "file://$T/main.git" "$T/shallow" 2> /dev/null
+printf '.env\n.deploy-state\n' >> "$T/shallow/.git/info/exclude"
+: > "$T/shallow/.env"
+REPO="$T/shallow"
+release --no-pull
+expect_status 0 "serves"
 expect_output "shallow" "says why"
-expect_no_call "docker compose -f docker-compose.prod.yml pull" "doesn't pull"
-expect_call "RELEASE_TAG=local docker compose -f docker-compose.prod.yml build" "builds as local"
-rm -f "$STATE/shallow"
-touch "$STATE/nohistory"
-release_at "$G" "$C"
-expect_status 0 "a history with no image commit serves"
+expect_no_call "$C pull" "doesn't pull"
+expect_call "RELEASE_TAG=local $C build" "builds as local"
+
+echo "== a history with no image commit builds here, tagged local"
+make_origin bare
+W="$T/bare-work"
+doc
+push
+server_clone bare bare-repo
+REPO="$T/bare-repo"
+release
+expect_status 0 "serves"
 expect_output "no commit of its history" "says why"
-expect_call "RELEASE_TAG=local docker compose -f docker-compose.prod.yml build" "builds as local"
-rm -f "$STATE/nohistory"
-release "$C"
-expect_env "$C" "the next release goes back to a real tag"
+expect_call "RELEASE_TAG=local $C build" "builds as local"
 
 echo "== the image paths are the same in the workflow and in deploy/image-paths"
 workflow="$here/../.github/workflows/images.yml"
 want="$(sort "$here/image-paths")"
 for event in push pull_request; do
   got="$(awk -v e="  $event:" '$0 == e { on = 1; next } /^  [a-z_]+:/ { on = 0 } on && /^      - / { print }' "$workflow" |
-    sed "s/^      - '//; s/'\$//; s|/\*\*\$||" | sort)"
+    sed "s/^      - '//; s/'\$//; s|/\\*\\*\$||" | sort)"
   check "$event paths of images.yml equal deploy/image-paths" test "$got" = "$want"
 done
-
-echo "== a pull that fails builds here"
-: > "$STATE/pull_fails"
-release "$D"
-expect_status 0 "release D serves"
-expect_output "building them here" "says the images couldn't be pulled and are built here"
-expect_call "RELEASE_TAG=$D docker compose -f docker-compose.prod.yml build" "builds with the commit as tag"
-expect_env "$D" "the tag is written"
-rm -f "$STATE/pull_fails"
-
-echo "== a release that doesn't serve leaves the tag as it was"
-touch "$STATE/unhealthy"
-release "$E"
-expect_status 1 "release E fails"
-expect_output "RELEASE FAILED" "says so"
-expect_env "$D" "the tag stays D"
-rm -f "$STATE/unhealthy"
-
-echo "== --tag goes back"
-release "$E" --tag "$C"
-expect_status 0 "going back to C serves"
-expect_no_call "^git fetch" "doesn't fetch main"
-expect_no_call "docker compose -f docker-compose.prod.yml build" "builds nothing"
-expect_call "RELEASE_TAG=$C docker compose -f docker-compose.prod.yml up -d" "starts the images of C"
-expect_output "NOT" "warns the migrations aren't undone"
-expect_env "$C" "the tag is C"
-
-echo "== --tag of a release that exists nowhere"
-: > "$STATE/pull_fails"
-release "$E" --tag "$F"
-expect_status 1 "refuses"
-expect_no_call " up -d" "starts nothing"
-expect_env "$C" "the tag stays C"
-rm -f "$STATE/pull_fails"
-
-echo "== --tag whose images can be pulled"
-release "$E" --tag "$F"
-expect_status 0 "goes back to a release that has to be pulled"
-expect_call "docker compose -f docker-compose.prod.yml pull api web site-builder" "pulls it"
-expect_env "$F" "the tag is F"
-
-echo "== --tag is strict"
-for bad in abc "${A}0" "$(printf '%s' "$A" | tr a A)" "$(printf '%s' "$A" | cut -c2-)" "g$(printf '%s' "$A" | cut -c2-)" "$A;touch x" ""; do
-  release "$E" --tag "$bad"
-  expect_status 2 "refuses --tag '$bad'"
-  expect_no_call "docker" "touches no container"
-done
-release "$E" --tag
-expect_status 2 "refuses --tag without a value"
-release "$E" --bogus
-expect_status 2 "refuses an unknown option"
-expect_env "$F" "the tag is still F"
-
-echo "== --no-pull releases the current checkout without fetching"
-release "$A" --no-pull
-expect_status 0 "serves"
-expect_no_call "^git fetch" "doesn't fetch main"
-expect_call "RELEASE_TAG=$A docker compose -f docker-compose.prod.yml pull" "takes the commit's images"
-expect_env "$A" "the tag is the checkout's commit"
-
-echo "== a checkout with local changes is built here, never pulled"
-touch "$STATE/dirty"
-release "$B" --no-pull
-expect_status 0 "serves"
-expect_no_call "docker compose -f docker-compose.prod.yml pull" "doesn't pull"
-expect_call "RELEASE_TAG=local docker compose -f docker-compose.prod.yml build" "builds as local"
-expect_env "local" "the tag is local"
-rm -f "$STATE/dirty"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed" >&2

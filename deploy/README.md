@@ -234,7 +234,7 @@ image build blocks it.
 `deploy.sh` finds that commit in the checkout's history (`git log -1 -- <deploy/image-paths>`), runs
 `docker compose pull` for the three services and starts them. **If they can't be pulled** (not published yet, registry down, a package
 still private) it says so and **builds them on the server from the same checkout, as before**: a
-release never depends on the registry. The same happens when the checkout has no usable history (a
+the registry being down doesn't stop a run by hand. The same happens when the checkout has no usable history (a
 shallow clone, or no commit found for `deploy/image-paths`: it says so and tags `local`) and when it
 has local changes (the published images don't have them; the tag is then `local`).
 
@@ -274,6 +274,15 @@ older API may not work with the newer schema; restore a backup (see "Backups") i
 the images go back: the checkout, the compose file and the scripts stay as they are. The next
 normal release moves forward again.
 
+Going back **doesn't help after a failed migration** until it is resolved: Prisma refuses to start
+while a migration is recorded as failed (error P3009). Look at the API's log, fix or undo what the
+migration left half done, then `docker compose -f docker-compose.prod.yml run --rm --no-deps api node
+node_modules/prisma/build/index.js migrate resolve --rolled-back <migration name>` (or
+`--applied`), and only then go back or release again. The very first release after this change has
+no earlier images to go back to (nothing was published before it): going back needs a release of
+this scheme before it. `--tag` with a commit that changed no image uses the last image commit before
+it.
+
 The server keeps the images of the release that serves and of the one before it; the others are
 removed after each release (`docker image ls` shows what is left). To go back further, `--tag`
 pulls an older release's images from the registry, which keeps every release.
@@ -294,26 +303,34 @@ pulls an older release's images from the registry, which keeps every release.
 
 ### Automatic deploys
 
-Merging to `main` releases on its own: when every CI run of that commit (Backend, Frontend, E2E,
-Sites, Security, Images; only those its changes trigger) passes, `.github/workflows/deploy.yml` connects as
-the deploy user and runs `deploy/ci-deploy.sh`, which takes a lock (one release at a time) and runs `deploy/deploy.sh`; then it checks the public
-site and API. A failed CI run means no release. Changes that trigger none of the release's CI (only
-`deploy/`, compose files or docs) aren't released: run the workflow by hand (Actions → Deploy → Run
-workflow) or deploy as above. For a commit that changes no image, that pulls the existing images (the
-tag is the last image commit's) and leaves the three containers alone unless the compose file or
-`.env` changed. If the last image commit's Images run failed, there are no images to pull: the
-server says so and builds them, as in the fallback above.
+Merging to `main` releases on its own. When a CI run finishes, `.github/workflows/deploy.yml` asks
+`deploy/gate.sh` about the **newest commit of `main` that has CI runs**: for each workflow (Backend,
+Frontend, E2E, Sites, Security, Images) its latest run among the commits up to that one must be green
+(a workflow that didn't run on the newest commit, because its paths didn't change, counts with its run
+on an earlier one, so a failed image build on one commit is never forgotten by the next, compose-only
+one). A run still going means "wait": its end triggers Deploy again, which judges the newest commit
+again, so nothing is left behind. A failed run, or one cancelled by hand with no newer run, blocks the
+release (Deploy turns red). The release is **exactly the commit the gate judged**: the workflow
+connects as the deploy user and sends `deploy <commit>`; `deploy/ci-deploy.sh` checks it (40 hex
+characters), takes a lock (one release at a time) and runs `deploy/deploy.sh --commit <commit>`, which
+refuses a commit that isn't in `main`, never goes past it, and if the server is already past it says
+so and changes nothing. Then the workflow checks the public site and API.
+
+Docs-only and `deploy/`-script-only commits trigger no CI and no release; a change to a compose file, a
+Dockerfile or a workflow runs Security and is released (the images are pulled by the tag of the last
+image commit, and `up -d` recreates only what the compose file changed). To release by hand:
+Actions → Deploy → Run workflow (it sends the commit the branch points to; no gate), or
+`./deploy/deploy.sh` on the server. A run by hand for a commit pulls the images of the last image
+commit; **if those were never published** (their image build failed) the server builds them, which is
+also the way out when publishing is broken: the gate blocks the automatic release, a run by hand
+doesn't.
 
 Every pull request also runs the **Scripts** workflow (`.github/workflows/scripts.yml`, job `Shell scripts`): `sh -n` or `bash -n` on every shell script by its shebang, then ShellCheck at a pinned version (severity `info`). It is a required check but not part of the release's gate. A new script is covered with no change; an exception is only an inline `# shellcheck disable=SCxxxx` with its reason in the line above.
 
 Two merges in a row: CI on `main` cancels the older commit's runs when the newer push starts the
-same workflows. The older commit's Deploy then ends green with the notice "Superseded by `<sha>`"
-and releases nothing; the newer commit, which includes its changes, deploys once all its own runs
-pass. A cancelled run only counts as superseded when the same workflow has a newer run for a push
-to `main` on a commit that descends from it (checked through GitHub's API), so the cancelled code
-was tested again. A run cancelled by hand with no newer run, or one that isn't a push, turns
-Deploy red when that commit's Deploy checks it. A run that failed or timed out is red itself and
-nothing of that commit is released.
+same workflows. The gate then judges the newer commit (which includes the older one's changes) and
+its latest runs; a run cancelled by hand with no newer run blocks the release, and a run that failed
+or timed out blocks it until a newer commit is green.
 
 How it is wired:
 

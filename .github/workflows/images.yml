@@ -32,10 +32,11 @@ on:
       - 'codeqlick-sites/**'
       - '.github/workflows/images.yml'
 
-# A run on main is never cancelled: every commit that changes an image gets its images (going back
-# to a release needs them).
+# Every push to main has its own group (its run id), so a run on main is never cancelled by a newer
+# push (and GitHub doesn't cancel a pending one for a third): every commit that changes an image gets
+# its images (going back to a release needs them). A pull request's runs replace each other.
 concurrency:
-  group: images-${{ github.ref }}
+  group: images-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -61,6 +62,8 @@ jobs:
             target: ''
     env:
       NAME: ${{ matrix.name }}
+      # No build record (a link to the build's details) is uploaded to Docker.
+      DOCKER_BUILD_RECORD_UPLOAD: 'false'
 
     steps:
       # The whole history: the tag is the last commit that touched the image paths, and a push may
@@ -98,7 +101,8 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ steps.release.outputs.tag }}
           cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          # Only pushes to main write the cache; pull requests read it.
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}', matrix.name) || '' }}
           provenance: false
           sbom: false
           outputs: type=docker,dest=${{ runner.temp }}/image.tar

@@ -1,17 +1,20 @@
 #!/bin/sh
 # Releases what is on `main`: run on the server from /srv/codeqlick as the deploy user.
 #
-#   ./deploy/deploy.sh               pull main, get its images, restart, verify
-#   ./deploy/deploy.sh --no-pull     release the current checkout, without fetching main
-#   ./deploy/deploy.sh --tag <sha>   go back to an earlier release's images (40 hex characters)
+#   ./deploy/deploy.sh                  pull main, get its images, restart, verify
+#   ./deploy/deploy.sh --commit <sha>   the same, but exactly that commit of main (what the Deploy
+#                                       workflow's gate checked); if the checkout is already ahead of
+#                                       it a newer release is in and nothing is touched
+#   ./deploy/deploy.sh --no-pull        release the current checkout, without fetching main
+#   ./deploy/deploy.sh --tag <sha>      go back to an earlier release's images (40 hex characters)
 #
 # The images are built by GitHub Actions (.github/workflows/images.yml) and tagged with the full
 # commit that last changed what goes into them (the paths in deploy/image-paths, which the workflow
 # uses too), so a commit that changes no image keeps the tag and recreates no container; this script
-# pulls the three of that commit (api, web, site-builder) and starts them. When
-# they can't be pulled (not published yet, registry down, package private) it says so and builds
-# them here from the same checkout, as it always did, so a release never depends on the registry.
-# The old containers keep serving until the restart, so downtime is limited to it.
+# pulls the three of that commit (api, web, site-builder) and starts them. When they can't be pulled
+# (not published yet, registry down, package private, or the image build of that commit failed) it
+# says so and builds them here from the same checkout, as it always did. The old containers keep
+# serving until the restart, so downtime is limited to it.
 # Afterwards every service must report healthy and the site and API must answer; if not, the stack
 # is started once more (a failed container replacement is the usual cause) and checked again.
 # Only once the release serves is its tag written to RELEASE_TAG in .env, so that every later
@@ -32,17 +35,23 @@ REGISTRY=ghcr.io/codeqlick/codeqlick
 PREVIOUS_STAMP=.deploy-state/previous-release
 
 usage() {
-  echo "Usage: ./deploy/deploy.sh [--no-pull] [--tag <40-character commit>]" >&2
+  echo "Usage: ./deploy/deploy.sh [--no-pull | --commit <40-character commit> | --tag <40-character commit>]" >&2
   exit 2
 }
 
 pull=1
 tag=
 go_back=
+commit=
 no_history=
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-pull) pull=0 ;;
+    --commit)
+      [ $# -ge 2 ] || usage
+      commit="$2"
+      shift
+      ;;
     --tag)
       [ $# -ge 2 ] || usage
       go_back=1
@@ -55,6 +64,10 @@ while [ $# -gt 0 ]; do
 done
 if [ -n "$go_back" ] && ! printf '%s\n' "$tag" | grep -Eq '^[0-9a-f]{40}$'; then
   echo "--tag takes the full commit of a release: 40 lowercase hexadecimal characters" >&2
+  exit 2
+fi
+if [ -n "$commit" ] && { [ -n "$go_back" ] || [ "$pull" = 0 ] || ! printf '%s\n' "$commit" | grep -Eq '^[0-9a-f]{40}$'; }; then
+  echo "--commit takes a full commit (40 lowercase hexadecimal characters) and no other option" >&2
   exit 2
 fi
 
@@ -205,10 +218,28 @@ release_cloud_pg() {
   printf '%s\n' "$hash" >"$CLOUD_PG_STAMP"
 }
 
+# With --commit: the checkout is already past that commit, so a newer release is in. Says so and
+# stops the whole script, touching nothing; the same commit is released again.
+already_ahead() {
+  [ -n "$commit" ] || return 1
+  [ "$(git rev-parse HEAD)" != "$commit" ] || return 1
+  git merge-base --is-ancestor "$commit" HEAD || return 1
+  log "This checkout ($(git log --oneline -1)) is already past $commit: a newer release is in. Nothing to do."
+  exit 0
+}
+
 # The tag now in .env: the release this one replaces. Read before anything changes it.
 PREVIOUS_TAG="$(setting RELEASE_TAG)"
 
 if [ -n "$go_back" ]; then
+  # A commit that changed no image has no images of its own: the last one before it that did.
+  if git cat-file -e "$tag^{commit}" 2> /dev/null; then
+    resolved="$(xargs git log -1 --format=%H "$tag" -- < deploy/image-paths 2> /dev/null || true)"
+    if printf '%s\n' "$resolved" | grep -Eq '^[0-9a-f]{40}$' && [ "$resolved" != "$tag" ]; then
+      echo "$tag changed no image: its images are those of $resolved"
+      tag="$resolved"
+    fi
+  fi
   RELEASE_TAG="$tag"
   log "Going back to the release $tag"
   echo "Only the images of api, web and site-builder go back. This checkout, the compose file and"
@@ -218,7 +249,16 @@ else
   if [ "$pull" = 1 ]; then
     log "Pulling main"
     git fetch origin main
-    if ! git merge --ff-only FETCH_HEAD; then
+    target=FETCH_HEAD
+    if [ -n "$commit" ]; then
+      # Exactly the commit that was checked: only if it is main's, and never past it.
+      if ! git merge-base --is-ancestor "$commit" FETCH_HEAD 2> /dev/null; then
+        echo "$commit is not in main's history: not releasing" >&2
+        exit 1
+      fi
+      target="$commit"
+    fi
+    if ! already_ahead && ! git merge --ff-only "$target"; then
       # main's history was rewritten (only commit messages changed): find the new main's commit with
       # exactly the files checked out, move onto it and fast-forward from there. Refuse anything else.
       tree="$(git rev-parse 'HEAD^{tree}')"
@@ -226,7 +266,7 @@ else
       if [ -n "$same" ]; then
         log "main's history was rewritten: following it from $(git log --oneline -1 "$same")"
         git reset --hard "$same"
-        git merge --ff-only FETCH_HEAD
+        already_ahead || git merge --ff-only "$target"
       else
         log "main can't be fast-forwarded and no commit of it has these files: not releasing"
         exit 1
@@ -252,21 +292,25 @@ if [ -n "$no_history" ]; then
 elif [ -z "$go_back" ] && ! git diff --quiet HEAD --; then
   # Files changed on the server: the published images don't have those changes.
   log "This checkout has local changes: building the images here, not pulling"
+  git status --short
   RELEASE_TAG=local
   built_here=1
-elif $COMPOSE pull api web site-builder; then
-  log "The images of $RELEASE_TAG were pulled: nothing is built here"
-elif images_here; then
-  log "The images of $RELEASE_TAG couldn't be pulled, but they are already here: using them"
-elif [ -n "$go_back" ]; then
-  echo "The images of $tag are neither published nor here: nothing to go back to" >&2
-  exit 1
 else
-  log "The images of $RELEASE_TAG couldn't be pulled (not published yet, registry down or the packages are private): building them here"
-  built_here=1
+  # Pull, then look at what is here: pulled now or already on the server, either serves.
+  $COMPOSE pull api web site-builder ||
+    echo "The images of $RELEASE_TAG couldn't be pulled (not published yet, registry down, the packages are private, or that commit's image build failed)."
+  if images_here; then
+    log "The images of $RELEASE_TAG are here: nothing is built"
+  elif [ -n "$go_back" ]; then
+    echo "The images of $tag are neither published nor here: nothing to go back to." >&2
+    echo "Use the commit of an earlier release that changed an image (the last one before the one you want)." >&2
+    exit 1
+  else
+    log "Building the images here (the running containers keep serving)"
+    built_here=1
+  fi
 fi
 if [ -n "$built_here" ]; then
-  log "Building images (the running containers keep serving)"
   $COMPOSE build
 fi
 
@@ -289,12 +333,12 @@ fi
 cloud_pg_before="$(cloud_pg_container)"
 
 log "Starting the new containers"
-$COMPOSE up -d || true
+$COMPOSE up -d --no-build || true
 
 log "Waiting for every service to be healthy and the site and API to answer"
 if ! verify; then
   log "Not serving yet: starting the stack again"
-  $COMPOSE up -d || true
+  $COMPOSE up -d --no-build || true
   if ! verify; then
     log "RELEASE FAILED: the site is not serving"
     $COMPOSE ps -a

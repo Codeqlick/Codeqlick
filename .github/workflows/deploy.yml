@@ -1,13 +1,16 @@
 name: Deploy
 
-# Releases `main` to the VPS once its CI has passed. Backend, Frontend, E2E and Sites only run when the
-# apps changed; Security runs on the same pushes plus those touching workflows, Dockerfiles or Compose files;
-# Images (the production images, which the server pulls) runs on every push to main. Each one finishing
-# triggers this, and it deploys when no CI run of that commit failed or is still running (the last one to
-# finish does the release), so a release never starts before its images are published and a failed image
-# build blocks it. A commit whose runs were cancelled because a newer push to main ran them again is
-# skipped without failing (the newer commit deploys it).
-# Run it by hand to redeploy.
+# Releases `main` to the VPS once its CI has passed. Backend, Frontend, E2E, Sites and Images only run
+# when what they build changed (Images: the paths in deploy/image-paths), Security also when workflows,
+# Dockerfiles or Compose files change; a commit that touches none of those (docs, deploy/ scripts)
+# triggers no release. Each run finishing triggers this, and deploy/gate.sh decides on the newest
+# commit of main that has any of those runs (deploy/test-gate.sh): every workflow's latest run up to
+# that commit must be green (a workflow that didn't run on it counts with its run on an earlier one),
+# one still going means wait (its end triggers this again), a failed one blocks. The release is then
+# exactly that commit: it is sent to the server (`deploy <commit>`), never "whatever main is by then".
+# A failed image build blocks the release; the way out is running this workflow by hand, which pulls
+# the commit's images or, when there are none, builds them on the server.
+# Run it by hand to redeploy (the commit of the branch you run it on, which must be in main).
 on:
   workflow_run:
     workflows: [Backend, Frontend, E2E, Sites, Security, Images]
@@ -37,60 +40,42 @@ jobs:
        github.event.workflow_run.head_repository.full_name == github.repository)
 
     steps:
-      - name: Check every CI run of this commit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'workflow_run'
+        with:
+          persist-credentials: false
+
+      # The newest commit of main with CI runs, and whether all of them allow a release
+      # (deploy/gate.sh). Each workflow's latest 100 push runs on main are enough: a workflow
+      # that has not run in that many pushes has nothing to say about the newest commits.
+      - name: Check the CI of main
         id: gate
         if: github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&per_page=50" \
-            --jq '[.workflow_runs[] | select(.name == "Backend" or .name == "Frontend" or .name == "E2E" or .name == "Sites" or .name == "Security" or .name == "Images")
-                   | {name, status, conclusion, event, workflow_id, run_number}]')
-          echo "$runs"
-          if echo "$runs" | jq -e 'any(.[]; .status == "completed" and .conclusion != "success" and .conclusion != "cancelled")' > /dev/null; then
-            echo "::error::A CI run of this commit failed: not deploying"
-            exit 1
-          fi
-          # A cancelled run is superseded only when the same workflow ran again for a newer push to
-          # main: CI on main cancels a run when a newer push starts the same workflow, and that newer
-          # commit (which contains this one) gets its own runs and its own Deploy. This commit isn't
-          # deployed. A cancelled run with no such newer run (cancelled by hand while this commit is
-          # still the latest, a run that isn't a push, or a main that doesn't descend from this
-          # commit) stays a failure.
-          cancelled=$(echo "$runs" | jq -r '.[] | select(.status == "completed" and .conclusion == "cancelled") | "\(.event) \(.workflow_id) \(.run_number)"')
-          if [ -n "$cancelled" ]; then
-            newest=""
-            while read -r event workflow number; do
-              newer=""
-              if [ "$event" = push ]; then
-                newer=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&event=push&per_page=20" \
-                  --jq "[.workflow_runs[] | select(.run_number > $number and .head_sha != \"$SHA\") | .head_sha] | first // empty")
-              fi
-              if [ -z "$newer" ] ||
-                [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$SHA...$newer" --jq .status)" != ahead ]; then
-                echo "::error::A CI run of this commit was cancelled and no newer push to main ran it again: not deploying"
-                exit 1
-              fi
-              newest="$newer"
-            done <<< "$cancelled"
-            echo "::notice::Superseded by $newest: its CI will deploy it. Not deploying $SHA."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if echo "$runs" | jq -e 'any(.[]; .status != "completed")' > /dev/null; then
-            echo "Another CI run of this commit is still going; it will deploy when it finishes."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          fi
+          gh api "repos/$GITHUB_REPOSITORY/commits?sha=main&per_page=100" --jq '.[].sha' > main.txt
+          for workflow in backend frontend e2e sites security images; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow.yml/runs?branch=main&event=push&per_page=100" \
+              --jq '[.workflow_runs[] | {name, status, conclusion, run_number, head_sha}]'
+          done | jq -s 'add' > runs.json
+          sh deploy/gate.sh runs.json main.txt | tee -a "$GITHUB_OUTPUT"
+          decision=$(sed -n 's/^decision=//p' "$GITHUB_OUTPUT" | tail -n 1)
+          case "$decision" in
+            deploy) ;;
+            fail) echo "::error::A CI run of main failed or no run was found: not deploying"; exit 1 ;;
+            *) echo "::notice::Not deploying now ($decision): a newer run or commit decides" ;;
+          esac
 
       - name: Deploy over SSH
-        if: github.event_name == 'workflow_dispatch' || steps.gate.outputs.deploy == 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.gate.outputs.decision == 'deploy'
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           DEPLOY_TARGET: ${{ secrets.DEPLOY_TARGET }}
+          # The commit the gate checked (a run by hand: the one it runs on); the server releases
+          # exactly it, or says a newer one is already in.
+          COMMIT: ${{ github.event_name == 'workflow_dispatch' && github.sha || steps.gate.outputs.target }}
           # Settings kept as Actions secrets and variables; ci-deploy.sh writes them to the server's .env.
           TURNSTILE_SITE_KEY: ${{ secrets.TURNSTILE_SITE_KEY }}
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
@@ -109,10 +94,10 @@ jobs:
             "STRIPE_MAINTENANCE_PRICE_ID=$STRIPE_MAINTENANCE_PRICE_ID" \
             "STRIPE_MENU_PRICE_ID=$STRIPE_MENU_PRICE_ID" |
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            -o ServerAliveInterval=30 "$DEPLOY_TARGET" deploy
+            -o ServerAliveInterval=30 "$DEPLOY_TARGET" "deploy $COMMIT"
 
       - name: Check the public site
-        if: github.event_name == 'workflow_dispatch' || steps.gate.outputs.deploy == 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.gate.outputs.decision == 'deploy'
         run: |
           for url in https://codeqlick.com/en https://api.codeqlick.com/v1/health; do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url")
