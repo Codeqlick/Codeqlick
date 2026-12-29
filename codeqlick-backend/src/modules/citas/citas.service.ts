@@ -111,6 +111,8 @@ const REMINDER_MIN_HOURS = 2;
 /** No reminder for appointments booked this close to their start: the confirmation is fresh. */
 const REMINDER_FRESH_BOOKING_HOURS = 26;
 const HOUR_MS = 3_600_000;
+/** How long an appointment is kept after its date: the privacy policy says up to 12 months. */
+export const KEEP_APPOINTMENTS_DAYS = 365;
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -329,6 +331,15 @@ export class CitasService {
       sent += 1;
     }
     return sent;
+  }
+
+  // ---- Retention -------------------------------------------------------------------------------
+
+  /** Deletes for good the appointments older than the privacy policy allows; returns how many. */
+  deleteOldAppointments(now = new Date()): Promise<number> {
+    return this.repository.deleteAppointmentsBefore(
+      new Date(now.getTime() - KEEP_APPOINTMENTS_DAYS * 24 * HOUR_MS),
+    );
   }
 
   // ---- Helpers ---------------------------------------------------------------------------------

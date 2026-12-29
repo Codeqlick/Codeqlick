@@ -25,7 +25,8 @@ const UPDATED = { es: '28 de octubre de 2026', en: '28 October 2026' } as const;
  * The privacy policy changed later (newsletter; status page subscribers, decision 105; Codeqlick as
  * the controller of its own status page's subscribers; Menu, its photos and their backups; Menu's
  * paid plan). On 29 December 2026 the platform's name changed ("Codeqlick Cloud" is now just
- * "Codeqlick") and the policy says where the IP address of those subscribers stays.
+ * "Codeqlick"), the policy says where the IP address of those subscribers stays, and it covers
+ * Citas and Meetings.
  */
 const PRIVACY_UPDATED = NAME_CHANGE_DATE;
 /** The terms of sale changed later (the maintenance plan, decision 110; Menu and its paid plan). */
@@ -147,6 +148,28 @@ Si publicas una carta o un catálogo en Menu (menu.codeqlick.com):
 
 La página de una carta no usa cookies de analítica ni de publicidad; el servidor anota la dirección IP de las visitas en un registro técnico que se borra a los 14 días. Si denuncias una carta, guardamos el motivo, lo que escribas y tu correo, si lo das, durante 12 meses; el aviso nos llega además a nuestro buzón de correo, donde lo conservamos el tiempo necesario para tratarlo. Si sales en una foto y quieres que se quite, escríbenos o usa el enlace para denunciar de esa página.
 
+## Citas
+
+Si reservas una cita en una página de Citas (citas.codeqlick.com), **el responsable del tratamiento es la persona o el negocio dueño de esa página**, cuyo nombre aparece en ella; Codeqlick trata tus datos **como encargado del tratamiento**, por su cuenta y solo para esto.
+
+- **Qué guardamos:** tu nombre, tu correo electrónico, tu teléfono si la página lo pide, la nota que escribas, tu idioma, el día y la hora de la cita y si se ha cancelado.
+- **Para qué:** para reservarte la hora, enviaros a los dos la confirmación o la cancelación por correo y recordarte la cita un día antes. Nada más: no enviamos publicidad.
+- **Quién lo ve:** el dueño de la página, en su cuenta y en los correos que recibe.
+- **Base legal:** la gestión de la cita que pides (artículo 6.1.b del RGPD).
+- **Cuánto tiempo:** hasta 12 meses después de la fecha de la cita. Se borra antes si el dueño elimina la página o su cuenta. Los correos que ya ha recibido los conserva él.
+
+No escribas en la nota datos delicados, como los de salud, si no hace falta. Para ejercer tus derechos, dirígete al dueño de la página; también puedes escribirnos a [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}) y le ayudaremos a atenderte.
+
+Si la página es tuya, guardamos lo que escribes en ella (título, descripción, lugar y horario) hasta que la borres o borres tu cuenta.
+
+## Meetings: videollamadas
+
+- **Si creas una sala** en Meetings (meetings.codeqlick.com), guardamos su enlace, su título, si tiene sala de espera, cuándo la creaste y cuándo se usó por última vez, hasta que la borres o borres tu cuenta.
+- **Si entras en una llamada**, usamos el nombre que pones y, si has iniciado sesión, tu foto de perfil, para mostrarlos a los demás. No los guardamos: desaparecen cuando sales.
+- **El vídeo, el sonido, la pantalla compartida y el chat no se graban ni se guardan.** El vídeo, el sonido y la pantalla van cifrados de un participante a otro. Si la conexión directa no es posible, pasan cifrados por nuestro servidor, que no puede verlos ni guarda un registro de esas conexiones. Los mensajes del chat pasan por nuestro servidor solo para entregarlos.
+- **Tu dirección IP:** al conectar directamente, los demás participantes pueden llegar a conocerla, como en cualquier llamada de este tipo.
+- **Base legal:** prestarte el servicio que pides (artículo 6.1.b del RGPD).
+
 ## Cuánto tiempo los guardamos
 
 Los mensajes del formulario, mientras sean necesarios para atender tu solicitud o hasta que nos pidas que los borremos. Los datos de clientes, mientras dure la relación y, después, durante los plazos que exija la ley. Las compras y sus facturas, seis años, como exige la normativa mercantil y fiscal. Los datos del boletín, mientras estés suscrito; si te das de baja, solo conservamos tu dirección y la fecha de la baja, para respetarla, durante 12 meses y luego las borramos. Las suscripciones sin confirmar se borran a los nueve días, aproximadamente, y si nos lo pides las borramos al momento. Las copias de seguridad de la base de datos se eliminan automáticamente en un máximo de 16 días. De los archivos que se suben guardamos además una copia para no perderlos; salvo las fotos y logos de Menu, un archivo borrado puede seguir en ella, y lo eliminamos si nos lo pides.
@@ -213,6 +236,28 @@ If you publish a menu or catalogue on Menu (menu.codeqlick.com):
 - **How long:** until you delete it, or delete your account. A photo or logo you delete stops being published and disappears from our backup copies within 35 days; anything else you delete leaves the database backups within 16 days. Reports also keep the link and the business's name.
 
 A menu's page uses no analytics or advertising cookies; the server notes visitors' IP addresses in a technical log that is deleted after 14 days. If you report a menu, we keep the reason, what you write and your email, if you give it, for 12 months; the notice also reaches our mailbox, where we keep it for as long as we need to deal with it. If you appear in a photo and want it removed, write to us or use the report link on that page.
+
+## Citas
+
+If you book an appointment on a Citas page (citas.codeqlick.com), **the controller is the person or business that owns the page**, whose name is shown on it; Codeqlick processes your data **as processor**, on their behalf and only for this.
+
+- **What we keep:** your name, your email address, your phone number if the page asks for it, the note you write, your language, the day and time of the appointment and whether it was cancelled.
+- **What for:** to book the time, to email you both the confirmation or the cancellation, and to remind you a day before. Nothing else: we send no advertising.
+- **Who sees it:** the page's owner, in their account and in the emails they receive.
+- **Legal basis:** arranging the appointment you ask for (article 6.1.b GDPR).
+- **How long:** up to 12 months after the date of the appointment. It goes sooner if the owner deletes the page or their account. The owner keeps the emails they have already received.
+
+Don't write sensitive data in the note, such as health details, unless it is needed. To exercise your rights, contact the page's owner; you can also write to us at [${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL}) and we will help them answer you.
+
+If the page is yours, we keep what you write in it (title, description, place and hours) until you delete it or delete your account.
+
+## Meetings: video calls
+
+- **If you create a room** on Meetings (meetings.codeqlick.com), we keep its link, its title, whether it has a waiting room, when you created it and when it was last used, until you delete it or delete your account.
+- **If you join a call**, we use the name you type and, if you are signed in, your profile picture, to show them to the others. We don't store them: they are gone when you leave.
+- **The video, sound, shared screen and chat are not recorded or stored.** Video, sound and screen are encrypted from one participant to another. If a direct connection isn't possible, they go through our server encrypted; it cannot see them and keeps no log of those connections. Chat messages pass through our server only to be delivered.
+- **Your IP address:** with a direct connection, the other participants may be able to learn it, as in any call of this kind.
+- **Legal basis:** providing the service you ask for (article 6.1.b GDPR).
 
 ## How long we keep it
 

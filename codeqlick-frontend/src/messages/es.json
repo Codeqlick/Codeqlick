@@ -4184,6 +4184,7 @@
       "showUpcoming": "Ver próximas citas",
       "empty": "No tienes citas próximas. Cuando alguien reserve, te llegará un correo y aparecerá aquí.",
       "emptyPast": "Aún no hay citas pasadas.",
+      "pastNote": "Las citas se borran 12 meses después de su fecha.",
       "loadError": "No hemos podido cargar tus citas.",
       "cancelled": "Cancelada",
       "cancel": "Cancelar",

@@ -12,8 +12,9 @@ const FIRST_RUN_DELAY_MS = 90_000;
 const INTERVAL_MS = 15 * 60_000;
 
 /**
- * Sends the Citas reminders (about 24 h before each appointment). Runs in the API process: there
- * is a single instance, and each reminder is claimed in the database before it is sent.
+ * Sends the Citas reminders (about 24 h before each appointment) and deletes the appointments past
+ * their retention. Runs in the API process: there is a single instance, and each reminder is claimed
+ * in the database before it is sent.
  */
 @Injectable()
 export class CitasRemindersService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -38,13 +39,22 @@ export class CitasRemindersService implements OnApplicationBootstrap, OnApplicat
     clearTimeout(this.timer);
   }
 
-  /** Never throws: a failed run is logged and retried at the next interval. */
+  /** Never throws: what fails is logged and retried at the next interval. */
   async run(now = new Date()): Promise<void> {
     try {
       const sent = await this.citas.sendReminders(now);
       if (sent > 0) this.logger.log(`Sent ${sent} Citas reminders`);
     } catch (error) {
       this.logger.error('Citas reminders failed', error instanceof Error ? error.stack : error);
+    }
+    try {
+      const deleted = await this.citas.deleteOldAppointments(now);
+      if (deleted > 0) this.logger.log(`Deleted ${deleted} old Citas appointments`);
+    } catch (error) {
+      this.logger.error(
+        'Deleting old Citas appointments failed',
+        error instanceof Error ? error.stack : error,
+      );
     }
   }
 }

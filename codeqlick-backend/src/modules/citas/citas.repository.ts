@@ -151,6 +151,14 @@ export class CitasRepository {
     });
   }
 
+  /** Deletes the appointments, confirmed or cancelled, whose date is before `date`. */
+  async deleteAppointmentsBefore(date: Date): Promise<number> {
+    const { count } = await this.prisma.appointment.deleteMany({
+      where: { startsAt: { lt: date } },
+    });
+    return count;
+  }
+
   /** Marks the reminder as sent; false when another run (or a cancel) got there first. */
   async claimReminder(id: string, now: Date): Promise<boolean> {
     const { count } = await this.prisma.appointment.updateMany({

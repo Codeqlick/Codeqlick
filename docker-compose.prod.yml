@@ -215,6 +215,10 @@ services:
     profiles: [turn]
     restart: unless-stopped
     network_mode: host
+    # The privacy policy says no log of the calls is kept. Its warnings and errors carry IP
+    # addresses and account ids too, so nothing is stored (deploy/README.md, "Meetings and coturn").
+    logging:
+      driver: none
     command:
       - --listening-port=3478
       - --external-ip=${SITES_SERVER_IP:-}
