@@ -13,3 +13,15 @@ describe('CLOUD_URL', () => {
     expect(base.parse('http://localhost:3000')).toBe('http://localhost:3000');
   });
 });
+
+/** The browser tests point the API at a fake GitHub; everywhere else it is the real one. */
+describe('GITHUB_API_URL and GITHUB_URL', () => {
+  it('default to GitHub itself', () => {
+    expect(envSchema.shape.GITHUB_API_URL.parse(undefined)).toBe('https://api.github.com');
+    expect(envSchema.shape.GITHUB_URL.parse(undefined)).toBe('https://github.com');
+  });
+
+  it('must be URLs', () => {
+    expect(envSchema.shape.GITHUB_API_URL.safeParse('not a url').success).toBe(false);
+  });
+});

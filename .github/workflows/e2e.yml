@@ -58,6 +58,13 @@ jobs:
       # slug, codeqlick-e2e, is the one e2e/status-host.spec.ts uses.
       E2E_PLATFORM_TEAM_ID: 00000000-0000-4000-8000-0000000e2e01
       SITE_BUILDER_TOKEN: ci-builder-token
+      # e2e/main-path.spec.ts: a fake GitHub, the build agent's token and where Cloud publishes
+      # (architecture 9, "The main path of Cloud"). Obviously fake values.
+      FAKE_GITHUB_URL: http://127.0.0.1:4300
+      E2E_CLOUD_ROOT: ${{ github.workspace }}/cloud
+      E2E_HOSTING_DOMAIN: e2e.codeqlick.test
+      E2E_GITHUB_WEBHOOK_SECRET: e2e-fake-webhook-secret
+      E2E_BUILDER_TOKEN: e2e-fake-builder-token
       UPLOADS_DIR: ${{ github.workspace }}/uploads
       NEXT_TELEMETRY_DISABLED: '1'
 
@@ -84,6 +91,14 @@ jobs:
           for i in $(seq 1 15); do curl -s -o /dev/null http://127.0.0.1:4100 && exit 0; sleep 1; done
           cat ../builder.log; exit 1
 
+      # GitHub's API as far as Cloud uses it; the API below is pointed at it.
+      - name: Start the fake GitHub
+        working-directory: codeqlick-frontend
+        run: |
+          nohup node e2e/fake-github.mjs > ../fake-github.log 2>&1 &
+          for i in $(seq 1 15); do curl -s -o /dev/null http://127.0.0.1:4300 && exit 0; sleep 1; done
+          cat ../fake-github.log; exit 1
+
       - name: Start the API
         working-directory: codeqlick-backend
         env:
@@ -105,7 +120,21 @@ jobs:
           MAIL_OUTBOX_DIR: ${{ env.E2E_MAIL_OUTBOX }}
           LOG_LEVEL: warn
           CLOUD_PLATFORM_TEAM_ID: ${{ env.E2E_PLATFORM_TEAM_ID }}
+          # Builds from Git against the fake GitHub (a throwaway key, made below).
+          GITHUB_API_URL: ${{ env.FAKE_GITHUB_URL }}
+          GITHUB_URL: ${{ env.FAKE_GITHUB_URL }}
+          GITHUB_APP_ID: '1'
+          GITHUB_APP_SLUG: codeqlick-e2e-app
+          GITHUB_APP_CLIENT_ID: e2e-fake-client-id
+          GITHUB_APP_CLIENT_SECRET: e2e-fake-client-secret
+          GITHUB_APP_WEBHOOK_SECRET: ${{ env.E2E_GITHUB_WEBHOOK_SECRET }}
+          CLOUD_BUILDER_TOKEN: ${{ env.E2E_BUILDER_TOKEN }}
+          CLOUD_HOSTING_DOMAIN: ${{ env.E2E_HOSTING_DOMAIN }}
+          CLOUD_ROOT: ${{ env.E2E_CLOUD_ROOT }}
         run: |
+          mkdir -p "$CLOUD_ROOT"
+          GITHUB_APP_PRIVATE_KEY=$(openssl genrsa 2048 2>/dev/null | awk '{printf "%s\\n", $0}')
+          export GITHUB_APP_PRIVATE_KEY
           npm ci
           npx prisma generate
           npx prisma migrate deploy
@@ -227,4 +256,5 @@ jobs:
             api.log
             web.log
             builder.log
+            fake-github.log
           retention-days: 7
