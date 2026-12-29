@@ -1,9 +1,9 @@
 {
   "Metadata": {
     "siteName": "Codeqlick",
-    "defaultTitle": "Codeqlick — Publica tu web con un push",
+    "defaultTitle": "Codeqlick — Internet te está esperando",
     "description": "La plataforma para publicar webs desde GitHub, con vistas previas, dominios con HTTPS, PostgreSQL, almacenamiento y formularios. Plan gratuito.",
-    "ogTitle": "Codeqlick — Redefining information technology in society",
+    "ogTitle": "Codeqlick — Internet te está esperando",
     "ogDescription": "Publica tu web con un push. Vistas previas, dominios, PostgreSQL y almacenamiento en un sitio."
   },
   "Common": {
@@ -80,7 +80,7 @@
   },
   "Landing": {
     "hero": {
-      "title": "Haz push.\nYa está en internet.",
+      "title": "Internet te está\nesperando.",
       "lead": "Codeqlick compila tu web, la publica con HTTPS y te da base de datos, almacenamiento y formularios. Tú solo programas.",
       "primary": "Empieza gratis",
       "secondary": "Leer la documentación",

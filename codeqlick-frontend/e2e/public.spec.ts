@@ -4,7 +4,7 @@ test.describe('public site', () => {
   test('home, navigation and language switch', async ({ page }) => {
     await page.goto('/es');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      /Haz push\.\s+Ya está en internet\./,
+      /Internet te está\s+esperando\./,
     );
     // The platform's own ways in.
     const header = page.getByRole('navigation', { name: 'Principal' });
