@@ -2,8 +2,12 @@ name: Images
 
 # Builds the production images (architecture 8.6, part 2) and, on a push to main, publishes them to
 # GitHub's container registry for the server to pull: ghcr.io/codeqlick/codeqlick-api, -web and
-# -site-builder, linux/amd64, each tagged with the full commit and nothing else. A pull request that
-# touches what goes into an image builds and tests the same images but never pushes.
+# -site-builder, linux/amd64, each tagged with the full commit and nothing else: the LAST COMMIT THAT
+# CHANGED WHAT GOES INTO THE IMAGES (the paths in deploy/image-paths), not the pushed one, so a
+# commit that changes no image keeps the tag and a release of it recreates no container. It runs
+# only when those paths change, like Backend and Frontend. The list in deploy/image-paths is the one
+# deploy.sh reads; the paths below must stay the same (deploy/test-deploy.sh compares them). A pull
+# request that touches them builds and tests the same images but never pushes.
 #
 # The images are public, so nothing personal or secret goes into them: no build argument, no secret
 # in a build step. Every setting is read from the container's environment when it runs (the legal
@@ -16,6 +20,11 @@ name: Images
 on:
   push:
     branches: [main]
+    paths:
+      - 'codeqlick-backend/**'
+      - 'codeqlick-frontend/**'
+      - 'codeqlick-sites/**'
+      - '.github/workflows/images.yml'
   pull_request:
     paths:
       - 'codeqlick-backend/**'
@@ -23,8 +32,8 @@ on:
       - 'codeqlick-sites/**'
       - '.github/workflows/images.yml'
 
-# A run on main is never cancelled: every commit that reaches main gets its images (going back to a
-# release needs them).
+# A run on main is never cancelled: every commit that changes an image gets its images (going back
+# to a release needs them).
 concurrency:
   group: images-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -51,13 +60,26 @@ jobs:
             context: codeqlick-sites
             target: ''
     env:
-      IMAGE: ghcr.io/codeqlick/codeqlick-${{ matrix.name }}:${{ github.sha }}
       NAME: ${{ matrix.name }}
 
     steps:
+      # The whole history: the tag is the last commit that touched the image paths, and a push may
+      # bring several commits, so it is never assumed to be the pushed one.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Tag
+        id: release
+        run: |
+          set -eu
+          tag=$(xargs git log -1 --format=%H -- < deploy/image-paths)
+          grep -Eq '^[0-9a-f]{40}$' <<< "$tag" ||
+            { echo "::error::No commit changed the image paths"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "IMAGE=ghcr.io/codeqlick/codeqlick-$NAME:$tag" >> "$GITHUB_ENV"
+          printf '%s\n' "$tag" > "$RUNNER_TEMP/tag"
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
@@ -74,7 +96,7 @@ jobs:
           tags: ${{ env.IMAGE }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ steps.release.outputs.tag }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
           provenance: false
@@ -172,7 +194,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-${{ matrix.name }}
-          path: ${{ runner.temp }}/image.tar
+          path: |
+            ${{ runner.temp }}/image.tar
+            ${{ runner.temp }}/tag
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
@@ -192,7 +216,7 @@ jobs:
       matrix:
         name: [api, web, site-builder]
     env:
-      IMAGE: ghcr.io/codeqlick/codeqlick-${{ matrix.name }}:${{ github.sha }}
+      NAME: ${{ matrix.name }}
 
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -208,5 +232,7 @@ jobs:
 
       - name: Push the tested image
         run: |
+          tag=$(cat "$RUNNER_TEMP/image/tag")
+          grep -Eq '^[0-9a-f]{40}$' <<< "$tag" || { echo "::error::Bad tag"; exit 1; }
           docker load --input "$RUNNER_TEMP/image/image.tar"
-          docker push "$IMAGE"
+          docker push "ghcr.io/codeqlick/codeqlick-$NAME:$tag"

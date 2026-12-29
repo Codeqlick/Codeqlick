@@ -6,7 +6,9 @@
 #   ./deploy/deploy.sh --tag <sha>   go back to an earlier release's images (40 hex characters)
 #
 # The images are built by GitHub Actions (.github/workflows/images.yml) and tagged with the full
-# commit; this script pulls the three of that commit (api, web, site-builder) and starts them. When
+# commit that last changed what goes into them (the paths in deploy/image-paths, which the workflow
+# uses too), so a commit that changes no image keeps the tag and recreates no container; this script
+# pulls the three of that commit (api, web, site-builder) and starts them. When
 # they can't be pulled (not published yet, registry down, package private) it says so and builds
 # them here from the same checkout, as it always did, so a release never depends on the registry.
 # The old containers keep serving until the restart, so downtime is limited to it.
@@ -37,6 +39,7 @@ usage() {
 pull=1
 tag=
 go_back=
+no_history=
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-pull) pull=0 ;;
@@ -63,6 +66,22 @@ WEB_PORT="${WEB_PORT:-3010}"
 API_PORT="${API_PORT:-4010}"
 
 log() { printf '\n==> %s\n' "$*"; }
+
+# The last commit that changed what goes into the images (deploy/image-paths), found in this
+# checkout's history; fails, saying why, when the history can't tell (shallow clone, none found).
+image_commit() {
+  [ -f deploy/image-paths ] || { echo "deploy/image-paths is missing" >&2; return 1; }
+  if [ "$(git rev-parse --is-shallow-repository 2> /dev/null)" != false ]; then
+    echo "this checkout has no full history (shallow)" >&2
+    return 1
+  fi
+  found="$(xargs git log -1 --format=%H -- < deploy/image-paths 2> /dev/null || true)"
+  if ! printf '%s\n' "$found" | grep -Eq '^[0-9a-f]{40}$'; then
+    echo "no commit of its history changed them" >&2
+    return 1
+  fi
+  printf '%s\n' "$found"
+}
 
 # The three images of $RELEASE_TAG are all in the local Docker.
 images_here() {
@@ -214,15 +233,23 @@ else
       fi
     fi
   fi
-  RELEASE_TAG="$(git rev-parse HEAD)"
   log "Releasing $(git log --oneline -1)"
+  if RELEASE_TAG="$(image_commit)"; then
+    echo "Its images are those of $RELEASE_TAG, the last commit that changed them"
+  else
+    RELEASE_TAG=local
+    no_history=1
+  fi
 fi
 # Every docker compose command below, and the ones of other scripts until .env has the tag, take it
 # from here. `local` is what the compose file uses when nothing sets it.
 export RELEASE_TAG
 
 built_here=
-if [ -z "$go_back" ] && ! git diff --quiet HEAD --; then
+if [ -n "$no_history" ]; then
+  log "Can't tell which published images belong to this checkout (see above): building them here, tagged local"
+  built_here=1
+elif [ -z "$go_back" ] && ! git diff --quiet HEAD --; then
   # Files changed on the server: the published images don't have those changes.
   log "This checkout has local changes: building the images here, not pulling"
   RELEASE_TAG=local

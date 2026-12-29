@@ -17,7 +17,7 @@ REPO="$T/repo"
 STATE="$T/state"
 BIN="$T/bin"
 mkdir -p "$REPO/deploy/cloud-pg" "$STATE" "$BIN"
-cp "$here/deploy.sh" "$REPO/deploy/deploy.sh"
+cp "$here/deploy.sh" "$here/image-paths" "$REPO/deploy/"
 printf '#!/bin/sh\n' > "$REPO/deploy/webapps.sh"
 chmod +x "$REPO/deploy/webapps.sh"
 : > "$REPO/deploy/cloud-pg/entrypoint.sh"
@@ -85,10 +85,17 @@ case "$1" in
   rev-parse)
     case "$2" in
       HEAD) cat "$STATE/head" ;;
+      --is-shallow-repository) if [ -f "$STATE/shallow" ]; then echo true; else echo false; fi ;;
       *) echo tree ;;
     esac
     ;;
-  log) echo "abc1234 a commit" ;;
+  log)
+    # The last commit that changed the images' paths: what the test says it is, or nothing.
+    case "$*" in
+      *--format=%H*) [ -f "$STATE/nohistory" ] || cat "$STATE/imagecommit" ;;
+      *) echo "abc1234 a commit" ;;
+    esac
+    ;;
   diff)
     [ ! -f "$STATE/dirty" ]
     exit $?
@@ -123,8 +130,15 @@ ok() { echo "ok: $*"; }
 # release <head> [options]: runs deploy.sh in the stand-in world; its output is in $T/out, its exit
 # status in $status, and the calls it made are the ones logged after this point.
 release() {
-  printf '%s\n' "$1" > "$STATE/head"
+  at="$1"
   shift
+  release_at "$at" "$at" "$@"
+}
+# release_at <head> <last commit that changed the images> [options]
+release_at() {
+  printf '%s\n' "$1" > "$STATE/head"
+  printf '%s\n' "$2" > "$STATE/imagecommit"
+  shift 2
   : > "$STATE/calls"
   status=0
   (cd "$REPO" && PATH="$BIN:$PATH" STATE="$STATE" sh ./deploy/deploy.sh "$@") > "$T/out" 2>&1 || status=$?
@@ -190,6 +204,42 @@ expect_no_image site-builder "$A" "A's site-builder image is removed"
 release "$C"
 expect_status 0 "the same release again serves"
 expect_image api "$B" "the release before it is still kept"
+
+echo "== a commit that changes no image keeps the tag and its images"
+G="$(sha 1)"
+release_at "$G" "$C"
+expect_status 0 "a docs-only commit serves"
+expect_call "RELEASE_TAG=$C docker compose -f docker-compose.prod.yml pull api web site-builder" "pulls the images of the last image commit"
+expect_no_call "RELEASE_TAG=$G" "never uses the docs commit as tag"
+expect_no_call "docker compose -f docker-compose.prod.yml build" "builds nothing"
+expect_env "$C" "the tag stays C"
+expect_image api "$B" "the previous release's images are still kept"
+
+echo "== no usable history builds here, tagged local"
+touch "$STATE/shallow"
+release_at "$G" "$C"
+expect_status 0 "a shallow checkout serves"
+expect_output "shallow" "says why"
+expect_no_call "docker compose -f docker-compose.prod.yml pull" "doesn't pull"
+expect_call "RELEASE_TAG=local docker compose -f docker-compose.prod.yml build" "builds as local"
+rm -f "$STATE/shallow"
+touch "$STATE/nohistory"
+release_at "$G" "$C"
+expect_status 0 "a history with no image commit serves"
+expect_output "no commit of its history" "says why"
+expect_call "RELEASE_TAG=local docker compose -f docker-compose.prod.yml build" "builds as local"
+rm -f "$STATE/nohistory"
+release "$C"
+expect_env "$C" "the next release goes back to a real tag"
+
+echo "== the image paths are the same in the workflow and in deploy/image-paths"
+workflow="$here/../.github/workflows/images.yml"
+want="$(sort "$here/image-paths")"
+for event in push pull_request; do
+  got="$(awk -v e="  $event:" '$0 == e { on = 1; next } /^  [a-z_]+:/ { on = 0 } on && /^      - / { print }' "$workflow" |
+    sed "s/^      - '//; s/'\$//; s|/\*\*\$||" | sort)"
+  check "$event paths of images.yml equal deploy/image-paths" test "$got" = "$want"
+done
 
 echo "== a pull that fails builds here"
 : > "$STATE/pull_fails"

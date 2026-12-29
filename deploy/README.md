@@ -223,19 +223,20 @@ in `.env`).
 ### How a release works: images from GitHub
 
 The images of `api`, `web` and `site-builder` are **built by GitHub Actions**, not on the server:
-the **Images** workflow (`.github/workflows/images.yml`) builds them on every push to `main`,
+the **Images** workflow (`.github/workflows/images.yml`) builds them on every push to `main` that changes what goes into them (`codeqlick-backend`, `codeqlick-frontend`, `codeqlick-sites` or the workflow; the list is `deploy/image-paths`),
 starts each one (the API against a throwaway PostgreSQL, the website with a made-up owner in its
 environment) and, only when all three pass, publishes them to GitHub's registry as
-`ghcr.io/codeqlick/codeqlick-api`, `-web` and `-site-builder`, tagged with the **full commit**.
+`ghcr.io/codeqlick/codeqlick-api`, `-web` and `-site-builder`, tagged with the **full commit that last changed them** (not the pushed one: a docs-only or `deploy/`-only commit keeps the tag, so its release recreates no container).
 Pull requests that touch what goes into an image build and test them too, but never publish. The
 Deploy workflow waits for Images, so a release never starts before its images exist, and a failed
 image build blocks it.
 
-`deploy.sh` takes the tag from the commit it checked out, runs `docker compose pull` for the three
-services and starts them. **If they can't be pulled** (not published yet, registry down, a package
+`deploy.sh` finds that commit in the checkout's history (`git log -1 -- <deploy/image-paths>`), runs
+`docker compose pull` for the three services and starts them. **If they can't be pulled** (not published yet, registry down, a package
 still private) it says so and **builds them on the server from the same checkout, as before**: a
-release never depends on the registry. The same happens when the checkout has local changes (the
-published images don't have them; the tag is then `local`).
+release never depends on the registry. The same happens when the checkout has no usable history (a
+shallow clone, or no commit found for `deploy/image-paths`: it says so and tags `local`) and when it
+has local changes (the published images don't have them; the tag is then `local`).
 
 The images hold **no personal data and no secret**: the website reads the legal pages' owner
 (`LEGAL_OWNER_*`) and the tracker (`UMAMI_*`) from the container's environment when it starts, and
@@ -294,12 +295,14 @@ pulls an older release's images from the registry, which keeps every release.
 ### Automatic deploys
 
 Merging to `main` releases on its own: when every CI run of that commit (Backend, Frontend, E2E,
-Sites, Security; only those its changes trigger; and Images, which every push runs) passes, `.github/workflows/deploy.yml` connects as
+Sites, Security, Images; only those its changes trigger) passes, `.github/workflows/deploy.yml` connects as
 the deploy user and runs `deploy/ci-deploy.sh`, which takes a lock (one release at a time) and runs `deploy/deploy.sh`; then it checks the public
-site and API. A failed CI run means no release. Every push to `main` runs Images, so every
-commit, even one that only touches `deploy/` or docs, is released (when nothing changed in the
-images, `up -d` leaves the containers alone). To release by hand: Actions → Deploy → Run workflow,
-or `./deploy/deploy.sh`.
+site and API. A failed CI run means no release. Changes that trigger none of the release's CI (only
+`deploy/`, compose files or docs) aren't released: run the workflow by hand (Actions → Deploy → Run
+workflow) or deploy as above. For a commit that changes no image, that pulls the existing images (the
+tag is the last image commit's) and leaves the three containers alone unless the compose file or
+`.env` changed. If the last image commit's Images run failed, there are no images to pull: the
+server says so and builds them, as in the fallback above.
 
 Every pull request also runs the **Scripts** workflow (`.github/workflows/scripts.yml`, job `Shell scripts`): `sh -n` or `bash -n` on every shell script by its shebang, then ShellCheck at a pinned version (severity `info`). It is a required check but not part of the release's gate. A new script is covered with no change; an exception is only an inline `# shellcheck disable=SCxxxx` with its reason in the line above.
 
