@@ -2,6 +2,7 @@ import 'server-only';
 import type { Metadata } from 'next';
 import { SITE_LOCALES, routing } from '@/i18n/routing';
 import { env } from '@/lib/env';
+import { DEFAULT_OG_IMAGE } from '@/lib/seo';
 import { webappHost, type Webapp } from '@/lib/webapps';
 
 /** The web app's own origin next to SITE_URL: https://codeqlick.com → https://meetings.codeqlick.com */
@@ -40,7 +41,39 @@ export function webappAlternates(
 }
 
 /**
- * The web apps' public pages, the only ones their host lists in sitemap.xml (locale-less paths).
- * None for Cloud: its pages are the website's now, and its old host lists nothing.
+ * The web apps' public pages, the only ones their host lists in sitemap.xml (locale-less paths):
+ * the home of Meetings and of Citas, the two that explain themselves to people who aren't signed
+ * in (architecture 6.2). Menu lists its own pages, and none for Cloud: its pages are the
+ * website's now, and its old host lists nothing.
  */
-export const WEBAPP_PUBLIC_PATHS: Partial<Record<Webapp, string[]>> = {};
+export const WEBAPP_PUBLIC_PATHS: Partial<Record<Webapp, string[]>> = {
+  meetings: [''],
+  citas: [''],
+};
+
+/**
+ * What a web app's home says about itself to search engines and to whoever shares its link:
+ * canonical and hreflang, the page listed, and its own title, description and address for the
+ * previews (a page-level `openGraph` replaces the layout's, so the shared fields are repeated).
+ */
+export function webappHomeMetadata(
+  app: Webapp,
+  locale: string,
+  { title, description }: { title: string; description: string },
+): Metadata {
+  const url = webappUrl(app, locale);
+  return {
+    alternates: webappAlternates(app, locale),
+    robots: { index: true, follow: true },
+    openGraph: {
+      type: 'website',
+      siteName: 'Codeqlick',
+      title,
+      description,
+      url,
+      locale: locale === 'es' ? 'es_ES' : 'en_US',
+      images: [DEFAULT_OG_IMAGE],
+    },
+    twitter: { card: 'summary_large_image', title, description, images: [DEFAULT_OG_IMAGE.url] },
+  };
+}

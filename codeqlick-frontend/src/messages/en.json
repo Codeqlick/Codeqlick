@@ -3879,7 +3879,7 @@
     "menu": {
       "title": "Menu",
       "badge": "For businesses",
-      "body": "Your menu or catalogue online with one link and a QR code: prices, allergens in words, sold-out dishes in one tap and a poster ready to print. Free.",
+      "body": "Your menu or catalogue online with one link and a QR code: prices, allergens in words, sold-out dishes in one tap and a poster ready to print. Free to start.",
       "open": "Open Menu"
     },
     "cloud": {
@@ -4031,7 +4031,7 @@
       "feature3Title": "Up to 6 people",
       "feature3": "Video, voice, text chat and screen sharing from a computer.",
       "feature4Title": "Private",
-      "feature4": "Video goes from browser to browser. We record nothing and don't keep the chat."
+      "feature4": "Video and voice are encrypted and go from browser to browser. We record nothing and don't keep the chat."
     },
     "rooms": {
       "title": "Your rooms",
@@ -6199,7 +6199,7 @@
   },
   "Menu": {
     "metaTitle": "Menu: your QR menu or catalogue",
-    "metaDescription": "Put your menu or catalogue online with one link and a QR code: prices, allergens, sold-out items and a poster to print. Free.",
+    "metaDescription": "Put your menu or catalogue online with one link and a QR code: prices, allergens, sold-out items and a poster to print. Free to start.",
     "brand": "menu",
     "homeLabel": "Codeqlick Menu home",
     "signIn": "Sign in",
@@ -6225,7 +6225,7 @@
       "feature3Title": "Sold out in one tap",
       "feature3": "Mark a dish as sold out or hide it from your phone, without opening the editor. It changes on the page at once.",
       "feature4Title": "QR and poster included",
-      "feature4": "Download the QR as an SVG or print the ready-made A5 poster. If you change the link, the old QR keeps working."
+      "feature4": "Download the QR as an SVG or PNG, or print the ready-made A5 poster. If you change the link, the old QR keeps working for 180 days."
     },
     "menus": {
       "title": "{count, plural, =0 {My menu} one {My menu} other {My menus}}",
@@ -7047,6 +7047,216 @@
       "bucketObjects": "Objects per bucket",
       "publicBucketsPerProject": "Public buckets per project",
       "formsPerProject": "Forms per project"
+    }
+  },
+  "AppPages": {
+    "stepsTitle": "How it works",
+    "examplesTitle": "Who it’s for",
+    "faqTitle": "Questions",
+    "menu": {
+      "picture": "Example of a menu on a phone, with its allergens and a sold-out dish, next to the poster with its QR code. The data is an example and the QR opens Menu's home page.",
+      "steps": [
+        {
+          "title": "Write your menu",
+          "text": "Add your business name, your categories and your dishes or products, with a price and, for food, its allergens."
+        },
+        {
+          "title": "Print your QR",
+          "text": "Download the QR as an image or print the ready-made A5 poster, and put it on your tables or in your shop window."
+        },
+        {
+          "title": "Change it when you like",
+          "text": "Update a price or mark a dish as sold out from your phone. The page changes at once and the same QR keeps working."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A bar or restaurant",
+          "text": "A poster with the QR on every table. Mark the allergens of each dish and, when something runs out, mark it as sold out from your phone."
+        },
+        {
+          "title": "A bakery or café",
+          "text": "The day's bread and pastries with their prices, a photo of the best ones and the allergens of each. Change it every morning from your phone."
+        },
+        {
+          "title": "A shop",
+          "text": "A catalogue with prices and photos for your window: someone passing by with the shop closed scans the QR and sees what you sell. A catalogue has no allergens."
+        }
+      ],
+      "faq": [
+        {
+          "q": "Is it free?",
+          "a": "Yes, to start: a free account has one menu, with photos, and shows “Made with Codeqlick” on your page and your poster."
+        },
+        {
+          "q": "Do my customers need an app?",
+          "a": "No. They scan the QR with their phone’s camera and a web page opens. Nothing to install and no account to create."
+        },
+        {
+          "q": "What if I change my menu’s link?",
+          "a": "You can change it whenever you like, up to 3 times in 30 days. The old link sends people to the new one for 180 days, so the posters you printed keep working while you replace them. After that, print the new poster."
+        },
+        {
+          "q": "Can customers order or pay from the page?",
+          "a": "No. Menu shows your menu or catalogue with its prices. It has no orders and no payments."
+        },
+        {
+          "q": "Who is responsible for the allergens?",
+          "a": "You are: you mark them and you keep them right, Codeqlick does not check them. A menu’s page always ends with a notice asking people with an allergy or intolerance to ask the staff."
+        },
+        {
+          "q": "What do you keep about the people who see my menu?",
+          "a": "The page uses no analytics or advertising cookies and no third-party scripts. The server notes visitors’ IP addresses in a technical log that is deleted after 14 days."
+        }
+      ],
+      "faqPaid": "If you need more, there is an optional paid plan with more menus and photos and without “Made with Codeqlick”. The plans table on this page has the details, and you can cancel it whenever you like.",
+      "pic": {
+        "business": "Example Café",
+        "hours": "Mon–Sat 8:00–16:00",
+        "categories": ["Breakfast", "Sandwiches", "Drinks"],
+        "category": "Sandwiches",
+        "items": [
+          {
+            "name": "Omelette sandwich",
+            "price": "€4.50"
+          },
+          {
+            "name": "Ham sandwich",
+            "price": "€5.00"
+          },
+          {
+            "name": "Squid sandwich",
+            "price": "€6.50"
+          }
+        ]
+      }
+    },
+    "citas": {
+      "picture": "Example of a booking page, with the days and the times that are free and a button to book. The data is an example.",
+      "steps": [
+        {
+          "title": "Create your page",
+          "text": "Name the service, say how long it lasts and set your free hours for each day. One page per service."
+        },
+        {
+          "title": "Share the link",
+          "text": "Put it on your website, on Instagram or in a message. Your clients pick a day and a time, without calling you and without an account."
+        },
+        {
+          "title": "Get the booking",
+          "text": "You both get an email with the invitation for your calendar. Your client can cancel from a link in that email."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A hairdresser",
+          "text": "One page per service, such as “Haircut” and “Colour”, each with its own length. A time booked on one page is no longer free on the others."
+        },
+        {
+          "title": "Private lessons",
+          "text": "A trial lesson of 30 minutes and a normal one of 60. If you teach online, every booking carries the link to your Meetings room."
+        },
+        {
+          "title": "A consultation",
+          "text": "Choose how much notice you need (for instance 24 hours) and how far ahead people can book, up to 180 days, so nobody books you for five minutes from now."
+        }
+      ],
+      "faq": [
+        {
+          "q": "Do my clients need an account?",
+          "a": "No. They give a name and an email. The phone number is optional, unless you ask for it. They can also leave a note."
+        },
+        {
+          "q": "What if my client can’t come?",
+          "a": "They cancel from the link in their email (a past appointment can’t be cancelled). You can also cancel from your list. Either way, we email the other person."
+        },
+        {
+          "q": "Can the appointment be a video call?",
+          "a": "Yes. Turn on the video call in the page’s settings and every booking carries the link to a Meetings room of yours."
+        },
+        {
+          "q": "Do you send reminders?",
+          "a": "Yes. About 24 hours before, your client gets an email with the time, the place and the video link, if there is one. If they booked with a little over a day to spare, or less, they only get the confirmation."
+        },
+        {
+          "q": "Does it connect to my calendar?",
+          "a": "Not both ways. You get an invitation by email that you add to your calendar, but Citas does not read your calendar. If you have other commitments, leave those hours out of your free hours."
+        },
+        {
+          "q": "Is it free?",
+          "a": "Yes. A free account can have up to 10 booking pages."
+        }
+      ],
+      "pic": {
+        "owner": "Ana Example",
+        "service": "Haircut",
+        "slug": "example-hair",
+        "counts": [6, 5, 3, 4],
+        "times": ["10:00", "10:30", "11:00", "11:30", "16:00", "16:30"]
+      }
+    },
+    "meetings": {
+      "picture": "Example of a meeting with four people, a notice of someone waiting to join and the call’s buttons. The data is an example.",
+      "steps": [
+        {
+          "title": "Create your room",
+          "text": "With a free account you can have up to 20 rooms, each with a fixed link."
+        },
+        {
+          "title": "Share the link",
+          "text": "Send it by message or email. Your guests open it in the browser, type their name and join. No install and no account."
+        },
+        {
+          "title": "Let them in and talk",
+          "text": "With the waiting room on, you see who is knocking and let them in with one click. Up to 6 people, with video, voice, chat and screen sharing."
+        }
+      ],
+      "examples": [
+        {
+          "title": "The weekly team meeting",
+          "text": "The room keeps its link, so you save it once and use it every week."
+        },
+        {
+          "title": "A call with a client",
+          "text": "Your client joins without an account. With the waiting room on, nobody gets in until you let them in."
+        },
+        {
+          "title": "A small class or tutoring",
+          "text": "Up to 6 people at once, and you can share your screen from a computer to show a document."
+        }
+      ],
+      "faq": [
+        {
+          "q": "Do my guests need an account or to install anything?",
+          "a": "No. They open the link in the browser, type a name of 2 to 40 characters and join."
+        },
+        {
+          "q": "How many people fit?",
+          "a": "Up to 6 at once, you included. With the waiting room on, someone who tries to join a full room finds out when they go in."
+        },
+        {
+          "q": "Do you record the meeting?",
+          "a": "No. We record no video or voice, and the chat is not saved: it is gone when you leave. We keep the room’s name, its settings and when it was last used. Like any website, the server keeps a technical log of connections."
+        },
+        {
+          "q": "Is the video private?",
+          "a": "Video and voice are encrypted and go from browser to browser. If a network does not allow a direct connection, they go through our relay server, still encrypted."
+        },
+        {
+          "q": "What is the waiting room?",
+          "a": "When it is on, people who open your link wait until you let them in, and you see a notice with “Let in” and “Decline”. You go straight in; if you are not inside yet, they wait for you. You can turn it off from the room, and then anyone with the link joins."
+        },
+        {
+          "q": "Is it free?",
+          "a": "Yes. A free account can have up to 20 rooms."
+        }
+      ],
+      "pic": {
+        "room": "Weekly meeting",
+        "code": "abc-defg-hjk",
+        "people": ["Marta Example", "Luis Example", "Carmen Example", "Iván Example"],
+        "knock": "Pablo Example"
+      }
     }
   }
 }

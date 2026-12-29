@@ -1,3 +1,6 @@
+import type { Metadata } from 'next';
+import { AppLanding } from '@/components/apps/AppLanding';
+import { MeetingsPicture } from '@/components/apps/MeetingsPicture';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { headers } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
@@ -9,11 +12,23 @@ import { resolveLocale } from '@/i18n/locale';
 import { listMeetingRooms, type MeetingRoom } from '@/lib/api/meetings';
 import { getCurrentUser } from '@/lib/auth/session';
 import { env } from '@/lib/env';
+import { webappHomeMetadata, webappOrigin } from '@/lib/webapp-seo';
 import { createRoomAction, deleteRoomAction, joinByCodeAction, toggleLobbyAction } from './actions';
+import hero from '@/components/apps/AppHero.module.css';
 import appUi from '@/components/layout/AppPage.module.css';
 import styles from './meetings.module.css';
 
 type PageProps = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const locale = resolveLocale((await params).locale);
+  const t = await getTranslations({ locale, namespace: 'Meetings' });
+  // The home is the one page of the app that search engines list, with both languages.
+  return webappHomeMetadata('meetings', locale, {
+    title: `${t('metaTitle')} — Codeqlick`,
+    description: t('metaDescription'),
+  });
+}
 
 /** This host's public origin (behind Nginx the request says http). */
 async function publicOrigin(): Promise<string> {
@@ -44,45 +59,63 @@ export default async function MeetingsLandingPage({ params }: PageProps) {
     </ul>
   );
 
+  const header = (
+    <PageHeader
+      variant={user ? 'page' : 'hero'}
+      eyebrow={t('landing.eyebrow')}
+      title={t('landing.title')}
+      lead={t('landing.lead')}
+      actions={
+        user ? undefined : (
+          <>
+            <Button href="/register">{t('landing.createAccount')}</Button>
+            <Button href="/login?next=/meetings" variant="outline">
+              {t('signIn')}
+            </Button>
+          </>
+        )
+      }
+    />
+  );
+  const joinCard = (
+    <div className={appUi.card}>
+      <h2 className={appUi.cardTitle}>{t('landing.joinTitle')}</h2>
+      <ActionForm action={joinByCodeAction} className={styles.form}>
+        <input type="hidden" name="locale" value={locale} />
+        <FormInput
+          id="code"
+          name="code"
+          label={t('landing.codeLabel')}
+          placeholder="abc-defg-hjk"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+        />
+        <SubmitButton>{t('landing.join')}</SubmitButton>
+      </ActionForm>
+      <p className={styles.muted}>{t('landing.joinNote')}</p>
+    </div>
+  );
+
   return (
     <div className={styles.landing}>
-      <section className={appUi.split}>
-        <PageHeader
-          variant={user ? 'page' : 'hero'}
-          eyebrow={t('landing.eyebrow')}
-          title={t('landing.title')}
-          lead={t('landing.lead')}
-          actions={
-            user ? undefined : (
-              <>
-                <Button href="/register">{t('landing.createAccount')}</Button>
-                <Button href="/login?next=/meetings" variant="outline">
-                  {t('signIn')}
-                </Button>
-              </>
-            )
-          }
-        />
-
-        <div className={appUi.card}>
-          <h2 className={appUi.cardTitle}>{t('landing.joinTitle')}</h2>
-          <ActionForm action={joinByCodeAction} className={styles.form}>
-            <input type="hidden" name="locale" value={locale} />
-            <FormInput
-              id="code"
-              name="code"
-              label={t('landing.codeLabel')}
-              placeholder="abc-defg-hjk"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-            />
-            <SubmitButton>{t('landing.join')}</SubmitButton>
-          </ActionForm>
-          <p className={styles.muted}>{t('landing.joinNote')}</p>
-        </div>
-      </section>
+      {user ? (
+        <section className={appUi.split}>
+          {header}
+          {joinCard}
+        </section>
+      ) : (
+        <section className={hero.hero}>
+          <div className={hero.text}>
+            {header}
+            {joinCard}
+          </div>
+          <div className={hero.picture}>
+            <MeetingsPicture locale={locale} host={new URL(webappOrigin('meetings')).host} />
+          </div>
+        </section>
+      )}
 
       {user ? (
         <section aria-labelledby="rooms-title">
@@ -162,12 +195,7 @@ export default async function MeetingsLandingPage({ params }: PageProps) {
           {features}
         </details>
       ) : (
-        <section aria-labelledby="features-title">
-          <h2 id="features-title" className={appUi.sectionTitle}>
-            {t('landing.featuresTitle')}
-          </h2>
-          {features}
-        </section>
+        <AppLanding app="meetings" locale={locale} />
       )}
     </div>
   );

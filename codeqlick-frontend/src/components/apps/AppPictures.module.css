@@ -1,0 +1,581 @@
+/*
+ * The pictures of Menu, Citas and Meetings (architecture 6.2, slice 3): the real pages drawn in
+ * HTML and CSS with example data. Decoration (aria-hidden), nothing here is a control. Colours
+ * and fonts come from the brand tokens; sizes are in rem, widths never come from inline styles.
+ */
+.figure {
+  width: 100%;
+  margin: 0;
+  text-align: left;
+}
+
+/* The ink stage the picture floats on, like the home page's. */
+.stage {
+  position: relative;
+  min-width: 0;
+  padding: clamp(0.75rem, 0.25rem + 2.5vw, 1.75rem);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(34rem 18rem at 90% 0, rgba(217, 23, 126, 0.32), transparent 70%),
+    var(--color-ink);
+  box-shadow: 0 30px 70px -30px rgba(20, 16, 31, 0.55);
+  color: var(--color-ink);
+  font-family: var(--font-family-body);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  user-select: none;
+}
+
+.exampleTag {
+  display: block;
+  margin: 0 0 0.75rem;
+  font-family: var(--font-family-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-fuchsia-light);
+}
+
+/* ---- Menu: a menu on a phone beside its poster ---- */
+.menuPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(0.6rem, 0.2rem + 2vw, 1.25rem);
+  align-items: center;
+}
+
+.phone {
+  min-width: 0;
+  padding: 0.35rem;
+  border-radius: 1.6rem;
+  background: var(--color-ink-hover);
+  border: 1px solid var(--color-code-dot);
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.9rem 0.8rem 0.8rem;
+  border-radius: 1.25rem;
+  background: var(--color-white);
+}
+
+.business {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.hours {
+  margin: 0.1rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-slate);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--color-slate);
+}
+
+.chipOn {
+  border-color: var(--color-fuchsia);
+  color: var(--color-fuchsia-dark);
+}
+
+.category {
+  margin: 0;
+  padding-bottom: 0.25rem;
+  border-bottom: 2px solid var(--color-fuchsia);
+  font-family: var(--font-family-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.itemMain {
+  min-width: 0;
+}
+
+.itemName {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.contains {
+  margin: 0;
+  font-size: 0.6875rem;
+  color: var(--color-slate);
+}
+
+.price {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dimmed with the slate colour, not with opacity, so the text keeps its contrast. */
+.soldOut .itemName,
+.soldOut .price {
+  color: var(--color-slate);
+  font-weight: 500;
+}
+
+.miniRow.soldOut {
+  color: var(--color-slate);
+}
+
+.soldTag {
+  display: inline-block;
+  margin-top: 0.15rem;
+  padding: 0 0.45rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-app);
+  border: 1px solid var(--color-line-strong);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--color-slate);
+}
+
+.fine {
+  margin: 0;
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  color: var(--color-slate);
+}
+
+.made {
+  margin: 0;
+  font-size: 0.6875rem;
+  color: var(--color-slate);
+  text-decoration: underline;
+}
+
+.poster {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 1rem 0.75rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  text-align: center;
+}
+
+.posterTitle {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.posterName {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-slate);
+}
+
+.qr {
+  display: block;
+  width: 100%;
+  max-width: 7.5rem;
+  height: auto;
+}
+
+.qrLight {
+  fill: var(--color-white);
+}
+
+.qrDark {
+  fill: var(--color-ink);
+}
+
+.posterLink {
+  margin: 0;
+  max-width: 100%;
+  font-family: var(--font-family-mono);
+  font-size: 0.6875rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 30rem) {
+  .posterLink {
+    font-size: 0.5625rem;
+    letter-spacing: -0.03em;
+  }
+}
+
+/* ---- Citas: a booking page ---- */
+.book {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  max-width: 34rem;
+}
+
+.bookTitle {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.legend {
+  margin: 0;
+  font-weight: 600;
+}
+
+.legend small {
+  font-weight: 400;
+  color: var(--color-slate);
+}
+
+.days,
+.times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.day,
+.time {
+  display: flex;
+  flex-direction: column;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  font-weight: 600;
+}
+
+.day small {
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--color-slate);
+}
+
+.picked {
+  border-color: var(--color-fuchsia);
+  background: var(--color-blush);
+  color: var(--color-fuchsia-dark);
+}
+
+.picked small {
+  color: var(--color-fuchsia-dark);
+}
+
+/* ---- Meetings: a call ---- */
+.call {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.callBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.callTitle {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.knock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1.5px solid var(--color-fuchsia);
+  border-radius: var(--radius-md);
+  background: var(--color-blush);
+}
+
+.knockActions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 7rem;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-ink);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--color-fuchsia);
+  color: var(--color-white);
+  font-family: var(--font-family-display);
+  font-weight: 700;
+}
+
+.caption {
+  position: absolute;
+  left: 0.4rem;
+  bottom: 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  max-width: calc(100% - 0.8rem);
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-pill);
+  background: rgb(20 16 31 / 70%);
+  color: var(--color-white);
+  font-size: 0.75rem;
+}
+
+.mark {
+  padding: 0 0.35rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-fuchsia);
+  font-size: 0.6875rem;
+}
+
+/* The room's "Leave": a filled danger button, white on red. */
+.dock .leave {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-white);
+}
+
+.dock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.25rem;
+}
+
+/* ---- /apps: the small pictures of each card ---- */
+.mini {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  min-height: 11.5rem; /* the three cards' headings line up */
+  padding: 0.8rem 0.9rem;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-app);
+  border: 1px solid var(--color-line);
+  font-family: var(--font-family-body);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--color-ink);
+  user-select: none;
+}
+
+.miniTag {
+  align-self: flex-end;
+  font-family: var(--font-family-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-fuchsia-dark);
+}
+
+.miniRows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--color-white);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+
+.miniRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.miniRow:last-child {
+  border-bottom: 0;
+}
+
+.miniTiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.miniTile {
+  display: grid;
+  place-items: center;
+  height: 4.05rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-ink);
+}
+
+.miniAvatar {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--color-fuchsia);
+  color: var(--color-white);
+  font-family: var(--font-family-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+@media (max-width: 380px) {
+  .menuPair {
+    gap: 0.5rem;
+  }
+
+  .screen {
+    padding-inline: 0.6rem;
+  }
+
+  .stage {
+    padding: 0.6rem;
+  }
+}
+
+.miniRow .soldTag {
+  margin: 0 0 0 0.3rem;
+}
+
+/* On phones the names wrap to two lines: more room, so the caption never covers an avatar. */
+@media (max-width: 30rem) {
+  .tile {
+    height: 8.25rem;
+  }
+
+  .avatar {
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-bottom: 1.5rem;
+  }
+}
+
+/* Citas: what the booking page shows once a time is picked, and its two first fields. */
+.chosen {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-fuchsia-dark);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-weight: 600;
+}
+
+.box {
+  display: block;
+  height: 2rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+/* Meetings: a screen being shared, as a small window of the page behind it. */
+.sharedScreen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 58%;
+  padding: 0.5rem 0.6rem;
+  margin-bottom: 1.1rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-white);
+}
+
+.sharedScreen i {
+  display: block;
+  height: 0.3rem;
+  border-radius: 2px;
+  background: var(--color-line-strong);
+}
+
+.sharedScreen i:first-child {
+  width: 45%;
+  background: var(--color-fuchsia);
+}
+
+@media (max-width: 30rem) {
+  .sharedScreen {
+    margin-bottom: 1.75rem;
+  }
+
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

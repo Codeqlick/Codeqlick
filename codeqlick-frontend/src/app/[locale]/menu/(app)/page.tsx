@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { AppLanding } from '@/components/apps/AppLanding';
+import { MenuPicture } from '@/components/apps/MenuPicture';
 import { CopyLink } from '@/components/app/CopyLink';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
@@ -13,8 +15,9 @@ import { menuPlanTermsHref } from '@/lib/app-menus';
 import { getCurrentUser } from '@/lib/auth/session';
 import { env, legalOwner } from '@/lib/env';
 import { shortLink, type MenuLimits, type MenuPlanView, type MenuSummary } from '@/lib/menu';
-import { webappAlternates, webappOrigin } from '@/lib/webapp-seo';
+import { webappHomeMetadata, webappOrigin } from '@/lib/webapp-seo';
 import { deleteMenuAction, toggleMenuAction } from '../actions';
+import hero from '@/components/apps/AppHero.module.css';
 import appUi from '@/components/layout/AppPage.module.css';
 import { PlanTable } from './PlanTable';
 import styles from './menu.module.css';
@@ -26,8 +29,12 @@ type PageProps = {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const locale = resolveLocale((await params).locale);
+  const t = await getTranslations({ locale, namespace: 'Menu' });
   // The home is the one page of the app that search engines list, with both languages.
-  return { alternates: webappAlternates('menu', locale), robots: { index: true, follow: true } };
+  return webappHomeMetadata('menu', locale, {
+    title: `${t('metaTitle')} — Codeqlick`,
+    description: t('metaDescription'),
+  });
 }
 
 /** menu.codeqlick.com: what it is and, signed in, the person's menu with its QR and poster. */
@@ -94,37 +101,45 @@ export default async function MenuLandingPage({ params, searchParams }: PageProp
           </details>
         </section>
       ) : (
-        <section className={appUi.split}>
-          <PageHeader
-            variant="hero"
-            eyebrow={t('landing.eyebrow')}
-            title={t('landing.title')}
-            lead={t('landing.lead')}
-            actions={
-              <>
-                <Button href="/register">{t('landing.createAccount')}</Button>
-                <Button href="/login?next=/menu" variant="outline">
-                  {t('signIn')}
-                </Button>
-              </>
-            }
-          />
-          <div className={appUi.card}>{features}</div>
+        <section className={hero.hero}>
+          <div className={hero.text}>
+            <PageHeader
+              variant="hero"
+              eyebrow={t('landing.eyebrow')}
+              title={t('landing.title')}
+              lead={t('landing.lead')}
+              actions={
+                <>
+                  <Button href="/register">{t('landing.createAccount')}</Button>
+                  <Button href="/login?next=/menu" variant="outline">
+                    {t('signIn')}
+                  </Button>
+                </>
+              }
+            />
+          </div>
+          <div className={hero.picture}>
+            <MenuPicture locale={locale} address={origin} />
+          </div>
         </section>
       )}
 
-      {plans ? (
-        <section aria-labelledby="plans-title">
-          <h2 id="plans-title" className={appUi.sectionTitle}>
-            {t('landing.plansTitle')}
-          </h2>
-          <p className={styles.offer}>
-            {t('landing.plansLead')}{' '}
-            {termsHref ? <a href={termsHref}>{t('landing.plansTerms')}</a> : null}
-          </p>
-          <PlanTable t={tPlan} price={plans.price} limits={plans.limits} locale={locale} />
-        </section>
-      ) : null}
+      {user ? null : (
+        <AppLanding app="menu" locale={locale} paidNote={Boolean(plans)}>
+          {plans ? (
+            <section aria-labelledby="plans-title">
+              <h2 id="plans-title" className={appUi.sectionTitle}>
+                {t('landing.plansTitle')}
+              </h2>
+              <p className={styles.offer}>
+                {t('landing.plansLead')}{' '}
+                {termsHref ? <a href={termsHref}>{t('landing.plansTerms')}</a> : null}
+              </p>
+              <PlanTable t={tPlan} price={plans.price} limits={plans.limits} locale={locale} />
+            </section>
+          ) : null}
+        </AppLanding>
+      )}
 
       {user ? (
         <section aria-labelledby="menus-title">

@@ -29,8 +29,19 @@ vi.mock('@/lib/env', () => ({
   legalOwner: { name: 'Owner' },
 }));
 vi.mock('@/lib/webapp-seo', () => ({
-  webappAlternates: () => ({}),
+  webappHomeMetadata: () => ({}),
   webappOrigin: () => 'https://menu.codeqlick.example',
+}));
+// The async parts of the landing have their own tests (components/apps).
+vi.mock('@/components/apps/MenuPicture', () => ({
+  MenuPicture: () => <div data-picture="menu" />,
+}));
+vi.mock('@/components/apps/AppLanding', () => ({
+  AppLanding: ({ children, paidNote }: { children: React.ReactNode; paidNote?: boolean }) => (
+    <div data-landing="menu" data-paid-note={String(paidNote)}>
+      {children}
+    </div>
+  ),
 }));
 vi.mock('../actions', () => ({ deleteMenuAction: vi.fn(), toggleMenuAction: vi.fn() }));
 vi.mock('@/i18n/navigation', () => ({
@@ -74,6 +85,23 @@ describe('Menu’s landing (architecture 4.20, 3e)', () => {
     const html = await render('en');
     expect(html).not.toContain(en.Menu.landing.plansTitle);
     expect(html).not.toContain('<table');
+  });
+
+  it('shows the picture and the sections to visitors, and the paid-plan answer only with the offer', async () => {
+    let html = await render('es');
+    expect(html).toContain('data-picture="menu"');
+    expect(html).toContain('data-paid-note="true"');
+    api.offer.mockResolvedValue(null);
+    html = await render('es');
+    expect(html).toContain('data-paid-note="false"');
+  });
+
+  it('keeps the signed-in page as it was: no picture, features folded', async () => {
+    api.user.mockResolvedValue({ id: 'u1' });
+    const html = await render('es');
+    expect(html).not.toContain('data-picture');
+    expect(html).not.toContain('data-landing');
+    expect(html).toContain('<details');
   });
 
   it('doesn’t repeat it to people signed in', async () => {
