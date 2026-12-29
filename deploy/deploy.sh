@@ -218,12 +218,17 @@ release_cloud_pg() {
   printf '%s\n' "$hash" >"$CLOUD_PG_STAMP"
 }
 
-# With --commit: the checkout is already past that commit, so a newer release is in. Says so and
-# stops the whole script, touching nothing; the same commit is released again.
+# With --commit: the checkout is already past that commit. Stops the whole script, touching nothing:
+# fine when a newer release is in, an error when what serves isn't this checkout's (a newer release
+# failed, or someone went back with --tag). The same commit is released again.
 already_ahead() {
   [ -n "$commit" ] || return 1
   [ "$(git rev-parse HEAD)" != "$commit" ] || return 1
   git merge-base --is-ancestor "$commit" HEAD || return 1
+  if [ "$PREVIOUS_TAG" != "$(image_commit)" ]; then
+    log "This checkout ($(git log --oneline -1)) is already past $commit, but what serves is '$PREVIOUS_TAG', not its images: a newer release failed or was undone. Not releasing; ./deploy/deploy.sh releases main."
+    exit 1
+  fi
   log "This checkout ($(git log --oneline -1)) is already past $commit: a newer release is in. Nothing to do."
   exit 0
 }
@@ -259,6 +264,11 @@ else
       target="$commit"
     fi
     if ! already_ahead && ! git merge --ff-only "$target"; then
+      if ! git diff --quiet HEAD --; then
+        log "This checkout has local changes that main also touches: not releasing, nothing was changed"
+        git status --short
+        exit 1
+      fi
       # main's history was rewritten (only commit messages changed): find the new main's commit with
       # exactly the files checked out, move onto it and fast-forward from there. Refuse anything else.
       tree="$(git rev-parse 'HEAD^{tree}')"

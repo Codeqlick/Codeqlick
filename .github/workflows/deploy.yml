@@ -18,8 +18,16 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# One release at a time. GitHub keeps a single waiting run per group and drops the others, so the runs
+# whose job won't start (a failed or scheduled run, a fork's; the job's `if` below) get a group of
+# their own: they must never push out a release that is waiting its turn.
 concurrency:
-  group: deploy
+  group: >-
+    ${{ (github.event_name == 'workflow_dispatch' ||
+    (github.event.workflow_run.conclusion == 'success' &&
+    github.event.workflow_run.event == 'push' &&
+    github.event.workflow_run.head_repository.full_name == github.repository))
+    && 'deploy' || format('deploy-skipped-{0}', github.run_id) }}
   cancel-in-progress: false
 
 permissions:
@@ -53,13 +61,19 @@ jobs:
         if: github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
+          # The run whose end started this one: over and green (the job's `if`), whatever GitHub's
+          # list still says, so the decision never waits for it.
+          FINISHED: ${{ github.event.workflow_run.id }}
         run: |
-          # A question to GitHub that fails stops here: half a list of runs must never read as green.
+          # A question to GitHub that fails, or a workflow with no runs at all, stops here: half a
+          # list of runs must never read as green.
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/commits?sha=main&per_page=100" --jq '.[].sha' > main.txt
           for workflow in backend frontend e2e sites security images; do
             gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow.yml/runs?branch=main&event=push&per_page=100" \
-              --jq '[.workflow_runs[] | {name, status, conclusion, run_number, head_sha}]'
+              --jq 'if (.workflow_runs | length) == 0 then error("no runs of a workflow") else
+                [.workflow_runs[] | {name, status, conclusion, run_number, head_sha}
+                  + (if (.id | tostring) == env.FINISHED then {status: "completed", conclusion: "success"} else {} end)] end'
           done | jq -s 'add' > runs.json
           sh deploy/gate.sh runs.json main.txt | tee -a "$GITHUB_OUTPUT"
           decision=$(sed -n 's/^decision=//p' "$GITHUB_OUTPUT" | tail -n 1)

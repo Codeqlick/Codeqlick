@@ -233,10 +233,11 @@ image build blocks it.
 
 `deploy.sh` finds that commit in the checkout's history (`git log -1 -- <deploy/image-paths>`), runs
 `docker compose pull` for the three services and starts them. **If they can't be pulled** (not published yet, registry down, a package
-still private) it says so and **builds them on the server from the same checkout, as before**: a
-the registry being down doesn't stop a run by hand. The same happens when the checkout has no usable history (a
+still private) it says so and **builds them on the server from the same checkout, as before**: the
+registry being down doesn't stop a release whose checks passed, nor one run by hand. The same happens when the checkout has no usable history (a
 shallow clone, or no commit found for `deploy/image-paths`: it says so and tags `local`) and when it
-has local changes (the published images don't have them; the tag is then `local`).
+has local changes (the published images don't have them; the tag is then `local`). If those changes
+are in a file that `main` changed too, the release stops and leaves them as they are.
 
 The images hold **no personal data and no secret**: the website reads the legal pages' owner
 (`LEGAL_OWNER_*`) and the tracker (`UMAMI_*`) from the container's environment when it starts, and
@@ -310,11 +311,12 @@ Frontend, E2E, Sites, Security, Images) its latest run among the commits up to t
 on an earlier one, so a failed image build on one commit is never forgotten by the next, compose-only
 one). A run still going means "wait": its end triggers Deploy again, which judges the newest commit
 again, so nothing is left behind. A failed run, or one cancelled by hand with no newer run, blocks the
-release (Deploy turns red). The release is **exactly the commit the gate judged**: the workflow
+release (Deploy turns red, or shows as skipped when that run was the last to finish). The release is **exactly the commit the gate judged**: the workflow
 connects as the deploy user and sends `deploy <commit>`; `deploy/ci-deploy.sh` checks it (40 hex
 characters), takes a lock (one release at a time) and runs `deploy/deploy.sh --commit <commit>`, which
 refuses a commit that isn't in `main`, never goes past it, and if the server is already past it says
-so and changes nothing. Then the workflow checks the public site and API.
+so and changes nothing (with an error when the images that serve aren't the checkout's: a later
+release failed, or someone went back to an earlier one with `--tag`). Then the workflow checks the public site and API.
 
 Docs-only and `deploy/`-script-only commits trigger no CI and no release; a change to a compose file, a
 Dockerfile or a workflow runs Security and is released (the images are pulled by the tag of the last
@@ -330,7 +332,8 @@ Every pull request also runs the **Scripts** workflow (`.github/workflows/script
 Two merges in a row: CI on `main` cancels the older commit's runs when the newer push starts the
 same workflows. The gate then judges the newer commit (which includes the older one's changes) and
 its latest runs; a run cancelled by hand with no newer run blocks the release, and a run that failed
-or timed out blocks it until a newer commit is green.
+or timed out blocks every later release until that same workflow passes: re-run it, or merge a fix
+that runs it again (newer commits that don't run it don't unblock it).
 
 How it is wired:
 

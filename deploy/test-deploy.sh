@@ -355,6 +355,14 @@ check "it started the stack twice" ups_are 2
 rm -f "$STATE/flaky"
 expect_env "$I7" "and writes the tag"
 
+echo "== --commit behind the checkout, but what serves isn't the checkout's"
+sed -i "s/^RELEASE_TAG=.*/RELEASE_TAG=$I6/" "$REPO/.env"
+release --commit "$I6"
+expect_status 1 "an error, not 'a newer release is in'"
+expect_output "Not releasing" "says so"
+expect_no_call "docker" "calls no docker"
+sed -i "s/^RELEASE_TAG=.*/RELEASE_TAG=$I7/" "$REPO/.env"
+
 echo "== --tag goes back"
 release --tag "$I4"
 expect_status 0 "going back serves"
@@ -402,6 +410,43 @@ expect_call "RELEASE_TAG=local $C build" "builds as local"
 expect_output " M docs/readme" "shows git status"
 expect_env "local" "the tag is local"
 git -C "$REPO" checkout -q -- docs/readme
+
+echo "== local changes in a file that main changed too are never erased"
+release
+echo mine >> "$REPO/docs/readme"
+doc
+push
+release
+expect_status 1 "refuses to release"
+expect_output "local changes" "says why"
+check "the change is still there" grep -qx mine "$REPO/docs/readme"
+expect_no_call "docker" "calls no docker"
+git -C "$REPO" checkout -q -- docs/readme
+
+echo "== ci-deploy.sh hands the checked commit to deploy.sh, and only that"
+CI="$T/ci"
+mkdir -p "$CI/deploy"
+cp "$here/ci-deploy.sh" "$CI/deploy/"
+# shellcheck disable=SC2016 # expanded by the stand-in, not here
+printf '#!/bin/sh\necho "deploy.sh $*"\n' > "$CI/deploy/deploy.sh"
+printf '#!/bin/sh\nshift 3\nexec "$@"\n' > "$BIN/flock"
+chmod +x "$CI/deploy/ci-deploy.sh" "$CI/deploy/deploy.sh" "$BIN/flock"
+echo 'A=1' > "$CI/.env"
+# ci <command> <exit status> <output's last line, or empty>
+ci() {
+  got=0
+  out="$(printf 'STRIPE_MENU_PRICE_ID=price_1\nOTHER=x\n' |
+    PATH="$BIN:$PATH" SSH_ORIGINAL_COMMAND="$1" "$CI/deploy/ci-deploy.sh" 2> /dev/null)" || got=$?
+  check "'$1' exits $2 and runs '$3'" test "$got $(printf '%s\n' "$out" | tail -n 1)" = "$2 $3"
+}
+ci "deploy $I7" 0 "deploy.sh --commit $I7"
+ci "deploy" 0 "deploy.sh "
+ci "" 0 "deploy.sh "
+ci "deploy abc" 2 ""
+ci "deploy $I7 extra" 2 ""
+ci "deploy --tag" 2 ""
+ci "sh" 2 ""
+check "the allowed setting is written, the other isn't" test "$(tr '\n' ' ' < "$CI/.env")" = "A=1 STRIPE_MENU_PRICE_ID=price_1 "
 
 echo "== a shallow clone builds here, tagged local"
 git clone -q --depth 1 "file://$T/main.git" "$T/shallow" 2> /dev/null
