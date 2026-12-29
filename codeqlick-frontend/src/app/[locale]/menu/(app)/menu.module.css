@@ -265,3 +265,8 @@
   margin: 0 0 var(--space-4);
   color: var(--color-slate);
 }
+
+/* On the app's grey the plain fuchsia is just under the 4.5:1 that text needs. */
+.offer a {
+  color: var(--color-fuchsia-dark);
+}
