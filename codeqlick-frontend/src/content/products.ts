@@ -16,11 +16,16 @@ export const PRODUCT_SLUGS = [
 ] as const;
 export type ProductSlug = (typeof PRODUCT_SLUGS)[number];
 
-/** A limit of the public offer: a row of the plan table, or the largest upload. */
-export type ProductLimit = PlanRow | 'uploadBytes';
+/** Limits of the offer that the plan table doesn't list; their labels are in `Products.limitLabels`. */
+export const EXTRA_LIMITS = [
+  'uploadBytes',
+  'bucketObjects',
+  'publicBucketsPerProject',
+  'formsPerProject',
+] as const;
 
-/** The heading of the documentation's free plan limits, where the numbers are without the offer. */
-export const LIMITS_DOCS = { en: 'free-plan-limits', es: 'limites-del-plan-gratuito' } as const;
+/** A limit of the public offer: a row of the plan table, or one of the extra ones. */
+export type ProductLimit = PlanRow | (typeof EXTRA_LIMITS)[number];
 
 export type ProductDef = {
   slug: ProductSlug;
@@ -64,7 +69,7 @@ export const PRODUCTS: readonly ProductDef[] = [
     docs: { en: 'file-storage', es: 'almacenamiento-de-archivos' },
     points: 6,
     faq: 4,
-    limits: ['bucketsPerProject', 'bucketBytes'],
+    limits: ['bucketsPerProject', 'bucketBytes', 'bucketObjects', 'publicBucketsPerProject'],
     related: ['hosting', 'databases', 'forms'],
   },
   {
@@ -72,7 +77,7 @@ export const PRODUCTS: readonly ProductDef[] = [
     docs: { en: 'forms', es: 'formularios' },
     points: 6,
     faq: 4,
-    limits: ['formSubmissionsPerMonth'],
+    limits: ['formsPerProject', 'formSubmissionsPerMonth'],
     related: ['hosting', 'analytics', 'monitoring'],
   },
   {

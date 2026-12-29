@@ -1,7 +1,7 @@
 import { createTranslator } from 'use-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { LIMITS_DOCS, PRODUCTS } from '@/content/products';
+import { PRODUCTS } from '@/content/products';
 import type { CloudPlanOffer } from '@/lib/api/cloud';
 import en from '@/messages/en.json';
 import es from '@/messages/es.json';
@@ -108,8 +108,9 @@ describe('a product page (architecture 6.2)', () => {
       const html = await render('databases', locale, null);
       expect(html).not.toContain('<table');
       expect(html).toContain(catalogues[locale].Products.limitsOff);
-      // The numbers are in the documentation, not on the pricing page (which may lack them too).
-      expect(html).toContain(`/${locale}/docs#${LIMITS_DOCS[locale]}`);
+      // The numbers are in the product's own section of the documentation, not on the pricing page.
+      const product = PRODUCTS.find((entry) => entry.slug === 'databases')!;
+      expect(html).toContain(`/${locale}/docs#${product.docs[locale]}`);
       expect(html).not.toContain(`/${locale}/pricing`);
     }
   });

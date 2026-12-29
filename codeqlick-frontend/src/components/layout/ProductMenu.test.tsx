@@ -190,13 +190,28 @@ describe('the header’s Product menu (architecture 6.2)', () => {
     expect(button().getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('ignores a blur that goes nowhere: the link under a click in WebKit is not lost', () => {
+  it('keeps a blur that goes nowhere during a press inside, and closes on one without a press', () => {
     show();
     act(() => button().click());
+    // WebKit: a press on a link blurs to nowhere before the click, which must not be lost.
     act(() => {
+      panel()
+        .querySelector('a')!
+        .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       host.firstElementChild!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     });
     expect(button().getAttribute('aria-expanded')).toBe('true');
+    // The press ends: the next blur to nowhere (the focus left the page) closes it.
+    vi.useFakeTimers();
+    act(() => {
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      vi.runAllTimers();
+    });
+    vi.useRealTimers();
+    act(() => {
+      host.firstElementChild!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    });
+    expect(button().getAttribute('aria-expanded')).toBe('false');
   });
 
   it('marks "See all products" only on the list itself, not on a product', () => {

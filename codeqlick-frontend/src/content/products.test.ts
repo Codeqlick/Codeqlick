@@ -4,7 +4,7 @@ import es from '@/messages/es.json';
 import { getOutline } from '@/lib/markdown-outline';
 import { cloudDocs } from './cloud-docs';
 import {
-  LIMITS_DOCS,
+  EXTRA_LIMITS,
   PRODUCTS,
   PRODUCT_SLUGS,
   fillSnippet,
@@ -114,8 +114,6 @@ describe('the product list (architecture 6.2)', () => {
         ]);
         expect(ids, `${locale} #${product.docs[locale]}`).toContain(product.docs[locale]);
         expect(productDocsPath(product, locale)).toBe(`/${locale}/docs#${product.docs[locale]}`);
-        // Where the numbers are when the public offer is missing.
-        expect(ids, `${locale} #${LIMITS_DOCS[locale]}`).toContain(LIMITS_DOCS[locale]);
       }
       expect(productPath(product.slug)).toBe(`/products/${product.slug}`);
     }
@@ -137,9 +135,26 @@ describe('the product list (architecture 6.2)', () => {
   });
 
   it('shows only limits the plan table has', () => {
-    const rows = [...Object.keys(en.Cloud.plan.limits), 'uploadBytes'];
+    const rows: string[] = [...Object.keys(en.Cloud.plan.limits), ...EXTRA_LIMITS];
     for (const product of PRODUCTS) {
       for (const limit of product.limits) expect(rows, `${product.slug} ${limit}`).toContain(limit);
+    }
+  });
+
+  it('has a label for every limit the plan table does not list', () => {
+    for (const locale of LOCALES) {
+      const labels = catalogues[locale].Products.limitLabels as Record<string, string>;
+      for (const key of EXTRA_LIMITS) expect(labels[key]?.trim(), `${locale} ${key}`).toBeTruthy();
+    }
+  });
+
+  it('opens each at-limit sentence without repeating the label that comes before it', () => {
+    for (const locale of LOCALES) {
+      for (const product of PRODUCTS) {
+        expect(item(locale, product.slug).atLimit, `${locale}/${product.slug}`).not.toMatch(
+          /^(at the limit|al llegar al límite)/i,
+        );
+      }
     }
   });
 

@@ -3,13 +3,19 @@ import { Markdown } from '@/components/markdown/Markdown';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { Button } from '@/components/ui/Button';
 import { ProductPicture } from '@/components/products/ProductPicture';
-import { fillSnippet, productBySlug, productPath, type ProductDef } from '@/content/products';
+import {
+  EXTRA_LIMITS,
+  fillSnippet,
+  productBySlug,
+  productPath,
+  type ProductDef,
+} from '@/content/products';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import type { CloudPlanOffer } from '@/lib/api/cloud';
 import { formatBytes } from '@/lib/cloud';
 import { env } from '@/lib/env';
-import { limitsDocsHref, productDocsHref } from '@/lib/product-docs';
+import { productDocsHref } from '@/lib/product-docs';
 import { absoluteUrl } from '@/lib/seo';
 import { pricingHref, signUpHref } from '@/lib/site';
 import styles from './ProductPage.module.css';
@@ -26,6 +32,9 @@ const BYTES = new Set([
   'kvBytesPerProject',
   'uploadBytes',
 ]);
+
+const isExtra = (key: string): key is (typeof EXTRA_LIMITS)[number] =>
+  (EXTRA_LIMITS as readonly string[]).includes(key);
 
 const FENCE: Record<ProductDef['slug'], string> = {
   hosting: 'sh',
@@ -190,7 +199,7 @@ export async function ProductPage({
         {limits.length > 0 ? (
           <>
             <p className={styles.note}>{t('limitsLead')}</p>
-            <table className={styles.limitsTable}>
+            <table className={styles.limitsTable} aria-labelledby="limits">
               <thead>
                 <tr>
                   <th scope="col">{t('limitsName')}</th>
@@ -202,7 +211,7 @@ export async function ProductPage({
                 {limits.map((row) => (
                   <tr key={row.key}>
                     <th scope="row">
-                      {row.key === 'uploadBytes' ? t('uploadLabel') : tl(`limits.${row.key}`)}
+                      {isExtra(row.key) ? t(`limitLabels.${row.key}`) : tl(`limits.${row.key}`)}
                     </th>
                     <td>{row.free}</td>
                     <td>{row.pro}</td>
@@ -222,8 +231,8 @@ export async function ProductPage({
             {t('limitsPricing')}
           </a>
         ) : (
-          <a className={styles.link} href={limitsDocsHref(locale)}>
-            {t('limitsDocs')}
+          <a className={styles.link} href={productDocsHref(product, locale)}>
+            {t('docsLink', { section: tp('docsSection') })}
           </a>
         )}
       </section>

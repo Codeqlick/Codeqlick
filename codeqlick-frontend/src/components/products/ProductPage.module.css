@@ -226,6 +226,22 @@
   text-align: right;
 }
 
+@media (max-width: 30rem) {
+  .limitsTable th,
+  .limitsTable td {
+    padding-inline: 0.4rem;
+  }
+
+  .limitsTable tbody th {
+    overflow-wrap: anywhere;
+    width: 45%;
+  }
+
+  .limitsTable td {
+    font-size: 0.9375rem;
+  }
+}
+
 .atLimit {
   max-width: 44rem;
   margin: 0 0 var(--space-5);

@@ -6590,7 +6590,7 @@
     "limitsFree": "Gratis",
     "limitsPro": "PRO",
     "limitsPricing": "Ver los planes y sus precios",
-    "limitsOff": "Las cifras de los planes están en la documentación.",
+    "limitsOff": "Las cifras de los planes están en la documentación, en la sección de este producto.",
     "goodTitle": "Conviene saber",
     "faqTitle": "Preguntas",
     "relatedTitle": "Va bien con",
@@ -6756,7 +6756,7 @@
             "a": "Un volcado diario, guardado 7 días en el mismo servidor. Para restaurar uno, escribe a hello@codeqlick.com."
           }
         ],
-        "atLimit": "Una base que se pasa de tamaño pasa a solo lectura hasta que vuelve a estar por debajo del límite. Si llega al 150 %, se rechazan las conexiones nuevas.",
+        "atLimit": "Una base que se pasa de tamaño pasa a solo lectura hasta que vuelve a estar por debajo del límite. Si llega al 150 %, se rechazan las conexiones nuevas y se cierran las sesiones abiertas. Las escrituras en clave-valor que pasen de su límite se rechazan.",
         "code": "# conecta con psql\npsql \"postgresql://cq_…:<contraseña>@pg.%DOMAIN%:5432/cq_…?sslmode=require\"\n\n# guarda un valor pequeño en el almacén clave-valor (con un token de la consola)\ncurl -X PUT %API%/cloud/projects/<id>/kv/config:theme \\\n  -H \"Authorization: Bearer $CODEQLICK_TOKEN\" -H \"Content-Type: application/json\" \\\n  -d '{\"value\":{\"dark\":true}}'"
       },
       "storage": {
@@ -6883,7 +6883,7 @@
             "a": "180 días. Antes puedes buscarlos, borrarlos o descargarlos en CSV."
           }
         ],
-        "atLimit": "Al pasar del límite del mes, los envíos reciben un error y los propietarios del equipo reciben un email ese mes.",
+        "atLimit": "Al pasar del límite del mes, el mensaje no se guarda y el visitante vuelve con ?form=error, también si usas _redirect. Los propietarios del equipo reciben un email ese mes.",
         "code": "<form action=\"%API%/cloud/forms/cqf_…\" method=\"POST\">\n  <input name=\"name\" placeholder=\"Nombre\" required>\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Mensaje\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\" tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Enviar</button>\n</form>"
       },
       "analytics": {
@@ -6902,11 +6902,11 @@
           },
           {
             "title": "Lo que ves",
-            "text": "Visitantes, páginas vistas, páginas, orígenes, navegadores, sistemas y dispositivos, de las últimas 24 horas a 12 meses. Hasta 90 días, cada cifra se compara con el periodo anterior; los 12 meses se muestran sin comparación."
+            "text": "Visitantes, páginas vistas, páginas, orígenes, navegadores, sistemas y dispositivos, de las últimas 24 horas a 12 meses. Hasta 90 días, los visitantes y las páginas vistas se comparan con el periodo anterior; los 12 meses se muestran sin comparación."
           },
           {
             "title": "Sin cookies ni seguimiento",
-            "text": "Sin cookies ni almacenamiento local, y las estadísticas no guardan ninguna dirección IP. Un visitante se cuenta una vez al día y no se le puede seguir de un día al siguiente. Como en toda web que alojamos, el registro de acceso del servidor anota la IP, la dirección y el navegador de cada visita durante 14 días, por seguridad y para atender abusos."
+            "text": "Sin cookies ni almacenamiento local, y las estadísticas no guardan ninguna dirección IP. Un visitante se cuenta una vez al día y no se le puede seguir de un día al siguiente. Como en toda web que alojamos, el registro de acceso del servidor anota la IP, la página visitada y el navegador de cada visita durante 14 días, por seguridad y para atender abusos."
           },
           {
             "title": "Tus propios eventos",
@@ -6948,7 +6948,7 @@
           },
           {
             "q": "¿Necesito un aviso de cookies?",
-            "a": "Codeqlick no guarda nada en el dispositivo de tus visitantes. Quien es titular de la web decide qué contarles y si necesita su consentimiento, y se lo informa: es responsabilidad tuya como titular de la web."
+            "a": "La analítica no guarda nada en los dispositivos de tus visitantes. Quien es titular de la web decide qué contarles y si necesita su consentimiento, y les informa: es responsabilidad tuya como titular de la web."
           }
         ],
         "atLimit": "Al pasar de los eventos del mes, los nuevos se descartan y los propietarios del equipo reciben un email ese mes.",
@@ -7015,13 +7015,17 @@
             "a": "El número por equipo depende del plan, como indican los límites del plan."
           }
         ],
-        "atLimit": "Al llegar al límite no puedes añadir más monitores; los que tienes siguen funcionando.",
+        "atLimit": "No puedes añadir más monitores; los que tienes siguen funcionando.",
         "code": "# al final de tu tarea programada\ncurl -fsS %API%/cloud/heartbeats/cqh_…\n\n# y cuando haya fallado\ncurl -fsS \"%API%/cloud/heartbeats/cqh_…?status=fail\""
       }
     },
     "limitsName": "Límite",
-    "limitsDocs": "Documentación: los límites del plan",
     "atLimitTitle": "Al llegar al límite:",
-    "uploadLabel": "Subida más grande, comprimida"
+    "limitLabels": {
+      "uploadBytes": "Subida más grande, comprimida",
+      "bucketObjects": "Objetos por bucket",
+      "publicBucketsPerProject": "Buckets públicos por proyecto",
+      "formsPerProject": "Formularios por proyecto"
+    }
   }
 }

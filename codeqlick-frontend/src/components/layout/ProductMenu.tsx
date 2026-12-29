@@ -55,11 +55,23 @@ export function ProductMenu({
   const button = useRef<HTMLButtonElement>(null);
   // With a mouse the pointer already opened the menu: a click keeps it open instead of closing it.
   const pointer = useRef('');
+  // A press is going on inside the menu: WebKit sends a blur to nowhere before the click.
+  const pressing = useRef(false);
   // Open "for a given path": navigating anywhere closes it without an effect.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pathname;
   const setOpen = (value: boolean) => setOpenOn(value ? pathname : null);
   const isCurrent = isActivePath(pathname, current);
+
+  useEffect(() => {
+    const release = () => setTimeout(() => (pressing.current = false), 0);
+    document.addEventListener('pointerup', release);
+    document.addEventListener('pointercancel', release);
+    return () => {
+      document.removeEventListener('pointerup', release);
+      document.removeEventListener('pointercancel', release);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -122,13 +134,19 @@ export function ProductMenu({
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse') setOpen(true);
       }}
+      onPointerDown={() => {
+        pressing.current = true;
+      }}
       onPointerLeave={(event) => {
         if (event.pointerType === 'mouse') setOpen(false);
       }}
       onBlur={(event) => {
-        // No `relatedTarget` means a click on something that takes no focus (WebKit) or the
-        // window losing focus: the pointer listener deals with the first, and the second keeps it.
-        if (!event.relatedTarget) return;
+        // No `relatedTarget` is either a press inside the menu on something that takes no focus
+        // (WebKit: the click that follows must not be lost) or the focus leaving the page.
+        if (!event.relatedTarget) {
+          if (!pressing.current) setOpen(false);
+          return;
+        }
         if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);
       }}
     >

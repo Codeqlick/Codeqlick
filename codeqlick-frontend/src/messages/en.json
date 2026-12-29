@@ -6590,7 +6590,7 @@
     "limitsFree": "Free",
     "limitsPro": "PRO",
     "limitsPricing": "See the plans and their prices",
-    "limitsOff": "The numbers of the plans are in the documentation.",
+    "limitsOff": "The numbers of the plans are in the documentation, in the section of this product.",
     "goodTitle": "Good to know",
     "faqTitle": "Questions",
     "relatedTitle": "Pairs well with",
@@ -6756,7 +6756,7 @@
             "a": "A daily dump, kept for 7 days on the same server. To restore one, write to hello@codeqlick.com."
           }
         ],
-        "atLimit": "A database past its size becomes read-only until it is under the limit again. Past 150% of it, new connections are refused.",
+        "atLimit": "A database past its size becomes read-only until it is under the limit again. Past 150% of it, new connections are refused and open sessions are ended. Key-value writes over their limit are refused.",
         "code": "# connect with psql\npsql \"postgresql://cq_…:<password>@pg.%DOMAIN%:5432/cq_…?sslmode=require\"\n\n# keep a small value in the key-value store (a token from the console)\ncurl -X PUT %API%/cloud/projects/<id>/kv/config:theme \\\n  -H \"Authorization: Bearer $CODEQLICK_TOKEN\" -H \"Content-Type: application/json\" \\\n  -d '{\"value\":{\"dark\":true}}'"
       },
       "storage": {
@@ -6881,7 +6881,7 @@
             "a": "180 days. You can search them, delete them or download them as CSV before that."
           }
         ],
-        "atLimit": "Past the month's limit, posts get an error and the team's owners get one email that month.",
+        "atLimit": "Past the month's limit the message isn't saved and the visitor comes back with ?form=error, also when you use _redirect. The team's owners get one email that month.",
         "code": "<form action=\"%API%/cloud/forms/cqf_…\" method=\"POST\">\n  <input name=\"name\" placeholder=\"Name\" required>\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Message\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\" tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Send</button>\n</form>"
       },
       "analytics": {
@@ -6900,11 +6900,11 @@
           },
           {
             "title": "What you see",
-            "text": "Visitors, page views, pages, sources, browsers, systems and devices, from the last 24 hours to 12 months. Up to 90 days each figure is compared with the period before; 12 months has no comparison."
+            "text": "Visitors, page views, pages, sources, browsers, systems and devices, from the last 24 hours to 12 months. Up to 90 days, visitors and page views are compared with the period before; 12 months has no comparison."
           },
           {
             "title": "No cookies, no tracking",
-            "text": "No cookies or local storage, and the statistics hold no IP address. A visitor is counted once a day and can't be followed from one day to the next. As with every site we host, the server's access log notes each visit's IP address, address and browser for 14 days, for security and abuse."
+            "text": "No cookies or local storage, and the statistics hold no IP address. A visitor is counted once a day and can't be followed from one day to the next. As with every site we host, the server's access log notes each visit's IP address, the page visited and the browser for 14 days, for security and abuse."
           },
           {
             "title": "Your own events",
@@ -6946,7 +6946,7 @@
           },
           {
             "q": "Do I need a cookie banner?",
-            "a": "Codeqlick stores nothing on your visitors' device. Whoever owns the site decides what to tell visitors and whether it needs their consent, and informs them: that is your responsibility as the site's owner."
+            "a": "The analytics store nothing on your visitors' devices. Whoever owns the site decides what to tell visitors and whether it needs their consent, and informs them: that is your responsibility as the site's owner."
           }
         ],
         "atLimit": "Past the month's events, new ones are dropped and the team's owners get one email that month.",
@@ -7013,13 +7013,17 @@
             "a": "The number per team depends on the plan, as the plan limits show."
           }
         ],
-        "atLimit": "Past the limit you can't add monitors; the ones you have keep working.",
+        "atLimit": "You can't add more monitors; the ones you have keep working.",
         "code": "# at the end of your scheduled job\ncurl -fsS %API%/cloud/heartbeats/cqh_…\n\n# and when it failed\ncurl -fsS \"%API%/cloud/heartbeats/cqh_…?status=fail\""
       }
     },
     "limitsName": "Limit",
-    "limitsDocs": "Documentation: the plan's limits",
     "atLimitTitle": "At the limit:",
-    "uploadLabel": "Largest upload, compressed"
+    "limitLabels": {
+      "uploadBytes": "Largest upload, compressed",
+      "bucketObjects": "Objects per bucket",
+      "publicBucketsPerProject": "Public buckets per project",
+      "formsPerProject": "Forms per project"
+    }
   }
 }
