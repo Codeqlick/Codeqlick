@@ -1,0 +1,19 @@
+---
+- name: Packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - iproute2
+      - iptables
+      - nftables
+      - python3
+      - python3-apt
+      - python3-debian
+      - python3-requests
+      - wireguard-tools
+      - xfsprogs
+      - zstd
+    state: present
+    update_cache: true
+    cache_valid_time: 3600

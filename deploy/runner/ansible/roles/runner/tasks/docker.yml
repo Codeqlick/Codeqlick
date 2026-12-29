@@ -1,0 +1,79 @@
+---
+- name: Folders of the unit and the settings
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: [/etc/docker, /etc/apt/keyrings, /etc/systemd/system/docker.service.d]
+- name: Docker never starts without the apps' firewall
+  ansible.builtin.copy:
+    src: docker-firewall.conf
+    dest: /etc/systemd/system/docker.service.d/codeqlick-firewall.conf
+    owner: root
+    group: root
+    mode: "0644"
+- name: Closed bridge, no IPv6, public DNS, runsc with the Systrap platform
+  ansible.builtin.copy:
+    src: daemon.json
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+- name: Docker's repository key, only if it is the file we expect (one key, this one)
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    checksum: "sha256:{{ runner_docker_gpg_sha256 }}"
+    mode: "0644"
+- name: Docker's repository
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: https://download.docker.com/linux/ubuntu
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: stable
+    architectures: amd64
+    signed_by: /etc/apt/keyrings/docker.asc
+  register: runner_docker_repo
+- name: Read the new repository
+  ansible.builtin.apt:
+    update_cache: true
+  when: runner_docker_repo is changed  # noqa no-handler
+- name: Docker and containerd, at the pinned versions
+  ansible.builtin.apt:
+    name:
+      - "docker-ce=5:{{ runner_docker_version }}-1~ubuntu.24.04~{{ ansible_facts['distribution_release'] }}"
+      - "docker-ce-cli=5:{{ runner_docker_version }}-1~ubuntu.24.04~{{ ansible_facts['distribution_release'] }}"
+      - "containerd.io={{ runner_containerd_version }}-1~ubuntu.24.04~{{ ansible_facts['distribution_release'] }}"
+    state: present
+    allow_change_held_packages: true
+    allow_downgrade: "{{ runner_allow_downgrade | bool }}"
+- name: Held, so nothing upgrades them behind our back
+  ansible.builtin.dpkg_selections:
+    name: "{{ item }}"
+    selection: hold
+  loop: [docker-ce, docker-ce-cli, containerd.io]
+# After a few refused starts (no firewall) systemd stops trying for a minute; the firewall is right by
+# now, so that count starts again.
+- name: Forget earlier failed starts of Docker
+  ansible.builtin.command: systemctl reset-failed docker.service
+  changed_when: false
+  failed_when: false
+- name: Docker runs, also after a reboot
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    daemon_reload: true
+    state: started
+- name: Restart Docker when it started before its files changed
+  ansible.builtin.include_tasks: restart_if_stale.yml
+  vars:
+    runner_stale_unit: docker.service
+    runner_stale_files: [/etc/docker/daemon.json, /etc/systemd/system/docker.service.d/codeqlick-firewall.conf]
+- name: Docker has the runsc runtime
+  ansible.builtin.command: docker info --format '{{ '{{' }}json .Runtimes{{ '}}' }}'
+  register: runner_runtimes
+  changed_when: false
+  check_mode: false
+  failed_when: "'\"runsc\"' not in runner_runtimes.stdout"

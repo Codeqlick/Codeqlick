@@ -6,9 +6,9 @@
 #
 # One line per check, PASS or FAIL; the exit status is non-zero when any check fails or could not
 # run. A check that couldn't run is a FAIL, never a pass.
-#   --vps-ip IP            the production VPS's public IP (default: the one setup-runner.sh saved)
+#   --vps-ip IP            the production VPS's public IP (default: the one run.sh saved)
 #   --with-docker-restart  also restart Docker once and run the isolation checks again
-#   --local                only what needs no tunnel and no VPS (setup-runner.sh uses it); the run
+#   --local                only what needs no tunnel and no VPS (run.sh's playbook uses it); the run
 #                          says PARTIAL, and is not the proof the slice needs.
 #
 # Every "blocked" result has a control: the same destination is reached from the host, so the
@@ -45,7 +45,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ "$(id -u)" -eq 0 ] || { echo "Run it as root (sudo)." >&2; exit 2; }
-[ -r "$ENV_FILE" ] || { echo "Missing $ENV_FILE: has setup-runner.sh run?" >&2; exit 2; }
+[ -r "$ENV_FILE" ] || { echo "Missing $ENV_FILE: has run.sh run?" >&2; exit 2; }
 # shellcheck source=/dev/null
 . "$ENV_FILE"
 VPS_IP=${ARG_VPS_IP:-${CQ_VPS_IP:-}}
@@ -188,8 +188,10 @@ section_config() {
     *) fail "runsc is registered with the Systrap platform" "$rt" ;;
   esac
   v=$(docker run --rm --runtime runsc --cap-drop ALL "$IMAGE" cat /proc/version 2>&1 | head -n 1 || true)
+  # gVisor answers with a kernel of its own, whose name says so (its number changes with the version).
   case "$v" in
-    'Linux version 4.4.0'*) pass "containers run under gVisor ($v)" ;;
+    "$(head -n 1 /proc/version)") fail "containers run under gVisor" "they see the machine's own kernel: $v" ;;
+    'Linux version '*-gvisor*) pass "containers run under gVisor ($v)" ;;
     *) fail "containers run under gVisor" "/proc/version says: $v" ;;
   esac
   expect "traffic between containers is off (icc)" false \
@@ -210,24 +212,40 @@ section_config() {
   expect "Caddy listens only on the tunnel address and its admin port on localhost" "$want" "$caddy"
 
   echo "-- Firewall"
-  if systemctl is-enabled --quiet codeqlick-runner-firewall.service && systemctl is-active --quiet codeqlick-runner-firewall.service; then
-    pass "the firewall service is enabled (it runs at boot) and active"
+  if systemctl is-enabled --quiet nftables.service && systemctl is-active --quiet nftables.service; then
+    pass "the firewall service is enabled (it loads the rules at boot, before the network) and active"
   else
-    fail "the firewall service is enabled (it runs at boot) and active"
+    fail "the firewall service is enabled (it loads the rules at boot, before the network) and active"
   fi
-  expect "the firewall is the first rule of INPUT" "-A INPUT -j CQR-INPUT" "$(iptables -w -S INPUT | sed -n 2p)"
-  expect "the firewall is the first rule of DOCKER-USER" "-A DOCKER-USER -j CQR-FORWARD" "$(iptables -w -S DOCKER-USER 2>/dev/null | sed -n 2p)"
-  expect "the firewall is the first rule of INPUT (IPv6)" "-A INPUT -j CQR6-INPUT" "$(ip6tables -w -S INPUT 2>/dev/null | sed -n 2p)"
-  last=$(iptables -w -S CQR-INPUT | tail -n 1)
-  expect "INPUT drops what it does not accept" "-A CQR-INPUT -j DROP" "$last"
-  if systemctl cat docker.service 2>/dev/null | grep -q 'ExecStartPre=/usr/local/sbin/codeqlick-runner-firewall'; then pass "Docker refuses to start without the firewall (its unit runs it first)"; else fail "Docker refuses to start without the firewall (its unit runs it first)" "the docker.service drop-in is missing: run setup-runner.sh again"; fi
+  fw_in=$(nft list chain inet codeqlick input 2>/dev/null || true)
+  fw_fwd=$(nft list chain inet codeqlick forward 2>/dev/null | sed 's/^[[:space:]]*//' || true)
+  if printf '%s\n' "$fw_in" | grep -Eq 'hook input priority (filter - 10|-10); policy drop;'; then
+    pass "INPUT drops what it does not accept, and its chain runs before Docker's rules"
+  else
+    fail "INPUT drops what it does not accept, and its chain runs before Docker's rules" "$fw_in"
+  fi
+  if printf '%s\n' "$fw_fwd" | grep -Eq 'hook forward priority (filter - 10|-10);'; then pass "the forwarding chain runs before Docker's rules"; else fail "the forwarding chain runs before Docker's rules" "$fw_fwd"; fi
+  docker_unit=$(systemctl cat docker.service 2>/dev/null || true)
+  if [ "$(systemctl show docker.service -p Requires --value 2>/dev/null | tr ' ' '\n' | grep -cx nftables.service)" = 1 ] &&
+    [ "$(systemctl show docker.service -p After --value 2>/dev/null | tr ' ' '\n' | grep -cx nftables.service)" = 1 ] &&
+    printf '%s\n' "$docker_unit" | grep -qxF 'ExecStartPre=/usr/sbin/nft --file /etc/nftables.conf' &&
+    printf '%s\n' "$docker_unit" | grep -qxF 'ExecStartPre=/usr/sbin/nft list table inet codeqlick'; then
+    pass "Docker refuses to start without the firewall (its unit requires the service, loads the rules and needs the table to exist)"
+  else
+    fail "Docker refuses to start without the firewall (its unit requires the service, loads the rules and needs the table to exist)" "the docker.service drop-in is missing or incomplete: run run.sh again"
+  fi
+  expect "stopping the firewall service does not remove the rules (no ExecStop)" "" "$(systemctl show nftables.service -p ExecStop --value 2>/dev/null || echo unknown)"
+  if printf '%s\n' "$fw_in" | sed 's/^[[:space:]]*//' | grep -qxF "iifname \"$WG\" drop"; then
+    pass "nothing but the VPS's connection to Caddy gets in through the tunnel interface, in IPv4 or IPv6"
+  else
+    fail "nothing but the VPS's connection to Caddy gets in through the tunnel interface, in IPv4 or IPv6" "no 'iifname \"$WG\" drop' in the input chain"
+  fi
   missing=''
-  for r in "-i $BR -o $BR -j DROP" "-i $WG -j DROP" "-o $WG -j DROP" "-o $BR -m conntrack --ctstate NEW -j DROP" "-i $BR -p tcp -m tcp --dport 25 -j DROP"; do
-    # shellcheck disable=SC2086
-    iptables -w -C CQR-FORWARD $r 2>/dev/null || missing="$missing [$r]"
+  for r in "iifname \"$BR\" oifname \"$BR\" drop" "iifname \"$WG\" drop" "oifname \"$WG\" drop" "oifname \"$BR\" ct state new drop" "iifname \"$BR\" tcp dport 25 drop"; do
+    printf '%s\n' "$fw_fwd" | grep -qxF "$r" || missing="$missing [$r]"
   done
   for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 198.18.0.0/15 192.0.0.0/24 224.0.0.0/4 240.0.0.0/4; do
-    iptables -w -C CQR-FORWARD -i "$BR" -d "$net" -j DROP 2>/dev/null || missing="$missing [to $net]"
+    printf '%s\n' "$fw_fwd" | grep -qxF "iifname \"$BR\" ip daddr $net drop" || missing="$missing [to $net]"
   done
   expect "the forwarding rules (bridge to bridge, tunnel, new connections into the bridge, port 25, private and reserved ranges) are all there" "" "$missing"
 
@@ -237,13 +255,13 @@ section_config() {
   n="$MNT/.check-noquota-$$"
   rm -rf "$q" "$n"
   mkdir "$q" "$n"
-  if ! sh "$HERE/quota.sh" set "$q" 3999999001 8; then
+  if ! /usr/local/sbin/codeqlick-runner-quota set "$q" 3999999001 8; then
     fail "a quota of 8 MB can be set on an instance's folder"
   else
     if dd if=/dev/zero of="$q/within" bs=1M count=4 conv=fsync 2>/dev/null; then pass "an instance writes 4 MB inside an 8 MB quota"; else fail "an instance writes 4 MB inside an 8 MB quota"; fi
     if dd if=/dev/zero of="$q/over" bs=1M count=16 conv=fsync 2>/dev/null; then fail "an instance can't write 16 MB over an 8 MB quota" "the write succeeded"; else pass "an instance can't write 16 MB over an 8 MB quota"; fi
     if dd if=/dev/zero of="$n/free" bs=1M count=16 conv=fsync 2>/dev/null; then pass "a folder without a quota takes the same 16 MB (control)"; else fail "a folder without a quota takes the same 16 MB (control)"; fi
-    sh "$HERE/quota.sh" clear "$q" 3999999001 || fail "the quota can be removed again"
+    /usr/local/sbin/codeqlick-runner-quota clear "$q" 3999999001 || fail "the quota can be removed again"
   fi
   rm -rf "$q" "$n"
 }
@@ -263,7 +281,7 @@ section_sandbox_body() {
       break
     fi
   done
-  [ -n "$ssh1" ] || { fail "a saved SSH port ($CQ_SSH_PORTS) answers from the host at $pubhost (control)" "nothing listens on it: is sshd on another port? run setup-runner.sh again"; return 0; }
+  [ -n "$ssh1" ] || { fail "a saved SSH port ($CQ_SSH_PORTS) answers from the host at $pubhost (control)" "nothing listens on it: is sshd on another port? run run.sh again"; return 0; }
 
   listen_bg host - "0.0.0.0:$PORT" || { fail "a test listener starts on the host"; return 0; }
   listen_bg far "$NS" "0.0.0.0:$PORT" "0.0.0.0:25" "0.0.0.0:2525" || { fail "test listeners start in the stand-in namespace"; return 0; }
@@ -336,7 +354,7 @@ section_tunnel() {
   echo "-- The tunnel (this machine's end; the production VPS runs its own check)"
   if ip link show "$WG" >/dev/null 2>&1; then pass "$WG is up"; else fail "$WG is up"; return 0; fi
   peers=$(wg show "$WG" allowed-ips | awk '{ print $2 }' | tr '\n' ' ' | sed 's/ $//')
-  expect "AllowedIPs is one address, the production VPS's" "${CQ_TUNNEL_VPS}/32" "${peers:-none}" "has the VPS's public key been given to setup-runner.sh?"
+  expect "AllowedIPs is one address, the production VPS's" "${CQ_TUNNEL_VPS}/32" "${peers:-none}" "has the VPS's public key been given to run.sh?"
   hs=0
   i=0
   while [ "$i" -lt 30 ]; do
@@ -372,7 +390,7 @@ run_all() {
 begin_checks
 echo "Checks of the apps' machine (production VPS: $VPS_IP)"
 echo
-for t in docker ip iptables ip6tables python3 ss wg xfs_quota curl; do
+for t in docker ip nft python3 ss wg xfs_quota curl; do
   command -v "$t" >/dev/null 2>&1 || { fail "$t is installed"; }
 done
 if [ "$FAILS" -gt 0 ]; then

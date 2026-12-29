@@ -1,0 +1,23 @@
+---
+# The order is the security design: the firewall is up before Docker, gVisor, the tunnel and Caddy
+# exist, and a run that stops anywhere can be run again.
+- name: Preflight
+  ansible.builtin.import_tasks: preflight.yml
+- name: Packages
+  ansible.builtin.import_tasks: packages.yml
+- name: SSH ports
+  ansible.builtin.import_tasks: ssh.yml
+- name: Firewall
+  ansible.builtin.import_tasks: firewall.yml
+- name: The sandbox runtime (gVisor)
+  ansible.builtin.import_tasks: gvisor.yml
+- name: Docker
+  ansible.builtin.import_tasks: docker.yml
+- name: Filesystem with quotas
+  ansible.builtin.import_tasks: disk.yml
+- name: WireGuard
+  ansible.builtin.import_tasks: wireguard.yml
+- name: Caddy
+  ansible.builtin.import_tasks: caddy.yml
+- name: Verify
+  ansible.builtin.import_tasks: verify.yml

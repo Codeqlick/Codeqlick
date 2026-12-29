@@ -1,0 +1,30 @@
+---
+# Ubuntu 24.04 starts sshd from ssh.socket, whose Listen lines can differ from sshd_config, so both
+# are read. With no port found the run stops: it will not guess and risk locking you out.
+- name: Ports sshd listens on
+  ansible.builtin.command: sshd -T
+  register: runner_sshd
+  changed_when: false
+  check_mode: false
+  failed_when: false
+- name: Ports ssh.socket listens on
+  ansible.builtin.command: systemctl show ssh.socket --property Listen --value  # noqa command-instead-of-module
+  register: runner_sshsock
+  changed_when: false
+  check_mode: false
+  failed_when: false
+- name: SSH ports (they stay open)
+  ansible.builtin.set_fact:
+    runner_ssh_ports: >-
+      {{ ((runner_sshd.stdout_lines | select('match', '^port [0-9]+$') | map('regex_replace', '^port ', ''))
+      + (runner_sshsock.stdout_lines | select('search', ':[0-9]+ \(Stream\)$') | map('regex_replace', '^.*:([0-9]+) \(Stream\)$', '\1')))
+      | map('int') | unique | sort }}
+- name: Without an SSH port the firewall would lock you out
+  ansible.builtin.assert:
+    that:
+      - runner_ssh_ports | length > 0
+      - runner_ssh_ports | select('lt', 1) | list | length == 0
+      - runner_ssh_ports | select('gt', 65535) | list | length == 0
+    fail_msg: >-
+      No SSH port found (sshd -T and ssh.socket gave none). Install and start OpenSSH first: the
+      firewall must know which port to leave open.

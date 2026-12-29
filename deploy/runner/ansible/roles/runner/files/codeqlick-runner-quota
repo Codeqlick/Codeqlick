@@ -1,6 +1,6 @@
 #!/bin/sh
 # Disk quota of one app instance (architecture 8.5, "Disk of an app"). Installed as
-# /usr/local/sbin/codeqlick-runner-quota by setup-runner.sh; the runner (a later slice) calls it.
+# /usr/local/sbin/codeqlick-runner-quota by the playbook; the runner (a later slice) calls it.
 #
 #   codeqlick-runner-quota set DIR PROJECT_ID MEGABYTES [INODES]   create or change the quota
 #   codeqlick-runner-quota clear DIR PROJECT_ID                    remove it

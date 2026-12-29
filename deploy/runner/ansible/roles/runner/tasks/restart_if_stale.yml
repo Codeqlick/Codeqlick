@@ -1,0 +1,21 @@
+---
+# A restart that was only promised (a handler) is lost when a run stops before it. This asks the
+# machine instead: the unit is restarted when a file it reads is newer than the process.
+- name: Modification times of what the unit reads
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ runner_stale_files }}"
+  register: runner_stale_stats
+- name: When the unit started
+  ansible.builtin.shell: date -d "$(systemctl show {{ runner_stale_unit }} --property ActiveEnterTimestamp --value)" +%s
+  register: runner_stale_started
+  changed_when: false
+  check_mode: false
+  failed_when: false
+- name: Restart it when a file is newer than the process
+  ansible.builtin.systemd_service:
+    name: "{{ runner_stale_unit }}"
+    state: restarted
+  when:
+    - (runner_stale_started.stdout | default('0')) | int > 0
+    - (runner_stale_stats.results | selectattr('stat.exists') | map(attribute='stat.mtime') | list | max) | int > (runner_stale_started.stdout | int)

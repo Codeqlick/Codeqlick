@@ -1,0 +1,40 @@
+---
+- name: Folders of the settings and of the unit's drop-in
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop: ["{{ runner_conf_dir }}", /etc/systemd/system/nftables.service.d]
+- name: The rules (checked by nft before they replace the old ones)
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nft --check --file %s
+- name: The nftables service keeps the rules when it stops
+  ansible.builtin.copy:
+    src: nftables-no-flush.conf
+    dest: /etc/systemd/system/nftables.service.d/codeqlick.conf
+    owner: root
+    group: root
+    mode: "0644"
+- name: The firewall runs at boot, before the network and before Docker
+  ansible.builtin.systemd_service:
+    name: nftables
+    daemon_reload: true
+    enabled: true
+    state: started
+# Always, not only when the file changed: a run that stopped after writing the file must be completed
+# by the next one, and the service may be running with older rules (or none).
+- name: Load the rules now (one atomic step, only our table)
+  ansible.builtin.command: /usr/sbin/nft --file /etc/nftables.conf
+  changed_when: false
+- name: The settings of the checks and of the quota helper
+  ansible.builtin.template:
+    src: runner.env.j2
+    dest: "{{ runner_conf_dir }}/runner.env"
+    owner: root
+    group: root
+    mode: "0644"

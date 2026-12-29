@@ -1,0 +1,7 @@
+---
+# The apps' machine (architecture 8.5). Run it with deploy/runner/run.sh, as root, on the machine.
+- name: The apps' machine
+  hosts: runner
+  become: false
+  roles:
+    - runner
