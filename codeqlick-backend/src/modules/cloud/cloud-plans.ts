@@ -1,7 +1,10 @@
 import { WEBAPPS } from '../../common/webapps.js';
 
-/** The Cloud terms' current version: people accept it to create or join a team. */
-export const CLOUD_TERMS_VERSION = '2026-12-22';
+/**
+ * The Cloud terms' current version: people accept it to create or join a team. With a new one, the
+ * website's `Cloud.termsGate.lead` must say what changed: it is what members read before accepting.
+ */
+export const CLOUD_TERMS_VERSION = '2026-12-29';
 
 export interface CloudLimits {
   teamsOwned: number;

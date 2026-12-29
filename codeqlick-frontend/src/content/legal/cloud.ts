@@ -5,8 +5,8 @@ import { type LegalDocument, type LegalOwner, NAME_CHANGE_DATE, ownerLines } fro
 /**
  * The platform's terms of use (architecture 4.13; before 29 December 2026 "Codeqlick Cloud"'s). Their
  * version is the API's CLOUD_TERMS_VERSION: changing what they say means a new version there, so
- * people accept them again. The change of name and addresses did not change what they say, so the
- * version stayed and the date and a note in the text say so.
+ * people accept them again. On 29 December 2026 the name changed and, with it, the terms: what the
+ * analytics keep and where the IP address of someone who sends a form stays (version 2026-12-29).
  */
 const UPDATED = NAME_CHANGE_DATE;
 const MAIL = `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`;
@@ -19,7 +19,7 @@ Codeqlick (codeqlick.com) es un servicio de:
 
 ${ownerLines(owner, locale)}
 
-Desde el ${NAME_CHANGE_DATE.es} el servicio se llama Codeqlick (antes «Codeqlick Cloud») y está en codeqlick.com. Solo cambian el nombre y las direcciones: no cambian el servicio, el proveedor, el precio ni estas condiciones. Este cambio de nombre no obliga a aceptarlas de nuevo.
+Desde el ${NAME_CHANGE_DATE.es} el servicio se llama Codeqlick (antes «Codeqlick Cloud») y está en codeqlick.com. No cambian el servicio, el proveedor ni el precio. En la misma fecha hemos añadido a estas condiciones cómo tratamos los datos de la analítica y hemos precisado dónde queda la IP de quien envía un formulario. Por eso te pedimos que las aceptes de nuevo.
 
 ## Qué es
 
@@ -67,7 +67,9 @@ Hacemos lo posible por mantener el servicio en marcha, pero ningún plan, tampoc
 
 Tratamos los datos de tu cuenta como explica la [política de privacidad](/es/privacy) de Codeqlick. Para los sitios que alojas, Nginx guarda un registro de cada visita (IP, dirección y navegador) durante 14 días por seguridad y para atender abusos; respecto a esos datos actuamos como **encargado del tratamiento** por cuenta de tu equipo. Lo que tus páginas hagan con los datos de sus visitantes es responsabilidad tuya.
 
-Si usas los **formularios**, guardamos lo que envían tus visitantes durante 180 días y lo mandamos por email a los miembros que elijas; también ahí actuamos como encargado del tratamiento por cuenta de tu equipo, que decide qué datos pide y debe informar a sus visitantes. No guardamos su IP.
+Si usas los **formularios**, guardamos lo que envían tus visitantes durante 180 días y lo mandamos por email a los miembros que elijas; también ahí actuamos como encargado del tratamiento por cuenta de tu equipo, que decide qué datos pide y debe informar a sus visitantes. No guardamos su IP junto al envío; solo queda en el registro de acceso del servidor, durante 14 días, por seguridad y para atender abusos.
+
+Si activas la **analítica**, contamos las visitas de tus páginas y los eventos que tú definas, como encargado del tratamiento, por cuenta de tu equipo: la página, la fecha y la hora, de dónde viene la visita y su campaña, el navegador, el sistema y el tipo de dispositivo. No usa cookies ni guarda nada en el dispositivo del visitante. Para contar a cada persona una sola vez al día usamos un código calculado con su IP y su navegador, que no permite seguirla de un día a otro. La IP no se guarda en las estadísticas; solo queda en el registro de acceso del servidor, durante 14 días. Las estadísticas se borran a los 365 días o al borrar el proyecto; apagar la analítica no borra lo ya contado. Tu equipo decide si la activa y debe informar a sus visitantes.
 
 ## Suscriptores de tus páginas de estado
 
@@ -97,7 +99,7 @@ Codeqlick (codeqlick.com) is a service of:
 
 ${ownerLines(owner, locale)}
 
-Since ${NAME_CHANGE_DATE.en} the service is called Codeqlick (before, “Codeqlick Cloud”) and lives at codeqlick.com. Only the name and the addresses change: the service, the provider, the price and these terms don't. This change of name doesn't require accepting them again.
+Since ${NAME_CHANGE_DATE.en} the service is called Codeqlick (before, “Codeqlick Cloud”) and lives at codeqlick.com. The service, the provider and the price don't change. On the same date we added to these terms how we process the analytics data, and said exactly where the IP address of someone who sends a form stays. That is why we ask you to accept them again.
 
 ## What it is
 
@@ -145,7 +147,9 @@ We do our best to keep the service running, but no plan, PRO included, comes wit
 
 We handle your account's data as Codeqlick's [privacy policy](/en/privacy) explains. For the sites you host, Nginx keeps a log of each visit (IP, address and browser) for 14 days for security and to handle abuse; for those data we act as **processor** on behalf of your team. What your pages do with their visitors' data is your responsibility.
 
-If you use the **forms**, we keep what your visitors send for 180 days and email it to the members you choose; there too we act as processor on behalf of your team, which decides what data it asks for and must inform its visitors. We don't keep their IP.
+If you use the **forms**, we keep what your visitors send for 180 days and email it to the members you choose; there too we act as processor on behalf of your team, which decides what data it asks for and must inform its visitors. We don't keep their IP with the submission; it stays only in the server's access log, for 14 days, for security and to handle abuse.
+
+If you turn on the **analytics**, we count the visits to your pages and the events you define, as processor, on behalf of your team: the page, the date and time, where the visit comes from and its campaign, the browser, the system and the type of device. It uses no cookies and stores nothing on the visitor's device. To count each person only once a day we use a code calculated from their IP and their browser, which can't follow them from one day to the next. The IP isn't kept in the statistics; it stays only in the server's access log, for 14 days. The statistics are deleted after 365 days or when the project is deleted; turning the analytics off doesn't delete what was already counted. Your team decides whether to turn it on and must inform its visitors.
 
 ## Your status pages' subscribers
 

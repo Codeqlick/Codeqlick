@@ -80,7 +80,7 @@ curl "https://api.codeqlick.com/v1/cloud/projects/<project-id>/forms/<form-id>/s
   -H "Authorization: Bearer $CODEQLICK_TOKEN" -o submissions.csv
 ```
 
-Codeqlick keeps each submission for 180 days, then deletes it. It keeps the fields, the visitor's email when there is one, and the page the post came from (origin and path only). It doesn't keep IP addresses.
+Codeqlick keeps each submission for 180 days, then deletes it. It keeps the fields, the visitor's email when there is one, and the page the post came from (origin and path only). It doesn't keep the IP address with the submission; it stays only in the server's access log, for 14 days, for security and to handle abuse.
 
 ## Privacy
 

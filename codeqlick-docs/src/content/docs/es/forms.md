@@ -80,7 +80,7 @@ curl "https://api.codeqlick.com/v1/cloud/projects/<project-id>/forms/<form-id>/s
   -H "Authorization: Bearer $CODEQLICK_TOKEN" -o submissions.csv
 ```
 
-Codeqlick guarda cada envío 180 días y después lo borra. Guarda los campos, el email del visitante cuando lo hay y la página de la que vino el envío (solo origen y ruta). No guarda direcciones IP.
+Codeqlick guarda cada envío 180 días y después lo borra. Guarda los campos, el email del visitante cuando lo hay y la página de la que vino el envío (solo origen y ruta). No guarda la dirección IP junto al envío; solo queda en el registro de acceso del servidor, durante 14 días, por seguridad y para atender abusos.
 
 ## Privacidad
 

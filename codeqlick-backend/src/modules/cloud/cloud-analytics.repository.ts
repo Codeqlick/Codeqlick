@@ -116,6 +116,13 @@ export class CloudAnalyticsRepository {
     return this.prisma.cloudAnalyticsEvent.deleteMany({ where: { createdAt: { lt: before } } });
   }
 
+  /** What a visit left while its project was being deleted, or before deleting took them along. */
+  deleteEventsOfDeletedProjects(): Promise<unknown> {
+    return this.prisma.cloudAnalyticsEvent.deleteMany({
+      where: { project: { deletedAt: { not: null } } },
+    });
+  }
+
   teamEventsSince(teamId: string, since: Date): Promise<number> {
     return this.prisma.cloudAnalyticsEvent.count({
       where: { teamId, createdAt: { gte: since } },

@@ -5668,7 +5668,7 @@
     },
     "termsGate": {
       "title": "Las condiciones de uso de la plataforma han cambiado",
-      "lead": "Hemos actualizado las condiciones de uso de la plataforma: ahora explican cómo tratamos, por cuenta de tu equipo, los correos de los suscriptores de tus páginas de estado. Léelas y acéptalas para seguir usando la consola. Mientras tanto, tus tokens de API y la CLI siguen funcionando.",
+      "lead": "Hemos actualizado las condiciones de uso de la plataforma: ahora explican cómo tratamos los datos de la analítica y dónde queda la IP de quien envía un formulario. Léelas y acéptalas para seguir usando la consola. Mientras tanto, tus tokens de API y la CLI siguen funcionando.",
       "read": "Leer las condiciones de uso de la plataforma",
       "accept": "He leído y acepto las condiciones de uso de la plataforma.",
       "required": "Marca la casilla para aceptar.",
