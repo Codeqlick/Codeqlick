@@ -10,7 +10,6 @@ on:
     paths:
       - '**/*.sh'
       - 'deploy/**'
-      - 'tools/**'
       - '.github/workflows/scripts.yml'
 
 concurrency:

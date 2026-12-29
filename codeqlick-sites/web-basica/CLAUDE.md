@@ -28,7 +28,8 @@ to the template affect every managed site.
 
 ## Project in the Codeqlick panel
 
-Each client site is a project in the panel. With its publish key (Admin → project), the Codeqlick
-repository's `tools/codeqlick-brief.sh` gives the client's brief, `tools/codeqlick-tasks.sh` its
-tasks, and `tools/codeqlick-draft.sh` sends the work summary as a draft update. The form uses the
+Each client site is a project in the panel. With its publish key (Admin → project) in
+`CODEQLICK_RELEASE_KEY`, `npx @codeqlick/cli client brief` gives the client's brief,
+`npx @codeqlick/cli client tasks` its tasks, and `npx @codeqlick/cli client draft "<title>"` sends
+the work summary as a draft update. The form uses the
 _Formulario de la web_ key.
