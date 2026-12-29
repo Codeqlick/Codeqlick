@@ -72,7 +72,7 @@ export async function HomeProducts({
             </div>
             <div className={styles.picture}>
               {slug === 'hosting' ? (
-                <HostingHomePicture locale={locale} domain={domain} />
+                <HostingHomePicture locale={locale} />
               ) : (
                 <ProductPicture slug={slug} locale={locale} domain={domain} free={free} compact />
               )}

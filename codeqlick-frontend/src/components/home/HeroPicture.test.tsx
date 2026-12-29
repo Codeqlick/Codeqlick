@@ -34,6 +34,11 @@ describe('the home page’s first picture', () => {
         expect(html, `${locale}: ${label}`).toContain(label);
       }
       expect(html).toContain('my-site.codeqlick.app');
+      // A push to main publishes with no preview, so the picture pushes a branch: build, preview,
+      // then published after one click.
+      expect(html).toContain('git push origin new-pricing');
+      expect(html).not.toContain('origin main');
+      expect(window.publishState).toMatch(/^(Published|Publicado)$/);
       expect(html.replaceAll('&#x27;', "'")).toContain(catalogues[locale].Landing.hero.picture);
       expect(html).toMatch(/<figcaption class="visually-hidden">/);
       expect(html).not.toMatch(/ style=/);

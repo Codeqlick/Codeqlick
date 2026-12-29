@@ -66,7 +66,8 @@
 .pre {
   margin: 0;
   padding: 1rem 1.25rem;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   border: 1px solid var(--color-code-dot);
   border-radius: var(--radius-lg);
   background: var(--color-ink-hover);
@@ -74,6 +75,10 @@
   font-size: 0.9rem;
   line-height: 1.9;
   color: var(--color-code-text);
+}
+
+.muted {
+  color: var(--color-muted-on-ink);
 }
 
 .accent {
@@ -129,5 +134,13 @@
   font-family: var(--font-family-mono);
   font-size: 0.8125rem;
   color: var(--color-code-text);
+  z-index: 1;
   pointer-events: none;
+}
+
+.setup {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-white);
+  font-weight: 600;
 }

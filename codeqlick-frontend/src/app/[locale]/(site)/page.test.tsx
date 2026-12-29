@@ -150,4 +150,19 @@ describe('the home page and its plans', () => {
       /servidores, funciones ni aplicaciones con backend/,
     );
   });
+
+  it('says only what the downloads and the limits really are', () => {
+    // 20 is the backend's KEPT_DEPLOYMENTS; the answer names what is stored, not "any deployment".
+    const plans = readFileSync('../codeqlick-backend/src/modules/cloud/cloud-plans.ts', 'utf8');
+    const kept = /export const KEPT_DEPLOYMENTS = (\d+);/.exec(plans)?.[1];
+    expect(kept).toBe('20');
+    for (const locale of ['en', 'es'] as const) {
+      const items = catalogues[locale].Landing.faq.items;
+      expect(items[3]!.a, locale).toContain(`${kept}`);
+      expect(items[3]!.a, locale).not.toMatch(/any deployment|cualquier despliegue/i);
+      expect(items[2]!.a, locale).not.toMatch(/^Codeqlick (deletes|no borra)/);
+    }
+    expect(catalogues.en.Landing.faq.items[2]!.a).toMatch(/^Reaching a limit deletes nothing\./);
+    expect(catalogues.es.Landing.faq.items[2]!.a).toMatch(/^Llegar a un límite no borra nada\./);
+  });
 });

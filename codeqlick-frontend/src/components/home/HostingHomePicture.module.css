@@ -1,11 +1,4 @@
-/* On phones the card keeps the comment, the point of the picture, and drops the row above it. */
-@media (max-width: 640px) {
-  .previewRow {
-    display: none;
-  }
-}
-
-/* The comment is the picture's content, not a box inside the window. */
+/* The comment is the picture's content, as the Comments tab shows it, not a box in the window. */
 .thread {
   display: flex;
   flex-direction: column;

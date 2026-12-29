@@ -21,11 +21,12 @@ export async function CodeExample({ locale, domain }: { locale: AppLocale; domai
   const code = fillSnippet(t.raw('code') as string, { domain, api: env.PUBLIC_API_URL });
   return (
     <div className={styles.example}>
+      <p className={styles.setup}>{t('setup')}</p>
       <div className={styles.code}>
+        <p className={styles.file}>{t('file')}</p>
         <Markdown copyCode={{ copy: tm('copy'), copied: tm('copied'), failed: tm('copyFailed') }}>
           {`\`\`\`html\n${code}\n\`\`\``}
         </Markdown>
-        <p className={styles.file}>{t('file')}</p>
       </div>
       <div className={styles.side}>
         <div className={styles.arrives}>
@@ -42,13 +43,19 @@ export async function CodeExample({ locale, domain }: { locale: AppLocale; domai
               <span className={`${pictures.badge} ${pictures.ok}`}>{tc('analytics.on')}</span>
             </p>
             <p className={pictures.small}>
-              <span className={pictures.mono}>/</span> · {t('counted')}
+              {tc('analytics.visitors')}: 1 · {tc('analytics.pageviews')}: 2
             </p>
           </div>
         </div>
         <div className={styles.terminal}>
           <p className={styles.publish}>{t('publish')}</p>
           <pre className={styles.pre}>
+            <span className={styles.muted}>{t('once')}</span>
+            {'\n'}
+            <span className={styles.accent}>$ </span>npx @codeqlick/cli login{'\n'}
+            <span className={styles.accent}>$ </span>npx @codeqlick/cli init{'\n\n'}
+            <span className={styles.muted}>{t('every')}</span>
+            {'\n'}
             <span className={styles.accent}>$ </span>npx @codeqlick/cli deploy dist --prod{'\n'}
             <span className={styles.accent}>✓ </span>https://my-site.{domain}
           </pre>

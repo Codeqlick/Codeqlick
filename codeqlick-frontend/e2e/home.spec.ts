@@ -39,13 +39,57 @@ test.describe('the home page', () => {
     expect(await fresh.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
   });
 
-  test('has no accessibility violations in Spanish and English', async ({ page }) => {
+  test('has no accessibility violations in Spanish and English, at 1366 and 320', async ({
+    page,
+  }) => {
+    for (const width of [1366, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const locale of ['es', 'en']) {
+        await page.goto(`/${locale}`);
+        await page.waitForTimeout(2800);
+        const result = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+        expect(result.violations, `${locale} at ${width}`).toEqual([]);
+      }
+    }
+  });
+
+  test('shows, word for word, the questions it gives search engines', async ({ page }) => {
     for (const locale of ['es', 'en']) {
       await page.goto(`/${locale}`);
-      await page.waitForTimeout(2800);
-      const result = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-      expect(result.violations, locale).toEqual([]);
+      const data = await page.evaluate(() => {
+        const scripts = [...document.querySelectorAll('script[type="application/ld+json"]')];
+        const faq = scripts
+          .map((node) => JSON.parse(node.textContent ?? '{}') as Record<string, unknown>)
+          .find((entry) => entry['@type'] === 'FAQPage') as {
+          mainEntity: { name: string; acceptedAnswer: { text: string } }[];
+        };
+        return faq.mainEntity.map((item) => [item.name, item.acceptedAnswer.text]);
+      });
+      expect(data, locale).toHaveLength(4);
+      const visible = await page
+        .locator('details')
+        .evaluateAll((nodes) =>
+          nodes.map((node) => [
+            node.querySelector('summary')?.textContent ?? '',
+            node.querySelector('p')?.textContent ?? '',
+          ]),
+        );
+      expect(visible, locale).toEqual(data);
     }
+  });
+
+  test('the example publishes a folder the command can find, and its box is reachable at 320', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto('/es');
+    const block = page.locator('section[aria-labelledby="example-title"] pre');
+    // Every box that can scroll can be reached with the keyboard; the command wraps instead.
+    for (const pre of await block.all()) {
+      const scrolls = await pre.evaluate((el) => el.scrollWidth > el.clientWidth);
+      if (scrolls) await expect(pre).toHaveAttribute('tabindex', '0');
+    }
+    await expect(page.getByText('dist/index.html', { exact: true })).toBeVisible();
   });
 });
 

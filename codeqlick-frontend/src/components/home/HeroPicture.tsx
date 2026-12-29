@@ -61,7 +61,6 @@ export async function HeroPicture({ locale, domain }: { locale: AppLocale; domai
             <div className={pictures.rowMain}>
               <p className={pictures.title}>
                 <span className={pictures.mono}>9a4f6b2c</span>
-                <span className={pictures.badge}>{t('project.kept')}</span>
                 <span>Add the contact page</span>
               </p>
               <p className={pictures.small}>{t('project.files', { count: 38 })}</p>

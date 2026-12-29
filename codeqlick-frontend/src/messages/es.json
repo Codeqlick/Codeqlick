@@ -85,16 +85,16 @@
       "primary": "Empieza gratis",
       "secondary": "Leer la documentación",
       "note": "Plan gratuito. Sin tarjeta.",
-      "picture": "Ejemplo de la página Despliegues de un proyecto en la consola: un push pasa por la compilación, la vista previa y producción, y el despliegue nuevo aparece como publicado, con el anterior listo para volver a publicarlo."
+      "picture": "Ejemplo de la página Despliegues de un proyecto en la consola: un push a una rama pasa por la compilación y la vista previa, y con un clic el despliegue nuevo aparece como publicado, con el anterior listo para volver a publicarlo."
     },
     "window": {
-      "push": "git push origin main",
+      "push": "git push origin new-pricing",
       "connect": "Compilación",
       "connectState": "Lista",
       "preview": "Vista previa",
       "previewState": "Lista",
       "publish": "Producción",
-      "publishState": "En línea"
+      "publishState": "Publicado"
     },
     "frameworks": "Detecta tu framework y te propone la compilación",
     "frameworksNote": "Next.js, Nuxt y SvelteKit, exportados como web estática.",
@@ -148,13 +148,15 @@
     "example": {
       "title": "Un formulario y un contador de visitas en una página estática",
       "lead": "Un solo archivo. El formulario envía directamente a Codeqlick, el script cuenta las visitas y las dos cosas aparecen en la consola. No escribes ningún código de servidor.",
-      "file": "index.html",
+      "file": "dist/index.html",
       "arrives": "Lo que llega a la consola",
       "messages": "Formularios",
       "visits": "Analítica",
-      "counted": "1 visita contada",
       "publish": "Después, publica la carpeta",
-      "code": "<form\n  action=\"%API%/cloud/forms/cqf_…\"\n  method=\"POST\"\n>\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Mensaje\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\"\n         tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Enviar</button>\n</form>\n\n<script\n  defer\n  src=\"%API%/cloud/analytics/script.js\"\n></script>"
+      "code": "<!doctype html>\n<meta charset=\"utf-8\">\n\n<form\n  action=\"%API%/cloud/forms/cqf_…\"\n  method=\"POST\"\n>\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Mensaje\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\"\n         tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Enviar</button>\n</form>\n\n<script\n  defer\n  src=\"%API%/cloud/analytics/script.js\"\n></script>",
+      "setup": "Antes, en la consola, crea el formulario (te da su dirección) y activa la analítica.",
+      "once": "# una vez: inicia sesión y enlaza esta carpeta",
+      "every": "# cada vez: publica la carpeta"
     },
     "pricing": {
       "title": "Empieza gratis, crece cuando quieras",
@@ -179,11 +181,11 @@
         },
         {
           "q": "¿Qué pasa si llego a un límite?",
-          "a": "Codeqlick no borra nada. Lo que pasa de un límite se rechaza o se descarta, y en los mensajes de formularios y los eventos de analítica los propietarios del equipo reciben un email. Una base de datos que se pasa de tamaño queda en solo lectura. La página de cada producto cuenta qué pasa en su límite."
+          "a": "Llegar a un límite no borra nada. Lo que pasa de un límite se rechaza o se descarta, y en los mensajes de formularios y los eventos de analítica los propietarios del equipo reciben un email. Una base de datos que se pasa de tamaño queda en solo lectura. La página de cada producto cuenta qué pasa en su límite."
         },
         {
           "q": "¿Cómo me llevo mis archivos?",
-          "a": "Tus fuentes siguen en tu repositorio de Git: no guardamos copia. Descarga cualquier despliegue en un .tar.gz desde la consola o con codeqlick download. Los mensajes de formularios se bajan en CSV, los buckets funcionan con cualquier herramienta S3 y las bases de datos con cualquier herramienta de PostgreSQL."
+          "a": "Tus fuentes siguen en tu repositorio de Git: no guardamos copia. Descarga un despliegue guardado (los últimos 20, el publicado y los que elijas conservar) en un .tar.gz desde la consola o con codeqlick download. Los mensajes de formularios se bajan en CSV, los buckets funcionan con cualquier herramienta S3 y las bases de datos con cualquier herramienta de PostgreSQL."
         }
       ]
     },

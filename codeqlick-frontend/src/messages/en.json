@@ -85,16 +85,16 @@
       "primary": "Start for free",
       "secondary": "Read the docs",
       "note": "Free plan. No card needed.",
-      "picture": "Example of a project's Deployments page in the console: a push goes through the build, the preview and production, and the new deployment shows as published, with the previous one ready to publish again."
+      "picture": "Example of a project's Deployments page in the console: a push to a branch goes through the build and the preview, and after one click the new deployment shows as published, with the previous one ready to publish again."
     },
     "window": {
-      "push": "git push origin main",
+      "push": "git push origin new-pricing",
       "connect": "Build",
       "connectState": "Ready",
       "preview": "Preview",
       "previewState": "Ready",
       "publish": "Production",
-      "publishState": "Live"
+      "publishState": "Published"
     },
     "frameworks": "It detects your framework and suggests the build",
     "frameworksNote": "Next.js, Nuxt and SvelteKit, exported as static sites.",
@@ -148,13 +148,15 @@
     "example": {
       "title": "Add a form and a visit counter to a static page",
       "lead": "One file. The form posts straight to Codeqlick, the script counts the visits, and both show up in the console. You write no server code.",
-      "file": "index.html",
+      "file": "dist/index.html",
       "arrives": "What reaches the console",
       "messages": "Forms",
       "visits": "Analytics",
-      "counted": "1 visit counted",
       "publish": "Then publish the folder",
-      "code": "<form\n  action=\"%API%/cloud/forms/cqf_…\"\n  method=\"POST\"\n>\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Message\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\"\n         tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Send</button>\n</form>\n\n<script\n  defer\n  src=\"%API%/cloud/analytics/script.js\"\n></script>"
+      "code": "<!doctype html>\n<meta charset=\"utf-8\">\n\n<form\n  action=\"%API%/cloud/forms/cqf_…\"\n  method=\"POST\"\n>\n  <input name=\"email\" type=\"email\" placeholder=\"Email\" required>\n  <textarea name=\"message\" placeholder=\"Message\" required></textarea>\n  <input name=\"_gotcha\" style=\"display:none\"\n         tabindex=\"-1\" autocomplete=\"off\">\n  <button type=\"submit\">Send</button>\n</form>\n\n<script\n  defer\n  src=\"%API%/cloud/analytics/script.js\"\n></script>",
+      "setup": "First, in the console, create the form (it gives you its address) and switch analytics on.",
+      "once": "# once: sign in and link this folder",
+      "every": "# every time: publish the folder"
     },
     "pricing": {
       "title": "Start free, grow when you want",
@@ -179,11 +181,11 @@
         },
         {
           "q": "What happens when I reach a limit?",
-          "a": "Codeqlick deletes nothing. What goes over a limit is refused or dropped, and for form messages and analytics events the team's owners get an email. A database over its size becomes read-only. Each product's page says what happens at its limit."
+          "a": "Reaching a limit deletes nothing. What goes over a limit is refused or dropped, and for form messages and analytics events the team's owners get an email. A database over its size becomes read-only. Each product's page says what happens at its limit."
         },
         {
           "q": "How do I leave with my files?",
-          "a": "Your sources stay in your Git repository: we keep no copy of them. Download any deployment as a .tar.gz from the console or with codeqlick download. Form messages download as CSV, buckets work with any S3 tool and databases with any PostgreSQL tool."
+          "a": "Your sources stay in your Git repository: we keep no copy of them. Download a stored deployment (the last 20, the published one and those you choose to keep) as a .tar.gz from the console or with codeqlick download. Form messages download as CSV, buckets work with any S3 tool and databases with any PostgreSQL tool."
         }
       ]
     },
