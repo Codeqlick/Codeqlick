@@ -4,3 +4,11 @@
     display: none;
   }
 }
+
+/* The comment is the picture's content, not a box inside the window. */
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+}

@@ -22,10 +22,10 @@ export async function CodeExample({ locale, domain }: { locale: AppLocale; domai
   return (
     <div className={styles.example}>
       <div className={styles.code}>
-        <p className={styles.file}>{t('file')}</p>
         <Markdown copyCode={{ copy: tm('copy'), copied: tm('copied'), failed: tm('copyFailed') }}>
           {`\`\`\`html\n${code}\n\`\`\``}
         </Markdown>
+        <p className={styles.file}>{t('file')}</p>
       </div>
       <div className={styles.side}>
         <div className={styles.arrives}>

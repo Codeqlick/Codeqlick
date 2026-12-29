@@ -35,8 +35,13 @@ export function ExampleFrame({
           <i />
         </span>
         <span className={styles.crumb}>
-          <b>{scope}</b>
-          {crumb ? ` / ${crumb}` : ''}
+          <b className={styles.scope}>{scope}</b>
+          {crumb ? (
+            <>
+              <span className={styles.sep}> / </span>
+              {crumb}
+            </>
+          ) : null}
         </span>
         <span className={styles.example}>{example}</span>
       </div>

@@ -36,7 +36,7 @@ export async function HostingHomePicture({
         </div>
         <span className={pictures.button}>{t('promote')}</span>
       </div>
-      <div className={pictures.card}>
+      <div className={styles.thread}>
         <p className={pictures.title}>
           <span className={pictures.mono}>/</span>
           <span className={`${pictures.badge} ${pictures.ok}`}>{tc('openBadge')}</span>

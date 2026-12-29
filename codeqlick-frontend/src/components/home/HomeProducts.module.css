@@ -38,6 +38,16 @@
   grid-column: span 2;
 }
 
+/* The small cards span two rows of the grid (text, picture) with the rows of the grid itself, so
+   in a row the pictures start at the same height and fill what is left of the card. */
+.half,
+.third {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-5);
+}
+
 .text {
   display: flex;
   flex-direction: column;
@@ -131,9 +141,14 @@
 }
 
 .picture {
+  display: flex;
   min-width: 0;
-  margin-top: auto;
   pointer-events: none;
+}
+
+.picture > * {
+  flex: 1;
+  min-width: 0;
 }
 
 .hosting .picture {
@@ -181,6 +196,9 @@
   .half,
   .third {
     display: grid;
+    grid-row: auto;
+    grid-template-rows: none;
+    row-gap: 0;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
     gap: 0 var(--space-4);

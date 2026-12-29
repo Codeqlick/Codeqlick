@@ -479,3 +479,27 @@
 .compact .chart {
   height: 6rem;
 }
+
+/* The small pictures: a thin border and a barely visible shadow, not a smudge on white. */
+.compact {
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 1px 2px rgba(20, 16, 31, 0.06);
+}
+
+.compact .body {
+  flex: 1;
+}
+
+/* Small windows say only what fits whole: the section's name, without the project. */
+.compact .scope,
+.compact .sep {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .scope,
+  .sep {
+    display: none;
+  }
+}
