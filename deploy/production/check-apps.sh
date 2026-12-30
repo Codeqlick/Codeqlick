@@ -252,7 +252,8 @@ PY
 #   arp2  the same from the guest's own MAC, an invented sender IP
 #   arp3  the same from the guest's own MAC and IP, an invented sender MAC inside the ARP
 #   arp4  well-formed ARP requests: the guest's own MAC and IP
-#   resv  frames to the reserved group address 01:80:c2:00:00:0e (they skip the bridge's prerouting hook)
+#   resv  frames to the reserved group address 01:80:c2:00:00:03 (they skip the bridge's prerouting hook;
+#         00:0e, LLDP, skips every hook of the bridge and goes up to the tap, which has no address)
 cat >"$WORK/l2probe.py" <<'PY'
 import random, socket, struct, sys
 kind, bridge_mac, own_mac, own_ip, host_ip, count = sys.argv[1:7]
@@ -270,7 +271,7 @@ for _ in range(count):
     if kind == "mac":
         f = b"\xff" * 6 + rnd_mac() + b"\x08\x00" + b"\0" * 46
     elif kind == "resv":
-        f = bytes.fromhex("0180c200000e") + mac(own_mac) + b"\x88\xcc" + b"\0" * 46
+        f = bytes.fromhex("0180c2000003") + mac(own_mac) + b"\x88\xcc" + b"\0" * 46
     elif kind == "arp1":
         m = rnd_mac(); f = arp(m, rnd_ip(), m)
     elif kind == "arp2":
