@@ -123,7 +123,7 @@ cleanup() {
   stop_listeners
   if [ -n "${STRESS_PID:-}" ]; then
     kill "$STRESS_PID" 2>/dev/null || true
-    gssh 'pkill -f '[c]qchk-stress'; rm -f /var/tmp/cqchk-stress' >/dev/null 2>&1 || true
+    guest_stop_load
   fi
   gssh_reset
   standins_down
@@ -1088,7 +1088,14 @@ port_taken() {
 
 disk_ms() { python3 -I - "${CQ_CHECK_DISK_FILE:-/var/tmp/.cqchk-disk}" <"$WORK/disklat.py" 2>/dev/null || echo 99999; }
 
-guest_load_left() { gssh "pgrep -f '[c]qchk-stress' | wc -l; ls /var/tmp/cqchk-stress 2>/dev/null | wc -l" 2>/dev/null | tr '\n' ' '; }
+# The load's name is never written whole in the commands sent to the guest: `pkill -f` and `pgrep -f`
+# match the command line of the shell that runs them, and would end or count that shell itself.
+guest_stop_load() {
+  gssh 'p=cqchk-stres; pkill -f "${p}[s]"; sleep 1; pkill -9 -f "${p}[s]"; rm -f "/var/tmp/${p}s"' >/dev/null 2>&1 || true
+}
+guest_load_left() {
+  gssh 'p=cqchk-stres; pgrep -f "${p}[s]" | wc -l; [ -e "/var/tmp/${p}s" ] && echo 1 || echo 0' 2>/dev/null | tr '\n' ' '
+}
 
 section_load() {
   echo "-- The guest at full load: memory, CPU, a modest disk write and connections for about 30 seconds"
@@ -1152,7 +1159,7 @@ section_load() {
   done
   if [ -n "$aborted" ]; then
     kill "$STRESS_PID" 2>/dev/null || true
-    gssh "pkill -f '[c]qchk-stress'; sleep 1; pkill -9 -f '[c]qchk-stress'; rm -f /var/tmp/cqchk-stress" >/dev/null 2>&1 || true
+    guest_stop_load
     STRESS_PID=''
     fail "the load test" "stopped at once: $aborted"
     left=$(guest_load_left)
@@ -1160,13 +1167,13 @@ section_load() {
     while [ "$left" != "0 0 " ] && [ "$i" -lt 5 ]; do
       i=$((i + 1))
       sleep 2
-      gssh "pkill -9 -f '[c]qchk-stress'; rm -f /var/tmp/cqchk-stress" >/dev/null 2>&1 || true
+      guest_stop_load
       left=$(guest_load_left)
     done
     if [ "$left" = "0 0 " ]; then
       pass "after the stop no load is left in the guest (no process, no file)"
     else
-      fail "after the stop no load is left in the guest" "processes and files left: $left; the guest says: $(gssh "ps -eo pid,ppid,stat,args | grep '[c]qchk-stress'" 2>&1 | gtext 300 | tr '\n' '|')"
+      fail "after the stop no load is left in the guest" "processes and files left: $left; the guest says: $(gssh 'p=cqchk-stres; ps -eo pid,ppid,stat,args | grep "${p}[s]"' 2>&1 | gtext 300 | tr '\n' '|')"
     fi
     return 0
   fi
