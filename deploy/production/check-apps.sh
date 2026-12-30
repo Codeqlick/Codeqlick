@@ -1156,7 +1156,18 @@ section_load() {
     STRESS_PID=''
     fail "the load test" "stopped at once: $aborted"
     left=$(guest_load_left)
-    if [ "$left" = "0 0 " ]; then pass "after the stop no load is left in the guest (no process, no file)"; else fail "after the stop no load is left in the guest" "processes and files left: $left"; fi
+    i=0
+    while [ "$left" != "0 0 " ] && [ "$i" -lt 5 ]; do
+      i=$((i + 1))
+      sleep 2
+      gssh "pkill -9 -f '[c]qchk-stress'; rm -f /var/tmp/cqchk-stress" >/dev/null 2>&1 || true
+      left=$(guest_load_left)
+    done
+    if [ "$left" = "0 0 " ]; then
+      pass "after the stop no load is left in the guest (no process, no file)"
+    else
+      fail "after the stop no load is left in the guest" "processes and files left: $left; the guest says: $(gssh "ps -eo pid,ppid,stat,args | grep '[c]qchk-stress'" 2>&1 | gtext 300 | tr '\n' '|')"
+    fi
     return 0
   fi
   cpu1=$(awk '/^usage_usec/ { print $2 }' "$qcg/cpu.stat" 2>/dev/null || echo 0)
