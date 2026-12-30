@@ -1,8 +1,8 @@
 name: Production server
 
 # The playbook of production's Nginx sites (architecture 8.6, part 4): lint at exact versions, then
-# a real run in a throwaway Ubuntu 24.04 container with a real Nginx, stand-ins for certbot and OVH, another
-# project's site on the same machine, and the real scripts the role replaces
+# a real run in a throwaway Ubuntu 24.04 container with a real Nginx, stand-ins for certbot and
+# OVH, another project's site on the same machine, and what the scripts the role replaces left
 # (deploy/production/test/test.sh). Not a required check, and not in the Deploy workflow's list.
 on:
   pull_request:
@@ -99,7 +99,7 @@ jobs:
 
       # In a container, not on the VM itself: some of GitHub's VMs run a proxy of theirs on port 443,
       # which Nginx needs. The container has its own network and is as disposable as the VM.
-      - name: The playbook, check mode, real runs, kills, the scripts it replaces (these scenarios only)
+      - name: The playbook, check mode, real runs, kills, what the scripts left (these scenarios only)
         env:
           ONLY: ${{ matrix.only }}
         run: |

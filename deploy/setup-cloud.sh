@@ -140,7 +140,7 @@ sed -i '/^CLOUD_HOSTING_DOMAIN=/d' "$ENV_FILE"
 echo "CLOUD_HOSTING_DOMAIN=$DOMAIN" >>"$ENV_FILE"
 echo "CLOUD_HOSTING_DOMAIN=$DOMAIN saved."
 echo
-echo "Now the Nginx sites, then the API with the new settings:"
+echo "Now the Nginx sites and, once they are there (no \"was not looked at\" note), the API with the new settings:"
 echo "  sudo sh deploy/production/run.sh --check --diff   # what it would change"
 echo "  sudo sh deploy/production/run.sh"
 echo "  sudo -u $OWNER docker compose -f docker-compose.prod.yml up -d api"

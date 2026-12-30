@@ -63,8 +63,8 @@ if [ -d /tmp/cq-base ]; then
   rm -rf /tmp/cq-base
 fi
 
-# ONLY="A G" runs just scenarios (A to U); OLD_ROLE=<checkout> puts its older role, run.sh and
-# installer in place of this checkout's, to see that a scenario fails without its fix.
+# ONLY="A G" runs just those scenarios (A to U; B compares with what A leaves, so with A);
+# OLD_ROLE=<checkout> puts its older role, run.sh and installer in place of this checkout's, to see that a scenario fails without its fix.
 want() { [ -z "${ONLY:-}" ] && return 0; case " $ONLY " in *" $1 "*) return 0 ;; esac; return 1; }
 
 # --- the machine ------------------------------------------------------------------------------
@@ -748,9 +748,10 @@ if want U; then
   reset_machine
   api_site none tls
   sed -i '/^CLOUD_PROTECTION_KEY=/d; /^CLOUD_HOSTING_DOMAIN=/d' "$ROOT/.env"
-  find /etc/nginx /var/cache/nginx -printf '%p %y %m %u:%g %s -> %l\n' | sort >"$LOGS/u0.nginx"
+  nginx_files() { find /etc/nginx /var/cache/nginx -printf '%p %y %m %u:%g -> %l\n' | sort; find /etc/nginx -type f -exec sha256sum {} + | sort; }
+  nginx_files >"$LOGS/u0.nginx"
   as_scripts "$ROOT/deploy/setup-cloud.sh" $HOSTING >"$LOGS/u-cloud.log" 2>&1 || { tail -n 30 "$LOGS/u-cloud.log" >&2; fail "U: setup-cloud.sh"; }
-  find /etc/nginx /var/cache/nginx -printf '%p %y %m %u:%g %s -> %l\n' | sort >"$LOGS/u1.nginx"
+  nginx_files >"$LOGS/u1.nginx"
   same "$LOGS/u0.nginx" "$LOGS/u1.nginx" "U: setup-cloud.sh changed Nginx's files"
   grep -q 'deploy/production/run.sh' "$LOGS/u-cloud.log" || fail "U: setup-cloud.sh doesn't say what to run next"
   grep -qx "CLOUD_HOSTING_DOMAIN=$HOSTING" "$ROOT/.env" || fail "U: the hosting domain isn't in .env"

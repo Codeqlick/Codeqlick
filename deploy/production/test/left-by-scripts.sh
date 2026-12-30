@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# What the retired scripts left in /etc/nginx: the Nginx part of setup-cloud.sh and all of
-# setup-storage.sh, as they were when the `sites` role replaced them. Only for test.sh, on a
+# What the retired scripts left in /etc/nginx: the Nginx part of setup-cloud.sh (with the
+# api-uploads.sh it called) and all of setup-storage.sh, as they were when the `sites` role replaced them. Only for test.sh, on a
 # throwaway machine: a server those scripts set up must be adopted without a change, and the role
 # must write the same bytes. Nothing on a server runs this; don't bring it up to date.
 #
@@ -118,8 +118,23 @@ if [ -f "$API_SITE" ] && ! grep -qE 'v1/cloud/(\(\?:)?projects' "$API_SITE"; the
   fi
 fi
 # A site set up before builds from Git takes 50 MB only from the CLI.
-bash deploy/api-uploads.sh ||
-  echo "Warning: the API site still takes only 2 MB from the build agent (above)."
+# (api-uploads.sh, called from here, changed the older form of the block in place.)
+OLD='location ~ ^/v1/cloud/projects/[^/]+/deployments$ {'
+NEW='location ~ ^/v1/cloud/(?:projects/[^/]+/deployments|builder/builds/[^/]+/finish)$ {'
+if [ -f "$API_SITE" ] && ! grep -qF "$NEW" "$API_SITE"; then
+  grep -qF "$OLD" "$API_SITE" || fail "the API site has no uploads block"
+  cp "$API_SITE" "$API_SITE.bak"
+  OLD="$OLD" NEW="$NEW" awk '
+    {
+      i = index($0, ENVIRON["OLD"])
+      if (i) $0 = substr($0, 1, i - 1) ENVIRON["NEW"] substr($0, i + length(ENVIRON["OLD"]))
+      print
+    }
+  ' "$API_SITE.bak" >"$API_SITE"
+  rm -f "$API_SITE.bak"
+  nginx -t -q
+  systemctl reload nginx
+fi
 # The password-protection and edge-check routes are for the hosting sites' Nginx only (on
 # 127.0.0.1). A site that already blocks /v1/cloud/protection/ gets /v1/cloud/edge/ added to it.
 if [ -f "$API_SITE" ] && ! grep -qF 'cloud/(?:protection|edge)' "$API_SITE"; then

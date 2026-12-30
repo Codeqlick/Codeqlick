@@ -981,19 +981,19 @@ Ansible, on the server itself, as root: the web apps' sites and the account and 
 `CLOUD_STORAGE_ENDPOINT` is set), and the two blocks Cloud needs in the API's site. For the hosting
 and S3 sites it is the only way; for the rest it does what `webapp-site.sh`, `setup-redirect.sh`
 and `api-uploads.sh` do, and adopts what they left. DNS records, the wildcard certificate, the
-`cloud/` folders, the web-app helper and its sudo rule stay with those scripts for now.
+`cloud/` folders, the web-app helper and its sudo rule stay for now with `setup-cloud.sh`,
+`setup-redirect.sh`, `setup-webapps.sh` and `webapp-site.sh`.
 A release never runs it. It never restarts Nginx (`nginx -t`, then reload; if Nginx rejects what
 it wrote, the previous files are put back) and never touches `/srv/domfeliu`, `/srv/circlesfera*`
 or any Nginx file it doesn't name (`nginx.conf`, `conf.d`, `sudoers`, other projects' sites).
 
 The first time, always check mode. It writes nothing under `/etc` and never reloads Nginx. The
 first run installs Ansible: it says so, and then nothing moves on the screen for a few minutes. Type
-your password before pasting the command (`sudo -v` on its own asks for it). The only things it installs, with a real run too, are the package `python3-venv` (only if missing: it
-first simulates the installation with `apt-get -s` and stops with a message, installing nothing, if
+your password before pasting the command (`sudo -v` on its own asks for it). The only things it
+installs, with a real run too, are the package `python3-venv` (only if missing: it first simulates the installation with `apt-get -s` and stops with a message, installing nothing, if
 that would upgrade or remove any package already installed: then look at the list it tells you to
 print, and upgrade those at a quiet time, because it can restart services the other projects use) and
-Ansible in
-`/opt/codeqlick-ansible` (exact version, every file checked against its hash). Only one run goes at
+Ansible in `/opt/codeqlick-ansible` (exact version, every file checked against its hash). Only one run goes at
 a time, check mode included: a second one stops at once saying so (a lock on
 `/run/codeqlick-production.lock`, held until the run ends, also when the SSH session that
 started it dropped and the run kept going). First wait for the release that merging makes (it updates
@@ -1073,10 +1073,20 @@ The console (codeqlick.com/en/console, a part of the website) publishes itself; 
 
    ```bash
    cd /srv/codeqlick && sudo ./deploy/setup-cloud.sh codeqlick.app
-   sudo sh deploy/production/run.sh --check --diff   # read what it would change, then:
+   sudo sh deploy/production/run.sh --check --diff
+   ```
+
+   Read what the playbook would change. Then:
+
+   ```bash
    sudo sh deploy/production/run.sh
    docker compose -f docker-compose.prod.yml up -d api
    ```
+
+   Don't release or recreate the API before the real run has ended without the note "The hosting
+   site was not looked at" (it ends without an error and names what is missing: the certificate,
+   `options-ssl-nginx.conf` or the key): `CLOUD_HOSTING_DOMAIN` is already in `.env`, and the API
+   would accept deployments that no Nginx site serves yet.
 
    The script adds the `@` and `*` A records, creates the folders (owned by the API container's user,
    1000:1000) and their pages, gets the wildcard certificate through OVH's DNS

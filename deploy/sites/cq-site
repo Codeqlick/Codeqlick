@@ -151,11 +151,11 @@ cmd_add() {
     cloud)
       [[ $target =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && ${#target} -le 40 ]] || die "invalid project: '$target'"
       [[ -f $CLOUD_PROTECTION ]] ||
-        die "$CLOUD_PROTECTION is missing: run sudo sh deploy/production/run.sh first"
+        die "$CLOUD_PROTECTION is missing: run cd /srv/codeqlick && sudo sh deploy/production/run.sh first"
       [[ -e /etc/nginx/sites-enabled/cloud-hosting.conf ]] ||
-        die "the hosting site (cloud-hosting.conf) isn't enabled: its http-level maps are needed; run sudo sh deploy/production/run.sh first"
+        die "the hosting site (cloud-hosting.conf) isn't enabled: its http-level maps are needed; run cd /srv/codeqlick && sudo sh deploy/production/run.sh first"
       [[ -f $CLOUD_RULE_HEADERS ]] ||
-        die "$CLOUD_RULE_HEADERS is missing: run sudo sh deploy/production/run.sh first"
+        die "$CLOUD_RULE_HEADERS is missing: run cd /srv/codeqlick && sudo sh deploy/production/run.sh first"
       target="$CLOUD_HOSTS/$target"
       ;;
     *) die "usage: cq-site add <domain> static <dir> | proxy <port> | cloud <slug>" ;;
