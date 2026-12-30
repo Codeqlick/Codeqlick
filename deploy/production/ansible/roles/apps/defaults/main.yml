@@ -22,9 +22,15 @@ apps_min_disk_left_gb: 50
 # memory above the guest's own (QEMU needs some of its own), with no swap.
 apps_cpu_weight: 20
 apps_mem_overhead_mib: 768
-# At most this many connections open and new ones a second, and bytes a second each way, per machine.
+# At most this many connections open and new ones a second, and megabytes a second each way, per machine
+# (in all of the firewall's chains together).
 apps_max_connections: 4000
 apps_new_per_second: 200
+# Connections of a machine open at once to the server's own port 443 (and 5432), far below Nginx's
+# worker_connections, so a machine can never use up the connections every site shares.
+apps_max_server_connections: 100
+# ARP frames a second a machine may send (what it needs is a handful).
+apps_arp_per_second: 50
 apps_mbytes_per_second: 25
 # Where Caddy will listen on the guest's address (the host may open connections there).
 apps_caddy_port: 8080

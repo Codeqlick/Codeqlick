@@ -82,7 +82,9 @@
       ansible.builtin.shell:
         cmd: |
           set -o pipefail
-          nginx -T 2>/dev/null | LC_ALL=C grep -m1 -E '^[[:space:]]*worker_connections' || echo 'no Nginx'
+          command -v nginx >/dev/null 2>&1 || { echo 'no Nginx'; exit 0; }
+          out=$(nginx -T 2>&1) || { echo 'nginx -T failed'; exit 1; }
+          printf '%s\n' "$out" | LC_ALL=C grep -m1 -E '^[[:space:]]*worker_connections' || echo 'worker_connections not set'
         executable: /bin/bash
       register: apps_worker_connections
       changed_when: false
@@ -91,7 +93,12 @@
       ansible.builtin.shell:
         cmd: |
           set -o pipefail
-          nginx -T 2>/dev/null | LC_ALL=C grep -cE '^[^#]*(198\.(18|19)\.|set_real_ip_from[[:space:]]+(0\.0\.0\.0/0|all))' || true
+          command -v nginx >/dev/null 2>&1 || { echo 0; exit 0; }
+          out=$(nginx -T 2>&1) || { echo 'nginx -T failed'; exit 1; }
+          re1='198\.(18|19)\.'
+          re2='(set_real_ip_from|allow)[[:space:]]+(0\.0\.0\.0/0|all)[[:space:];]'
+          re3='(set_real_ip_from|allow)[[:space:]]+(198|192|128|0)\.[0-9.]*/([0-9]|1[0-5])[[:space:];]'
+          printf '%s\n' "$out" | LC_ALL=C grep -cE "^[^#]*($re1|$re2|$re3)" || true
         executable: /bin/bash
       register: apps_nginx_trust
       changed_when: false
@@ -138,6 +145,7 @@
 - name: What was read
   ansible.builtin.set_fact:
     apps_fresh: "{{ apps_disks.results | rejectattr('stat.exists') | map(attribute='item') | list }}"
+    apps_idle: "{{ apps_active.results | rejectattr('stdout', 'eq', 'active') | map(attribute='item') | list }}"
     apps_mem_available_mib: "{{ ((apps_meminfo.content | b64decode) | regex_search('MemAvailable:\\s+([0-9]+)', '\\1') | first | int) // 1024 }}"
     apps_free_gb: "{{ apps_df.stdout_lines[-1] | regex_replace('[^0-9]', '') | int }}"
     apps_public_ip: "{{ apps_route_get.stdout | default('') | regex_search(' src ([0-9.]+)', '\\1') | default([''], true) | first }}"
@@ -178,10 +186,10 @@
           with the iptables-nft firewall and its chain DOCKER-USER; packet forwarding on; a way out to
           the internet; and no line of Nginx's configuration that allows or trusts the guests' range
           198.18.0.0/15 or every address (a proxy list that trusts them would trust the guests).
-    - name: Refusals that depend on a new machine (not asked again while it exists, when it uses what they measure)
+    - name: Refusals that depend on a machine that is not running (not asked again while it runs, its memory being taken already)
       ansible.builtin.assert:
         that:
-          - apps_mem_available_mib | int >= apps_min_mem_available_mib | int
+          - apps_mem_available_mib | int >= apps_min_mem_available_mib | int or apps_idle | length == 0
           - apps_free_gb | int - (apps_fresh | map(attribute='disk_gb') | map('int') | sum) >= apps_min_disk_left_gb | int
           - apps_addrs.stdout_lines | select('search', 'inet 198\.(18|19)\.') | reject('search', ' cq-apps[0-9]+ ') | list | length == 0
           - apps_routes.stdout_lines | select('match', '198\.(18|19)\.') | reject('search', ' dev cq-apps[0-9]+') | list | length == 0
@@ -190,4 +198,4 @@
           ({{ apps_mem_available_mib }} are), must leave {{ apps_min_disk_left_gb }} GB of disk free
           ({{ apps_free_gb }} are free, {{ apps_fresh | map(attribute='disk_gb') | map('int') | sum }} would be taken), and
           the range 198.18.0.0/15 must not be in use by an address or a route of this server.
-      when: apps_fresh | length > 0
+      when: apps_fresh | length > 0 or apps_idle | length > 0

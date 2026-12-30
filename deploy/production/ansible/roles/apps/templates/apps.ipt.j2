@@ -5,6 +5,8 @@
 *filter
 :CQ-APPS-FWD - [0:0]
 {% for vm in apps_vms %}
+-A CQ-APPS-FWD -i {{ vm.bridge }} -m conntrack --ctstate INVALID -j DROP
+-A CQ-APPS-FWD -o {{ vm.bridge }} -m conntrack --ctstate INVALID -j DROP
 -A CQ-APPS-FWD -i {{ vm.bridge }} -o {{ apps_wan_if }} -s {{ vm.guest_ip }}/32 -j ACCEPT
 -A CQ-APPS-FWD -i {{ vm.bridge }} -s {{ vm.guest_ip }}/32 -p tcp -m conntrack --ctorigdst {{ apps_public_ip }}/32 --ctorigdstport 5432 -j ACCEPT
 -A CQ-APPS-FWD -o {{ vm.bridge }} -d {{ vm.guest_ip }}/32 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT

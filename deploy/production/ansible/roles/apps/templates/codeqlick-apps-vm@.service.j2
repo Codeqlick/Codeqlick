@@ -3,9 +3,10 @@
 # /etc/codeqlick-apps/%i.env and its limits from the drop-in of this instance.
 #
 # The machine's own user can open only /dev/kvm, /dev/net/tun, its disk image and its first-boot
-# disk, sees nothing of /srv, /home, /root, /etc/letsencrypt or Docker's socket, has no network
-# sockets of its own (the card is a tap made beforehand, owned by that user), no capabilities and
-# no way to gain any.
+# disk, sees nothing of /srv, /home, /root, /run, /etc/letsencrypt or Docker's socket, can open no
+# socket at all (the card is a tap made beforehand, owned by that user; the control channel is a
+# pair of pipes), so no Unix socket of the host, abstract ones included, can be reached; it has no
+# capabilities and no way to gain any.
 [Unit]
 Description=Codeqlick apps' virtual machine %i
 Documentation=https://github.com/Codeqlick/Codeqlick/blob/main/docs/architecture.md
@@ -24,13 +25,14 @@ EnvironmentFile=/etc/codeqlick-apps/%i.env
 ExecStart=/usr/bin/qemu-system-x86_64 \
   -name ${NAME},process=cq-vm-${NAME} \
   -machine q35,accel=kvm \
-  -cpu host \
+  -cpu host,-vmx \
   -smp ${CPUS} \
   -m ${MEMORY_MIB} -mem-prealloc \
   -nodefaults -no-user-config \
   -display none -monitor none -parallel none \
+  -chardev pipe,id=qmp,path=/var/lib/codeqlick-apps/vm/${NAME}/qmp -mon chardev=qmp,mode=control \
   -chardev ringbuf,id=console,size=65536 -serial chardev:console \
-  -drive file=/var/lib/codeqlick-apps/vm/${NAME}/disk.qcow2,if=none,id=disk0,format=qcow2,cache=none,aio=threads,discard=unmap \
+  -drive file=/var/lib/codeqlick-apps/vm/${NAME}/disk.qcow2,if=none,id=disk0,format=qcow2,cache=none,aio=threads,discard=ignore \
   -device virtio-blk-pci,drive=disk0,bootindex=1 \
   -drive file=/var/lib/codeqlick-apps/vm/${NAME}/seed.iso,if=none,id=seed0,format=raw,readonly=on \
   -device virtio-blk-pci,drive=seed0 \
@@ -40,7 +42,9 @@ ExecStart=/usr/bin/qemu-system-x86_64 \
   -sandbox on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny
 Restart=on-failure
 RestartSec=10
-TimeoutStopSec=60
+# A stop asks the guest to power off (the helper waits up to 90 seconds); only then is QEMU ended.
+ExecStop=+/usr/local/sbin/codeqlick-apps shutdown %i
+TimeoutStopSec=120
 # If the server itself runs out of memory, a virtual machine is the first thing killed, never
 # another project.
 OOMScoreAdjust=1000
@@ -58,7 +62,7 @@ UMask=0077
 DevicePolicy=closed
 DeviceAllow=/dev/kvm rw
 DeviceAllow=/dev/net/tun rw
-RestrictAddressFamilies=AF_UNIX
+RestrictAddressFamilies=none
 IPAddressDeny=any
 RestrictNamespaces=yes
 RestrictRealtime=yes
@@ -78,7 +82,7 @@ ProtectHostname=yes
 PrivateTmp=yes
 PrivateMounts=yes
 # Only this machine's own folder is visible: not the other machine's, not the downloaded image.
-TemporaryFileSystem=/var/lib/codeqlick-apps:ro /srv:ro
+TemporaryFileSystem=/var/lib/codeqlick-apps:ro /srv:ro /run:ro
 BindPaths=/var/lib/codeqlick-apps/vm/%i
 ReadWritePaths=/var/lib/codeqlick-apps/vm/%i
 InaccessiblePaths=-/etc/letsencrypt -/etc/codeqlick-apps -/run/docker.sock -/var/run/docker.sock -/run/docker -/run/containerd -/var/lib/docker -/var/lib/containerd

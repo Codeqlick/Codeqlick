@@ -11,19 +11,26 @@
 #   --with-table-delete also delete our table and our chain, wait for the guard to put them back,
 #                       and run the network checks again
 #   --with-ufw-reload   also reload UFW (`ufw reload`) and run the network checks again
+#   --with-load         also fill the guest's memory, CPU, disk and connections for about 30
+#                       seconds while a listener on the host is timed: stops by itself, and stops
+#                       at once when the host's free memory falls below 2 GiB or its load is high
 #   --quick             skip the speed comparison of the Node page
 #
 # Every "blocked" result has a control: the same destination is reached from the host, so a timeout
 # from the guest can only be a dropped packet, never an address nobody listens on; and the rule
-# that should have dropped it counted the packets (every drop rule of the table has a counter and a
-# name). Only a timeout counts as blocked: a refusal means the packet arrived.
+# that should have dropped it counted packets while that one probe ran (the counter is read before
+# and after each probe, one probe at a time). Only a timeout counts as blocked: a refusal means the
+# packet arrived. The rules that drop carry a counter and a name; the rules that limit and the ones
+# that accept have neither, and are proved by what they allow and stop.
 #
 # What it never does: start, stop, restart or reconfigure Docker, or touch a container, network,
 # folder or rule that isn't its own. It makes, for the time of the run: one network namespace
 # (cqchkapps) with a veth pair and /32 routes, one container (cqchk-apps-target) on one Docker
-# network (cqchk-apps-net) of its own, listeners on ports 39731 and 39732, and temporary files. It
+# network (cqchk-apps-net) of its own, listeners on ports 39731 and 39732 (and, with --with-load,
+# one on the server's own address, port 443 or 5432, whichever is free), and temporary files. It
 # pulls busybox and Node images only when missing and removes only what it pulled. The heavy work
-# is two runs of a Node page of a few seconds each.
+# is two runs of a Node page of a few seconds each. A run killed in the middle leaves nothing that
+# blocks the next one: its listeners end with it.
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -34,9 +41,10 @@ NAME=owner
 RESTART=0
 TABLEDEL=0
 UFW=0
+LOAD=0
 QUICK=0
 usage() {
-  sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 while [ $# -gt 0 ]; do
@@ -45,6 +53,7 @@ while [ $# -gt 0 ]; do
     --with-restart) RESTART=1; shift ;;
     --with-table-delete) TABLEDEL=1; shift ;;
     --with-ufw-reload) UFW=1; shift ;;
+    --with-load) LOAD=1; shift ;;
     --quick) QUICK=1; shift ;;
     *) usage ;;
   esac
@@ -59,14 +68,17 @@ UNIT=codeqlick-apps-vm@$NAME.service
 KEY=/etc/codeqlick-apps/$NAME.key
 KNOWN=/etc/codeqlick-apps/$NAME.known_hosts
 TABLE=codeqlick_apps
+L2TABLE=codeqlick_apps_l2
 CHAIN=CQ-APPS-FWD
 PORT=39731
 LOOP_PORT=39732
+LOAD_PORT=39733
+ABSTRACT=cqchk-apps-probe
 NS=cqchkapps
 TARGET=cqchk-apps-target
 NET=cqchk-apps-net
 BUSYBOX=${CQ_CHECK_BUSYBOX:-busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028}
-NODE_IMAGE=${CQ_CHECK_IMAGE:-node:24-bookworm-slim}
+NODE_IMAGE=${CQ_CHECK_IMAGE:-node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202}
 MAX_SLOWDOWN=${CQ_MAX_SLOWDOWN:-8}
 PUBLIC_STANDIN=198.51.100.7
 STANDINS='10.254.254.2 172.31.254.2 192.168.254.2 100.64.254.2 169.254.254.2 198.18.254.2 192.0.0.9'
@@ -77,11 +89,20 @@ PULLED=''
 GUEST_IPV6_CHANGED=0
 begin_checks
 
+# shellcheck disable=SC2153 # GUEST_IP comes from the machine's settings file
+gssh_reset() { ssh -F /dev/null -o ControlPath="$WORK/cm-%C" -O exit "root@$GUEST_IP" >/dev/null 2>&1 || true; }
+
+# The guest is not trusted: no ssh configuration of the host's is read, nothing runs longer than
+# two minutes, and a silent connection ends by itself.
 gssh() {
   # shellcheck disable=SC2153 # GUEST_IP comes from the machine's settings file sourced above
-  ssh -i "$KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN" \
-    -o ConnectTimeout=10 -o LogLevel=ERROR "root@$GUEST_IP" "$@"
+  timeout 120 ssh -F /dev/null -i "$KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN" \
+    -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o LogLevel=ERROR \
+    -o ControlMaster=auto -o ControlPath="$WORK/cm-%C" -o ControlPersist=120 "root@$GUEST_IP" "$@"
 }
+
+# What the guest said, safe to print: printable characters only, and not too much of it.
+gtext() { tr -cd '[:print:]\n' | head -c "${1:-300}"; }
 
 stop_listeners() {
   for p in $PIDS; do kill "$p" 2>/dev/null || true; done
@@ -89,7 +110,7 @@ stop_listeners() {
 }
 
 standins_down() {
-  for a in $STANDINS $PUBLIC_STANDIN; do ip route del "$a/32" 2>/dev/null || true; done
+  for a in $STANDINS $PUBLIC_STANDIN; do ip route del "$a/32" via 10.254.254.2 dev "$NS-h" 2>/dev/null || true; done
   ip link del "$NS-h" 2>/dev/null || true
   ip netns del "$NS" 2>/dev/null || true
 }
@@ -101,6 +122,11 @@ target_down() {
 
 cleanup() {
   stop_listeners
+  if [ -n "${STRESS_PID:-}" ]; then
+    kill "$STRESS_PID" 2>/dev/null || true
+    gssh 'pkill -f cqchk-stress; rm -f /var/tmp/cqchk-stress' >/dev/null 2>&1 || true
+  fi
+  gssh_reset
   standins_down
   target_down
   if [ "$GUEST_IPV6_CHANGED" = 1 ]; then
@@ -136,7 +162,8 @@ listen_bg() {
   if [ "$ns" = - ]; then prefix=''; else prefix="ip netns exec $ns"; fi
   # shellcheck disable=SC2086
   $prefix python3 -I -c '
-import selectors, socket, sys
+import ctypes, selectors, socket, sys
+ctypes.CDLL(None).prctl(1, 9)  # PR_SET_PDEATHSIG, SIGKILL: it ends with the check, whatever kills it
 sel = selectors.DefaultSelector()
 for spec in sys.argv[1:]:
     host, port = spec.rsplit(":", 1)
@@ -170,7 +197,7 @@ def one(spec):
     addr, _, src = spec.partition("/")
     host, port = addr.rsplit(":", 1)
     s = socket.socket()
-    s.settimeout(4)
+    s.settimeout(2)
     try:
         if src:
             s.setsockopt(socket.SOL_IP, 19, 1)  # IP_TRANSPARENT: root may use an address that isn't its own
@@ -201,7 +228,7 @@ try:
     if kind == "unix":
         s = socket.socket(socket.AF_UNIX)
         s.settimeout(3)
-        s.connect(target)
+        s.connect("\0" + target[1:] if target.startswith("@") else target)
     else:
         host, port = target.rsplit(":", 1)
         s = socket.socket()
@@ -214,6 +241,199 @@ except ConnectionRefusedError:
     print("refused")
 except OSError as e:
     print("error:%s" % (e.errno,))
+PY
+
+# What runs in the guest to try the layer 2 of the host's bridge: bounded bursts of frames from its
+# card. Arguments: the bridge's MAC, the guest's own MAC and address, the host's address, a count.
+#   mac   frames from invented source addresses (broadcast, IPv4 ethertype)
+#   arp1  ARP requests for the host's address, from an invented MAC and an invented IP
+#   arp2  the same from the guest's own MAC, an invented sender IP
+#   arp3  the same from the guest's own MAC and IP, an invented sender MAC inside the ARP
+#   arp4  well-formed ARP requests: the guest's own MAC and IP
+cat >"$WORK/l2probe.py" <<'PY'
+import random, socket, struct, sys
+kind, bridge_mac, own_mac, own_ip, host_ip, count = sys.argv[1:7]
+count = int(count)
+mac = lambda m: bytes.fromhex(m.replace(":", ""))
+rnd_mac = lambda: bytes([0x02, 0x00]) + bytes(random.getrandbits(8) for _ in range(4))
+rnd_ip = lambda: bytes([10, random.getrandbits(8), random.getrandbits(8), random.randint(1, 254)])
+s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW)
+s.bind(("nic0", 0))
+def arp(smac, sip, ethsrc):
+    body = struct.pack("!HHBBH", 1, 0x0800, 6, 4, 1) + smac + sip + b"\0" * 6 + socket.inet_aton(host_ip)
+    return b"\xff" * 6 + ethsrc + b"\x08\x06" + body
+sent = 0
+for _ in range(count):
+    if kind == "mac":
+        f = b"\xff" * 6 + rnd_mac() + b"\x08\x00" + b"\0" * 46
+    elif kind == "arp1":
+        m = rnd_mac(); f = arp(m, rnd_ip(), m)
+    elif kind == "arp2":
+        f = arp(mac(own_mac), rnd_ip(), mac(own_mac))
+    elif kind == "arp3":
+        f = arp(rnd_mac(), socket.inet_aton(own_ip), mac(own_mac))
+    else:
+        f = arp(mac(own_mac), socket.inet_aton(own_ip), mac(own_mac))
+    s.send(f)
+    sent += 1
+print("sent", sent)
+PY
+
+# One raw TCP SYN a frame, through the guest's card, to an address and port, bypassing the guest's
+# own stack: for an address the guest also holds itself (Docker's 172.17.0.1 is on its docker0 as
+# well), where an ordinary connection never leaves the machine. Arguments: the bridge's MAC, the
+# guest's address, the destination, the port, a count.
+cat >"$WORK/rawprobe.py" <<'PY'
+import random, socket, struct, sys
+bridge_mac, src_ip, dst_ip, port, count = sys.argv[1:6]
+port, count = int(port), int(count)
+s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW)
+s.bind(("nic0", 0))
+src_mac = s.getsockname()[4]
+src, dst = socket.inet_aton(src_ip), socket.inet_aton(dst_ip)
+def csum(b):
+    if len(b) % 2:
+        b += b"\0"
+    t = sum(struct.unpack("!%dH" % (len(b) // 2), b))
+    while t >> 16:
+        t = (t & 0xFFFF) + (t >> 16)
+    return (~t) & 0xFFFF
+for i in range(count):
+    tcp = struct.pack("!HHIIBBHHH", 40000 + i, port, random.getrandbits(32), 0, 5 << 4, 2, 64240, 0, 0)
+    c = csum(src + dst + struct.pack("!BBH", 0, 6, len(tcp)) + tcp)
+    tcp = tcp[:16] + struct.pack("!H", c) + tcp[18:]
+    ip = struct.pack("!BBHHHBBH4s4s", 0x45, 0, 20 + len(tcp), random.getrandbits(16), 0x4000, 64, 6, 0, src, dst)
+    ip = ip[:10] + struct.pack("!H", csum(ip)) + ip[12:]
+    s.send(bytes.fromhex(bridge_mac.replace(":", "")) + src_mac + b"\x08\x00" + ip + tcp)
+print("sent", count)
+PY
+
+# The load of --with-load, run in the guest, ending by itself after SECONDS whatever happens: memory
+# (touched, not just asked for), CPU (two processes), disk (writes with fsync), and held connections.
+# Arguments: seconds, memory in MiB, connections to open, then HOST:PORT to open them to.
+cat >"$WORK/stress.py" <<'PY'
+import os, signal, socket, sys, time
+seconds, mem_mib, conns, target = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+signal.alarm(seconds + 5)
+end = time.time() + seconds
+kids = []
+def child(fn):
+    pid = os.fork()
+    if pid == 0:
+        try:
+            signal.alarm(seconds + 5)
+            fn()
+        finally:
+            os._exit(0)
+    kids.append(pid)
+def burn():
+    while time.time() < end:
+        pass
+def disk():
+    path = "/var/tmp/cqchk-stress"
+    try:
+        with open(path, "wb") as f:
+            block = b"\xa5" * (4 << 20)
+            while time.time() < end:
+                for _ in range(16):
+                    f.write(block)
+                f.flush()
+                os.fsync(f.fileno())
+                f.seek(0)
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+def memory():
+    chunks = []
+    for _ in range(mem_mib):
+        chunks.append(bytearray(b"\x01") * (1 << 20))
+        if time.time() > end:
+            break
+    while time.time() < end:
+        time.sleep(0.5)
+for fn in (burn, burn, disk, memory):
+    child(fn)
+host, port = target.rsplit(":", 1)
+held, failed = [], 0
+for _ in range(conns):
+    c = socket.socket()
+    c.settimeout(1)
+    try:
+        c.connect((host, int(port)))
+        held.append(c)
+    except OSError:
+        failed += 1
+        c.close()
+print("connected", len(held), "failed", failed, flush=True)
+while time.time() < end:
+    time.sleep(0.5)
+for p in kids:
+    try:
+        os.waitpid(p, 0)
+    except OSError:
+        pass
+print("done", flush=True)
+PY
+
+# The host's side of --with-load: the median and the worst of 100 connections to a local listener,
+# in milliseconds.
+cat >"$WORK/lat.py" <<'PY'
+import socket, sys, time
+port, n = int(sys.argv[1]), int(sys.argv[2])
+t = []
+for _ in range(n):
+    s = socket.socket()
+    s.settimeout(5)
+    t0 = time.perf_counter()
+    s.connect(("127.0.0.1", port))
+    s.recv(1)
+    t.append((time.perf_counter() - t0) * 1000)
+    s.close()
+t.sort()
+print("%.2f %.2f" % (t[len(t) // 2], t[-1]))
+PY
+
+# A listener that keeps what it accepts, for --with-load: HOST:PORT; prints the number held every second.
+cat >"$WORK/hold.py" <<'PY'
+import ctypes, selectors, socket, sys, time
+ctypes.CDLL(None).prctl(1, 9)
+host, port = sys.argv[1].rsplit(":", 1)
+s = socket.socket()
+s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind((host, int(port)))
+s.listen(512)
+s.setblocking(False)
+sel = selectors.DefaultSelector()
+sel.register(s, selectors.EVENT_READ)
+held = []
+print("ready", flush=True)
+last = 0
+while True:
+    for _ in sel.select(0.5):
+        try:
+            c, _ = s.accept()
+            held.append(c)
+        except OSError:
+            pass
+    if time.time() - last > 1:
+        last = time.time()
+        print("held", len(held), flush=True)
+PY
+
+# A Unix listener on an abstract name (no file, no permission: any process of the host's network
+# namespace may connect), and a way to see that it answers.
+cat >"$WORK/abstract.py" <<'PY'
+import ctypes, socket, sys
+ctypes.CDLL(None).prctl(1, 9)
+s = socket.socket(socket.AF_UNIX)
+s.bind("\0" + sys.argv[1])
+s.listen(8)
+print("ready", flush=True)
+while True:
+    c, _ = s.accept()
+    c.close()
 PY
 
 # JavaScript for node, passed as it is: a small server-rendered page (a list of 400 products, built
@@ -246,64 +466,157 @@ server.listen(0, "127.0.0.1", async () => {
 });
 JS
 
-counter() { # RULE-NAME: packets the rule counted so far (0 when it isn't there)
-  nft list table inet "$TABLE" 2>/dev/null | awk -v n="comment \"$1\"" '
+counter() { # RULE-NAME: packets the rule "<machine>-RULE-NAME" counted so far (0 when it isn't there)
+  { nft list table inet "$TABLE"; nft list table bridge "$L2TABLE"; } 2>/dev/null | awk -v n="comment \"$NAME-$1\"" '
     index($0, n) { for (i = 1; i <= NF; i++) if ($i == "packets") { print $(i + 1); found = 1; exit } }
     END { if (!found) print 0 }'
 }
-
-result() { awk -v t="$1" '$1 == t { print $2 }' "$WORK/probe.out"; }
 
 host_ctrl() { # ADDRESS PORT -> open|refused|timeout|error
   probe_host "$1" "$2"
 }
 
-# blocked NAME TARGET RULE: from the guest TARGET timed out, from the host it answers, and RULE
-# counted packets meanwhile (the counter read before the probe is in $WORK/c-RULE).
-blocked() {
-  c=$(result "$2")
-  h=$(host_ctrl "${2%:*}" "${2##*:}")
-  now=$(counter "$3")
-  before=$(cat "$WORK/c-$3" 2>/dev/null || echo 0)
-  if [ "$h" != open ]; then
-    fail "$1" "control failed: from the host, $2 gave '$h' (wanted open), so a timeout from the guest would prove nothing"
-  elif [ "$c" != timeout ]; then
-    fail "$1" "from the guest, $2 gave '${c:-nothing}' (wanted timeout: dropped, not answered)"
-  elif [ "$now" -le "$before" ]; then
-    fail "$1" "timed out, but the rule '$3' counted nothing ($before before, $now now): something else dropped it"
+# probe_guest SPEC: one TCP connection attempt from the guest, alone (so the counters read around
+# it are its own). SPEC is ADDRESS:PORT or ADDRESS:PORT/SOURCE. Prints open, refused, timeout,
+# error:<errno> or none (the probe did not run).
+probe_guest() {
+  if out=$(gssh python3 -I - "$1" <"$WORK/probe.py" 2>/dev/null); then
+    r=$(printf '%s\n' "$out" | awk -v t="$1" '$1 == t { print $2 }' | gtext 40)
+    printf '%s\n' "${r:-none}"
   else
-    pass "$1 (guest: timeout; control from the host: open; rule '$3' counted $((now - before)))"
+    echo none
   fi
 }
 
-blocked_forged() { # NAME SPEC RULE: like blocked, for a probe with a forged source; the control is the real source
-  c=$(result "$2")
-  real=$(result "${2%%/*}")
+# rose BEFORE AFTER: the number of packets a counter gained.
+rose() { echo $(($2 - $1)); }
+
+# blocked NAME TARGET RULE: from the guest TARGET timed out, from the host it answers, and RULE
+# counted packets while that one probe ran.
+blocked() {
+  before=$(counter "$3")
+  c=$(probe_guest "$2")
   now=$(counter "$3")
-  before=$(cat "$WORK/c-$3" 2>/dev/null || echo 0)
-  if [ "$real" != open ]; then
-    fail "$1" "control failed: with its own address the guest got '$real' from ${2%%/*} (wanted open)"
+  h=$(host_ctrl "${2%:*}" "${2##*:}")
+  if [ "$h" != open ]; then
+    fail "$1" "control failed: from the host, $2 gave '$h' (wanted open), so a timeout from the guest would prove nothing"
   elif [ "$c" != timeout ]; then
-    fail "$1" "with a forged source the guest got '${c:-nothing}' (wanted timeout)"
+    fail "$1" "from the guest, $2 gave '$c' (wanted timeout: dropped, not answered)"
+  elif [ "$now" -le "$before" ]; then
+    fail "$1" "timed out, but the rule '$3' counted nothing ($before before, $now now): something else dropped it"
+  else
+    pass "$1 (guest: timeout; control from the host: open; rule '$3' counted $(rose "$before" "$now"))"
+  fi
+}
+
+# blocked_forged NAME SPEC RULE: like blocked, for a probe with a forged source; the control is the
+# same destination with the guest's own address.
+blocked_forged() {
+  dest=${2%%/*}
+  real=$(probe_guest "$dest")
+  before=$(counter "$3")
+  c=$(probe_guest "$2")
+  now=$(counter "$3")
+  if [ "$real" != open ]; then
+    fail "$1" "control failed: with its own address the guest got '$real' from $dest (wanted open)"
+  elif [ "$c" != timeout ]; then
+    fail "$1" "with a forged source the guest got '$c' (wanted timeout)"
   elif [ "$now" -le "$before" ]; then
     fail "$1" "timed out, but the rule '$3' counted nothing: something else dropped it"
   else
-    pass "$1 (forged: timeout; with its own address: open; rule '$3' counted $((now - before)))"
+    pass "$1 (forged: timeout; with its own address: open; rule '$3' counted $(rose "$before" "$now"))"
+  fi
+}
+
+# blocked_martian NAME SPEC: a source the host holds itself. The kernel drops such a packet as a
+# martian before any rule of ours sees it, so the proof is that it timed out, that the guest's own
+# address gets through to the same place, and that no rule of ours counted it.
+blocked_martian() {
+  dest=${2%%/*}
+  real=$(probe_guest "$dest")
+  before=$(counter in-forged)
+  c=$(probe_guest "$2")
+  now=$(counter in-forged)
+  if [ "$real" != open ]; then
+    fail "$1" "control failed: with its own address the guest got '$real' from $dest (wanted open)"
+  elif [ "$c" != timeout ]; then
+    fail "$1" "with the host's address as source the guest got '$c' (wanted timeout)"
+  else
+    pass "$1 (timeout; with its own address: open; dropped by the kernel as a martian source before our rules: in-forged counted $(rose "$before" "$now"))"
+  fi
+}
+
+# blocked_raw NAME ADDRESS PORT RULE: for an address the guest holds itself: SYN frames sent through
+# the guest's card, bypassing its own stack; the rule counted them, and from the host the address answers.
+blocked_raw() {
+  n=5
+  before=$(counter "$4")
+  if out=$(gssh python3 -I - "$BRIDGE_MAC" "$GUEST_IP" "$2" "$3" "$n" <"$WORK/rawprobe.py" 2>&1); then :; else out="did not run: $(printf '%s' "$out" | gtext 120)"; fi
+  sleep 1
+  now=$(counter "$4")
+  h=$(host_ctrl "$2" "$3")
+  if [ "$h" != open ]; then
+    fail "$1" "control failed: from the host, $2:$3 gave '$h' (wanted open)"
+  elif [ "$out" != "sent $n" ]; then
+    fail "$1" "the probe said: $out"
+  elif [ "$(rose "$before" "$now")" -lt "$n" ]; then
+    fail "$1" "$n frames were sent through the guest's card but the rule '$4' counted $(rose "$before" "$now")"
+  else
+    pass "$1 (the guest also holds this address, so $n SYN frames went out through its card; rule '$4' counted $(rose "$before" "$now"); control from the host: open)"
   fi
 }
 
 reached() { # NAME TARGET
-  expect "$1" open "$(result "$2")"
+  expect "$1" open "$(probe_guest "$2")"
 }
 
 # arrives NAME TARGET: from the guest the packets got there (open or refused), as from the host.
 arrives() {
-  c=$(result "$2")
+  c=$(probe_guest "$2")
   h=$(host_ctrl "${2%:*}" "${2##*:}")
   case "$c:$h" in
     open:open | refused:refused | open:refused | refused:open) pass "$1 (guest: $c; host: $h)" ;;
-    *) fail "$1" "guest: ${c:-nothing}; host: $h (wanted the packets to arrive, open or refused)" ;;
+    *) fail "$1" "guest: $c; host: $h (wanted the packets to arrive, open or refused)" ;;
   esac
+}
+
+# as_vm_user TARGET [PROPERTY...]: the Unix-socket probe, run as the machine's own user in a
+# transient unit with the given extra properties (pass -p NAME=VALUE). Prints what it saw.
+as_vm_user() {
+  t=$1
+  shift
+  systemd-run --quiet --wait --pipe --collect -p User="$VM_USER" -p Group=kvm "$@" \
+    /usr/bin/python3 -I - unix "$t" <"$WORK/qprobe.py" 2>/dev/null || true
+}
+
+# The unit forbids every address family (so no socket at all). What that means for the sockets of
+# the host: the same user, with the same setting, cannot connect to an abstract socket (which has no
+# file and no permissions, and is reached through the network namespace the unit shares with the
+# host) nor to the system's D-Bus; with the setting left out, the same user does connect.
+unix_probe_checks() {
+  python3 -I - "$ABSTRACT" <"$WORK/abstract.py" >"$WORK/abstract.out" 2>&1 &
+  PIDS="$PIDS $!"
+  i=0
+  while ! grep -qx ready "$WORK/abstract.out" 2>/dev/null; do
+    i=$((i + 1))
+    [ "$i" -lt 50 ] || break
+    sleep 0.1
+  done
+  for what in "an abstract socket:@$ABSTRACT" "the system's D-Bus:/run/dbus/system_bus_socket"; do
+    label=${what%%:*}
+    target=${what#*:}
+    ctrl=$(python3 -I - unix "$target" <"$WORK/qprobe.py" 2>/dev/null || true)
+    free=$(as_vm_user "$target")
+    got=$(as_vm_user "$target" -p RestrictAddressFamilies=none)
+    if [ "$ctrl" != open ] || [ "$free" != open ]; then
+      fail "the machine's user cannot reach $label" "control failed: from the host (root) the socket gave '$ctrl', as the machine's user without the restriction '$free' (wanted open both)"
+    else
+      case "$got" in
+        error:97) pass "the machine's user, with the unit's setting, cannot reach $label (EAFNOSUPPORT; without the setting the same user connects)" ;;
+        *) fail "the machine's user cannot reach $label" "with RestrictAddressFamilies=none the probe gave '${got:-nothing}' (wanted error:97)" ;;
+      esac
+    fi
+  done
 }
 
 # ---------------------------------------------------------------- the host's side
@@ -313,11 +626,12 @@ section_host() {
   expect "the unit starts at boot" enabled "$(systemctl is-enabled "$UNIT" 2>/dev/null || true)"
   expect "the guard timer is active" active "$(systemctl is-active codeqlick-apps-guard.timer 2>/dev/null || true)"
   expect "the machine's user is in no group but kvm" kvm "$(id -nG "$VM_USER" 2>/dev/null || echo unknown)"
-  for kv in NoNewPrivileges=yes DevicePolicy=closed RestrictAddressFamilies=AF_UNIX OOMScoreAdjust=1000 \
+  for kv in NoNewPrivileges=yes DevicePolicy=closed OOMScoreAdjust=1000 \
     MemorySwapMax=0 ProtectHome=yes ProtectSystem=strict "IPAddressDeny=0.0.0.0/0 ::/0"; do
     k=${kv%%=*}
     expect "the unit has $k" "${kv#*=}" "$(systemctl show "$UNIT" -p "$k" --value 2>/dev/null || echo unknown)"
   done
+  expect "the unit allows no address family at all (no socket, so no Unix socket of the host, abstract ones included)" none "$(systemctl show "$UNIT" -p RestrictAddressFamilies --value 2>/dev/null || echo unknown)"
   expect "the unit has no capability" "" "$(systemctl show "$UNIT" -p CapabilityBoundingSet --value 2>/dev/null || echo unknown)"
   mem_max=$(systemctl show "$UNIT" -p MemoryMax --value 2>/dev/null || echo unknown)
   want_max=$(((MEMORY_MIB + 768) * 1048576))
@@ -325,8 +639,9 @@ section_host() {
   expect "the unit's CPU limit is its cores" "$((CPUS * 100))%" "$(systemctl show "$UNIT" -p CPUQuotaPerSecUSec --value | awk '{ sub(/s$/, ""); printf "%d%%", $1 * 100 }')"
   # The rules, as loaded.
   if nft list table inet "$TABLE" >/dev/null 2>&1; then pass "the table inet $TABLE is loaded"; else fail "the table inet $TABLE is loaded"; fi
+  if nft list table bridge "$L2TABLE" >/dev/null 2>&1; then pass "the table bridge $L2TABLE is loaded"; else fail "the table bridge $L2TABLE is loaded"; fi
   if verdict=$(/usr/local/sbin/codeqlick-apps verify 2>&1); then
-    pass "the loaded rules are the ones the playbook wrote (the table's chains and ranges, the chain $CHAIN and its jump)"
+    pass "the loaded rules are the ones the playbook wrote (the table's chains and ranges, the table of the bridge's frames, the chain $CHAIN and its jump)"
   else
     fail "the loaded rules are the ones the playbook wrote" "$verdict: something changed the table, the chain or the jump"
   fi
@@ -340,9 +655,20 @@ section_host() {
   expect "the bridge has no IPv6" 1 "$(cat "/proc/sys/net/ipv6/conf/$BRIDGE/disable_ipv6" 2>/dev/null || echo unknown)"
   expect "the bridge accepts no router advertisements" 0 "$(cat "/proc/sys/net/ipv6/conf/$BRIDGE/accept_ra" 2>/dev/null || echo unknown)"
   expect "the bridge accepts no ICMP redirects" 0 "$(cat "/proc/sys/net/ipv4/conf/$BRIDGE/accept_redirects" 2>/dev/null || echo unknown)"
+  expect "the bridge answers ARP only for its own subnet (arp_ignore)" 2 "$(cat "/proc/sys/net/ipv4/conf/$BRIDGE/arp_ignore" 2>/dev/null || echo unknown)"
+  expect "the bridge does not learn the guest's address (learning off on the tap)" yes "$(bridge -d link show dev "$TAP" 2>/dev/null | grep -q 'learning off' && echo yes || echo no)"
+  expect "the bridge takes no part in multicast snooping" 0 "$(ip -d -o link show dev "$BRIDGE" 2>/dev/null | sed -n 's/.* mcast_snooping \([0-9]*\).*/\1/p')"
+  expect "the guest is a fixed entry of the host's neighbour table" yes "$(ip neigh show dev "$BRIDGE" 2>/dev/null | grep -q "^$GUEST_IP lladdr $MAC .*PERMANENT" && echo yes || echo no)"
+  fdb_max=$(ip -d -o link show dev "$BRIDGE" 2>/dev/null | sed -n 's/.* fdb_max_learned \([0-9]*\).*/\1/p')
+  if [ -n "$fdb_max" ]; then expect "the bridge learns at most 16 addresses (fdb_max_learned)" 16 "$fdb_max"; else pass "this kernel has no fdb_max_learned: learning is off on the tap and a static entry holds the guest's address"; fi
   expect "the tap belongs to the machine's user" "$(id -u "$VM_USER")" "$(cat "/sys/class/net/$TAP/owner" 2>/dev/null || echo unknown)"
-  expect "no DHCP or DNS service listens on the bridge" 0 "$(ss -H -lun 2>/dev/null | awk -v a="$HOST_IP" '$4 ~ ("^" a ":") || $4 ~ /^0\.0\.0\.0:(53|67)$/ { n++ } END { print n + 0 }')" \
-    "a service answers on the bridge's address"
+  if listening=$(ss -H -lntu 2>/dev/null); then
+    expect "no DHCP or DNS service listens on the bridge (UDP or TCP, on its address or on every address)" 0 \
+      "$(printf '%s\n' "$listening" | awk -v a="$HOST_IP" '$5 ~ ("^" a ":") || $5 ~ /^(0\.0\.0\.0|\*|\[::\]):(53|67|68)$/ { n++ } END { print n + 0 }')" \
+      "a service answers on the bridge's address"
+  else
+    fail "no DHCP or DNS service listens on the bridge" "ss did not run"
+  fi
 
   pid=$(systemctl show "$UNIT" -p MainPID --value 2>/dev/null || echo 0)
   if [ "${pid:-0}" -le 0 ] 2>/dev/null; then
@@ -358,29 +684,55 @@ section_host() {
     esac
   done
   expect "QEMU runs as the machine's user" "$VM_USER" "$(ps -o user= -p "$pid" 2>/dev/null | tr -d ' ' || echo unknown)"
-  # What QEMU holds open: nothing but the machine's own files and devices.
+  # What QEMU holds open: nothing but the machine's own files and devices, and at least its disk and /dev/kvm.
   odd=''
-  for fd in /proc/"$pid"/fd/*; do
-    t=$(readlink "$fd" 2>/dev/null || true)
-    case "$t" in
-      '' | anon_inode:* | pipe:* | socket:* | /memfd:* | /dev/kvm | /dev/net/tun | /dev/null | /dev/urandom | /dev/random | \
-        "/var/lib/codeqlick-apps/vm/$NAME/disk.qcow2" | "/var/lib/codeqlick-apps/vm/$NAME/seed.iso") ;;
-      *) odd="$odd $t" ;;
-    esac
-  done
-  expect "QEMU holds open only /dev/kvm, /dev/net/tun, its disk and its first-boot disk" "" "$odd"
+  seen_fds=''
+  if ! ls "/proc/$pid/fd" >/dev/null 2>&1; then
+    fail "QEMU holds open only /dev/kvm, /dev/net/tun, its disk and its first-boot disk" "/proc/$pid/fd cannot be read"
+  else
+    for fd in /proc/"$pid"/fd/*; do
+      t=$(readlink "$fd" 2>/dev/null || true)
+      seen_fds="$seen_fds $t"
+      case "$t" in
+        '' | anon_inode:* | pipe:* | socket:* | /memfd:* | /dev/kvm | /dev/net/tun | /dev/null | /dev/urandom | /dev/random | \
+          "/var/lib/codeqlick-apps/vm/$NAME/disk.qcow2" | "/var/lib/codeqlick-apps/vm/$NAME/seed.iso" | \
+          "/var/lib/codeqlick-apps/vm/$NAME/qmp.in" | "/var/lib/codeqlick-apps/vm/$NAME/qmp.out") ;;
+        *) odd="$odd $t" ;;
+      esac
+    done
+    for need in /dev/kvm "/var/lib/codeqlick-apps/vm/$NAME/disk.qcow2" /dev/net/tun; do
+      case "$seen_fds" in *" $need"*) ;; *) odd="$odd (missing: $need)" ;; esac
+    done
+    expect "QEMU holds open only /dev/kvm, /dev/net/tun, its disk and its first-boot disk (and the two pipes of its control channel)" "" "$odd"
+  fi
+  # Its folder belongs to root: the machine's user opens the two files and can add or remove nothing.
+  expect "the machine's folder is root's and closed to everybody else" "root:root 711" "$(stat -c '%U:%G %a' "/var/lib/codeqlick-apps/vm/$NAME" 2>/dev/null || echo unknown)"
+  expect "the disk is the machine user's and nobody else's" "$VM_USER 600" "$(stat -c '%U %a' "/var/lib/codeqlick-apps/vm/$NAME/disk.qcow2" 2>/dev/null || echo unknown)"
   # What QEMU can see and reach, from its own mount namespace and its own cgroup.
   host_srv=$(find /srv -mindepth 1 -maxdepth 1 2>/dev/null | head -n 1)
   if [ -z "$host_srv" ]; then
     fail "QEMU sees nothing of /srv" "control failed: /srv is empty on the host, so an empty /srv in the sandbox proves nothing"
+  elif seen=$(nsenter -t "$pid" -m -- ls -A /srv 2>/dev/null); then
+    expect "QEMU sees nothing of /srv (the host's has '$host_srv')" "" "$(printf '%s\n' "$seen" | head -n 1)"
   else
-    seen=$(nsenter -t "$pid" -m -- ls -A /srv 2>/dev/null | head -n 1 || true)
-    expect "QEMU sees nothing of /srv (the host's has '$host_srv')" "" "$seen"
+    fail "QEMU sees nothing of /srv" "could not look into QEMU's mount namespace"
   fi
-  seen=$(nsenter -t "$pid" -m -- ls -A /var/lib/codeqlick-apps 2>/dev/null | tr '\n' ' ' || true)
-  expect "QEMU sees only its own folder under /var/lib/codeqlick-apps" "vm " "$seen"
-  seen=$(nsenter -t "$pid" -m -- ls -A /etc/codeqlick-apps 2>/dev/null | head -n 1 || true)
-  expect "QEMU sees nothing of /etc/codeqlick-apps (the guest's key)" "" "$seen"
+  if seen=$(nsenter -t "$pid" -m -- ls -A /var/lib/codeqlick-apps 2>/dev/null); then
+    expect "QEMU sees only its own folder under /var/lib/codeqlick-apps" "vm " "$(printf '%s\n' "$seen" | tr '\n' ' ')"
+  else
+    fail "QEMU sees only its own folder under /var/lib/codeqlick-apps" "could not look into QEMU's mount namespace"
+  fi
+  if seen=$(nsenter -t "$pid" -m -- ls -A /etc/codeqlick-apps 2>/dev/null); then
+    expect "QEMU sees nothing of /etc/codeqlick-apps (the guest's key)" "" "$(printf '%s\n' "$seen" | head -n 1)"
+  else
+    fail "QEMU sees nothing of /etc/codeqlick-apps" "could not look into QEMU's mount namespace"
+  fi
+  if [ -n "$(find /run -mindepth 1 -maxdepth 1 2>/dev/null | head -n 1)" ] && seen=$(nsenter -t "$pid" -m -- ls -A /run 2>/dev/null); then
+    expect "QEMU sees nothing of /run (D-Bus, systemd, Docker and every other socket there)" "" "$(printf '%s\n' "$seen" | head -n 1)"
+  else
+    fail "QEMU sees nothing of /run" "control failed or QEMU's mount namespace could not be read"
+  fi
+  unix_probe_checks
   if [ -S /run/docker.sock ]; then
     ctrl=$(python3 -I - unix /run/docker.sock <"$WORK/qprobe.py")
     got=$(sandbox_run python3 -I - unix /run/docker.sock <"$WORK/qprobe.py")
@@ -473,6 +825,53 @@ section_guest() {
   fi
 }
 
+# expect_cmd NAME WANTED CMD...: the command's output, with its line breaks removed, is what is
+# wanted; a command that fails is a failure, not an empty answer.
+expect_cmd() {
+  name=$1
+  want=$2
+  shift 2
+  if got=$("$@" 2>&1); then
+    expect "$name" "$want" "$(printf '%s' "$got" | tr -d '\n')"
+  else
+    fail "$name" "the command '$*' failed: $(printf '%s' "$got" | gtext 120)"
+  fi
+}
+
+fdb_count() { bridge fdb show br "$BRIDGE" | wc -l; }
+neigh_count() { { ip -4 neigh show; ip -6 neigh show; } | wc -l; }
+
+# l2_case NAME KIND COUNT RULE MINIMUM: the guest's card sends COUNT frames of a kind; the bridge's
+# address table and the host's neighbour table (shared by the whole server) must not grow, and the
+# rule RULE must have counted at least MINIMUM of them (the proof that they arrived and were stopped).
+l2_case() {
+  fb=$(fdb_count)
+  nb=$(neigh_count)
+  cb=$(counter "$4")
+  out=$(gssh python3 -I - "$2" "$BRIDGE_MAC" "$MAC" "$GUEST_IP" "$HOST_IP" "$3" <"$WORK/l2probe.py" 2>&1 | gtext 80 || true)
+  sleep 1
+  fa=$(fdb_count)
+  na=$(neigh_count)
+  ca=$(counter "$4")
+  if [ "$out" != "sent $3" ]; then
+    fail "$1" "the probe said: ${out:-nothing}"
+  elif [ "$((ca - cb))" -lt "$5" ]; then
+    fail "$1" "the rule '$4' counted $((ca - cb)) of the $3 frames (wanted at least $5): they did not arrive or something else stopped them"
+  elif [ "$((fa - fb))" -gt 1 ] || [ "$((na - nb))" -gt 2 ]; then
+    fail "$1" "the bridge's address table went from $fb to $fa entries and the host's neighbour table from $nb to $na"
+  else
+    pass "$1 ($3 frames sent; rule '$4' counted $((ca - cb)); the bridge's address table $fb -> $fa, the host's neighbour table $nb -> $na)"
+  fi
+}
+
+layer2_checks() {
+  l2_case "300 frames from invented source addresses stop at the bridge" mac 300 l2-mac 285
+  l2_case "300 ARP requests from an invented address and MAC fill nothing" arp1 300 l2-mac 285
+  l2_case "300 ARP requests with the guest's MAC and an invented IP fill nothing" arp2 300 l2-arp-ip 285
+  l2_case "300 ARP requests with an invented MAC inside the ARP fill nothing" arp3 300 l2-arp-mac 285
+  l2_case "400 well-formed ARP requests in a burst are cut to a bounded rate" arp4 400 l2-arp-rate 150
+}
+
 # ---------------------------------------------------------------- the network, from the guest's root
 section_network() {
   echo "-- The network, from the guest's root ($1)"
@@ -506,33 +905,19 @@ section_network() {
   PUB=$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p')
   if [ -z "$PUB" ] || [ -z "$WAN_IF" ]; then fail "the server's public address" "no way out found"; return 0; fi
 
-  targets=''
-  for a in $STANDINS; do targets="$targets $a:$PORT"; done
-  targets="$targets $PUBLIC_STANDIN:25"
-  for g in $GWS; do targets="$targets $g:$PORT"; done
-  targets="$targets $HOST_IP:$PORT $PUB:$PORT $HOST_IP:22 1.1.1.1:443 $PUB:443 $PUB:5432"
-  [ -z "$CIP" ] || targets="$targets $CIP:9000"
-  # A forged source: another address of the guests' range, a public one, and the host's own end.
-  forged="$PUB:443/198.19.77.77 $PUB:443/8.8.8.8 $PUB:443/$HOST_IP 1.1.1.1:443/198.19.77.77"
-  # The counters before.
-  for r in in-ipv6 in-forged in-other fwd-ipv6 fwd-forged fwd-port25 fwd-blocked fwd-server fwd-into fwd-other; do
-    counter "$r" >"$WORK/c-$r"
-  done
-  # shellcheck disable=SC2086
-  if ! gssh python3 -I - $targets $forged <"$WORK/probe.py" >"$WORK/probe.out" 2>"$WORK/probe.err"; then
-    fail "the probe in the guest" "it did not run: $(head -c 300 "$WORK/probe.err")"
-    return 0
-  fi
+  BRIDGE_MAC=$(cat "/sys/class/net/$BRIDGE/address" 2>/dev/null || true)
+  if [ -z "$BRIDGE_MAC" ]; then fail "the bridge's address" "cannot be read"; return 0; fi
+  # One target at a time: each has its own control and its own counter, read just before and just after.
   for a in $STANDINS; do blocked "private range, $a: dropped" "$a:$PORT" fwd-blocked; done
   blocked "port 25 (spam): dropped, at an address that answers" "$PUBLIC_STANDIN:25" fwd-port25
-  for g in $GWS; do blocked "Docker's gateway $g: dropped" "$g:$PORT" in-other; done
+  for g in $GWS; do blocked_raw "Docker's gateway $g: dropped" "$g" "$PORT" in-other; done
   blocked "the host's end of the bridge ($HOST_IP): dropped" "$HOST_IP:$PORT" in-other
   blocked "the host's SSH at the bridge's address: dropped" "$HOST_IP:22" in-other
   blocked "the server's public address, a port that is not 443 or 5432: dropped" "$PUB:$PORT" in-other
   if [ -n "$CIP" ]; then blocked "a container on another Docker network ($CIP): dropped" "$CIP:9000" fwd-blocked; fi
   blocked_forged "a forged source in the guests' range: dropped" "$PUB:443/198.19.77.77" in-forged
   blocked_forged "a forged public source: dropped" "$PUB:443/8.8.8.8" in-forged
-  blocked_forged "the host's own address as source: dropped" "$PUB:443/$HOST_IP" in-forged
+  blocked_martian "the host's own address as source: dropped" "$PUB:443/$HOST_IP"
   blocked_forged "a forged source towards the internet: dropped" "1.1.1.1:443/198.19.77.77" fwd-forged
   reached "the internet (1.1.1.1:443) is reached" "1.1.1.1:443"
   reached "the server's public address, port 443, is reached" "$PUB:443"
@@ -570,15 +955,17 @@ n = s.sendto(ra, ("ff02::1", 0, 0, idx))
 print("sent", n)
 PY
 )
+  sent=$(printf '%s' "$sent" | gtext 120)
   case "$sent" in
     sent*) pass "the guest's root sent a router advertisement (the control: it left the guest)" ;;
     *) fail "the guest's root sent a router advertisement" "$sent" ;;
   esac
   sleep 2
-  expect "the host learned no IPv6 address from it" "" "$(ip -6 -o addr show dev "$BRIDGE" 2>/dev/null | tr -d '\n')"
-  expect "the host learned no IPv6 route from it" "" "$(ip -6 route show dev "$BRIDGE" 2>/dev/null | tr -d '\n')"
+  expect_cmd "the host learned no IPv6 address from it" "" ip -6 -o addr show dev "$BRIDGE"
+  expect_cmd "the host learned no IPv6 route from it" "" ip -6 route show dev "$BRIDGE"
   gssh ip -6 addr del fe80::2/64 dev nic0 >/dev/null 2>&1 || true
   gssh sysctl -q -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 net.ipv6.conf.nic0.disable_ipv6=1 >/dev/null 2>&1 && GUEST_IPV6_CHANGED=0
+  layer2_checks
   # DNS, as an app needs it.
   if [ -n "$(gssh "getent hosts example.com" 2>/dev/null || true)" ]; then pass "the guest resolves names with the public resolvers"; else fail "the guest resolves names with the public resolvers"; fi
   stop_listeners
@@ -606,6 +993,93 @@ section_speed() {
   fi
 }
 
+# ---------------------------------------------------------------- the guest at full load
+# free_mib: the host's available memory; load_x10: its one-minute load times ten (integers only).
+free_mib() { awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo; }
+load_x10() { awk '{ printf "%d", $1 * 10 }' /proc/loadavg; }
+latency() { python3 -I - "$LOAD_PORT" 100 <"$WORK/lat.py" 2>/dev/null || echo "0 0"; }
+
+section_load() {
+  echo "-- The guest at full load: memory, CPU, disk and connections for about 30 seconds"
+  if [ "${GUEST_UP:-0}" != 1 ]; then fail "the load test" "the guest does not answer"; return 0; fi
+  ncpu=$(nproc)
+  avail=$(free_mib)
+  if [ "$avail" -lt 2048 ]; then fail "the load test" "not run: the host has $avail MiB of memory available, below the 2048 it needs as a safety margin"; return 0; fi
+  if [ "$(load_x10)" -gt "$((ncpu * 5))" ]; then fail "the load test" "not run: the host's load ($(cut -d' ' -f1 /proc/loadavg)) is already above half its $ncpu cores"; return 0; fi
+  # The server's own address, whichever of its two ports nobody listens on: the connection cap is
+  # tested there, never on the port of a site.
+  PUB=$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p')
+  port=''
+  for p in 5432 443; do
+    if ss -H -ltn "sport = :$p" 2>/dev/null | grep -q .; then :; elif [ -z "$port" ]; then port=$p; fi
+  done
+  if [ -z "$PUB" ] || [ -z "$port" ]; then fail "the connection cap" "not run: nobody may listen on both ports 443 and 5432 of the server's address, and one of them must be free for this test"; return 0; fi
+  listen_bg lat - "127.0.0.1:$LOAD_PORT" || { fail "the load test" "could not start its listener"; return 0; }
+  python3 -I - "$PUB:$port" <"$WORK/hold.py" >"$WORK/hold.out" 2>&1 &
+  PIDS="$PIDS $!"
+  i=0
+  while ! grep -qx ready "$WORK/hold.out" 2>/dev/null; do
+    i=$((i + 1))
+    [ "$i" -lt 50 ] || break
+    sleep 0.1
+  done
+  base=$(latency)
+  cap=$(sed -n "s/.*add @srv_$NAME { ip saddr ct count over \([0-9]*\) }.*/\1/p" /etc/codeqlick-apps/apps.nft 2>/dev/null | head -n 1)
+  if [ -z "$cap" ]; then fail "the connection cap" "it is not in /etc/codeqlick-apps/apps.nft"; return 0; fi
+  guest_mem=$(gssh "free -m | awk '/^Mem:/ { print \$7 }'" 2>/dev/null || echo 0)
+  use=$((guest_mem - 400))
+  [ "$use" -gt 256 ] || use=256
+  before_conns=$(counter in-conns)
+  gssh "timeout 50 python3 -I - 30 $use $((cap + 60)) $PUB:$port" <"$WORK/stress.py" >"$WORK/stress.out" 2>&1 &
+  STRESS_PID=$!
+  sleep 6
+  worst=0
+  min_avail=$avail
+  aborted=''
+  stop_at=$(($(date +%s) + 24))
+  while [ "$(date +%s)" -lt "$stop_at" ]; do
+    a=$(free_mib)
+    [ "$a" -ge "$min_avail" ] || min_avail=$a
+    if [ "$a" -lt 2048 ]; then aborted="the host's available memory fell to $a MiB"; break; fi
+    if [ "$(load_x10)" -gt "$((ncpu * 15))" ]; then aborted="the host's load rose above $((ncpu * 3 / 2)) ($(cut -d' ' -f1 /proc/loadavg))"; break; fi
+    l=$(latency)
+    med=${l% *}
+    if awk -v m="$med" -v w="$worst" 'BEGIN { exit !(m > w) }'; then worst=$med; fi
+    sleep 1
+  done
+  if [ -n "$aborted" ]; then
+    kill "$STRESS_PID" 2>/dev/null || true
+    gssh 'pkill -f cqchk-stress; rm -f /var/tmp/cqchk-stress' >/dev/null 2>&1 || true
+    STRESS_PID=''
+    fail "the load test" "stopped at once: $aborted"
+    return 0
+  fi
+  wait "$STRESS_PID" 2>/dev/null || true
+  STRESS_PID=''
+  gssh 'rm -f /var/tmp/cqchk-stress' >/dev/null 2>&1 || true
+  held=$(awk '/^held/ { if ($2 > m) m = $2 } END { print m + 0 }' "$WORK/hold.out")
+  line=$(grep '^connected' "$WORK/stress.out" | gtext 80 || true)
+  base_med=${base% *}
+  if awk -v w="$worst" -v b="$base_med" 'BEGIN { exit !(w <= 5 * b + 2) }'; then
+    pass "a listener on the host answers in ${worst} ms (median of 100 connections) while the guest fills its memory, CPU, disk and connections, against ${base_med} ms when it is idle; the host's memory available never fell below $min_avail MiB"
+  else
+    fail "the host's own listener while the guest is at full load" "median ${worst} ms against ${base_med} ms idle (more than 5 times and 2 ms)"
+  fi
+  case "$line" in
+    "connected "*) pass "the guest's own report: $line" ;;
+    *) fail "the guest's load ran" "its report: '${line:-nothing}'" ;;
+  esac
+  now_conns=$(counter in-conns)
+  if [ "$held" -le "$((cap + 5))" ] && [ "$held" -ge "$((cap - 20))" ] && [ "$now_conns" -gt "$before_conns" ]; then
+    pass "the connection cap: the host's listener held at most $held connections of the $((cap + 60)) the guest tried (the cap is $cap); the rule 'in-conns' counted $((now_conns - before_conns))"
+  else
+    fail "the connection cap" "the listener held $held connections (wanted about $cap, not more than $((cap + 5))); the rule 'in-conns' counted $((now_conns - before_conns))"
+  fi
+  expect "the machine is still running after the load" active "$(systemctl is-active "$UNIT" 2>/dev/null || true)"
+  if [ "$(gssh echo up 2>/dev/null || true)" = up ]; then pass "the guest still answers on SSH after the load"; else fail "the guest still answers on SSH after the load"; fi
+  stop_listeners
+}
+
 run_all() {
   section_host
   section_guest
@@ -626,16 +1100,25 @@ wait_guest() { # SECONDS
 # The standing listener for the sandbox check is started by section_network's stand-ins; the host
 # section needs it before, so it starts its own here.
 GUEST_UP=0
+# What the check makes must not collide with anything of this server's (a killed run's leftovers are ours).
+busy=$({ ip -4 route show; ip -4 -o addr show; } 2>/dev/null | grep -E '10\.254\.254\.|172\.31\.254\.|192\.168\.254\.|100\.64\.254\.|169\.254\.254\.|198\.18\.254\.|192\.0\.0\.9|198\.51\.100\.7' | grep -v "$NS-h" || true)
+if [ -n "$busy" ]; then
+  echo "Addresses the check uses are already in use on this server; it will not touch them:" >&2
+  echo "$busy" >&2
+  exit 2
+fi
 listen_bg early - "127.0.0.1:$LOOP_PORT" || { echo "Could not start a listener on 127.0.0.1:$LOOP_PORT (is the port taken?)." >&2; exit 2; }
 section_host
 stop_listeners
 section_guest
 section_network "now"
 [ "$QUICK" = 1 ] || section_speed
+[ "$LOAD" = 0 ] || section_load
 
 if [ "$RESTART" = 1 ]; then
   echo "-- Restarting the machine"
   systemctl restart "$UNIT"
+  gssh_reset
   if wait_guest 600; then pass "the machine came back and answers on SSH"; else fail "the machine came back" "no SSH answer in 10 minutes"; fi
   GUEST_UP=1
   listen_bg early - "127.0.0.1:$LOOP_PORT" || true
@@ -671,4 +1154,4 @@ if [ "$UFW" = 1 ]; then
   fi
 fi
 
-finish 40
+finish 60

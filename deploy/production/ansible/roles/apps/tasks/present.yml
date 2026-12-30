@@ -1,6 +1,13 @@
 ---
 # The order is the security design: the rules exist before the machine, and a run that stops
 # anywhere can be run again.
+# The lists are refreshed first, so the simulation sees what the real install will: it is run
+# against these lists, and the install itself does not refresh them again.
+- name: Refresh the package lists (only a real run; check mode reads the lists as they are)
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  when: not ansible_check_mode
 - name: The packages' install changes nothing already installed
   ansible.builtin.command: apt-get -s install --no-upgrade --no-install-recommends {{ apps_packages | join(' ') }}  # noqa command-instead-of-module
   register: apps_plan
@@ -18,8 +25,7 @@
     name: "{{ apps_packages }}"
     state: present
     install_recommends: false
-    update_cache: true
-    cache_valid_time: 3600
+    update_cache: false
   environment:
     NEEDRESTART_SUSPEND: "1"
 
@@ -53,6 +59,7 @@
     - { path: "{{ apps_lib }}/images", mode: "0755" }
     - { path: "{{ apps_lib }}/vm", mode: "0755" }
     - { path: "{{ apps_lib }}/seed", mode: "0700" }
+    - { path: "{{ apps_lib }}/work", mode: "0700" }
   loop_control:
     label: "{{ item.path }}"
 - name: Is Ubuntu's cloud image here
@@ -140,6 +147,20 @@
   ansible.builtin.systemd_service:
     daemon_reload: true
   when: not ansible_check_mode
+- name: A machine the guard stopped, or that failed to start too often, may be started again (the failure is forgotten, nothing else)
+  ansible.builtin.command: systemctl reset-failed {{ item.unit }} {{ item.net_unit }}  # noqa command-instead-of-module
+  loop: "{{ apps_vms }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+- name: The guard runs every 10 seconds (before any machine does)
+  ansible.builtin.systemd_service:
+    name: codeqlick-apps-guard.timer
+    enabled: true
+    state: started
+  when: not ansible_check_mode
 - name: The machines run now and after a reboot
   ansible.builtin.systemd_service:
     name: "{{ item.unit }}"
@@ -148,12 +169,6 @@
   loop: "{{ apps_vms }}"
   loop_control:
     label: "{{ item.name }}"
-  when: not ansible_check_mode
-- name: The guard runs every 10 seconds
-  ansible.builtin.systemd_service:
-    name: codeqlick-apps-guard.timer
-    enabled: true
-    state: started
   when: not ansible_check_mode
 - name: A running machine keeps the unit it started with
   ansible.builtin.debug:

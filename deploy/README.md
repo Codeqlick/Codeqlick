@@ -1066,13 +1066,16 @@ All the commands run on this server, from the checkout, as root.
 2. **Create it.** It installs QEMU, the tools for the first-boot disk and nothing else (it stops
    before upgrading or removing any package), downloads Ubuntu 24.04's cloud image at its pinned
    release (580 MB, checked against its SHA-256), makes the machine's disk (36 GiB reserved), the
-   unit `codeqlick-apps-vm@owner`, the bridge `cq-apps0`, the nftables table `inet codeqlick_apps`
-   and the chain `CQ-APPS-FWD` in `DOCKER-USER`, starts the machine and, once it answers, runs the
-   apps' machine's playbook inside it (the same Docker and gVisor, no tunnel): about ten minutes.
-   Docker is neither configured nor restarted, and UFW and the other rules are not touched.
+   unit `codeqlick-apps-vm@owner`, the bridge `cq-apps0`, the nftables tables `inet codeqlick_apps`
+   and `bridge codeqlick_apps_l2` and the chain `CQ-APPS-FWD` in `DOCKER-USER`, starts the machine
+   and, once it answers, runs the apps' machine's playbook inside it (the same Docker and gVisor,
+   no tunnel): about ten minutes. Docker is neither configured nor restarted, and UFW and the
+   other rules are not touched. Run it inside `tmux` (or `screen`): a dropped connection during the
+   installation of the packages can leave `dpkg` half configured.
 
    ```sh
-   cd /srv/codeqlick && sudo sh deploy/production/run.sh --tags apps -e apps_state=present
+   cd /srv/codeqlick && tmux new -s apps
+   sudo sh deploy/production/run.sh --tags apps -e apps_state=present
    ```
 
    Run it again: it changes nothing (`changed=0`).
@@ -1086,30 +1089,41 @@ All the commands run on this server, from the checkout, as root.
    server-rendered Node page takes in the guest against plain Docker here. It makes for a minute a
    network namespace, one container on a Docker network of its own and two listeners, and removes
    them; it never starts, stops or reconfigures Docker or touches anything of another project.
-   `--with-restart`, `--with-table-delete` and `--with-ufw-reload` also check again after
-   restarting the machine, after deleting our rules (the guard puts them back within 10 seconds)
-   and after reloading UFW. `--quick` skips the speed comparison.
+   It also tries the bridge's layer 2 with bounded bursts of frames from the guest's card (a few
+   hundred, not a flood) and counts the bridge's address table and this server's neighbour table
+   before and after. `--with-restart`, `--with-table-delete` and `--with-ufw-reload` also check
+   again after restarting the machine, after deleting our rules (the guard puts them back within
+   10 seconds) and after reloading UFW. `--with-load` fills the guest's memory, CPU, disk and
+   connections for 30 seconds while a listener here is timed; it stops by itself, and at once if
+   this server's available memory falls below 2 GiB or its load rises (it needs port 5432 or 443 of
+   this server's own address to be free of listeners for a few seconds, and says so if neither is).
+   `--quick` skips the speed comparison. A full run takes several minutes; the load test, one more.
 
    ```sh
    cd /srv/codeqlick && sudo sh deploy/production/check-apps.sh
-   cd /srv/codeqlick && sudo sh deploy/production/check-apps.sh --with-restart --with-table-delete
+   cd /srv/codeqlick && sudo sh deploy/production/check-apps.sh --with-restart --with-table-delete --with-ufw-reload --with-load
    ```
 
 4. **Remove it, leaving no trace** (QEMU's packages stay). The machine, its disk and image, its
    user, units, rules, bridge and settings go; the firewall, sysctls, users, units and files are
-   the same as before step 2 (the test in CI compares them).
+   the same as before step 2, except what QEMU's packages themselves install: they enable and start
+   their own `qemu-kvm.service` (and, inside a virtual machine, set KSM off), which stay with the
+   packages. The test in CI compares everything else, after installing the packages.
 
    ```sh
    cd /srv/codeqlick && sudo sh deploy/production/run.sh --tags apps -e apps_state=absent
    ```
 
-To stop it at once without removing it: `sudo systemctl disable --now codeqlick-apps-vm@owner`.
+To stop it without removing it: `sudo systemctl disable --now codeqlick-apps-vm@owner` (it asks the
+guest to power off and waits up to 90 seconds before ending QEMU). After the guard has stopped it,
+a run of step 2 starts it again.
 If the machine does not start after the server moved to other hardware, `/dev/kvm` is gone: the
 role refuses and nothing else on the server notices. Updating QEMU or the guest's kernel restarts
 the machine, which stops its apps for a minute. The guard timer (`codeqlick-apps-guard.timer`)
 compares the rules with ours every 10 seconds and stops the machine when it can't load them again.
-The test in CI is `.github/workflows/apps.yml` (`deploy/production/test/apps.sh`); the lint is in
-the Production server workflow.
+The test in CI is `.github/workflows/apps.yml` (`deploy/production/test/apps.sh`), on Ubuntu 24.04
+only; this server runs 26.04, so the first run here is also the first on that release. The lint is
+in the Production server workflow.
 
 ## Other domains of the brand
 

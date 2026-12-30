@@ -1,14 +1,43 @@
 ---
 # Everything present.yml made, and nothing else. The packages stay.
-- name: Stop and disable the guard and the machines
+# The machines first (a stop asks the guest to power off and waits), then the net units, then the
+# guard: nothing runs without the rules, and the rules go only when everything is seen to be stopped.
+# A unit that does not exist is not a failure; any other failure is.
+- name: Stop and disable the machines, then their network and rules
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     enabled: false
     state: stopped
-  loop: >-
-    {{ ['codeqlick-apps-guard.timer', 'codeqlick-apps-guard.service'] + (apps_vms | map(attribute='unit') | list)
-    + (apps_vms | map(attribute='net_unit') | list) }}
+  loop: "{{ (apps_vms | map(attribute='unit') | list) + (apps_vms | map(attribute='net_unit') | list) }}"
+  register: apps_stopped
+  failed_when: apps_stopped.failed and not (apps_stopped.msg | default('') is search('Could not find|not found'))
+  when: not ansible_check_mode
+- name: Stop and disable the guard
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop: [codeqlick-apps-guard.timer, codeqlick-apps-guard.service]
+  register: apps_guard_stopped
+  failed_when: apps_guard_stopped.failed and not (apps_guard_stopped.msg | default('') is search('Could not find|not found'))
+  when: not ansible_check_mode
+- name: What still runs
+  ansible.builtin.command: systemctl is-active {{ item }}  # noqa command-instead-of-module
+  loop: "{{ (apps_vms | map(attribute='unit') | list) + (apps_vms | map(attribute='net_unit') | list) + ['codeqlick-apps-guard.timer'] }}"
+  register: apps_still
+  changed_when: false
   failed_when: false
+  check_mode: false
+- name: Which of them are not stopped
+  ansible.builtin.set_fact:
+    apps_running: "{{ apps_still.results | selectattr('stdout', 'in', ['active', 'activating', 'deactivating', 'reloading']) | map(attribute='item') | list }}"
+  when: not ansible_check_mode
+- name: Nothing runs any more (the rules stay until it is so)
+  ansible.builtin.assert:
+    that: apps_running | length == 0
+    fail_msg: >-
+      A machine, its network or the guard is still running ({{ apps_running }}).
+      The firewall is left as it is. Stop it with systemctl, see why it does not stop, and run this again.
   when: not ansible_check_mode
 - name: Is the helper still there
   ansible.builtin.stat:

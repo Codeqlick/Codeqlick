@@ -94,12 +94,13 @@ sleep 2
 other_before=$(docker inspect -f '{{.Id}} {{.State.StartedAt}}' cq-other-project)
 python3 -c 'import socket; s = socket.create_connection(("127.0.0.1", 18080), 3); s.close()'
 
-# What the server has at its public address: Nginx on 443 and Cloud's databases on 5432. Here they
-# are stand-ins that accept and close, unless something already listens there.
+# What the server has at its public address: Nginx on 443. Here it is a stand-in that accepts and
+# closes, unless something already listens there. Port 5432 stays free: the check's load test
+# opens its own listener there to try the cap on connections.
 python3 -I -c '
 import selectors, socket
 sel = selectors.DefaultSelector()
-for port in (443, 5432):
+for port in (443,):
     s = socket.socket()
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
@@ -150,6 +151,9 @@ printf '#!/bin/sh\necho "set_real_ip_from 198.18.0.0/15;"\n' >/usr/local/bin/ngi
 chmod 0755 /usr/local/bin/nginx
 must_fail run -e apps_state=present -e "@$LOGS/vars.json"
 grep -q 'Refused' "$LOGS/last.log" || fail "the Nginx refusal didn't say so"
+printf '#!/bin/sh\necho "nginx: configuration file test failed" >&2\nexit 1\n' >/usr/local/bin/nginx
+must_fail run -e apps_state=present -e "@$LOGS/vars.json"
+grep -q 'nginx -T failed' "$LOGS/last.log" || fail "an Nginx that cannot print its configuration was not refused"
 rm -f /usr/local/bin/nginx
 snapshot "$LOGS/now"
 same "$LOGS/before/files" "$LOGS/now/files" "the Nginx refusal left files"
@@ -172,9 +176,39 @@ grep -Eq 'ok=[0-9]+ +changed=0 +unreachable=0 +failed=0' "$LOGS/second.log" || {
 run -e apps_state=present -e "@$LOGS/vars.json" --check --diff >"$LOGS/second-check.log" 2>&1 || fail "check mode of the second run failed"
 grep -Eq 'ok=[0-9]+ +changed=0 +unreachable=0 +failed=0' "$LOGS/second-check.log" || { grep -B2 -A8 'changed:' "$LOGS/second-check.log" | head -n 60; fail "check mode of the second run would change something"; }
 
+say "What the install made: the rules read back as written, and the machine's folder is root's"
+nft list chain inet codeqlick_apps forward | grep -q 'ct state invalid' || fail "no rule drops packets in state invalid"
+nft list chain inet codeqlick_apps input | grep -q 'limit name "up_owner"' || fail "no bandwidth limit on what the guest sends to the host"
+nft list chain inet codeqlick_apps output | grep -q 'limit name "down_owner"' || fail "no bandwidth limit on what the host sends to the guest"
+nft list chain inet codeqlick_apps forward | grep -q 'limit name "up_owner"' || fail "no bandwidth limit on what the guest forwards"
+nft list chain inet codeqlick_apps forward | grep -q 'limit name "down_owner"' || fail "no bandwidth limit on what is forwarded to the guest"
+nft list chain inet codeqlick_apps input | grep -q 'ct count over 100' || fail "no cap on the guest's open connections to the server's port 443"
+nft list limits table inet codeqlick_apps | grep -q 'rate over 25 mbytes/second' || fail "the limits are not the ones configured"
+nft list chain bridge codeqlick_apps_l2 prerouting | grep -q 'arp saddr ip' || fail "no rule checks the ARP sender's address"
+[ "$(stat -c '%U:%G %a' /var/lib/codeqlick-apps/vm/owner)" = "root:root 711" ] || fail "the machine's folder is not root's"
+# What code that escaped QEMU (it runs as the machine's user) could do in that folder: nothing.
+for attack in 'ln -s /etc/shadow /var/lib/codeqlick-apps/vm/owner/seed.iso.new' 'rm -f /var/lib/codeqlick-apps/vm/owner/seed.iso' \
+  'mv /var/lib/codeqlick-apps/vm/owner/disk.qcow2 /var/lib/codeqlick-apps/vm/owner/disk.old' 'touch /var/lib/codeqlick-apps/vm/owner/anything'; do
+  if setpriv --reuid cq-vm-owner --regid kvm --clear-groups sh -c "$attack" >/dev/null 2>&1; then fail "the machine's user could do: $attack"; fi
+done
+echo "ok: the machine's user can add, remove or replace nothing in its folder"
+
+say "A changed rule is loaded by the next run, and the helper's check says so"
+run -e apps_state=present -e "@$LOGS/vars.json" -e apps_new_per_second=123 >"$LOGS/rule-change.log" 2>&1 || { tail -n 40 "$LOGS/rule-change.log"; fail "a run with a changed rule failed"; }
+nft list chain inet codeqlick_apps input | grep -q 'rate over 123/second' || fail "the changed rule was written but is not the one loaded"
+/usr/local/sbin/codeqlick-apps verify | grep -qx ok || fail "the helper does not say the loaded rules are the written ones"
+run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/rule-back.log" 2>&1 || fail "putting the rule back failed"
+nft list chain inet codeqlick_apps input | grep -q 'rate over 200/second' || fail "the rule is not back"
+echo "ok: a changed rule reaches the firewall"
+
 say "The check passes (also after a restart of the machine and after deleting our rules)"
-sh "$SRC/deploy/production/check-apps.sh" --with-restart --with-table-delete | tee "$LOGS/check.log"
+# The status of the check itself is kept (a pipe into tee would lose it), and so is its last line.
+check_rc=0
+sh "$SRC/deploy/production/check-apps.sh" --with-restart --with-table-delete --with-load >"$LOGS/check.log" 2>&1 || check_rc=$?
+cat "$LOGS/check.log"
+[ "$check_rc" = 0 ] || fail "the check exited with status $check_rc"
 grep -q '^FAIL' "$LOGS/check.log" && fail "the check printed a FAIL"
+grep -Eq '^[0-9]+ passed, 0 failed$' "$LOGS/check.log" || fail "the check did not reach its last line"
 other_now=$(docker inspect -f '{{.Id}} {{.State.StartedAt}}' cq-other-project)
 [ "$other_now" = "$other_before" ] || fail "the other project's container was restarted"
 python3 -c 'import socket; s = socket.create_connection(("127.0.0.1", 18080), 3); s.close()' || fail "the other project's container stopped answering"
@@ -201,6 +235,48 @@ echo "ok: the missing jump is caught"
 systemctl start codeqlick-apps-guard.timer
 sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/fixed.log" 2>&1 || { cat "$LOGS/fixed.log"; fail "the check fails after the rules were put back"; }
 echo "ok: with the rules back the check passes"
+
+say "The guard fails closed: rules that cannot be loaded stop the machine and are not taken for the expected ones"
+systemctl stop codeqlick-apps-guard.timer
+echo 'this is not a rule' >>/etc/codeqlick-apps/apps.nft
+nft delete table inet codeqlick_apps
+if /usr/local/sbin/codeqlick-apps guard >"$LOGS/guard.log" 2>&1; then cat "$LOGS/guard.log"; fail "the guard reported success without its rules"; fi
+[ -s /var/lib/codeqlick-apps/expected.nft ] || fail "the failed load emptied the expected rules"
+if /usr/local/sbin/codeqlick-apps verify >/dev/null 2>&1; then fail "verify says ok with no table"; fi
+i=0
+while [ "$i" -lt 30 ] && [ "$(systemctl is-active codeqlick-apps-vm@owner || true)" = active ]; do i=$((i + 1)); sleep 1; done
+[ "$(systemctl is-active codeqlick-apps-vm@owner || true)" != active ] || fail "the machine still runs with no firewall"
+echo "ok: with rules that cannot be loaded the guard stops the machine"
+systemctl stop codeqlick-apps-vm@owner || true
+must_fail run -e apps_state=present -e "@$LOGS/vars.json" -e apps_min_mem_available_mib=9999999
+grep -q 'Refused' "$LOGS/last.log" || fail "a machine that is not running was not asked for its memory"
+echo "ok: a stopped machine whose disk exists is still asked for its memory"
+run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/repair.log" 2>&1 || { tail -n 60 "$LOGS/repair.log"; fail "the run that puts the rules back failed"; }
+[ "$(systemctl is-active codeqlick-apps-vm@owner || true)" = active ] || fail "the machine is not running after the repair"
+sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/repaired.log" 2>&1 || { cat "$LOGS/repaired.log"; fail "the check fails after the repair"; }
+echo "ok: a run puts the written rules back and the machine runs again"
+
+say "A machine that ends by itself does not start again without the rules"
+guest_ssh() { ssh -F /dev/null -i /etc/codeqlick-apps/owner.key -o BatchMode=yes -o UserKnownHostsFile=/etc/codeqlick-apps/owner.known_hosts -o ConnectTimeout=10 root@198.18.0.2 "$@"; }
+systemctl stop codeqlick-apps-guard.timer
+guest_ssh systemctl poweroff || true
+i=0
+while [ "$i" -lt 120 ] && [ "$(systemctl is-active codeqlick-apps-vm@owner || true)" != inactive ]; do i=$((i + 1)); sleep 1; done
+[ "$(systemctl is-active codeqlick-apps-vm@owner || true)" = inactive ] || fail "the guest powered off but the machine's unit did not end cleanly (after 120 s: $(systemctl is-active codeqlick-apps-vm@owner || true))"
+echo "ok: the guest powered off cleanly in $i seconds"
+i=0
+while [ "$i" -lt 20 ] && [ "$(systemctl is-active codeqlick-apps-net@owner || true)" = active ]; do i=$((i + 1)); sleep 1; done
+[ "$(systemctl is-active codeqlick-apps-net@owner || true)" != active ] || fail "the network unit stayed up after the machine ended by itself"
+nft delete table inet codeqlick_apps 2>/dev/null || true
+systemctl start codeqlick-apps-vm@owner
+nft list table inet codeqlick_apps >/dev/null 2>&1 || fail "the machine started without its rules"
+nft list table bridge codeqlick_apps_l2 >/dev/null 2>&1 || fail "the machine started without the rules of its frames"
+echo "ok: starting the machine loads the rules first"
+systemctl start codeqlick-apps-guard.timer
+i=0
+until guest_ssh true >/dev/null 2>&1 || [ "$i" -ge 60 ]; do i=$((i + 1)); sleep 5; done
+sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/restarted.log" 2>&1 || { cat "$LOGS/restarted.log"; fail "the check fails after the guest powered off and the machine was started"; }
+echo "ok: the machine is back and the check passes"
 
 say "Remove it: everything the role made goes, the packages stay"
 run -e apps_state=absent >"$LOGS/remove.log" 2>&1 || { tail -n 60 "$LOGS/remove.log"; fail "the removal failed"; }
