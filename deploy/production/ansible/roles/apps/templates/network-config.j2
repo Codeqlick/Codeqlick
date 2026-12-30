@@ -1,0 +1,17 @@
+version: 2
+ethernets:
+  nic0:
+    match:
+      macaddress: "{{ vm.mac }}"
+    set-name: nic0
+    dhcp4: false
+    dhcp6: false
+    accept-ra: false
+    link-local: []
+    addresses:
+      - {{ vm.guest_ip }}/30
+    routes:
+      - to: default
+        via: {{ vm.host_ip }}
+    nameservers:
+      addresses: [1.1.1.1, 9.9.9.9]

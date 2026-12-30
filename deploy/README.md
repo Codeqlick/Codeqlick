@@ -1041,6 +1041,76 @@ minutes later if it says the certificate waits), the certificate, unless another
 the domain. It needs certbot's `options-ssl-nginx.conf` for the hosting and S3 sites, which certbot
 makes with the first site it certifies: a server with none yet isn't supported by this slice.
 
+## Apps' virtual machine on this server (architecture 8.5, slice 1)
+
+Apps will run in virtual machines on this server, apart from the other projects (architecture 8.5,
+"Where it runs"). The role `apps` of the production playbook makes one, `owner`, as a proof: the
+machine, its network and its firewall, Docker and gVisor inside it, and a check that proves the
+isolation. There is no runner, no Caddy and no API work yet. The role does nothing unless you ask
+(`-e apps_state=present` or `absent`), so every other run of the playbook leaves it alone.
+
+All the commands run on this server, from the checkout, as root.
+
+1. **See what it would do.** Check mode writes nothing, downloads nothing and starts nothing. It
+   prints the readings the proof starts from (the firewall Docker uses, the policy of `FORWARD`,
+   Nginx's `worker_connections`, the size of the connection table, the memory and disk available)
+   and refuses, with the reason, when something in the architecture's list is not met: less than
+   9 GiB of memory available, a disk that would be left with less than 50 GB, no `/dev/kvm`, a
+   network range (`198.18.0.0/15`) that an address, a route or a line of Nginx's configuration
+   already uses, or Docker not running with the `iptables-nft` firewall.
+
+   ```sh
+   cd /srv/codeqlick && sudo sh deploy/production/run.sh --tags apps -e apps_state=present --check --diff
+   ```
+
+2. **Create it.** It installs QEMU, the tools for the first-boot disk and nothing else (it stops
+   before upgrading or removing any package), downloads Ubuntu 24.04's cloud image at its pinned
+   release (580 MB, checked against its SHA-256), makes the machine's disk (36 GiB reserved), the
+   unit `codeqlick-apps-vm@owner`, the bridge `cq-apps0`, the nftables table `inet codeqlick_apps`
+   and the chain `CQ-APPS-FWD` in `DOCKER-USER`, starts the machine and, once it answers, runs the
+   apps' machine's playbook inside it (the same Docker and gVisor, no tunnel): about ten minutes.
+   Docker is neither configured nor restarted, and UFW and the other rules are not touched.
+
+   ```sh
+   cd /srv/codeqlick && sudo sh deploy/production/run.sh --tags apps -e apps_state=present
+   ```
+
+   Run it again: it changes nothing (`changed=0`).
+
+3. **Check it.** One line per check, PASS or FAIL, and a non-zero exit status when any fails or
+   could not run. It tests from root in the guest what the machine reaches (the internet, port 443
+   and 5432 at this server's address: yes; this server's other addresses and services, Docker's
+   gateways, a container of another Docker network, private ranges, port 25, forged source
+   addresses, IPv6 and a router advertisement: no), what QEMU's own process can see and reach
+   (`/srv`, Docker's socket, `127.0.0.1`), that gVisor runs, QEMU's memory, and how long a small
+   server-rendered Node page takes in the guest against plain Docker here. It makes for a minute a
+   network namespace, one container on a Docker network of its own and two listeners, and removes
+   them; it never starts, stops or reconfigures Docker or touches anything of another project.
+   `--with-restart`, `--with-table-delete` and `--with-ufw-reload` also check again after
+   restarting the machine, after deleting our rules (the guard puts them back within 10 seconds)
+   and after reloading UFW. `--quick` skips the speed comparison.
+
+   ```sh
+   cd /srv/codeqlick && sudo sh deploy/production/check-apps.sh
+   cd /srv/codeqlick && sudo sh deploy/production/check-apps.sh --with-restart --with-table-delete
+   ```
+
+4. **Remove it, leaving no trace** (QEMU's packages stay). The machine, its disk and image, its
+   user, units, rules, bridge and settings go; the firewall, sysctls, users, units and files are
+   the same as before step 2 (the test in CI compares them).
+
+   ```sh
+   cd /srv/codeqlick && sudo sh deploy/production/run.sh --tags apps -e apps_state=absent
+   ```
+
+To stop it at once without removing it: `sudo systemctl disable --now codeqlick-apps-vm@owner`.
+If the machine does not start after the server moved to other hardware, `/dev/kvm` is gone: the
+role refuses and nothing else on the server notices. Updating QEMU or the guest's kernel restarts
+the machine, which stops its apps for a minute. The guard timer (`codeqlick-apps-guard.timer`)
+compares the rules with ours every 10 seconds and stops the machine when it can't load them again.
+The test in CI is `.github/workflows/apps.yml` (`deploy/production/test/apps.sh`); the lint is in
+the Production server workflow.
+
 ## Other domains of the brand
 
 Domains registered only to protect the brand (e.g. `codeqlick.es`) send every visit to

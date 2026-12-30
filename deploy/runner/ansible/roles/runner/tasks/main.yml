@@ -15,9 +15,12 @@
   ansible.builtin.import_tasks: docker.yml
 - name: Filesystem with quotas
   ansible.builtin.import_tasks: disk.yml
+  when: runner_mode != 'vm'
 - name: WireGuard
   ansible.builtin.import_tasks: wireguard.yml
+  when: runner_mode != 'vm'
 - name: Caddy
   ansible.builtin.import_tasks: caddy.yml
+  when: runner_mode != 'vm'
 - name: Verify
   ansible.builtin.import_tasks: verify.yml

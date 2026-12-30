@@ -1,0 +1,19 @@
+#cloud-config
+# {{ ansible_managed }}. Read once, at the machine's first boot, from a disk the host made. It
+# holds the host's SSH public key and nothing secret.
+hostname: cq-apps-{{ vm.name }}
+manage_etc_hosts: true
+disable_root: false
+ssh_pwauth: false
+ssh_authorized_keys:
+  - {{ apps_pubkey.content | b64decode | trim }}
+package_update: false
+package_upgrade: false
+write_files:
+  - path: /etc/sysctl.d/99-codeqlick-no-ipv6.conf
+    permissions: "0644"
+    content: |
+      net.ipv6.conf.all.disable_ipv6 = 1
+      net.ipv6.conf.default.disable_ipv6 = 1
+runcmd:
+  - [sysctl, --system]

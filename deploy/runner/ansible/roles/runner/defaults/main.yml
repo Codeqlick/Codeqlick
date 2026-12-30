@@ -6,6 +6,12 @@ runner_disk_gb: "{{ lookup('ansible.builtin.env', 'CQ_DISK_GB') }}"
 # A pin older than what is installed stops the run unless this is true (-e runner_allow_downgrade=true).
 runner_allow_downgrade: false
 runner_min_disk_gb: 10
+# `machine` (the default) is the apps' machine of its own, with the tunnel. `vm` is a guest of the
+# production server (the role `apps` of the production playbook, architecture 8.5): no tunnel, no
+# Caddy and no disk of quotas yet, SSH only from the host's end of the guest's network
+# (`runner_vm_host`), and the same Docker, gVisor and rules for what an app can reach.
+runner_mode: machine
+runner_vm_host: ""
 
 runner_tunnel_vps: 10.77.0.1
 runner_tunnel_runner: 10.77.0.2

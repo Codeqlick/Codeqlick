@@ -1,0 +1,35 @@
+---
+# Nothing happens unless the owner asks: `-e apps_state=present` creates the machines below,
+# `-e apps_state=absent` removes everything the role made (the packages stay).
+apps_state: none
+# The checkout, from run.sh through the environment (the guest's playbook is run from it).
+apps_root: "{{ lookup('ansible.builtin.env', 'CQ_ROOT') }}"
+
+# One entry per machine. Only `owner` exists today; `users` is added here later, with the next
+# index, and nothing else changes: addresses, names and rules are all derived from these fields.
+#   index: 0 to 63; the machine's network is 198.18.0.(4 * index)/30, the host at .1 and the guest at .2
+apps_machines:
+  - name: owner
+    index: 0
+    memory_mib: 5120
+    cpus: 2
+    disk_gb: 36
+
+# What the installation refuses below (architecture 8.5, "The installation refuses").
+apps_min_mem_available_mib: 9216
+apps_min_disk_left_gb: 50
+# The share of the server's CPU while it is busy (a low weight against 100, the default) and of the
+# memory above the guest's own (QEMU needs some of its own), with no swap.
+apps_cpu_weight: 20
+apps_mem_overhead_mib: 768
+# At most this many connections open and new ones a second, and bytes a second each way, per machine.
+apps_max_connections: 4000
+apps_new_per_second: 200
+apps_mbytes_per_second: 25
+# Where Caddy will listen on the guest's address (the host may open connections there).
+apps_caddy_port: 8080
+# Disk operations a second, applied only when the disk holding the images can be told apart.
+apps_iops_read: 4000
+apps_iops_write: 2000
+# Seconds to wait for the guest's first boot to give an SSH answer.
+apps_boot_timeout: 900

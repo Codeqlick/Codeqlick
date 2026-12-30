@@ -1,0 +1,65 @@
+---
+# Versions and checksums: bump them by hand, together, after reading the release notes.
+# Ubuntu 24.04's cloud image, release 20261213. The SHA-256 is the line of that release's
+# SHA256SUMS, whose signature (Ubuntu's image signing key D2EB 4462 6FDD C30B 513D 5BB7 1A5D 6C4C
+# 7DB8 7C81) was checked when it was copied here.
+apps_image_release: "20261213"
+apps_image_url: "https://cloud-images.ubuntu.com/releases/noble/release-{{ apps_image_release }}/ubuntu-24.04-server-cloudimg-amd64.img"
+apps_image_sha256: ce8aacfc51dca2628edf87901336f21d0443bb9961d8523e727f33d76c2c77e2
+apps_image_file: "ubuntu-24.04-server-cloudimg-amd64-{{ apps_image_release }}.img"
+
+apps_etc: /etc/codeqlick-apps
+apps_lib: /var/lib/codeqlick-apps
+apps_sbin: /usr/local/sbin/codeqlick-apps
+apps_unit_dir: /etc/systemd/system
+
+# The range the guests' addresses are taken from, and what a machine's own rules never let it reach.
+apps_net_re: '^198\.(18|19)\.'
+apps_name_re: '^[a-z][a-z0-9]{0,9}$'
+apps_ipv4_re: '^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$'
+apps_blocked_ranges:
+  - 0.0.0.0/8
+  - 10.0.0.0/8
+  - 100.64.0.0/10
+  - 127.0.0.0/8
+  - 169.254.0.0/16
+  - 172.16.0.0/12
+  - 192.0.0.0/24
+  - 192.168.0.0/16
+  - 198.18.0.0/15
+  - 224.0.0.0/4
+  - 240.0.0.0/4
+
+apps_packages:
+  - ca-certificates
+  - iproute2
+  - iptables
+  - nftables
+  - openssh-client
+  - python3
+  - qemu-system-x86
+  - qemu-utils
+  - util-linux
+  - xorriso
+
+# Everything that follows from a machine's name and index.
+apps_vms: >-
+  {%- set out = [] -%}
+  {%- for m in apps_machines -%}
+  {%- set _ = out.append(m | combine({
+    'host_ip': '198.18.0.' ~ (m.index * 4 + 1),
+    'guest_ip': '198.18.0.' ~ (m.index * 4 + 2),
+    'bridge': 'cq-apps' ~ m.index,
+    'tap': 'cq-tap' ~ m.index,
+    'user': 'cq-vm-' ~ m.name,
+    'mac': '52:54:00:c0:de:%02x' % m.index,
+    'dir': apps_lib ~ '/vm/' ~ m.name,
+    'unit': 'codeqlick-apps-vm@' ~ m.name ~ '.service',
+    'net_unit': 'codeqlick-apps-net@' ~ m.name ~ '.service',
+    'dropin': apps_unit_dir ~ '/codeqlick-apps-vm@' ~ m.name ~ '.service.d'
+  })) -%}
+  {%- endfor -%}
+  {{ out }}
+
+# Ansible itself (deploy/ansible-install.sh), which also runs the guest's playbook.
+apps_ansible_playbook: /opt/codeqlick-ansible/bin/ansible-playbook

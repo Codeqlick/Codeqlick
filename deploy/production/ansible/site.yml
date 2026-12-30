@@ -13,3 +13,7 @@
     - role: sites
     # After the sites: what it removes used to make them.
     - role: release_access
+    # Does nothing unless asked (-e apps_state=present or absent): the virtual machines of the
+    # apps (architecture 8.5). `--tags apps` runs only it.
+    - role: apps
+      tags: [apps]

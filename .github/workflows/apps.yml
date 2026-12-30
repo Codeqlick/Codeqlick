@@ -1,0 +1,66 @@
+name: Apps machines
+
+# The role `apps` of the production playbook (architecture 8.5 and 8.6, part 4): on a GitHub-hosted
+# Ubuntu 24.04 VM (which has /dev/kvm) it creates the apps' virtual machine for real, checks the
+# isolation, breaks a rule on purpose, and removes it all, comparing the firewall, sysctls, users,
+# units and files before and after (deploy/production/test/apps.sh). The lint is in the Production
+# server workflow. Not a required check, and not in the Deploy workflow's list.
+on:
+  pull_request:
+    paths:
+      - 'deploy/production/**'
+      - 'deploy/runner/ansible/**'
+      - 'deploy/runner/check-lib.sh'
+      - 'deploy/ansible-install.sh'
+      - '.github/workflows/apps.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/production/**'
+      - 'deploy/runner/ansible/**'
+      - 'deploy/runner/check-lib.sh'
+      - 'deploy/ansible-install.sh'
+      - '.github/workflows/apps.yml'
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  machine:
+    name: A virtual machine on a real host
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: /dev/kvm for the machine's user
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0660", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+          nproc
+          free -m
+          df -h /
+
+      - name: Install, check, break a rule, remove, compare
+        run: sudo env TEST_LOGS=/tmp/cq-apps-test sh deploy/production/test/apps.sh
+
+      - name: What the machine looks like (when something failed)
+        if: failure()
+        run: |
+          sudo systemctl status codeqlick-apps-vm@owner codeqlick-apps-net@owner codeqlick-apps-guard.timer --no-pager | head -n 60 || true
+          sudo journalctl --no-pager -n 80 -u codeqlick-apps-vm@owner -u codeqlick-apps-net@owner -u codeqlick-apps-guard || true
+          sudo nft list table inet codeqlick_apps | head -n 120 || true
+          sudo iptables -S DOCKER-USER || true
+          for f in /tmp/cq-apps-test/*.log; do echo "::group::$f"; sudo tail -n 60 "$f" || true; echo "::endgroup::"; done

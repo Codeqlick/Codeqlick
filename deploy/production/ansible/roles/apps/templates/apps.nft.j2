@@ -1,0 +1,78 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }} (architecture 8.5, "Its network"). Loaded by `codeqlick-apps`, never by
+# /etc/nftables.conf: the file declares, deletes and recreates only the table `inet codeqlick_apps`,
+# in one atomic step, and no other table is touched.
+#
+# The chains hook in before Docker's own rules (priority -10; Docker's are at 0), have the policy
+# `accept` and look only at packets to or from our bridges, so nothing else is affected. What is
+# dropped here is final; what is accepted must still pass Docker's and UFW's rules (the chain
+# CQ-APPS-FWD in DOCKER-USER). The server's public address is {{ apps_public_ip }} on {{ apps_wan_if }}.
+table inet codeqlick_apps
+delete table inet codeqlick_apps
+table inet codeqlick_apps {
+	set blocked {
+		type ipv4_addr
+		flags interval
+		elements = { {{ apps_blocked_ranges | join(', ') }} }
+	}
+{% for vm in apps_vms %}
+	set conn_{{ vm.name }} {
+		type ipv4_addr
+		flags dynamic
+		size 8
+	}
+{% endfor %}
+
+	chain input {
+		type filter hook input priority -10; policy accept;
+{% for vm in apps_vms %}
+		# {{ vm.name }}: only its own address, and only the public address's two ports. Everything
+		# else, the host's own services included, is dropped.
+		iifname "{{ vm.bridge }}" meta nfproto ipv6 counter drop comment "in-ipv6"
+		iifname "{{ vm.bridge }}" ip saddr != {{ vm.guest_ip }} counter drop comment "in-forged"
+		iifname "{{ vm.bridge }}" ct state established,related accept
+		iifname "{{ vm.bridge }}" ip daddr {{ apps_public_ip }} tcp dport { 443, 5432 } ct state new limit rate {{ apps_new_per_second }}/second burst {{ apps_new_per_second * 2 }} packets accept
+		iifname "{{ vm.bridge }}" counter drop comment "in-other"
+{% endfor %}
+	}
+
+	chain output {
+		type filter hook output priority -10; policy accept;
+{% for vm in apps_vms %}
+		# To {{ vm.name }}: only from the host itself, and only SSH and Caddy's port.
+		oifname "{{ vm.bridge }}" meta nfproto ipv6 counter drop comment "out-ipv6"
+		oifname "{{ vm.bridge }}" ct state established,related accept
+		oifname "{{ vm.bridge }}" ip daddr {{ vm.guest_ip }} tcp dport { 22, {{ apps_caddy_port }} } ct state new accept
+		oifname "{{ vm.bridge }}" counter drop comment "out-other"
+{% endfor %}
+	}
+
+	chain forward {
+		type filter hook forward priority -10; policy accept;
+{% for vm in apps_vms %}
+		# Into {{ vm.name }}: only the replies to what it opened. No container, build or other machine reaches it.
+		oifname "{{ vm.bridge }}" ct state established,related accept
+		oifname "{{ vm.bridge }}" counter drop comment "fwd-into"
+		# From {{ vm.name }}.
+		iifname "{{ vm.bridge }}" meta nfproto ipv6 counter drop comment "fwd-ipv6"
+		iifname "{{ vm.bridge }}" ip saddr != {{ vm.guest_ip }} counter drop comment "fwd-forged"
+		iifname "{{ vm.bridge }}" tcp dport 25 counter drop comment "fwd-port25"
+		iifname "{{ vm.bridge }}" ct state new add @conn_{{ vm.name }} { ip saddr ct count over {{ apps_max_connections }} } drop
+		iifname "{{ vm.bridge }}" ct state new limit rate over {{ apps_new_per_second }}/second burst {{ apps_new_per_second * 2 }} packets drop
+		iifname "{{ vm.bridge }}" limit rate over {{ apps_mbytes_per_second }} mbytes/second burst {{ apps_mbytes_per_second }} mbytes drop
+		# Cloud's databases at the public address, after Docker's redirection (matched by the original destination).
+		iifname "{{ vm.bridge }}" ct original ip daddr {{ apps_public_ip }} ct original proto-dst 5432 meta l4proto tcp accept
+		iifname "{{ vm.bridge }}" ct original ip daddr {{ apps_public_ip }} counter drop comment "fwd-server"
+		iifname "{{ vm.bridge }}" ip daddr @blocked counter drop comment "fwd-blocked"
+		iifname "{{ vm.bridge }}" oifname "{{ apps_wan_if }}" ip saddr {{ vm.guest_ip }} accept
+		iifname "{{ vm.bridge }}" counter drop comment "fwd-other"
+{% endfor %}
+	}
+
+	chain postrouting {
+		type nat hook postrouting priority srcnat; policy accept;
+{% for vm in apps_vms %}
+		ip saddr {{ vm.guest_ip }} oifname "{{ apps_wan_if }}" masquerade
+{% endfor %}
+	}
+}

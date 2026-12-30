@@ -1,0 +1,38 @@
+---
+# The machine's system (loop variable: vm): wait for it, then the apps' machine's playbook of
+# deploy/runner in its mode without the tunnel, over SSH, with the key only root can read.
+- name: The machine answers on SSH (at its first boot it grows its disk and sets up its address)
+  ansible.builtin.wait_for:
+    host: "{{ vm.guest_ip }}"
+    port: 22
+    search_regex: OpenSSH
+    delay: 5
+    timeout: 60
+  register: apps_ssh_up
+  retries: "{{ (apps_boot_timeout | int) // 60 }}"
+  delay: 1
+  until: apps_ssh_up is succeeded
+- name: Its first boot has finished
+  ansible.builtin.command: >-
+    ssh -i {{ apps_etc }}/{{ vm.name }}.key -o BatchMode=yes -o StrictHostKeyChecking=accept-new
+    -o UserKnownHostsFile={{ apps_etc }}/{{ vm.name }}.known_hosts -o ConnectTimeout=10
+    root@{{ vm.guest_ip }} cloud-init status --wait
+  register: apps_cloud_init
+  changed_when: false
+  retries: 30
+  delay: 10
+  until: apps_cloud_init.rc in [0, 2]
+  failed_when: apps_cloud_init.rc not in [0, 2]
+- name: Docker and gVisor in the machine (the apps' machine's playbook, no tunnel; it can take ten minutes)
+  ansible.builtin.command:
+    cmd: >-
+      {{ apps_ansible_playbook }} -i {{ apps_etc }}/{{ vm.name }}.inventory.yml site.yml
+      -e runner_mode=vm -e runner_vm_host={{ vm.host_ip }}
+    chdir: "{{ apps_root }}/deploy/runner/ansible"
+  environment:
+    LC_ALL: C.UTF-8
+  register: apps_guest_run
+  changed_when: apps_guest_run.stdout is search('changed=[1-9]')
+- name: What the guest's run ended with
+  ansible.builtin.debug:
+    msg: "{{ apps_guest_run.stdout_lines[-3:] }}"

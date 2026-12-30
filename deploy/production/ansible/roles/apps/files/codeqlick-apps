@@ -1,0 +1,170 @@
+#!/bin/sh
+# The host's side of Cloud's apps machines (architecture 8.5, "Where it runs" and "Its network").
+# Installed as /usr/local/sbin/codeqlick-apps by the role `apps` of the production playbook; the
+# systemd unit codeqlick-apps-vm@NAME and its guard timer call it.
+#
+#   codeqlick-apps up NAME     the bridge and the tap of machine NAME, and the firewall (the unit's
+#                              ExecStartPre); fails unless the rules are really there
+#   codeqlick-apps down NAME   the tap and the bridge (the unit's ExecStopPost)
+#   codeqlick-apps fw          loads our rules if they are not as we left them; prints "changed"
+#                              when it had to
+#   codeqlick-apps verify      says whether the rules are as we loaded them (exit status 0 or 1)
+#   codeqlick-apps guard       compares the rules with ours, loads them again when they differ and
+#                              stops the running machines when it can't (every 10 seconds)
+#   codeqlick-apps fw-remove   takes every rule of ours out again
+#
+# This server hosts other projects, so this script only ever touches: the table inet codeqlick_apps
+# (declared, deleted and recreated in one step), the chain CQ-APPS-FWD (emptied and refilled in one
+# step) and one jump to it at the top of DOCKER-USER, and the bridges and taps named in
+# /etc/codeqlick-apps/*.env. It never flushes or replaces another chain or table and never touches
+# Docker or UFW.
+set -eu
+
+ETC=/etc/codeqlick-apps
+LIB=/var/lib/codeqlick-apps
+CHAIN=CQ-APPS-FWD
+TABLE=codeqlick_apps
+
+load() {
+  case $1 in '' | *[!a-z0-9]*) echo "Bad machine name: $1" >&2; return 1 ;; esac
+  [ -r "$ETC/$1.env" ] || { echo "$ETC/$1.env not found." >&2; return 1; }
+  # shellcheck source=/dev/null
+  . "$ETC/$1.env"
+}
+
+# What of the table is compared: the chains and the list of blocked ranges, never the counters or the
+# elements of the connection sets, which change with every packet.
+nft_state() {
+  for c in input output forward postrouting; do
+    nft -s list chain inet "$TABLE" "$c" || return 1
+  done
+  nft -s list set inet "$TABLE" blocked
+}
+
+# The rules are as we left them: the table and the chain read back as when they were loaded, and
+# the jump is the first rule of DOCKER-USER, once.
+fw_ok() {
+  [ -r "$LIB/expected.nft" ] && [ -r "$LIB/expected.ipt" ] || return 1
+  [ "$(nft_state 2>/dev/null)" = "$(cat "$LIB/expected.nft")" ] || return 1
+  [ "$(iptables -w -S "$CHAIN" 2>/dev/null)" = "$(cat "$LIB/expected.ipt")" ] || return 1
+  rules=$(iptables -w -S DOCKER-USER 2>/dev/null) || return 1
+  [ "$(printf '%s\n' "$rules" | sed -n 2p)" = "-A DOCKER-USER -j $CHAIN" ] || return 1
+  [ "$(printf '%s\n' "$rules" | grep -cxF -- "-A DOCKER-USER -j $CHAIN")" = 1 ]
+}
+
+fw_apply() {
+  iptables -w -S DOCKER-USER >/dev/null 2>&1 || {
+    echo "Docker's chain DOCKER-USER is not there: Docker is not running, so the rules cannot be loaded." >&2
+    return 1
+  }
+  nft --file "$ETC/apps.nft"
+  iptables-restore -w --noflush <"$ETC/apps.ipt"
+  # One transaction deletes every copy of the jump by content and inserts it first, so there is
+  # no moment without it and nothing is deleted by position (Docker or the tunnel's guard may
+  # insert rules at any moment).
+  copies=$(iptables -w -S DOCKER-USER | grep -cxF -- "-A DOCKER-USER -j $CHAIN" || true)
+  if [ "$copies" != 1 ] || [ "$(iptables -w -S DOCKER-USER | sed -n 2p)" != "-A DOCKER-USER -j $CHAIN" ]; then
+    {
+      echo '*filter'
+      i=0
+      while [ "$i" -lt "$copies" ]; do
+        echo "-D DOCKER-USER -j $CHAIN"
+        i=$((i + 1))
+      done
+      echo "-I DOCKER-USER 1 -j $CHAIN"
+      echo COMMIT
+    } | iptables-restore -w --noflush
+  fi
+  mkdir -p "$LIB"
+  nft_state >"$LIB/expected.nft"
+  iptables -w -S "$CHAIN" >"$LIB/expected.ipt"
+}
+
+# One at a time: the unit, the guard and the playbook may all ask at once.
+with_lock() {
+  exec 9>/run/codeqlick-apps.lock
+  flock 9
+  "$@"
+}
+
+fw() {
+  if fw_ok; then return 0; fi
+  fw_apply
+  fw_ok || { echo "The rules were loaded but do not read back as expected." >&2; return 1; }
+  echo changed
+}
+
+up() {
+  load "$1"
+  ip link show "$BRIDGE" >/dev/null 2>&1 || ip link add "$BRIDGE" type bridge stp_state 0
+  # Before the bridge is up: no IPv6, no router advertisements, no redirects. Only frames of IPv4
+  # and ARP mean anything to the host's stack.
+  for kv in ipv6/conf/"$BRIDGE"/disable_ipv6=1 ipv6/conf/"$BRIDGE"/accept_ra=0 \
+    ipv4/conf/"$BRIDGE"/accept_redirects=0 ipv4/conf/"$BRIDGE"/send_redirects=0 ipv4/conf/"$BRIDGE"/rp_filter=1; do
+    [ -w "/proc/sys/net/${kv%%=*}" ] || continue
+    printf '%s\n' "${kv#*=}" >"/proc/sys/net/${kv%%=*}"
+  done
+  ip -4 addr show dev "$BRIDGE" | grep -q "inet $HOST_IP/30" || ip addr add "$HOST_IP/30" dev "$BRIDGE"
+  ip link show "$TAP" >/dev/null 2>&1 || ip tuntap add dev "$TAP" mode tap user "$VM_USER" vnet_hdr
+  [ ! -w "/proc/sys/net/ipv6/conf/$TAP/disable_ipv6" ] || printf '1\n' >"/proc/sys/net/ipv6/conf/$TAP/disable_ipv6"
+  ip link set "$TAP" master "$BRIDGE"
+  ip link set "$TAP" up
+  ip link set "$BRIDGE" up
+  with_lock fw >/dev/null
+  fw_ok || { echo "The rules are not in place: the machine does not start." >&2; return 1; }
+}
+
+down() {
+  load "$1"
+  ip link del "$TAP" 2>/dev/null || true
+  ip link del "$BRIDGE" 2>/dev/null || true
+}
+
+guard() {
+  running=0
+  for f in "$ETC"/*.env; do
+    [ -e "$f" ] || continue
+    n=$(basename "$f" .env)
+    ! systemctl is-active --quiet "codeqlick-apps-vm@$n.service" || running=1
+  done
+  [ "$running" = 1 ] || return 0
+  fw_ok && return 0
+  echo "The firewall of the apps machines differs from ours: loading it again."
+  with_lock fw_apply || true
+  fw_ok && return 0
+  echo "The firewall of the apps machines cannot be loaded again: stopping the machines." >&2
+  for f in "$ETC"/*.env; do
+    [ -e "$f" ] || continue
+    systemctl stop --no-block "codeqlick-apps-vm@$(basename "$f" .env).service" || true
+  done
+  return 1
+}
+
+fw_remove() {
+  gone=0
+  if nft list table inet "$TABLE" >/dev/null 2>&1; then
+    nft delete table inet "$TABLE"
+    gone=1
+  fi
+  if iptables -w -S DOCKER-USER >/dev/null 2>&1; then
+    while iptables -w -D DOCKER-USER -j "$CHAIN" 2>/dev/null; do gone=1; done
+  fi
+  if iptables -w -S "$CHAIN" >/dev/null 2>&1; then
+    iptables -w -F "$CHAIN"
+    iptables -w -X "$CHAIN"
+    gone=1
+  fi
+  rm -f "$LIB/expected.nft" "$LIB/expected.ipt"
+  [ "$gone" = 0 ] || echo changed
+}
+
+[ "$(id -u)" -eq 0 ] || { echo "Run it as root." >&2; exit 1; }
+case "${1:-}" in
+  up) [ $# -eq 2 ] || exit 2; up "$2" ;;
+  down) [ $# -eq 2 ] || exit 2; down "$2" ;;
+  fw) with_lock fw ;;
+  verify) if fw_ok; then echo ok; else echo differs; exit 1; fi ;;
+  guard) guard ;;
+  fw-remove) with_lock fw_remove ;;
+  *) sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac

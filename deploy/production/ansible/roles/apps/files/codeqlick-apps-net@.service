@@ -1,0 +1,14 @@
+# The network and the firewall of one of Cloud's apps machines (architecture 8.5, "Its network"):
+# the bridge and the tap, and our rules, which must be there for the machine to start. The
+# machine's own unit, codeqlick-apps-vm@NAME, requires this one, and stopping or restarting that
+# one stops or restarts this. Installed by the role `apps` of the production playbook.
+[Unit]
+Description=Codeqlick apps' machine %i, network and firewall
+After=network.target docker.service
+PartOf=codeqlick-apps-vm@%i.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/codeqlick-apps up %i
+ExecStop=/usr/local/sbin/codeqlick-apps down %i

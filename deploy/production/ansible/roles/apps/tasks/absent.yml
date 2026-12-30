@@ -1,0 +1,60 @@
+---
+# Everything present.yml made, and nothing else. The packages stay.
+- name: Stop and disable the guard and the machines
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop: >-
+    {{ ['codeqlick-apps-guard.timer', 'codeqlick-apps-guard.service'] + (apps_vms | map(attribute='unit') | list)
+    + (apps_vms | map(attribute='net_unit') | list) }}
+  failed_when: false
+  when: not ansible_check_mode
+- name: Is the helper still there
+  ansible.builtin.stat:
+    path: "{{ apps_sbin }}"
+  register: apps_helper
+- name: Take our rules out (the table, the chain and its jump)
+  ansible.builtin.command: "{{ apps_sbin }} fw-remove"
+  register: apps_fw_removed
+  changed_when: "'changed' in apps_fw_removed.stdout"
+  when: apps_helper.stat.exists and not ansible_check_mode
+- name: A tap a cut-short stop left
+  ansible.builtin.command: ip link del {{ item.tap }}
+  register: apps_tap_removed
+  changed_when: apps_tap_removed.rc == 0
+  failed_when: false
+  loop: "{{ apps_vms }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: not ansible_check_mode
+- name: A bridge a cut-short stop left
+  ansible.builtin.command: ip link del {{ item.bridge }}
+  register: apps_bridge_removed
+  changed_when: apps_bridge_removed.rc == 0
+  failed_when: false
+  loop: "{{ apps_vms }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: not ansible_check_mode
+- name: The files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ [apps_sbin, apps_unit_dir ~ '/codeqlick-apps-vm@.service',
+    apps_unit_dir ~ '/codeqlick-apps-net@.service', apps_unit_dir ~ '/codeqlick-apps-guard.service', apps_unit_dir ~ '/codeqlick-apps-guard.timer',
+    apps_lib, apps_etc, '/run/codeqlick-apps.lock']
+    + (apps_vms | map(attribute='dropin') | list) }}
+- name: The machines' users
+  ansible.builtin.user:
+    name: "{{ item.user }}"
+    state: absent
+    remove: false
+  loop: "{{ apps_vms }}"
+  loop_control:
+    label: "{{ item.name }}"
+- name: Read the units
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: not ansible_check_mode

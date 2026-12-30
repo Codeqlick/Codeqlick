@@ -1,0 +1,11 @@
+# Every 10 seconds; see codeqlick-apps-guard.service.
+[Unit]
+Description=Codeqlick apps' machines, firewall guard
+
+[Timer]
+OnBootSec=20s
+OnUnitInactiveSec=10s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  author: Codeqlick
+  description: The virtual machines of Cloud's apps on the production server (architecture 8.5)
+  license: proprietary
+  min_ansible_version: "2.21"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+dependencies: []
