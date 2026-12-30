@@ -827,13 +827,19 @@ if want W; then
   rm $rule
   role w-half
   [ ! -e $helper ] || fail "W: the program stayed without its rule"
-  for extra in "other ALL=(root) NOPASSWD: /usr/bin/true" "cqadmin ALL=(root) NOPASSWD: $helper, /usr/bin/true" "#includedir /etc/zz"; do
+  # `#1000` is a user in sudoers, not a comment.
+  for extra in "other ALL=(root) NOPASSWD: /usr/bin/true" "cqadmin ALL=(root) NOPASSWD: $helper, /usr/bin/true" "#1000 ALL=(root) NOPASSWD: /usr/bin/true"; do
     left "cqadmin ALL=(root) NOPASSWD: $helper" "$extra"
     role w-foreign
     assert_changed w-foreign zero
     { grep -qF "$extra" $rule && [ -e $helper ]; } || fail "W: a rule with '$extra' was removed"
-    grep -q "lines that Codeqlick didn't write" "$LOGS/w-foreign.log" || fail "W: no note about '$extra'"
+    grep -q "is not as Codeqlick wrote it" "$LOGS/w-foreign.log" || fail "W: no note about '$extra'"
   done
+  rm -f $rule
+  ln -s /etc/zz-not-there $rule
+  role w-link
+  { [ -L $rule ] && [ -e $helper ]; } || fail "W: a rule that is a link was removed"
+  grep -q "is not as Codeqlick wrote it" "$LOGS/w-link.log" || fail "W: no note about the link"
   rm -f $rule $helper /usr/local/sbin/zz-other-helper
 fi
 

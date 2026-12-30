@@ -370,7 +370,7 @@ release_cloud_pg "$cloud_pg_before" || cloud_pg_failed=1
 # the production playbook does it (architecture 8.6). It never fails the release.
 unpublished=
 for app in $(./deploy/webapps.sh) account status; do
-  grep -qs ssl_certificate "/etc/nginx/sites-enabled/$app.codeqlick.com.conf" ||
+  grep -qs ssl_certificate "${NGINX_SITES:-/etc/nginx/sites-enabled}/$app.codeqlick.com.conf" ||
     unpublished="$unpublished $app.codeqlick.com"
 done
 if [ -n "$unpublished" ]; then

@@ -475,6 +475,14 @@ expect_call "RELEASE_TAG=local $C build" "builds as local"
 echo "== an app without its site: the release serves, says what to run and never asks for root"
 expect_output "zz-new-app.codeqlick.com" "names the app"
 expect_output "sudo sh deploy/production/run.sh" "says what to run"
+mkdir -p "$T/nginx"
+for site in zz-new-app account; do echo "    ssl_certificate /x;" > "$T/nginx/$site.codeqlick.com.conf"; done
+NGINX_SITES="$T/nginx"
+export NGINX_SITES
+release
+expect_status 0 "serves"
+expect_output "Not published yet: status.codeqlick.com" "names only the one with no certificate"
+unset NGINX_SITES
 check "no release ran sudo" test ! -e "$STATE/sudo"
 
 echo "== the image paths are the same in the workflow and in deploy/image-paths"

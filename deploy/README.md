@@ -988,7 +988,8 @@ domain, to put the `A` record in its place. Check mode only reads, and shows eac
 stops before it writes anything of Nginx's: run it again, or add `--skip-tags dns` to do the rest.
 A release never runs it. It never restarts Nginx (`nginx -t`, then reload; if Nginx rejects what
 it wrote, the previous files are put back) and never touches `/srv/domfeliu`, `/srv/circlesfera*`
-or any Nginx file it doesn't name (`nginx.conf`, `conf.d`, `sudoers`, other projects' sites).
+or any Nginx file it doesn't name (`nginx.conf`, `conf.d`, other projects' sites), nor any sudo rule
+except the releases' old one, `/etc/sudoers.d/codeqlick-webapps`.
 
 The first time, always check mode. It writes nothing under `/etc` and never reloads Nginx. The
 first run installs Ansible: it says so, and then nothing moves on the screen for a few minutes. Type
@@ -1010,7 +1011,8 @@ sudo sh deploy/production/run.sh --check --diff 2>&1 | tee /tmp/production-check
 tail -n 5 /tmp/production-check.log
 ```
 
-Read the diff. On a server the scripts set up, the recap should say `changed=0`; any `changed`
+Read the diff. On a server the scripts set up, the recap should say `changed=0`
+(`changed=2` once where `setup-webapps.sh` had run: its sudo rule and its program go); any `changed`
 task shows the file and the lines that would change (a site written before a template changed, a
 missing block, a mode). Messages in the log are notes, not errors: they say what the run leaves
 alone and why (a name another file already serves, a certificate that waits for its DNS, the
