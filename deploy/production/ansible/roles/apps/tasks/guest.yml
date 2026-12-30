@@ -14,8 +14,9 @@
   until: apps_ssh_up is succeeded
 - name: Its first boot has finished
   ansible.builtin.command: >-
-    ssh -i {{ apps_etc }}/{{ vm.name }}.key -o BatchMode=yes -o StrictHostKeyChecking=accept-new
+    timeout 300 ssh -F /dev/null -i {{ apps_etc }}/{{ vm.name }}.key -o BatchMode=yes -o StrictHostKeyChecking=accept-new
     -o UserKnownHostsFile={{ apps_etc }}/{{ vm.name }}.known_hosts -o ConnectTimeout=10
+    -o ServerAliveInterval=5 -o ServerAliveCountMax=3
     root@{{ vm.guest_ip }} cloud-init status --wait
   register: apps_cloud_init
   changed_when: false

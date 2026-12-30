@@ -180,6 +180,11 @@ shutdown_vm() {
     i=$((i + 1))
     sleep 1
   done
+  if kill -0 "$pid" 2>/dev/null; then
+    echo "The guest did not power off in 90 seconds: QEMU is ended."
+  else
+    echo "The guest powered off after $i seconds."
+  fi
   return 0
 }
 

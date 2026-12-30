@@ -7,4 +7,8 @@ After=docker.service
 
 [Service]
 Type=oneshot
+# Six runs a minute would fill the shared journal with "Starting" and "Finished"; what matters is
+# said at notice level and above.
+SyslogLevel=notice
+LogLevelMax=notice
 ExecStart=/usr/local/sbin/codeqlick-apps guard

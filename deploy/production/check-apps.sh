@@ -1075,6 +1075,9 @@ section_load() {
   use=$((guest_mem - 400))
   [ "$use" -gt 256 ] || use=256
   before_conns=$(counter in-conns)
+  qcg=/sys/fs/cgroup$(systemctl show "$UNIT" -p ControlGroup --value 2>/dev/null || true)
+  cpu0=$(awk '/^usage_usec/ { print $2 }' "$qcg/cpu.stat" 2>/dev/null || echo 0)
+  t_start=$(date +%s)
   gssh "timeout 50 python3 -I - 30 $use $((cap + 60)) $PUB:$port" <"$WORK/stress.py" >"$WORK/stress.out" 2>&1 &
   STRESS_PID=$!
   sleep 6
@@ -1099,8 +1102,16 @@ section_load() {
     fail "the load test" "stopped at once: $aborted"
     return 0
   fi
+  cpu1=$(awk '/^usage_usec/ { print $2 }' "$qcg/cpu.stat" 2>/dev/null || echo 0)
+  t_end=$(date +%s)
   wait "$STRESS_PID" 2>/dev/null || true
   STRESS_PID=''
+  used=$(awk -v a="$cpu0" -v b="$cpu1" -v t="$((t_end - t_start))" 'BEGIN { if (t < 1) t = 1; printf "%.1f", (b - a) / (t * 1000000) }')
+  if awk -v u="$used" -v c="$CPUS" 'BEGIN { exit !(u >= 1.0 && u <= c + 0.3) }'; then
+    pass "the guest's CPU load ran and stayed within its share: its machine used $used cores of the $CPUS it is allowed, over $((t_end - t_start)) seconds"
+  else
+    fail "the guest's CPU load" "its machine used $used cores over $((t_end - t_start)) seconds (wanted from 1.0 to $CPUS)"
+  fi
   gssh 'rm -f /var/tmp/cqchk-stress' >/dev/null 2>&1 || true
   held=$(awk '/^held/ { if ($2 > m) m = $2 } END { print m + 0 }' "$WORK/hold.out")
   line=$(grep '^connected' "$WORK/stress.out" | gtext 80 || true)
