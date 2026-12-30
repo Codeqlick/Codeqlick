@@ -1,0 +1,33 @@
+---
+# One signed request to OVH's API, from the caller's `dns_call`: method, path and, for a write,
+# body (a mapping). The answer is in dns_answer.json. The signature covers the exact bytes of the
+# body and the time, so both are fixed before the request is made.
+- name: The request's time and body
+  ansible.builtin.set_fact:
+    dns_ts: "{{ (now(utc=true).timestamp() | int) + (dns_clock | int) }}"
+    dns_body: "{{ (dns_call.body | to_json) if dns_call.body is defined else '' }}"
+- name: Ask OVH (signed; never printed)
+  ansible.builtin.uri:
+    url: "{{ dns_ovh_api }}{{ dns_call.path }}"
+    method: "{{ dns_call.method }}"
+    body: "{{ dns_body }}"
+    headers:
+      Content-Type: application/json
+      X-Ovh-Application: "{{ dns_ak }}"
+      X-Ovh-Consumer: "{{ dns_ck }}"
+      X-Ovh-Timestamp: "{{ dns_ts }}"
+      X-Ovh-Signature: "$1${{ [dns_as, dns_ck, dns_call.method, dns_ovh_api ~ dns_call.path, dns_body, dns_ts] | join('+') | hash('sha1') }}"
+    status_code: "{{ [200] + dns_call.also | default([]) }}"
+    timeout: 20
+  register: dns_answer
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+- name: Stop when OVH doesn't do it
+  ansible.builtin.fail:
+    msg: >-
+      OVH's API answered {{ dns_answer.status | default('nothing') }} to {{ dns_call.method }} {{ dns_call.path }}{{
+      (': ' ~ dns_answer.json.message) if dns_answer.json is defined and dns_answer.json is mapping and dns_answer.json.message is defined else '' }}.
+      Nothing of Nginx's was written. Run this again, or without the DNS records: --skip-tags dns.
+  when: dns_answer.status | default(-1) not in [200] + dns_call.also | default([])

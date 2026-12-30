@@ -1,0 +1,75 @@
+---
+# The A records of Codeqlick's own names at OVH (architecture 8.6, part 4). It creates what is
+# missing, points here what OVH parked, and leaves anything else alone with a note. Nothing it
+# prints holds a key: every task that has one is no_log.
+- name: The same settings the sites role reads
+  ansible.builtin.import_role:
+    name: sites
+    tasks_from: settings.yml
+- name: OVH's keys (never printed)
+  ansible.builtin.set_fact:
+    dns_ak: "{{ dns_env | regex_findall('(?m)^OVH_APPLICATION_KEY=(.*)$') | last | default('') }}"
+    dns_as: "{{ dns_env | regex_findall('(?m)^OVH_APPLICATION_SECRET=(.*)$') | last | default('') }}"
+    dns_ck: "{{ dns_env | regex_findall('(?m)^OVH_CONSUMER_KEY=(.*)$') | last | default('') }}"
+  vars:
+    dns_env: "{{ sites_env_file.content | b64decode }}"
+  no_log: true
+- name: What this run keeps track of
+  ansible.builtin.set_fact:
+    dns_notes: []
+    dns_new_names: []
+- name: Whether the keys are there (never printed)
+  ansible.builtin.set_fact:
+    dns_can: "{{ dns_ak != '' and dns_as != '' and dns_ck != '' }}"
+  no_log: true
+- name: Without the keys there is nothing to do
+  ansible.builtin.debug:
+    msg: "OVH's keys (OVH_APPLICATION_KEY, OVH_APPLICATION_SECRET, OVH_CONSUMER_KEY) are not all in .env: no DNS record was looked at."
+  when: not dns_can
+- name: The records
+  when: dns_can
+  block:
+    # OVH refuses a request signed with a clock that is off: its own is used, as a difference.
+    - name: OVH's clock
+      ansible.builtin.uri:
+        url: "{{ dns_ovh_api }}/auth/time"
+        return_content: true
+        timeout: 20
+      register: dns_time
+      retries: 3
+      delay: 3
+      until: dns_time is succeeded
+      check_mode: false
+    - name: The difference with this server's
+      ansible.builtin.set_fact:
+        dns_clock: "{{ (dns_time.content | trim | int) - (now(utc=true).timestamp() | int) }}"
+    - name: Each zone
+      ansible.builtin.include_tasks: zone.yml
+      loop: "{{ dns_zones }}"
+      loop_control:
+        loop_var: dns_zone
+        label: "{{ dns_zone.zone }}"
+      vars:
+        dns_zones: >-
+          {{ [{'zone': sites_zone, 'names': sites_app_names, 'parked': false, 'optional': []}]
+          + (sites_redirect_domains | map('community.general.dict_kv', 'zone')
+          | map('combine', {'names': ['', 'www'], 'parked': true, 'optional': []}) | list)
+          + ([{'zone': sites_hosting_domain, 'names': ['', '*', 'www'], 'parked': true, 'optional': ['www']}]
+          if sites_hosting_domain != '' else []) }}
+    - name: Wait for the new names to resolve here (one that doesn't is no failure)
+      ansible.builtin.command:
+        argv: [getent, ahostsv4, "{{ dns_name }}"]
+      loop: "{{ dns_new_names }}"
+      loop_control:
+        loop_var: dns_name
+      register: dns_seen
+      retries: "{{ dns_wait_tries }}"
+      delay: "{{ dns_wait_delay }}"
+      until: dns_seen.stdout is match('^' ~ (sites_ip | replace('.', '[.]')) ~ '[ \t]')
+      changed_when: false
+      failed_when: false
+      when: not ansible_check_mode
+    - name: What was left alone
+      ansible.builtin.debug:
+        msg: "{{ dns_notes }}"
+      when: dns_notes | length > 0

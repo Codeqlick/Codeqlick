@@ -1,0 +1,12 @@
+---
+# OVH's API. The tests put a stand-in here.
+dns_ovh_api: https://eu.api.ovh.com/1.0
+# Where the A record of a domain just bought at OVH points: the only address the role replaces.
+dns_parking_ip: 213.186.33.5
+dns_ttl: 300
+# A file per zone with a change made and not yet published (OVH's `refresh`), so that a run stopped
+# between the two is completed by the next one. Empty the rest of the time.
+dns_pending: /var/lib/codeqlick-dns
+# How long to wait for new names to resolve here: tries, and seconds between them.
+dns_wait_tries: 30
+dns_wait_delay: 10

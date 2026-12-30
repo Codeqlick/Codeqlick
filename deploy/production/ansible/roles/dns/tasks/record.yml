@@ -1,0 +1,8 @@
+---
+- name: One record
+  ansible.builtin.include_tasks: ovh.yml
+  vars:
+    dns_call: {method: GET, path: "{{ dns_records }}/{{ dns_id }}"}
+- name: What it says
+  ansible.builtin.set_fact:
+    dns_found: "{{ dns_found + [{'id': dns_id, 'target': dns_answer.json.target}] }}"
