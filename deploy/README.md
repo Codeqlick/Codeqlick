@@ -972,7 +972,7 @@ Pages of features that haven't merged are `draft: true` in their front matter, i
 feature has merged and runs in production, remove `draft: true` from both files in the same pull
 request; merging to `main` publishes the page. CI fails if one language has no twin.
 
-## Nginx sites from a playbook (architecture 8.6, part 4)
+## DNS records and Nginx sites from a playbook (architecture 8.6, part 4)
 
 `deploy/production/run.sh` brings Codeqlick's own Nginx sites to their described state with
 Ansible, on the server itself, as root: the web apps' sites and the account and status sites
@@ -980,9 +980,18 @@ Ansible, on the server itself, as root: the web apps' sites and the account and 
 `.env`), Cloud's hosting site with its protection snippets and key file, the S3 site (when
 `CLOUD_STORAGE_ENDPOINT` is set), and the two blocks Cloud needs in the API's site. For the hosting
 and S3 sites it is the only way; for the rest it does what `webapp-site.sh`, `setup-redirect.sh`
-and `api-uploads.sh` do, and adopts what they left. DNS records, the wildcard certificate, the
+and `api-uploads.sh` do, and adopts what they left. The wildcard certificate, the
 `cloud/` folders, the web-app helper and its sudo rule stay for now with `setup-cloud.sh`,
-`setup-redirect.sh`, `setup-webapps.sh` and `webapp-site.sh`.
+`setup-webapps.sh` and `webapp-site.sh`.
+
+Before the sites it looks at the DNS records at OVH of those same names (the apps', `@` and `www` of
+`REDIRECT_DOMAINS`, `@`, `*` and an existing `www` of `CLOUD_HOSTING_DOMAIN`), with the OVH keys in `.env`. It creates
+the ones that are missing and points here those OVH left on its parking page. **A record that points
+anywhere else is never changed**: the run says which one and goes on; change it in OVH if it should
+be here. When a redirect domain or the hosting domain itself points elsewhere, its `www` and its
+wildcard stay as they are too. The only record it deletes is OVH's default `CNAME` from a redirect domain's `www` to that
+domain, to put the `A` record in its place. Check mode only reads, and shows each change as `would be: …`. If OVH's API fails the run
+stops before it writes anything of Nginx's: run it again, or add `--skip-tags dns` to do the rest.
 A release never runs it. It never restarts Nginx (`nginx -t`, then reload; if Nginx rejects what
 it wrote, the previous files are put back) and never touches `/srv/domfeliu`, `/srv/circlesfera*`
 or any Nginx file it doesn't name (`nginx.conf`, `conf.d`, `sudoers`, other projects' sites).
@@ -1031,28 +1040,36 @@ release, a hand edit) is left alone with its link, and the run prints a note nam
 its job, and reloads Nginx on every run. If `nginx -t` fails after a file was left alone, the
 message says which files were not put back. To add a
 brand domain (`REDIRECT_DOMAINS=codeqlick.es` in `.env`, several separated by spaces) run
-`setup-redirect.sh` for its DNS records, as above; the playbook then keeps its site and
-certificate (and makes them if the domain's DNS already points here and no other file serves
-it). It needs certbot's `options-ssl-nginx.conf` for the hosting and S3 sites, which certbot
+the playbook: it makes the DNS records, the site and, once the names resolve here (run it again a few
+minutes later if it says the certificate waits), the certificate, unless another file already serves
+the domain. It needs certbot's `options-ssl-nginx.conf` for the hosting and S3 sites, which certbot
 makes with the first site it certifies: a server with none yet isn't supported by this slice.
 
 ## Other domains of the brand
 
 Domains registered only to protect the brand (e.g. `codeqlick.es`) send every visit to
 https://codeqlick.com with a permanent redirect that keeps the path. Once the domain is
-registered at OVH with the team's account:
+registered at OVH with the team's account, add it to `REDIRECT_DOMAINS` in `/srv/codeqlick/.env`
+(several separated by spaces) and run the playbook, check mode first ("DNS records and Nginx sites
+from a playbook"):
 
 ```bash
-cd /srv/codeqlick && sudo ./deploy/setup-redirect.sh codeqlick.es
+cd /srv/codeqlick && sudo sh deploy/production/run.sh --check --diff
+```
+
+```bash
+cd /srv/codeqlick && sudo sh deploy/production/run.sh
 ```
 
 It points `@` and `www` at the server through OVH's API (replacing OVH's parking records; MX and
 the rest stay), adds the Nginx site `redirect-<domain>.conf` and gets the certificate for both
 names. Safe to run again; if the names don't resolve here yet, run it again a few minutes later.
+(`setup-redirect.sh`, which did the same and overwrites any `A` record, goes once the playbook has
+managed the DNS on the server.)
 
 To check it, both must answer `301`: `curl -sI https://codeqlick.es` and
 `curl -sI https://www.codeqlick.es`. A certificate error means the last step didn't finish: run the
-command again.
+playbook again.
 
 ## Codeqlick: hosting
 
@@ -1091,7 +1108,7 @@ The console (codeqlick.com/en/console, a part of the website) publishes itself; 
    The script adds the `@` and `*` A records, creates the folders (owned by the API container's user,
    1000:1000) and their pages, gets the wildcard certificate through OVH's DNS
    (`python3-certbot-dns-ovh`; renewed by certbot's timer), and saves `CLOUD_HOSTING_DOMAIN` and
-   `CLOUD_PROTECTION_KEY` in `.env`. The playbook ("Nginx sites from a playbook") installs the
+   `CLOUD_PROTECTION_KEY` in `.env`. The playbook ("DNS records and Nginx sites from a playbook") installs the
    hosting site and its snippets, and lets the API's site take 50 MB deployments. Both are safe to
    run again.
 

@@ -1,0 +1,42 @@
+---
+# One zone: each of its names, then one refresh if a record changed.
+- name: "Does OVH have, for these keys, the zone {{ dns_zone.zone }}"
+  ansible.builtin.include_tasks: ovh.yml
+  vars:
+    dns_call: {method: GET, path: "/domain/zone/{{ dns_zone.zone }}", also: "{{ [404] if dns_zone.zone != sites_zone else [] }}"}
+- name: Keep the answer
+  ansible.builtin.set_fact:
+    dns_has_zone: "{{ dns_answer.status == 200 }}"
+    dns_zone_changed: false
+    dns_apex_here: true
+- name: Is a change of an earlier run still unpublished
+  ansible.builtin.stat:
+    path: "{{ dns_pending }}/{{ dns_zone.zone }}"
+  register: dns_unpublished
+- name: Say it when it doesn't
+  ansible.builtin.set_fact:
+    dns_notes: "{{ dns_notes + ['OVH has no DNS zone ' ~ dns_zone.zone ~ ' for these keys: its records were not looked at.'] }}"
+  when: not dns_has_zone
+- name: "Each name of {{ dns_zone.zone }}"
+  ansible.builtin.include_tasks: name.yml
+  loop: "{{ dns_zone.names }}"
+  loop_control:
+    loop_var: dns_sub
+    label: "{{ dns_sub | default('@', true) }}"
+  when: dns_has_zone
+- name: "Publish the changes of {{ dns_zone.zone }}"
+  ansible.builtin.include_tasks: ovh.yml
+  vars:
+    dns_call: {method: POST, path: "/domain/zone/{{ dns_zone.zone }}/refresh"}
+  when: dns_has_zone and (dns_zone_changed or dns_unpublished.stat.exists) and not ansible_check_mode
+- name: Published
+  ansible.builtin.file:
+    path: "{{ dns_pending }}/{{ dns_zone.zone }}"
+    state: absent
+  changed_when: false
+  when: dns_has_zone and not ansible_check_mode
+- name: Say that an earlier run's change is published now
+  ansible.builtin.debug:
+    msg: "{{ dns_zone.zone }}: {{ 'would publish' if ansible_check_mode else 'published' }} what an earlier run changed before it stopped"
+  changed_when: true
+  when: dns_has_zone and dns_unpublished.stat.exists

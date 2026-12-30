@@ -6,4 +6,8 @@
   gather_facts: false
   become: false
   roles:
-    - sites
+    # First, so that a name exists by the time its certificate is asked for. `--skip-tags dns` runs
+    # the rest when OVH's API doesn't answer.
+    - role: dns
+      tags: [dns]
+    - role: sites

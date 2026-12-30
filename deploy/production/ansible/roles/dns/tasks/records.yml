@@ -1,0 +1,22 @@
+---
+# The records of one type (dns_type) of the name dns_fqdn, into dns_a, dns_cname or dns_aaaa.
+- name: "Their ids ({{ dns_type }})"
+  ansible.builtin.include_tasks: ovh.yml
+  vars:
+    dns_call:
+      method: GET
+      path: "{{ dns_records }}?fieldType={{ dns_type }}&subDomain={{ dns_sub | urlencode | replace('*', '%2A') }}"
+- name: Keep them
+  ansible.builtin.set_fact:
+    dns_ids: "{{ dns_answer.json }}"
+    dns_found: []
+- name: "Each one ({{ dns_type }})"
+  ansible.builtin.include_tasks: record.yml
+  loop: "{{ dns_ids }}"
+  loop_control:
+    loop_var: dns_id
+- name: Under its type
+  ansible.builtin.set_fact:
+    dns_a: "{{ dns_found if dns_type == 'A' else dns_a }}"
+    dns_cname: "{{ dns_found if dns_type == 'CNAME' else dns_cname }}"
+    dns_aaaa: "{{ dns_found if dns_type == 'AAAA' else dns_aaaa }}"

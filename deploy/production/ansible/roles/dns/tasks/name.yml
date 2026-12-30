@@ -1,0 +1,118 @@
+---
+# One name of a zone (dns_sub, '' is the domain itself): its A records and its CNAME, what to do
+# about them (dns_todo), then doing it. In check mode only the reading is done.
+- name: Its name
+  ansible.builtin.set_fact:
+    dns_fqdn: "{{ (dns_sub ~ '.' if dns_sub != '' else '') ~ dns_zone.zone }}"
+    dns_records: "/domain/zone/{{ dns_zone.zone }}/record"
+    dns_a: []
+    dns_cname: []
+    dns_aaaa: []
+- name: "The records of {{ dns_fqdn }}"
+  ansible.builtin.include_tasks: records.yml
+  loop: [A, CNAME]
+  loop_control:
+    loop_var: dns_type
+- name: What it needs
+  ansible.builtin.set_fact:
+    dns_need: >-
+      {{ 'nothing' if dns_a | length > 0 and dns_a | rejectattr('target', 'equalto', sites_ip) | list | length == 0
+      else 'move' if dns_zone.parked and dns_a | length > 0
+      and dns_a | rejectattr('target', 'in', [sites_ip, dns_parking_ip]) | list | length == 0
+      else 'leave' if dns_a | length > 0
+      else ('nothing' if dns_apex_here else 'leave') if dns_to_self and dns_sub in dns_zone.optional
+      else 'swap' if dns_to_self and dns_zone.parked and dns_sub == 'www'
+      else 'leave' if dns_cname | length > 0
+      else 'nothing' if dns_sub in dns_zone.optional
+      else 'create' }}
+  vars:
+    dns_to_self: "{{ dns_cname | length == 1 and dns_cname[0].target | regex_replace('[.]$', '') == dns_zone.zone }}"
+- name: "Its IPv6 records, before a change"
+  ansible.builtin.include_tasks: records.yml
+  loop: [AAAA]
+  loop_control:
+    loop_var: dns_type
+  when: dns_need in ['create', 'move', 'swap']
+# A domain that somebody keeps elsewhere is left whole: its www or its wildcard isn't taken from it.
+# And a name with only an IPv6 address has somebody's site behind it.
+- name: What to do with it
+  ansible.builtin.set_fact:
+    dns_todo: >-
+      {{ 'leave' if dns_need in ['create', 'move', 'swap']
+      and ((dns_zone.parked and dns_sub != '' and not dns_apex_here) or (dns_need == 'create' and dns_aaaa | length > 0))
+      else dns_need }}
+- name: Whether the domain itself is here, for its other names
+  ansible.builtin.set_fact:
+    dns_apex_here: "{{ dns_todo in ['nothing', 'create', 'move'] }}"
+  when: dns_sub == ''
+- name: It is somebody's decision, so it stays
+  ansible.builtin.set_fact:
+    dns_notes: >-
+      {{ dns_notes + [dns_fqdn ~ ' was left alone: '
+      ~ (('it points to ' ~ (dns_there | join(', ')) ~ ', not only to ' ~ sites_ip) if dns_there | length > 0
+      else ('it has no record, and ' ~ dns_zone.zone ~ ' itself points elsewhere'))
+      ~ '. If it should be here, change it in OVH and run this again.'] }}
+  vars:
+    dns_there: "{{ (dns_a + dns_cname + dns_aaaa) | map(attribute='target') | list }}"
+  when: dns_todo == 'leave'
+- name: An IPv6 address that stays where it was
+  ansible.builtin.set_fact:
+    dns_notes: >-
+      {{ dns_notes + [dns_fqdn ~ ' still has an IPv6 address (' ~ (dns_aaaa | map(attribute='target') | join(', '))
+      ~ '): visitors with IPv6 go there, not here. Remove it in OVH if that is not wanted.'] }}
+  when: dns_todo == 'move' and dns_aaaa | length > 0
+- name: "Change {{ dns_fqdn }}"
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'would be: ' if ansible_check_mode else '' }}{{
+      {'create': dns_fqdn ~ ' A ' ~ sites_ip ~ ' (new)',
+      'move': dns_fqdn ~ ' A ' ~ dns_parking_ip ~ ' (OVH parking) -> ' ~ sites_ip,
+      'swap': dns_fqdn ~ ' CNAME ' ~ (dns_cname | map(attribute='target') | join) ~ ' -> A ' ~ sites_ip}[dns_todo] }}
+  changed_when: true
+  when: dns_todo in ['create', 'move', 'swap']
+- name: Do it
+  when: dns_todo in ['create', 'move', 'swap'] and not ansible_check_mode
+  block:
+    # Before the record is touched, so that a run stopped after it is known to have something to publish.
+    - name: The folder of what is not published yet
+      ansible.builtin.file:
+        path: "{{ dns_pending }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      changed_when: false
+    - name: This zone is in it
+      ansible.builtin.copy:
+        dest: "{{ dns_pending }}/{{ dns_zone.zone }}"
+        content: ""
+        mode: "0600"
+      changed_when: false
+    - name: The zone has something to publish
+      ansible.builtin.set_fact:
+        dns_zone_changed: true
+        dns_new_names: "{{ dns_new_names + ([] if '*' in dns_sub else [dns_fqdn]) }}"
+    - name: Point the parked records here
+      ansible.builtin.include_tasks: ovh.yml
+      loop: "{{ dns_a | selectattr('target', 'equalto', dns_parking_ip) | list if dns_todo == 'move' else [] }}"
+      loop_control:
+        loop_var: dns_old
+        label: "{{ dns_fqdn }}"
+      vars:
+        dns_call:
+          method: PUT
+          path: "{{ dns_records }}/{{ dns_old.id }}"
+          body: {target: "{{ sites_ip }}", ttl: "{{ dns_ttl | int }}"}
+    - name: Remove the CNAME an A record can't live with
+      ansible.builtin.include_tasks: ovh.yml
+      vars:
+        dns_call: {method: DELETE, path: "{{ dns_records }}/{{ dns_cname[0].id }}"}
+      when: dns_todo == 'swap'
+    - name: Create the record
+      ansible.builtin.include_tasks: ovh.yml
+      vars:
+        dns_call:
+          method: POST
+          path: "{{ dns_records }}"
+          body: {fieldType: A, subDomain: "{{ dns_sub }}", target: "{{ sites_ip }}", ttl: "{{ dns_ttl | int }}"}
+      when: dns_todo in ['create', 'swap']
