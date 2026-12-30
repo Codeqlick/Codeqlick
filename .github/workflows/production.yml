@@ -11,7 +11,6 @@ on:
       - 'deploy/ansible-install.sh'
       - 'deploy/runner/ansible/requirements*.txt'
       - 'deploy/nginx/**'
-      - 'deploy/webapp-site.sh'
       - 'deploy/webapps.sh'
       - 'deploy/setup-cloud.sh'
       - 'deploy/api-uploads.sh'
@@ -24,7 +23,6 @@ on:
       - 'deploy/ansible-install.sh'
       - 'deploy/runner/ansible/requirements*.txt'
       - 'deploy/nginx/**'
-      - 'deploy/webapp-site.sh'
       - 'deploy/webapps.sh'
       - 'deploy/setup-cloud.sh'
       - 'deploy/api-uploads.sh'
@@ -90,8 +88,8 @@ jobs:
             only: "G H H2 I I2 J K L"
           - name: interrupted runs, two runs, names served elsewhere
             only: "M N O P Q S T"
-          - name: a new hosting domain, the DNS records
-            only: "U V V2"
+          - name: a new hosting domain, the DNS records, what a release may run as root
+            only: "U V V2 W"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

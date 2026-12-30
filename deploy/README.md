@@ -130,32 +130,24 @@ published like every app's (next section); `MEETINGS_URL` is optional (default
 `https://meetings.codeqlick.com`). To check it, open https://meetings.codeqlick.com, sign in,
 create a room and open its link on another device (one on mobile data checks TURN).
 
-### Web app subdomains (automatic)
+### Web app subdomains
 
 Codeqlick's own web apps (the API's `WEBAPPS`, in `codeqlick-backend/src/common/webapps.ts`)
-each live on `<app>.codeqlick.com`. After a one-time setup, a release publishes the subdomain of
-any new app by itself: add the app to `WEBAPPS`, merge, done. One command, as a user with sudo:
+each live on `<app>.codeqlick.com`. To add one: put the app in `WEBAPPS`, merge, wait for the
+release and, as a user with sudo, run the playbook ("DNS records and Nginx sites from a playbook"):
 
 ```bash
-cd /srv/codeqlick
-sudo ./deploy/setup-webapps.sh
+cd /srv/codeqlick && sudo sh deploy/production/run.sh
 ```
 
-It installs `deploy/webapp-site.sh` as root at `/usr/local/sbin/codeqlick-webapp-site` and adds
-`/etc/sudoers.d/codeqlick-webapps`, which lets the deploy user run that file (and nothing else)
-with sudo. Then it publishes every app still missing. From then on, `deploy/deploy.sh` runs the
-helper after each release for any app whose Nginx site has no certificate yet: it creates the DNS
-`A` record through OVH's API (never changing an existing record that points elsewhere), writes the
-Nginx site from its own template (pages to the web, `/ws` to the API's `/v1/<app>/ws`), and gets
-the certificate once the DNS answers. A failure there never fails the release; the next one tries
-again. Run `setup-webapps.sh` again after changing `webapp-site.sh`, since the installed copy is
-root's. An app that needs its own settings (keys, secrets) still gets them in `.env`.
+It creates the DNS `A` record through OVH's API (never changing one that points elsewhere), writes
+the Nginx site (pages to the web, `/ws` to the API's `/v1/<app>/ws`) and gets the certificate once
+the name resolves; if it says the certificate waits, run it again a few minutes later. Every
+release says which subdomains aren't published yet. An app that needs its own settings (keys,
+secrets) still gets them in `.env`.
 
-**Menu (menu.codeqlick.com, architecture 4.20):** nothing to install. `menu` in `WEBAPPS` makes the
-release publish the subdomain (DNS record, Nginx site, certificate). Its only setting is the
-optional `MENU_URL` (default `https://menu.codeqlick.com`; no secret). If the DNS step fails for
-lack of OVH keys, add the `A` record `menu.codeqlick.com` -> `SITES_SERVER_IP` by hand and, as a
-user with sudo, run `sudo codeqlick-webapp-site menu`. Check it with the header loop under
+**Menu (menu.codeqlick.com, architecture 4.20):** its only setting is the optional `MENU_URL`
+(default `https://menu.codeqlick.com`; no secret). Check it with the header loop under
 "Security headers"; the menu's pages are `https://menu.codeqlick.com/<slug>`.
 
 ### Account and status sites (decisions 108 and 151)
@@ -163,10 +155,9 @@ user with sudo, run `sudo codeqlick-webapp-site menu`. Check it with the header 
 `account.codeqlick.com` is where people sign in, sign up and change their account; every other host
 gets its session from it by single sign-on (architecture 4.3 and 6.5). `status.codeqlick.com` is the
 public status page of the Codeqlick team (architecture 4.13 "Platform status page" and 6.5.1). Both
-are published by the same helper as the apps' subdomains (DNS record, an Nginx site that sends every
-address to the website, without the apps' `/ws`, and the certificate): `sudo ./deploy/setup-webapps.sh`
-publishes them the first time, and `deploy/deploy.sh` runs the helper after each release while one
-has no certificate. An existing DNS record or Nginx site is never changed.
+are published by the playbook like the apps' subdomains (DNS record, an Nginx site that sends every
+address to the website, without the apps' `/ws`, and the certificate). An existing DNS record or
+Nginx site is never changed.
 
 No variable is needed: the API's `ACCOUNT_URL` defaults to `SITE_URL` with `account.`, the website
 derives both hosts from the request's host, and the status page is the team whose id is
@@ -982,10 +973,10 @@ Ansible, on the server itself, as root: the web apps' sites and the account and 
 (with their certificates), the redirects of the brand's other domains (`REDIRECT_DOMAINS` in
 `.env`), Cloud's hosting site with its protection snippets and key file, the S3 site (when
 `CLOUD_STORAGE_ENDPOINT` is set), and the two blocks Cloud needs in the API's site. For the hosting
-and S3 sites and the redirects it is the only way; for the rest it does what `webapp-site.sh` and
-`api-uploads.sh` do, and adopts what they left. The wildcard certificate, the
-`cloud/` folders, the web-app helper and its sudo rule stay for now with `setup-cloud.sh`,
-`setup-webapps.sh` and `webapp-site.sh`.
+and S3 sites, the redirects and the subdomains it is the only way; for the API's site it does what
+`api-uploads.sh` does, and adopts what the older scripts left. It also removes the program and the
+sudo rule with which a release used to publish subdomains as root. The wildcard certificate and the
+`cloud/` folders stay for now with `setup-cloud.sh`.
 
 Before the sites it looks at the DNS records at OVH of those same names (the apps', `@` and `www` of
 `REDIRECT_DOMAINS`, `@`, `*` and an existing `www` of `CLOUD_HOSTING_DOMAIN`), with the OVH keys in `.env`. It creates

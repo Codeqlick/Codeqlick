@@ -2,8 +2,8 @@
 # The production playbook on a throwaway Ubuntu 24.04 machine with a real Nginx (architecture 8.6,
 # part 4): run as root by .github/workflows/production.yml after prepare-vm.sh, or by hand in a
 # container. It writes /srv/codeqlick, /etc/nginx, /etc/letsencrypt and /etc/hosts: never run it
-# on a machine you care about. certbot and OVH are stand-ins (fake-certbot, fake-curl); the real
-# scripts the role shares the server with are run too, and left-by-scripts.sh holds what the retired
+# on a machine you care about. certbot and OVH are stand-ins (fake-certbot, fake-ovh.py); the real
+# script the role shares the server with is run too, and left-by-scripts.sh holds what the retired
 # ones wrote, so "the files the scripts left" are real.
 set -eu
 
@@ -22,7 +22,6 @@ LOGS=${TEST_LOGS:-/tmp/cq-production-test}
 rm -rf "$LOGS"
 mkdir -p "$LOGS/web" "$LOGS/api" /opt/cq-fakes
 cp "$HERE/fake-certbot" /opt/cq-fakes/certbot
-cp "$HERE/fake-curl" /opt/cq-fakes/curl
 cat >/opt/cq-fakes/nginx <<'WRAP'
 #!/bin/sh
 # The real Nginx, with its calls logged and, when /tmp/cq-kill-marker holds "t" or "reload", the
@@ -53,7 +52,7 @@ same() { cmp -s "$1" "$2" || { diff "$1" "$2" | head -n 40 >&2 || true; fail "$3
 real_path=$PATH
 PATH="/opt/cq-fakes:$PATH"
 cp /opt/cq-fakes/certbot /usr/local/bin/certbot
-as_scripts() { env PATH="/opt/cq-fakes:$real_path" FAKE_OVH_IP="$IP" "$@"; }
+as_scripts() { env PATH="/opt/cq-fakes:$real_path" "$@"; }
 
 # A machine that ran this before (a container, by hand) goes back to what it was first.
 if [ -d /tmp/cq-base ]; then
@@ -80,7 +79,7 @@ python3 -m http.server --bind 127.0.0.1 --directory "$LOGS/web" 3010 >/dev/null 
 web_pid=$!
 python3 -m http.server --bind 127.0.0.1 --directory "$LOGS/api" 4010 >/dev/null 2>&1 &
 api_pid=$!
-# OVH's API: the scripts' requests go through fake-curl, the playbook's to this one.
+# OVH's API, for the playbook.
 OVH=http://127.0.0.1:4020/1.0
 ZONES=$LOGS/zones.json
 python3 "$HERE/fake-ovh.py" 4020 "$ZONES" "$LOGS/ovh-calls" >"$LOGS/fake-ovh.log" 2>&1 &
@@ -156,7 +155,7 @@ cp -a /etc/letsencrypt /tmp/cq-base/letsencrypt
 
 # --- helpers ----------------------------------------------------------------------------------
 reset_machine() {
-  rm -rf /etc/nginx /etc/letsencrypt /var/cache/nginx/cq-protect /etc/sudoers.d/codeqlick-webapps
+  rm -rf /etc/nginx /etc/letsencrypt /var/cache/nginx/cq-protect /etc/sudoers.d/codeqlick-webapps /usr/local/sbin/codeqlick-webapp-site
   cp -a /tmp/cq-base/nginx /etc/nginx
   cp -a /tmp/cq-base/letsencrypt /etc/letsencrypt
   nginx -t -q && nginx -s reload
@@ -323,7 +322,7 @@ grep -q "$(cat "$LOGS/secret")" /etc/nginx/cq-cloud-protection-key.conf || fail 
 if grep -q "$(cat "$LOGS/secret")" "$LOGS/a-real.log"; then fail "A: the secret is in the log"; fi
 for h in account status meetings; do [ -d /etc/letsencrypt/live/$h.codeqlick.com ] || fail "A: no certificate for $h"; done
 [ -d /etc/letsencrypt/live/$REDIRECT ] || fail "A: no certificate for the redirect domain"
-[ ! -e /etc/sudoers.d/codeqlick-webapps ] || fail "A: the role made the release's sudo rule"
+[ ! -e /etc/sudoers.d/codeqlick-webapps ] || fail "A: there is a sudo rule for releases"
 [ -z "$(find /etc/nginx -name '*~')" ] || fail "A: a kept-aside file was left behind"
 snapshot "$LOGS/a2.snap"
 role a-second
@@ -349,7 +348,7 @@ as_scripts "$HERE/left-by-scripts.sh" hosting $HOSTING >"$LOGS/b-hosting.log" 2>
 as_scripts "$HERE/left-by-scripts.sh" storage $HOSTING >"$LOGS/b-storage.log" 2>&1 || { tail -n 30 "$LOGS/b-storage.log" >&2; fail "B: the S3 site as the script left it"; }
 as_scripts "$HERE/left-by-scripts.sh" redirect $REDIRECT >"$LOGS/b-redirect.log" 2>&1 || { tail -n 30 "$LOGS/b-redirect.log" >&2; fail "B: the redirect as the script left it"; }
 for app in $(sh "$ROOT/deploy/webapps.sh") account status; do
-  as_scripts "$ROOT/deploy/webapp-site.sh" "$app" >>"$LOGS/b-webapps.log" 2>&1 || { tail -n 30 "$LOGS/b-webapps.log" >&2; fail "B: webapp-site.sh $app"; }
+  as_scripts "$HERE/left-by-scripts.sh" webapp "$app" >>"$LOGS/b-webapps.log" 2>&1 || { tail -n 30 "$LOGS/b-webapps.log" >&2; fail "B: the site of $app as the script left it"; }
 done
 serving "B (scripts)"
 api_has_blocks "B (scripts)"
@@ -797,6 +796,45 @@ if want U; then
   role u-again
   assert_changed u-again zero
   no_dns="--skip-tags dns"
+fi
+
+# --- W. what let a release run as root -------------------------------------------------------------
+if want W; then
+  say "W. the release's sudo rule and its program go; a rule somebody added to stays"
+  reset_machine
+  api_site none tls
+  rule=/etc/sudoers.d/codeqlick-webapps
+  helper=/usr/local/sbin/codeqlick-webapp-site
+  left() {
+    printf '%s\n' "$@" >$rule
+    chmod 0440 $rule
+    printf '#!/bin/sh\n' >$helper
+    chmod 0755 $helper
+  }
+  left "cqadmin ALL=(root) NOPASSWD: $helper"
+  printf '#!/bin/sh\n' >/usr/local/sbin/zz-other-helper
+  role w-check --check --diff
+  assert_changed w-check some
+  { [ -e $rule ] && [ -e $helper ]; } || fail "W: check mode removed something"
+  role w-real
+  { [ ! -e $rule ] && [ ! -e $helper ]; } || fail "W: the rule or its program is still there"
+  [ -e /usr/local/sbin/zz-other-helper ] || fail "W: another program was removed"
+  serving W
+  role w-again
+  assert_changed w-again zero
+  # A half-done removal is finished; a rule with something else in it isn't ours to delete.
+  left "cqadmin ALL=(root) NOPASSWD: $helper"
+  rm $rule
+  role w-half
+  [ ! -e $helper ] || fail "W: the program stayed without its rule"
+  for extra in "other ALL=(root) NOPASSWD: /usr/bin/true" "cqadmin ALL=(root) NOPASSWD: $helper, /usr/bin/true" "#includedir /etc/zz"; do
+    left "cqadmin ALL=(root) NOPASSWD: $helper" "$extra"
+    role w-foreign
+    assert_changed w-foreign zero
+    { grep -qF "$extra" $rule && [ -e $helper ]; } || fail "W: a rule with '$extra' was removed"
+    grep -q "lines that Codeqlick didn't write" "$LOGS/w-foreign.log" || fail "W: no note about '$extra'"
+  done
+  rm -f $rule $helper /usr/local/sbin/zz-other-helper
 fi
 
 # --- V. the DNS records --------------------------------------------------------------------------------

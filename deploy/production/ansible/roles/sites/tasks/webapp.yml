@@ -1,5 +1,5 @@
 ---
-# <app>.codeqlick.com, like deploy/webapp-site.sh writes it: HTTP only, and only when the file is
+# <app>.codeqlick.com: HTTP only, and only when the file is
 # missing. Certbot edits it in place afterwards (TLS listener, certificate lines, redirect), so an
 # existing file is adopted as it is, never rewritten.
 - name: Is the name served by another file

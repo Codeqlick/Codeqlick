@@ -1,0 +1,4 @@
+---
+# What deploy/setup-webapps.sh installed, before the playbook published the subdomains.
+release_access_helper: /usr/local/sbin/codeqlick-webapp-site
+release_access_rule: /etc/sudoers.d/codeqlick-webapps

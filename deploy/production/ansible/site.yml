@@ -11,3 +11,5 @@
     - role: dns
       tags: [dns]
     - role: sites
+    # After the sites: what it removes used to make them.
+    - role: release_access

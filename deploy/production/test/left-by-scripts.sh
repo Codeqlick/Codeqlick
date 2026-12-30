@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # What the retired scripts left in /etc/nginx: the Nginx part of setup-cloud.sh (with the
-# api-uploads.sh it called), all of setup-storage.sh and the site and certificate of
-# setup-redirect.sh, as they were when the playbook replaced them. Only for test.sh, on a throwaway
-# machine: a server those scripts set up must be adopted without a change, and the role
-# must write the same bytes. Nothing on a server runs this; don't bring it up to date.
+# api-uploads.sh it called), all of setup-storage.sh, and the site and certificate of
+# setup-redirect.sh and webapp-site.sh, as they were when the playbook replaced them. Only for
+# test.sh, on a throwaway machine: a server those scripts set up must be adopted without a change,
+# and the role must write the same bytes. Nothing on a server runs this; don't bring it up to date.
 #
 #   left-by-scripts.sh hosting <domain>   # after setup-cloud.sh
 #   left-by-scripts.sh storage <domain>
 #   left-by-scripts.sh redirect <domain>
+#   left-by-scripts.sh webapp <app>
 set -Eeuo pipefail
 trap 'printf "\nError: the step on line %s failed\n" "$LINENO" >&2' ERR
 
@@ -49,6 +50,67 @@ EOF
   certbot --nginx -d "$DOMAIN" -d "www.$DOMAIN" --non-interactive --agree-tos \
     --register-unsafely-without-email --keep-until-expiring --no-redirect >/dev/null
   systemctl reload nginx
+  exit 0
+fi
+
+if [ "$PART" = webapp ]; then
+  APP="$2"
+  HOST="$APP.codeqlick.com"
+  AVAILABLE="/etc/nginx/sites-available/$HOST.conf"
+  WEB_PORT="$(setting WEB_PORT)"
+  API_PORT="$(setting API_PORT)"
+  upgrade="${APP//-/_}_connection_upgrade"
+  extra=""
+  # The account and status sites have no WebSocket: the website serves every address.
+  ws="
+    location = /ws {
+        proxy_pass http://127.0.0.1:$API_PORT/v1/$APP/ws;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \$$upgrade;
+        proxy_set_header Host \$host;
+        proxy_set_header Origin \$http_origin;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+    }
+"
+  case "$APP" in account | status) ws="" ;; esac
+  # HTTP only on purpose: certbot adds the TLS listener and the redirect.
+  cat >"$AVAILABLE" <<CONF
+# $HOST: one of Codeqlick's web apps (architecture 6.3), written by codeqlick-webapp-site.
+# The website serves its pages; /ws is the app's WebSocket in the API (/v1/$APP/ws).
+
+map \$http_upgrade \$$upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $HOST;
+    http2 on;
+
+    client_max_body_size 1m;
+$extra$ws
+    location / {
+        proxy_pass http://127.0.0.1:$WEB_PORT;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Forwarded-Host \$host;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    }
+}
+CONF
+  ln -sf "$AVAILABLE" "/etc/nginx/sites-enabled/$HOST.conf"
+  nginx -t -q
+  systemctl reload nginx
+  certbot --nginx -d "$HOST" --non-interactive --redirect
   exit 0
 fi
 
