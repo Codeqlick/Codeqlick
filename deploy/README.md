@@ -1101,9 +1101,10 @@ The console (codeqlick.com/en/console, a part of the website) publishes itself; 
    docker compose -f docker-compose.prod.yml up -d api
    ```
 
-   Don't release or recreate the API before the real run has ended without the note "The hosting
+   Don't release or recreate the API before the real run has ended without two notes: "The hosting
    site was not looked at" (it ends without an error and names what is missing: the certificate,
-   `options-ssl-nginx.conf` or the key): `CLOUD_HOSTING_DOMAIN` is already in `.env`, and the API
+   `options-ssl-nginx.conf` or the key), and that the hosting domain "was left alone" (its record
+   points elsewhere: change it in OVH). `CLOUD_HOSTING_DOMAIN` is already in `.env`, and the API
    would accept deployments that no Nginx site serves yet.
 
    The script creates the folders (owned by the API container's user, 1000:1000) and their pages,
