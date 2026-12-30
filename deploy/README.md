@@ -982,8 +982,8 @@ Ansible, on the server itself, as root: the web apps' sites and the account and 
 (with their certificates), the redirects of the brand's other domains (`REDIRECT_DOMAINS` in
 `.env`), Cloud's hosting site with its protection snippets and key file, the S3 site (when
 `CLOUD_STORAGE_ENDPOINT` is set), and the two blocks Cloud needs in the API's site. For the hosting
-and S3 sites it is the only way; for the rest it does what `webapp-site.sh`, `setup-redirect.sh`
-and `api-uploads.sh` do, and adopts what they left. The wildcard certificate, the
+and S3 sites and the redirects it is the only way; for the rest it does what `webapp-site.sh` and
+`api-uploads.sh` do, and adopts what they left. The wildcard certificate, the
 `cloud/` folders, the web-app helper and its sudo rule stay for now with `setup-cloud.sh`,
 `setup-webapps.sh` and `webapp-site.sh`.
 
@@ -1067,8 +1067,6 @@ cd /srv/codeqlick && sudo sh deploy/production/run.sh
 It points `@` and `www` at the server through OVH's API (replacing OVH's parking records; MX and
 the rest stay), adds the Nginx site `redirect-<domain>.conf` and gets the certificate for both
 names. Safe to run again; if the names don't resolve here yet, run it again a few minutes later.
-(`setup-redirect.sh`, which did the same and overwrites any `A` record, goes once the playbook has
-managed the DNS on the server.)
 
 To check it, both must answer `301`: `curl -sI https://codeqlick.es` and
 `curl -sI https://www.codeqlick.es`. A certificate error means the last step didn't finish: run the
@@ -1108,12 +1106,12 @@ The console (codeqlick.com/en/console, a part of the website) publishes itself; 
    `options-ssl-nginx.conf` or the key): `CLOUD_HOSTING_DOMAIN` is already in `.env`, and the API
    would accept deployments that no Nginx site serves yet.
 
-   The script adds the `@` and `*` A records, creates the folders (owned by the API container's user,
-   1000:1000) and their pages, gets the wildcard certificate through OVH's DNS
+   The script creates the folders (owned by the API container's user, 1000:1000) and their pages,
+   gets the wildcard certificate through OVH's DNS
    (`python3-certbot-dns-ovh`; renewed by certbot's timer), and saves `CLOUD_HOSTING_DOMAIN` and
-   `CLOUD_PROTECTION_KEY` in `.env`. The playbook ("DNS records and Nginx sites from a playbook") installs the
-   hosting site and its snippets, and lets the API's site take 50 MB deployments. Both are safe to
-   run again.
+   `CLOUD_PROTECTION_KEY` in `.env`. The playbook ("DNS records and Nginx sites from a playbook") adds
+   the `@` and `*` A records, installs the hosting site and its snippets, and lets the API's site
+   take 50 MB deployments. Both are safe to run again.
 
    Run the playbook again (check mode first) whenever `deploy/nginx/cloud-hosting.conf.template`,
    `cloud-storage.conf.template`, `cloud-protection.conf` or `cloud-rule-headers.conf` changes: a

@@ -347,7 +347,7 @@ api_site old tls
 as_scripts "$ROOT/deploy/setup-cloud.sh" $HOSTING >"$LOGS/b-cloud.log" 2>&1 || { tail -n 30 "$LOGS/b-cloud.log" >&2; fail "B: setup-cloud.sh"; }
 as_scripts "$HERE/left-by-scripts.sh" hosting $HOSTING >"$LOGS/b-hosting.log" 2>&1 || { tail -n 30 "$LOGS/b-hosting.log" >&2; fail "B: the hosting site as the script left it"; }
 as_scripts "$HERE/left-by-scripts.sh" storage $HOSTING >"$LOGS/b-storage.log" 2>&1 || { tail -n 30 "$LOGS/b-storage.log" >&2; fail "B: the S3 site as the script left it"; }
-as_scripts "$ROOT/deploy/setup-redirect.sh" $REDIRECT >"$LOGS/b-redirect.log" 2>&1 || { tail -n 30 "$LOGS/b-redirect.log" >&2; fail "B: setup-redirect.sh"; }
+as_scripts "$HERE/left-by-scripts.sh" redirect $REDIRECT >"$LOGS/b-redirect.log" 2>&1 || { tail -n 30 "$LOGS/b-redirect.log" >&2; fail "B: the redirect as the script left it"; }
 for app in $(sh "$ROOT/deploy/webapps.sh") account status; do
   as_scripts "$ROOT/deploy/webapp-site.sh" "$app" >>"$LOGS/b-webapps.log" 2>&1 || { tail -n 30 "$LOGS/b-webapps.log" >&2; fail "B: webapp-site.sh $app"; }
 done
@@ -784,6 +784,7 @@ if want U; then
   grep -qx "CLOUD_HOSTING_DOMAIN=$HOSTING" "$ROOT/.env" || fail "U: the hosting domain isn't in .env"
   key=$(sed -n 's/^CLOUD_PROTECTION_KEY=//p' "$ROOT/.env")
   printf '%s\n' "$key" | grep -qxE '[0-9a-f]{64}' || fail "U: no protection key in .env"
+  if grep -qE '^A |^==> DNS' "$LOGS/u-cloud.log"; then fail "U: setup-cloud.sh still changes DNS records"; fi
   if grep -q "$key" "$LOGS/u-cloud.log"; then fail "U: the key is in the log"; fi
   role u-real
   if grep -q "$key" "$LOGS/u-real.log"; then fail "U: the key is in the playbook's log"; fi

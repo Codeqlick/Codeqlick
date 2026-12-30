@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # What the retired scripts left in /etc/nginx: the Nginx part of setup-cloud.sh (with the
-# api-uploads.sh it called) and all of setup-storage.sh, as they were when the `sites` role replaced them. Only for test.sh, on a
-# throwaway machine: a server those scripts set up must be adopted without a change, and the role
+# api-uploads.sh it called), all of setup-storage.sh and the site and certificate of
+# setup-redirect.sh, as they were when the playbook replaced them. Only for test.sh, on a throwaway
+# machine: a server those scripts set up must be adopted without a change, and the role
 # must write the same bytes. Nothing on a server runs this; don't bring it up to date.
 #
 #   left-by-scripts.sh hosting <domain>   # after setup-cloud.sh
 #   left-by-scripts.sh storage <domain>
+#   left-by-scripts.sh redirect <domain>
 set -Eeuo pipefail
 trap 'printf "\nError: the step on line %s failed\n" "$LINENO" >&2' ERR
 
@@ -26,6 +28,26 @@ if [ "$PART" = storage ]; then
   sed "s/__DOMAIN__/$DOMAIN/g" deploy/nginx/cloud-storage.conf.template >"$SITE"
   ln -sf "$SITE" /etc/nginx/sites-enabled/cloud-storage.conf
   nginx -t
+  systemctl reload nginx
+  exit 0
+fi
+
+if [ "$PART" = redirect ]; then
+  SITE="/etc/nginx/sites-available/redirect-$DOMAIN.conf"
+  cat >"$SITE" <<EOF
+# Managed by deploy/setup-redirect.sh: $DOMAIN goes to https://codeqlick.com (301, path kept).
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $DOMAIN www.$DOMAIN;
+    return 301 https://codeqlick.com\$request_uri;
+}
+EOF
+  ln -sfn "$SITE" "/etc/nginx/sites-enabled/redirect-$DOMAIN.conf"
+  nginx -t -q
+  systemctl reload nginx
+  certbot --nginx -d "$DOMAIN" -d "www.$DOMAIN" --non-interactive --agree-tos \
+    --register-unsafely-without-email --keep-until-expiring --no-redirect >/dev/null
   systemctl reload nginx
   exit 0
 fi
