@@ -21,7 +21,7 @@ stop() {
 trap stop EXIT
 trap 'exit 1' INT TERM HUP
 
-# --- The site, rendered like setup-cloud.sh does, with the server's paths moved to the folder -----
+# --- The site, rendered like the playbook does, with the server's paths moved to the folder -----
 render() {
   sed -e 's/__DOMAIN_RE__/example\\.test/g' -e 's/__DOMAIN__/example.test/g' \
     -e "s|/srv/codeqlick|$T/srv|g" -e "s|/etc/nginx/|$T/etc/|g" \

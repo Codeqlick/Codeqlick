@@ -3,7 +3,8 @@
 # part 4): run as root by .github/workflows/production.yml after prepare-vm.sh, or by hand in a
 # container. It writes /srv/codeqlick, /etc/nginx, /etc/letsencrypt and /etc/hosts: never run it
 # on a machine you care about. certbot and OVH are stand-ins (fake-certbot, fake-curl); the real
-# scripts the role replaces are run too, so "the files as today's scripts write them" are real.
+# scripts the role shares the server with are run too, and left-by-scripts.sh holds what the retired
+# ones wrote, so "the files the scripts left" are real.
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -62,8 +63,8 @@ if [ -d /tmp/cq-base ]; then
   rm -rf /tmp/cq-base
 fi
 
-# ONLY="A G" runs just those scenarios (A to T); OLD_ROLE=<checkout> puts its older role, run.sh and
-# installer in place of this checkout's, to see that a scenario fails without its fix.
+# ONLY="A G" runs just those scenarios (A to U; B compares with what A leaves, so with A);
+# OLD_ROLE=<checkout> puts its older role, run.sh and installer in place of this checkout's, to see that a scenario fails without its fix.
 want() { [ -z "${ONLY:-}" ] && return 0; case " $ONLY " in *" $1 "*) return 0 ;; esac; return 1; }
 
 # --- the machine ------------------------------------------------------------------------------
@@ -314,12 +315,13 @@ cp -a /etc/nginx /tmp/cq-role/nginx
 
 fi
 if want B; then
-# --- B. the same server set up by today's scripts, then adopted -----------------------------------
-say "B. what today's scripts leave is adopted: nothing to change, and the same files"
+# --- B. the same server set up by the scripts, then adopted -----------------------------------
+say "B. what the scripts left is adopted: nothing to change, and the same files"
 reset_machine
 api_site old tls
 as_scripts "$ROOT/deploy/setup-cloud.sh" $HOSTING >"$LOGS/b-cloud.log" 2>&1 || { tail -n 30 "$LOGS/b-cloud.log" >&2; fail "B: setup-cloud.sh"; }
-as_scripts "$ROOT/deploy/setup-storage.sh" >"$LOGS/b-storage.log" 2>&1 || { tail -n 30 "$LOGS/b-storage.log" >&2; fail "B: setup-storage.sh"; }
+as_scripts "$HERE/left-by-scripts.sh" hosting $HOSTING >"$LOGS/b-hosting.log" 2>&1 || { tail -n 30 "$LOGS/b-hosting.log" >&2; fail "B: the hosting site as the script left it"; }
+as_scripts "$HERE/left-by-scripts.sh" storage $HOSTING >"$LOGS/b-storage.log" 2>&1 || { tail -n 30 "$LOGS/b-storage.log" >&2; fail "B: the S3 site as the script left it"; }
 as_scripts "$ROOT/deploy/setup-redirect.sh" $REDIRECT >"$LOGS/b-redirect.log" 2>&1 || { tail -n 30 "$LOGS/b-redirect.log" >&2; fail "B: setup-redirect.sh"; }
 for app in $(sh "$ROOT/deploy/webapps.sh") account status; do
   as_scripts "$ROOT/deploy/webapp-site.sh" "$app" >>"$LOGS/b-webapps.log" 2>&1 || { tail -n 30 "$LOGS/b-webapps.log" >&2; fail "B: webapp-site.sh $app"; }
@@ -351,8 +353,8 @@ serving "B (adopted)"
 
 fi
 if want C; then
-# --- C. the API's site with nothing of Cloud's: the same result as setup-cloud.sh's -----------------
-say "C. an API site without the uploads and 404 blocks gets what setup-cloud.sh adds"
+# --- C. the API's site with nothing of Cloud's: the same result as the retired script's --------------
+say "C. an API site without the uploads and 404 blocks gets what setup-cloud.sh added"
 reset_machine
 api_site none plain
 printf 'ssl_session_timeout 1d;\n' >/etc/letsencrypt/options-ssl-nginx.conf # what certbot's nginx plugin made for the first site
@@ -366,7 +368,8 @@ reset_machine
 api_site none plain
 printf 'ssl_session_timeout 1d;\n' >/etc/letsencrypt/options-ssl-nginx.conf
 as_scripts "$ROOT/deploy/setup-cloud.sh" $HOSTING >"$LOGS/c-cloud.log" 2>&1 || { tail -n 30 "$LOGS/c-cloud.log" >&2; fail "C: setup-cloud.sh"; }
-same /etc/nginx/sites-available/api.codeqlick.com.conf "$LOGS/c-role.conf" "C: the role and setup-cloud.sh edit the API site differently"
+as_scripts "$HERE/left-by-scripts.sh" hosting $HOSTING >"$LOGS/c-hosting.log" 2>&1 || { tail -n 30 "$LOGS/c-hosting.log" >&2; fail "C: the API site as the script left it"; }
+same /etc/nginx/sites-available/api.codeqlick.com.conf "$LOGS/c-role.conf" "C: the role and the retired script edit the API site differently"
 
 fi
 if want D; then
@@ -737,6 +740,34 @@ if want T; then
   cp "$SRC/deploy/nginx/cloud-hosting.conf.template" "$ROOT/deploy/nginx/cloud-hosting.conf.template"
   role t-fixed
   serving "T (once fixed)"
+fi
+
+# --- U. a new server: setup-cloud.sh, then the playbook --------------------------------------------
+if want U; then
+  say "U. a new hosting domain: setup-cloud.sh leaves Nginx alone, then the playbook makes its sites"
+  reset_machine
+  api_site none tls
+  sed -i '/^CLOUD_PROTECTION_KEY=/d; /^CLOUD_HOSTING_DOMAIN=/d' "$ROOT/.env"
+  nginx_files() { find /etc/nginx /var/cache/nginx -printf '%p %y %m %u:%g -> %l\n' | sort; find /etc/nginx -type f -exec sha256sum {} + | sort; }
+  nginx_files >"$LOGS/u0.nginx"
+  as_scripts "$ROOT/deploy/setup-cloud.sh" $HOSTING >"$LOGS/u-cloud.log" 2>&1 || { tail -n 30 "$LOGS/u-cloud.log" >&2; fail "U: setup-cloud.sh"; }
+  nginx_files >"$LOGS/u1.nginx"
+  same "$LOGS/u0.nginx" "$LOGS/u1.nginx" "U: setup-cloud.sh changed Nginx's files"
+  grep -q 'deploy/production/run.sh' "$LOGS/u-cloud.log" || fail "U: setup-cloud.sh doesn't say what to run next"
+  grep -qx "CLOUD_HOSTING_DOMAIN=$HOSTING" "$ROOT/.env" || fail "U: the hosting domain isn't in .env"
+  key=$(sed -n 's/^CLOUD_PROTECTION_KEY=//p' "$ROOT/.env")
+  printf '%s\n' "$key" | grep -qxE '[0-9a-f]{64}' || fail "U: no protection key in .env"
+  if grep -q "$key" "$LOGS/u-cloud.log"; then fail "U: the key is in the log"; fi
+  role u-real
+  if grep -q "$key" "$LOGS/u-real.log"; then fail "U: the key is in the playbook's log"; fi
+  grep -q "$key" /etc/nginx/cq-cloud-protection-key.conf || fail "U: Nginx didn't get the key"
+  for f in cloud-hosting cloud-storage; do [ -e "/etc/nginx/sites-enabled/$f.conf" ] || fail "U: no $f site"; done
+  api_has_blocks U
+  serving U
+  as_scripts "$ROOT/deploy/setup-cloud.sh" $HOSTING >"$LOGS/u-cloud2.log" 2>&1 || { tail -n 30 "$LOGS/u-cloud2.log" >&2; fail "U: setup-cloud.sh again"; }
+  [ "$(sed -n 's/^CLOUD_PROTECTION_KEY=//p' "$ROOT/.env")" = "$key" ] || fail "U: a second setup-cloud.sh changed the key"
+  role u-again
+  assert_changed u-again zero
 fi
 
 # --- R. what the installer does when installing would touch other packages -----------------------------------------

@@ -978,21 +978,22 @@ request; merging to `main` publishes the page. CI fails if one language has no t
 Ansible, on the server itself, as root: the web apps' sites and the account and status sites
 (with their certificates), the redirects of the brand's other domains (`REDIRECT_DOMAINS` in
 `.env`), Cloud's hosting site with its protection snippets and key file, the S3 site (when
-`CLOUD_STORAGE_ENDPOINT` is set), and the two blocks Cloud needs in the API's site. It does what
-`webapp-site.sh`, `setup-redirect.sh`, `setup-storage.sh`, `api-uploads.sh` and the Nginx part of
-`setup-cloud.sh` do, and adopts what they left. DNS records, the wildcard certificate, the
-`cloud/` folders, the web-app helper and its sudo rule stay with those scripts for now.
+`CLOUD_STORAGE_ENDPOINT` is set), and the two blocks Cloud needs in the API's site. For the hosting
+and S3 sites it is the only way; for the rest it does what `webapp-site.sh`, `setup-redirect.sh`
+and `api-uploads.sh` do, and adopts what they left. DNS records, the wildcard certificate, the
+`cloud/` folders, the web-app helper and its sudo rule stay for now with `setup-cloud.sh`,
+`setup-redirect.sh`, `setup-webapps.sh` and `webapp-site.sh`.
 A release never runs it. It never restarts Nginx (`nginx -t`, then reload; if Nginx rejects what
 it wrote, the previous files are put back) and never touches `/srv/domfeliu`, `/srv/circlesfera*`
 or any Nginx file it doesn't name (`nginx.conf`, `conf.d`, `sudoers`, other projects' sites).
 
 The first time, always check mode. It writes nothing under `/etc` and never reloads Nginx. The
-only things it installs, with a real run too, are the package `python3-venv` (only if missing: it
-first simulates the installation with `apt-get -s` and stops with a message, installing nothing, if
+first run installs Ansible: it says so, and then nothing moves on the screen for a few minutes. Type
+your password before pasting the command (`sudo -v` on its own asks for it). The only things it
+installs, with a real run too, are the package `python3-venv` (only if missing: it first simulates the installation with `apt-get -s` and stops with a message, installing nothing, if
 that would upgrade or remove any package already installed: then look at the list it tells you to
 print, and upgrade those at a quiet time, because it can restart services the other projects use) and
-Ansible in
-`/opt/codeqlick-ansible` (exact version, every file checked against its hash). Only one run goes at
+Ansible in `/opt/codeqlick-ansible` (exact version, every file checked against its hash). Only one run goes at
 a time, check mode included: a second one stops at once saying so (a lock on
 `/run/codeqlick-production.lock`, held until the run ends, also when the SSH session that
 started it dropped and the run kept going). First wait for the release that merging makes (it updates
@@ -1072,24 +1073,35 @@ The console (codeqlick.com/en/console, a part of the website) publishes itself; 
 
    ```bash
    cd /srv/codeqlick && sudo ./deploy/setup-cloud.sh codeqlick.app
+   sudo sh deploy/production/run.sh --check --diff
+   ```
+
+   Read what the playbook would change. Then:
+
+   ```bash
+   sudo sh deploy/production/run.sh
    docker compose -f docker-compose.prod.yml up -d api
    ```
 
-   It adds the `@` and `*` A records, creates the folders (owned by the API container's user,
-   1000:1000) and their pages, gets the wildcard certificate through OVH's DNS
-   (`python3-certbot-dns-ovh`; renewed by certbot's timer), installs the Nginx site, lets the API's
-   site take 50 MB deployments, and saves `CLOUD_HOSTING_DOMAIN` in `.env`. Safe to run again.
+   Don't release or recreate the API before the real run has ended without the note "The hosting
+   site was not looked at" (it ends without an error and names what is missing: the certificate,
+   `options-ssl-nginx.conf` or the key): `CLOUD_HOSTING_DOMAIN` is already in `.env`, and the API
+   would accept deployments that no Nginx site serves yet.
 
-   Run `sudo ./deploy/setup-cloud.sh <domain>` again whenever
-   `deploy/nginx/cloud-hosting.conf.template`, `cloud-protection.conf` or `cloud-rule-headers.conf`
-   changes: a normal deploy does not touch that Nginx
-   site. The script re-renders it, checks it with `nginx -t` (restoring the previous site if it
-   fails) and reloads Nginx; every other step skips what is already done. The branch addresses
-   (`<project>--b-<branch>.<domain>`) changed the template, so run it once after that release is
-   merged, or those addresses won't resolve.
+   The script adds the `@` and `*` A records, creates the folders (owned by the API container's user,
+   1000:1000) and their pages, gets the wildcard certificate through OVH's DNS
+   (`python3-certbot-dns-ovh`; renewed by certbot's timer), and saves `CLOUD_HOSTING_DOMAIN` and
+   `CLOUD_PROTECTION_KEY` in `.env`. The playbook ("Nginx sites from a playbook") installs the
+   hosting site and its snippets, and lets the API's site take 50 MB deployments. Both are safe to
+   run again.
+
+   Run the playbook again (check mode first) whenever `deploy/nginx/cloud-hosting.conf.template`,
+   `cloud-storage.conf.template`, `cloud-protection.conf` or `cloud-rule-headers.conf` changes: a
+   normal deploy does not touch those Nginx files. It checks them with `nginx -t`, puts the previous
+   ones back if Nginx rejects them, and reloads.
 
    The pages visitors see on a hosted address (`deploy/cloud/pages`: nothing published, not found,
-   suspended) are copied to `/srv/codeqlick/cloud/pages` by this script, and by nothing else: a
+   suspended) are copied to `/srv/codeqlick/cloud/pages` by `setup-cloud.sh`, and by nothing else: a
    change to them reaches the server only when it runs again (it links to codeqlick.com since the
    old host went away; until then they show the old address).
 
@@ -1109,16 +1121,18 @@ API; protected ones, or those with rules, ask the API (`/v1/cloud/edge/check`, f
 `/v1/cloud/protection/check`, on 127.0.0.1, with `CLOUD_PROTECTION_KEY`) and keep each answer 60 s. Until the steps below are
 done, the API answers 503 when someone tries to turn it on. Once, as a user with sudo:
 
-1. Run the setup again (the same domain). It creates `CLOUD_PROTECTION_KEY` in `.env` when it is
-   missing, writes it for Nginx in `/etc/nginx/cq-cloud-protection-key.conf` (root, 600), installs
+1. Run the setup again (the same domain), then the playbook. The setup creates
+   `CLOUD_PROTECTION_KEY` in `.env` when it is missing and the folder `cloud/protect/`; the playbook
+   writes the key for Nginx in `/etc/nginx/cq-cloud-protection-key.conf` (root, 600), installs
    the snippet as `/etc/nginx/snippets/cq-cloud-protection.conf` and the headers of `codeqlick.json`
-   rules as `/etc/nginx/snippets/cq-cloud-rule-headers.conf`, creates `cloud/protect/` and the
+   rules as `/etc/nginx/snippets/cq-cloud-rule-headers.conf`, creates the
    cache `/var/cache/nginx/cq-protect`, renders the hosting site again, makes the API's site answer
    404 for `/v1/cloud/protection/` and `/v1/cloud/edge/` and reloads Nginx. It stops if this Nginx lacks
    `ngx_http_auth_request_module` (Ubuntu's package has it: `nginx -V 2>&1 | grep -o auth_request`).
 
    ```bash
    cd /srv/codeqlick && sudo ./deploy/setup-cloud.sh codeqlick.app
+   sudo sh deploy/production/run.sh
    docker compose -f docker-compose.prod.yml up -d api
    ```
 
@@ -1155,7 +1169,7 @@ Architecture 4.13 "Bypass for automation" and 8.3, decision 80. The same check c
 `X-Codeqlick-Bypass` header to the API (`X-Cq-Bypass`, from the `$cq_bypass` map in the hosting site)
 and both cache keys include it, so a bypassed answer is never reused for a request without it. No new
 key or variable, no change to `cq-site`. After the release that ships it, once, as a user with sudo,
-run `cd /srv/codeqlick && sudo ./deploy/setup-cloud.sh codeqlick.app` (the same domain as above): it
+run `cd /srv/codeqlick && sudo sh deploy/production/run.sh`: it
 rewrites the snippet and the hosting site and reloads Nginx after `nginx -t`. Custom domains need
 nothing more: they share the hosting site's `http`-level map and the rewritten snippet. Check it: with
 a token from the console (`codeqlick protect bypass`) on a protected test project,
@@ -1173,7 +1187,7 @@ marker, so sites with neither never reach the API. Otherwise the API's answer ca
 add (`X-Cq-H-<name>`, added by `/etc/nginx/snippets/cq-cloud-rule-headers.conf`, one line per name
 of the fixed list: keep it in step with the API's list). A rule's `Cache-Control` replaces the
 one-year default of hashed assets. Nothing is set up beyond the steps of "Password protection" above
-(run `setup-cloud.sh` again, reinstall `cq-site`, add the custom domains again); there is no new
+(run the playbook again, reinstall `cq-site`, add the custom domains again); there is no new
 environment variable. Until a custom domain's site is added again it keeps its old `try_files`, so
 rules and headers don't apply to it (its protection does).
 
@@ -1397,7 +1411,8 @@ service (one node; data in the `cloud-storage-data` volume). Its S3 API is publi
    ```
 
 2. `docker compose -f docker-compose.prod.yml up -d` (or deploy) as `cqadmin`.
-3. `sudo ./deploy/setup-storage.sh` installs the Nginx site and reloads Nginx.
+3. `sudo sh deploy/production/run.sh` (check mode first) installs the Nginx site, because
+   `CLOUD_STORAGE_ENDPOINT` is set, and reloads Nginx.
 4. The API gives the node its layout the first time a bucket is made (`CLOUD_STORAGE_CAPACITY_GB`,
    100 by default). Check: `curl -sI https://s3.codeqlick.app` answers `403` from Garage.
 
@@ -1412,8 +1427,8 @@ after the deploy that brings it:
 1. The deploy recreates `cloud-storage` (its ports changed). If it didn't, as `cqadmin`:
    `docker compose -f docker-compose.prod.yml up -d cloud-storage`. Check:
    `curl -sI http://127.0.0.1:3902` answers from Garage.
-2. `sudo ./deploy/setup-storage.sh` again (idempotent): it renders the S3 site with the new
-   `/_public/` location and reloads Nginx.
+2. `sudo sh deploy/production/run.sh`: it renders the S3 site with the new `/_public/` location
+   and reloads Nginx.
 3. Check: `curl -sI https://s3.codeqlick.app/_public/no-such-bucket/x` answers `404` from Garage,
    with `Content-Security-Policy: sandbox`.
 
