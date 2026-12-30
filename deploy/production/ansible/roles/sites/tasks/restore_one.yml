@@ -1,0 +1,57 @@
+---
+# One record of the journal. A file is acted on only while it is still what this run left: if its
+# content is the previous one only its mode and owner go back; if it is what the run wrote it goes
+# back whole (or is removed when it didn't exist). In both cases a link the run made goes too, also
+# when the file was there before without one. Anything else was changed by someone since (certbot, a
+# release, a hand edit) and is left alone, link included, and named in the notes.
+- name: Read the record
+  ansible.builtin.slurp:
+    src: "{{ sites_meta_path }}"
+  register: sites_meta_raw
+- name: The record
+  ansible.builtin.set_fact:
+    sites_rec: "{{ sites_meta_raw.content | b64decode | from_json }}"
+- name: "Look at the file as it is now, {{ sites_rec.dest }}"
+  ansible.builtin.stat:
+    path: "{{ sites_rec.dest }}"
+  register: sites_now
+- name: What to do with it
+  ansible.builtin.set_fact:
+    sites_act: >-
+      {{ 'none' if (not sites_rec.existed and not sites_now.stat.exists)
+      else ('mode' if (sites_rec.existed and sites_now.stat.checksum | default('?') == sites_rec.old_sum)
+      else ('full' if (sites_now.stat.checksum | default('?') == sites_rec.new_sum) else 'alone')) }}
+- name: "Put back the mode and owner of {{ sites_rec.dest }}"
+  ansible.builtin.file:
+    path: "{{ sites_rec.dest }}"
+    owner: "{{ sites_rec.uid }}"
+    group: "{{ sites_rec.gid }}"
+    mode: "{{ sites_rec.mode }}"
+  when: sites_act == 'mode'
+- name: "Put back {{ sites_rec.dest }}"
+  ansible.builtin.copy:
+    src: "{{ sites_meta_path | regex_replace('[.]meta$', '.file') }}"
+    dest: "{{ sites_rec.dest }}"
+    remote_src: true
+    owner: "{{ sites_rec.uid }}"
+    group: "{{ sites_rec.gid }}"
+    mode: "{{ sites_rec.mode }}"
+  when: sites_act == 'full' and sites_rec.existed
+  no_log: "{{ sites_rec.secret }}"
+- name: "Remove the link made for {{ sites_rec.dest }}"
+  ansible.builtin.file:
+    path: "{{ sites_rec.link }}"
+    state: absent
+  when: sites_act != 'alone' and sites_rec.link != '' and not sites_rec.link_existed
+- name: "Remove the file that did not exist before, {{ sites_rec.dest }}"
+  ansible.builtin.file:
+    path: "{{ sites_rec.dest }}"
+    state: absent
+  when: sites_act == 'full' and not sites_rec.existed
+- name: "Leave alone, and say so: {{ sites_rec.dest }}"
+  ansible.builtin.set_fact:
+    sites_left_alone: "{{ sites_left_alone + [sites_rec.dest] }}"
+    sites_notes: >-
+      {{ sites_notes + [sites_rec.dest ~ ' changed after an interrupted or failed run wrote it (certbot, a release or a hand edit),'
+      ~ ' so it was not put back, and neither was its link.'] }}
+  when: sites_act == 'alone'

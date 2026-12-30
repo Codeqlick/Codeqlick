@@ -1,0 +1,3 @@
+---
+# The strictest profile, no rule skipped.
+profile: production

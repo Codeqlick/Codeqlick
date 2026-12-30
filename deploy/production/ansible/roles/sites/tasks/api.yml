@@ -1,0 +1,69 @@
+---
+# The API's site (api.codeqlick.com) was copied once from deploy/nginx/ and then changed by
+# certbot, so it is never written whole: only the two things Cloud needs are added to it when
+# missing, as setup-cloud.sh and api-uploads.sh do (builds of up to 55 MB; 404 for the routes only
+# the hosting sites' Nginx may call). They are added before every `location / {`, as the scripts
+# do, and then checked: the server block that has the certificate (the HTTPS one) must have both,
+# or the run says so. Everything else in the file stays byte for byte. A mention in a comment
+# doesn't count as the directive.
+- name: Look for the API's site
+  ansible.builtin.stat:
+    path: "{{ sites_nginx }}/sites-available/api.codeqlick.com.conf"
+  register: sites_api_stat
+- name: A server without the API's site (a build server of its own) has nothing to do
+  ansible.builtin.set_fact:
+    sites_notes: "{{ sites_notes + ['No API site here: its uploads and 404 blocks were not looked at.'] }}"
+  when: not sites_api_stat.stat.exists
+- name: The API's site
+  when: sites_api_stat.stat.exists
+  block:
+    - name: Read it
+      ansible.builtin.slurp:
+        src: "{{ sites_nginx }}/sites-available/api.codeqlick.com.conf"
+      register: sites_api_file
+    - name: The uploads block
+      ansible.builtin.set_fact:
+        sites_api_uploads: >-
+          {{ sites_api_text
+          if (sites_api_text is search("(?m)^[ \t]*location[^\n#]*v1/cloud/(\(\?:)?projects"))
+          else (sites_api_text | regex_replace("(?m)^([ \t]*location[ \t]*/[ \t]*\{)",
+          lookup('ansible.builtin.template', 'api-uploads-block.j2') ~ "\1", multiline=true)) }}
+      vars:
+        sites_api_text: "{{ sites_api_file.content | b64decode }}"
+    - name: Builds of up to 55 MB from the old form of the block
+      ansible.builtin.set_fact:
+        sites_api_old_uploads: >-
+          {{ sites_api_uploads | replace("location ~ ^/v1/cloud/projects/[^/]+/deployments$ {",
+          "location ~ ^/v1/cloud/(?:projects/[^/]+/deployments|builder/builds/[^/]+/finish)$ {") }}
+    - name: The 404 block
+      ansible.builtin.set_fact:
+        sites_api_new: >-
+          {{ sites_api_old_uploads
+          if (sites_api_old_uploads is search("(?m)^[ \t]*location[^\n#]*cloud/\(\?:protection\|edge\)"))
+          else (sites_api_old_uploads | replace("^/v1/cloud/protection(?:/|$)", "^/v1/cloud/(?:protection|edge)(?:/|$)"))
+          if (sites_api_old_uploads is search("(?m)^[ \t]*location[^\n#]*cloud/protection\(\?:/\|\$\)"))
+          else (sites_api_old_uploads | regex_replace("(?m)^([ \t]*location[ \t]*/[ \t]*\{)",
+          lookup('ansible.builtin.template', 'api-404-block.j2') ~ "\1", multiline=true)) }}
+    - name: The API's site, with both
+      ansible.builtin.include_tasks: put.yml
+      vars:
+        sites_put:
+          dest: "{{ sites_nginx }}/sites-available/api.codeqlick.com.conf"
+          content: "{{ sites_api_new }}"
+    - name: The server blocks with a certificate that lack one of them
+      ansible.builtin.set_fact:
+        sites_api_lacking: >-
+          {{ sites_api_new.split('server {')
+          | select('search', '(?m)^[ \t]*ssl_certificate[ \t]')
+          | reject('search', '(?m)^[ \t]*location[^\n#]*builder/builds/')
+          | list | length
+          + (sites_api_new.split('server {')
+          | select('search', '(?m)^[ \t]*ssl_certificate[ \t]')
+          | reject('search', '(?m)^[ \t]*location[^\n#]*cloud/\(\?:protection\|edge\)')
+          | list | length) }}
+    - name: Say it
+      ansible.builtin.set_fact:
+        sites_notes: >-
+          {{ sites_notes + ['The HTTPS server block of the API site lacks the uploads or the 404 block (an unusual layout): '
+          ~ 'look at /etc/nginx/sites-available/api.codeqlick.com.conf and deploy/nginx/api.codeqlick.com.conf.'] }}
+      when: sites_api_lacking | int > 0

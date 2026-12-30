@@ -1,0 +1,117 @@
+name: Production server
+
+# The playbook of production's Nginx sites (architecture 8.6, part 4): lint at exact versions, then
+# a real run in a throwaway Ubuntu 24.04 container with a real Nginx, stand-ins for certbot and OVH, another
+# project's site on the same machine, and the real scripts the role replaces
+# (deploy/production/test/test.sh). Not a required check, and not in the Deploy workflow's list.
+on:
+  pull_request:
+    paths:
+      - 'deploy/production/**'
+      - 'deploy/ansible-install.sh'
+      - 'deploy/runner/ansible/requirements*.txt'
+      - 'deploy/nginx/**'
+      - 'deploy/webapp-site.sh'
+      - 'deploy/webapps.sh'
+      - 'deploy/setup-cloud.sh'
+      - 'deploy/setup-redirect.sh'
+      - 'deploy/setup-storage.sh'
+      - 'deploy/api-uploads.sh'
+      - 'codeqlick-backend/src/common/webapps.ts'
+      - '.github/workflows/production.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/production/**'
+      - 'deploy/ansible-install.sh'
+      - 'deploy/runner/ansible/requirements*.txt'
+      - 'deploy/nginx/**'
+      - 'deploy/webapp-site.sh'
+      - 'deploy/webapps.sh'
+      - 'deploy/setup-cloud.sh'
+      - 'deploy/setup-redirect.sh'
+      - 'deploy/setup-storage.sh'
+      - 'deploy/api-uploads.sh'
+      - 'codeqlick-backend/src/common/webapps.ts'
+      - '.github/workflows/production.yml'
+
+concurrency:
+  group: production-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: deploy/production/ansible
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install ansible-lint and Ansible (the apps' machine's pins, every file checked against its hash)
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install -q --require-hashes --only-binary :all: -r ../../runner/ansible/requirements-lint.txt
+          "$RUNNER_TEMP/lint/bin/ansible" --version | head -n 1
+          "$RUNNER_TEMP/lint/bin/ansible-lint" --version
+
+      - name: Syntax
+        run: PATH="$RUNNER_TEMP/lint/bin:$PATH" ansible-playbook --syntax-check site.yml
+
+      - name: ansible-lint (production profile, no rule skipped)
+        run: PATH="$RUNNER_TEMP/lint/bin:$PATH" ansible-lint
+
+      # Every scenario of test.sh must be in exactly one of the converge jobs below: one that is in
+      # none would never run in CI.
+      - name: Every scenario of test.sh is in a converge job
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          grep -oE '^if want [A-Z0-9]+' deploy/production/test/test.sh | awk '{print $3}' | sort >"$RUNNER_TEMP/defined"
+          grep -E '^ +only: ' .github/workflows/production.yml | sed -E 's/^ +only: //; s/"//g' | tr ' ' '\n' | sort >"$RUNNER_TEMP/listed"
+          diff "$RUNNER_TEMP/defined" "$RUNNER_TEMP/listed" || { echo "::error::a scenario of test.sh is in no converge job, or in two (or a job names one that doesn't exist)"; exit 1; }
+
+  converge:
+    name: Playbook against a real Nginx (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: today's scripts, adoption, a broken template
+            only: "A B C D E F"
+          - name: rollbacks, kills, other projects' files
+            only: "G H H2 I I2 J K L"
+          - name: interrupted runs, two runs, names served elsewhere
+            only: "M N O P Q S T"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # In a container, not on the VM itself: some of GitHub's VMs run a proxy of theirs on port 443,
+      # which Nginx needs. The container has its own network and is as disposable as the VM.
+      - name: The playbook, check mode, real runs, kills, the scripts it replaces (these scenarios only)
+        env:
+          ONLY: ${{ matrix.only }}
+        run: |
+          docker run --name converge -e ONLY -e TEST_LOGS=/logs/run \
+            -v "$PWD:/src:ro" -v /tmp/cq-logs:/logs ubuntu:24.04 \
+            sh -c 'sh /src/deploy/production/test/prepare-vm.sh && sh /src/deploy/production/test/test.sh'
+
+      - name: What the playbook said (when something failed)
+        if: failure()
+        run: |
+          sudo find /tmp/cq-logs/run -maxdepth 1 -name '*.log' | sort | while read -r f; do
+            echo "::group::$f"; sudo tail -n 80 "$f" || true; echo "::endgroup::"
+          done

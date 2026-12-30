@@ -1,0 +1,7 @@
+# Managed by deploy/production: {{ sites_redirect }} goes to {{ sites_redirect_target }} (301, path kept).
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ sites_redirect }} www.{{ sites_redirect }};
+    return 301 {{ sites_redirect_target }}$request_uri;
+}

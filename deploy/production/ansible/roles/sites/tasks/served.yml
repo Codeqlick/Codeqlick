@@ -1,0 +1,27 @@
+---
+# Which other file serves these names (sites_names)? Nginx only warns about two sites with the same
+# server_name, and the first one read wins, so a site made here could take over another project's
+# domain, or certbot be asked for it. Asked of `nginx -T` (every file Nginx loads, wherever it is
+# included from; files/served.awk), whose output holds other projects' configuration and is never
+# printed or logged: only the path of a file that serves a name comes out. Our own files don't count.
+- name: Which loaded files serve them
+  ansible.builtin.command:
+    argv: [awk, -v, "names={{ sites_names | join(' ') }}", -f, "{{ role_path }}/files/served.awk"]
+    stdin: "{{ sites_dump.stdout }}"
+  register: sites_awk
+  changed_when: false
+  check_mode: false
+  no_log: true
+- name: Those that are not ours
+  ansible.builtin.set_fact:
+    sites_elsewhere: >-
+      {{ sites_awk.stdout_lines
+      | reject('search', '/(' ~ ([sites_own, 'cloud-hosting.conf', 'cloud-storage.conf'] | map('regex_escape') | join('|')) ~ ')$')
+      | list }}
+- name: Say that the site is left alone
+  ansible.builtin.set_fact:
+    sites_notes: >-
+      {{ sites_notes + [(sites_names | join(' and ')) ~ ': already served by ' ~ (sites_elsewhere | join(', '))
+      ~ ', so this role leaves it alone (no site, no certificate).'] }}
+    sites_blocked: "{{ sites_blocked + sites_names }}"
+  when: sites_elsewhere | length > 0

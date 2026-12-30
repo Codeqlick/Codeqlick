@@ -1,0 +1,52 @@
+---
+- name: "Look for the certificate of {{ sites_job.names[0] }}"
+  ansible.builtin.stat:
+    path: "{{ sites_le }}/live/{{ sites_job.names[0] }}"
+  register: sites_live
+- name: Read its site
+  ansible.builtin.slurp:
+    src: "{{ sites_job.site }}"
+  register: sites_site_text
+  failed_when: false
+- name: Does the site already have one
+  ansible.builtin.set_fact:
+    sites_certified: >-
+      {{ sites_live.stat.exists or (sites_site_text.content is defined
+      and ((sites_site_text.content | b64decode) is search("(?m)^[ \t]*ssl_certificate[ \t]"))) }}
+- name: Where its names point
+  ansible.builtin.command:
+    argv: [getent, ahostsv4, "{{ sites_name }}"]
+  loop: "{{ sites_job.names }}"
+  loop_control:
+    loop_var: sites_name
+  register: sites_dns
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: not sites_certified
+- name: Can it have one now
+  ansible.builtin.set_fact:
+    sites_points_here: >-
+      {{ sites_dns.results | selectattr('stdout_lines', 'truthy')
+      | selectattr('stdout_lines.0', 'match', '^' ~ (sites_ip | replace('.', '[.]')) ~ '[ \t]') | list | length == sites_job.names | length }}
+  when: not sites_certified
+- name: It can
+  ansible.builtin.set_fact:
+    sites_cert_ready: "{{ sites_cert_ready | default([]) + [sites_job] }}"
+  when: not sites_certified and sites_points_here
+- name: It cannot yet
+  ansible.builtin.set_fact:
+    sites_notes: >-
+      {{ sites_notes + ['No certificate yet for ' ~ (sites_job.names | join(' and '))
+      ~ ': its name does not point to ' ~ sites_ip ~ ' here yet (run this again once its DNS answers).'] }}
+  when: not sites_certified and not sites_points_here
+- name: A certificate folder with a site that doesn't use it
+  ansible.builtin.set_fact:
+    sites_notes: >-
+      {{ sites_notes + [sites_job.names[0] ~ ' has a certificate (' ~ sites_le ~ '/live/' ~ sites_job.names[0]
+      ~ ') but its site has no ssl_certificate line, so it serves plain HTTP: look at it (certbot install --cert-name '
+      ~ sites_job.names[0] ~ ').'] }}
+  when:
+    - sites_live.stat.exists
+    - sites_site_text.content is defined
+    - not ((sites_site_text.content | b64decode) is search("(?m)^[ \t]*ssl_certificate[ \t]"))

@@ -1,0 +1,59 @@
+---
+# Read as plain text from .env, like the scripts do (the last line of a name wins); never printed.
+- name: Read .env
+  ansible.builtin.slurp:
+    src: "{{ sites_root }}/.env"
+  register: sites_env_file
+  no_log: true
+- name: Read the list of web apps
+  ansible.builtin.slurp:
+    src: "{{ sites_root }}/codeqlick-backend/src/common/webapps.ts"
+  register: sites_webapps_file
+- name: Read Nginx's configuration
+  ansible.builtin.slurp:
+    src: "{{ sites_nginx }}/nginx.conf"
+  register: sites_nginx_conf
+- name: The settings
+  ansible.builtin.set_fact:
+    sites_ip: "{{ (sites_env_file.content | b64decode) | regex_findall('(?m)^SITES_SERVER_IP=(.*)$') | last | default('') }}"
+    sites_web_port: "{{ ((sites_env_file.content | b64decode) | regex_findall('(?m)^WEB_PORT=(.*)$') | last | default('')) or '3010' }}"
+    sites_api_port: "{{ ((sites_env_file.content | b64decode) | regex_findall('(?m)^API_PORT=(.*)$') | last | default('')) or '4010' }}"
+    sites_hosting_domain: "{{ (sites_env_file.content | b64decode) | regex_findall('(?m)^CLOUD_HOSTING_DOMAIN=(.*)$') | last | default('') }}"
+    sites_storage_endpoint: "{{ (sites_env_file.content | b64decode) | regex_findall('(?m)^CLOUD_STORAGE_ENDPOINT=(.*)$') | last | default('') }}"
+    sites_redirect_domains_raw: "{{ (sites_env_file.content | b64decode) | regex_findall('(?m)^REDIRECT_DOMAINS=(.*)$') | last | default('') }}"
+    sites_app_names_raw: >-
+      {{ (sites_webapps_file.content | b64decode) | regex_findall("(?m)^export const WEBAPPS = \[(.*)\] as const;$") | first | default('') }}
+    sites_nginx_user: >-
+      {{ (sites_nginx_conf.content | b64decode) | regex_findall("(?m)^\s*user\s+([^\s;]+)") | first | default('www-data') }}
+  no_log: true
+- name: The lists
+  ansible.builtin.set_fact:
+    sites_app_names: >-
+      {{ (sites_app_names_raw | replace("'", '') | replace(' ', '') | split(',') | select('match', sites_app_re) | reject('in', sites_reserved) | list)
+      + sites_extra_apps }}
+    sites_redirect_domains: >-
+      {{ sites_redirect_domains_raw | regex_replace('[ ,]+', ' ') | trim | split(' ') | reject('equalto', '') | list }}
+- name: What this run keeps track of
+  ansible.builtin.set_fact:
+    sites_written: []
+    sites_notes: []
+    sites_blocked: []
+    sites_left_alone: []
+    sites_cert_jobs: []
+- name: The settings are what they should be
+  ansible.builtin.assert:
+    that:
+      - sites_ip is match(sites_ipv4_re)
+      - sites_web_port is match(sites_port_re)
+      - sites_api_port is match(sites_port_re)
+      - sites_hosting_domain == '' or sites_hosting_domain is match(sites_domain_re)
+      - sites_hosting_domain != sites_zone
+      - not sites_hosting_domain.endswith('.' ~ sites_zone)
+      - sites_app_names | length > sites_extra_apps | length
+      - sites_redirect_domains | select('match', sites_domain_re) | list | length == sites_redirect_domains | length
+      - sites_redirect_domains | select('equalto', sites_zone) | list | length == 0
+      - sites_redirect_domains | select('search', '[.]' ~ sites_zone ~ '$') | list | length == 0
+    fail_msg: >-
+      .env needs SITES_SERVER_IP (an IPv4 address), optionally WEB_PORT, API_PORT, CLOUD_HOSTING_DOMAIN
+      (not a codeqlick.com name), REDIRECT_DOMAINS (domains separated by spaces or commas), and the web
+      apps' list must be readable in codeqlick-backend/src/common/webapps.ts.

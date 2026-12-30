@@ -14,12 +14,12 @@
 # Anything else goes to ansible-playbook: --check --diff shows what would change, -e
 # runner_allow_downgrade=true accepts a pin older than what is installed.
 #
-# It installs Ansible (exact version, every file checked against the hashes in
-# ansible/requirements.txt) into its own virtual environment and runs the playbook on this machine.
+# It installs Ansible (deploy/ansible-install.sh: exact version, every file checked against the
+# hashes in ansible/requirements.txt) into its own virtual environment and runs the playbook on this
+# machine.
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-VENV=/opt/codeqlick-ansible
 [ "$(id -u)" -eq 0 ] || { echo "Run it as root (sudo)." >&2; exit 1; }
 
 CQ_VPS_IP='' CQ_VPS_PUBLIC_KEY='' CQ_DISK_GB=''
@@ -44,14 +44,10 @@ done
 [ -n "$CQ_VPS_IP" ] || { echo "--vps-ip is required: the production VPS's public IPv4 address." >&2; exit 2; }
 export CQ_VPS_IP CQ_VPS_PUBLIC_KEY CQ_DISK_GB
 
-dpkg -s python3-venv >/dev/null 2>&1 || { apt-get update -qq && apt-get install -y -qq python3-venv >/dev/null; }
-[ -x "$VENV/bin/pip" ] || python3 -m venv "$VENV"
-# Installed again only when the pins change; pip refuses any file whose hash isn't in the list.
-cmp -s "$HERE/ansible/requirements.txt" "$VENV/requirements.txt" || {
-  "$VENV/bin/pip" install -q --require-hashes --only-binary :all: -r "$HERE/ansible/requirements.txt"
-  cp "$HERE/ansible/requirements.txt" "$VENV/requirements.txt"
-}
+# shellcheck source=../ansible-install.sh
+. "$HERE/../ansible-install.sh"
+install_ansible "$HERE/ansible/requirements.txt"
 
 cd "$HERE/ansible"
 export LC_ALL=C.UTF-8
-exec "$VENV/bin/ansible-playbook" site.yml "$@"
+exec "$ANSIBLE_VENV/bin/ansible-playbook" site.yml "$@"

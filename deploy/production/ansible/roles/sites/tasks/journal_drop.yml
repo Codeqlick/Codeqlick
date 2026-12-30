@@ -1,0 +1,13 @@
+---
+# The journal is renamed first and the renamed folder deleted after: a delete that is interrupted
+# leaves a folder nobody reads (the next run deletes it), never a record without its copy.
+- name: Rename the journal
+  ansible.builtin.command:
+    argv: [mv, -T, "{{ sites_journal }}", "{{ sites_journal }}.gone"]
+    removes: "{{ sites_journal }}"
+  changed_when: false
+- name: Delete it
+  ansible.builtin.file:
+    path: "{{ sites_journal }}.gone"
+    state: absent
+  changed_when: false

@@ -7,11 +7,13 @@ on:
   pull_request:
     paths:
       - 'deploy/runner/**'
+      - 'deploy/ansible-install.sh'
       - '.github/workflows/runner.yml'
   push:
     branches: [main]
     paths:
       - 'deploy/runner/**'
+      - 'deploy/ansible-install.sh'
       - '.github/workflows/runner.yml'
 
 concurrency:

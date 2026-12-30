@@ -1,0 +1,141 @@
+---
+# Codeqlick's own Nginx sites and their certificates (architecture 8.6, part 4). Every file the
+# role writes is named in its tasks; nothing else in /etc/nginx or /etc/letsencrypt is replaced or
+# removed, and Nginx is only ever reloaded, after `nginx -t`.
+- name: Preflight
+  ansible.builtin.import_tasks: preflight.yml
+- name: Settings
+  ansible.builtin.import_tasks: settings.yml
+
+- name: Say what check mode does not do
+  ansible.builtin.debug:
+    msg: >-
+      Check mode: nothing is written, restored or reloaded. It does not know whether the new files
+      would pass `nginx -t` (the real run tests them and puts the previous files back if Nginx
+      rejects them), nor whether certbot would succeed where it would be asked.
+  when: ansible_check_mode
+
+- name: A half-deleted journal of an earlier run is just deleted
+  ansible.builtin.file:
+    path: "{{ sites_journal }}.gone"
+    state: absent
+  changed_when: false
+  when: not ansible_check_mode
+- name: Look for a run that was interrupted
+  ansible.builtin.stat:
+    path: "{{ sites_journal }}"
+  register: sites_leftover
+- name: Say that the previous run was interrupted (check mode leaves it alone)
+  ansible.builtin.debug:
+    msg: >-
+      A previous run was interrupted ({{ sites_journal }} exists). The real run puts the files it had
+      written back as they were before it does anything else; this check shows the differences
+      against the files as they are now.
+  when: sites_leftover.stat.exists
+- name: Put back what the interrupted run had written
+  ansible.builtin.include_tasks: restore_all.yml
+  when: sites_leftover.stat.exists and not ansible_check_mode
+
+- name: Nginx accepts its configuration before anything is written
+  ansible.builtin.command: nginx -t
+  register: sites_nginx_before
+  changed_when: false
+  failed_when: false
+  check_mode: false
+- name: Stop when it doesn't, writing nothing
+  ansible.builtin.fail:
+    msg: >-
+      Nginx's configuration was already broken before this run, so nothing was written:
+      {{ sites_nginx_before.stderr_lines | select('search', '\[emerg\]') | first
+      | default(sites_nginx_before.stderr_lines | first | default('see `nginx -t`')) }}
+  when: sites_nginx_before.rc != 0
+# Bytes that aren't ASCII become "?": Ansible refuses output that isn't UTF-8, and an accent in an
+# old encoding in any project's comment would stop the run.
+- name: Every file Nginx loads (kept in memory, never printed or logged)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      nginx -T 2>/dev/null | LC_ALL=C tr '\200-\377' '?'
+    executable: /bin/bash
+  register: sites_dump
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: The files
+  block:
+    - name: The journal of this run
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - "{{ sites_journal | dirname }}"
+        - "{{ sites_journal }}"
+      changed_when: false
+      when: not ansible_check_mode
+    - name: Web apps' sites
+      ansible.builtin.include_tasks: webapp.yml
+      loop: "{{ sites_app_names }}"
+      loop_control:
+        loop_var: sites_app
+    - name: Redirect sites
+      ansible.builtin.include_tasks: redirect.yml
+      loop: "{{ sites_redirect_domains }}"
+      loop_control:
+        loop_var: sites_redirect
+    - name: Hosting and storage
+      ansible.builtin.include_tasks: cloud.yml
+      when: sites_hosting_domain != ''
+    - name: The API's site
+      ansible.builtin.include_tasks: api.yml
+    - name: Nginx accepts the files
+      ansible.builtin.command: nginx -t
+      changed_when: false
+      when: not ansible_check_mode
+    # Always, not only when something changed: a run that was killed after `nginx -t` and before
+    # this leaves files Nginx hasn't loaded, and nothing in them would say so.
+    - name: Reload Nginx (never a restart)
+      ansible.builtin.command: nginx -s reload
+      changed_when: false
+      when: not ansible_check_mode
+    - name: The run is complete
+      ansible.builtin.include_tasks: journal_drop.yml
+      when: not ansible_check_mode
+  rescue:
+    - name: Put the previous files back
+      ansible.builtin.include_tasks: restore_all.yml
+      when: not ansible_check_mode
+    - name: Nginx's configuration as it is now
+      ansible.builtin.command: nginx -t
+      register: sites_nginx_after
+      changed_when: false
+      failed_when: false
+      check_mode: false
+    - name: Stopped in check mode
+      ansible.builtin.fail:
+        msg: "Check mode stopped, and nothing was written: {{ ansible_failed_result.msg | default('see above') }}"
+      when: ansible_check_mode
+    - name: What came back
+      ansible.builtin.set_fact:
+        sites_back: >-
+          {{ 'Every file this run had written is back as it was' if sites_left_alone | length == 0
+          else 'The files this run had written are back as they were, except ' ~ (sites_left_alone | join(', '))
+          ~ ' (changed since, so left alone)' }}
+    - name: Stopped, and Nginx accepts what is on disk
+      ansible.builtin.fail:
+        msg: >-
+          Stopped. {{ sites_back }}, `nginx -t` passes, and Nginx
+          keeps serving what it had. The reason: {{ ansible_failed_result.stderr | default(ansible_failed_result.msg | default('see above')) }}
+      when: sites_nginx_after.rc == 0
+    - name: Stopped, and Nginx still rejects what is on disk
+      ansible.builtin.fail:
+        msg: >-
+          Stopped. {{ sites_back }}, but `nginx -t` STILL FAILS,
+          so look at it before anything else: {{ sites_nginx_after.stderr }}
+          The reason this run stopped: {{ ansible_failed_result.stderr | default(ansible_failed_result.msg | default('see above')) }}
+
+- name: Certificates
+  ansible.builtin.import_tasks: certificates.yml

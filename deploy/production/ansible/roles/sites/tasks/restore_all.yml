@@ -1,0 +1,14 @@
+---
+# Every file of the journal goes back as it was, if it is still what the run left (restore_one.yml).
+- name: What the journal holds
+  ansible.builtin.find:
+    paths: "{{ sites_journal }}"
+    patterns: "*.meta"
+  register: sites_metas
+- name: Put each file back, last written first
+  ansible.builtin.include_tasks: restore_one.yml
+  loop: "{{ sites_metas.files | map(attribute='path') | sort | reverse | list }}"
+  loop_control:
+    loop_var: sites_meta_path
+- name: The journal is no longer needed
+  ansible.builtin.include_tasks: journal_drop.yml
