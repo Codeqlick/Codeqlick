@@ -8,7 +8,6 @@ for a; do
 done
 case $url in
   https://eu.api.ovh.com/1.0/auth/time) echo 1 ;;
-  *fieldType=CNAME*) echo '[]' ;;
   *fieldType=A*) echo '[1]' ;;
   */record/1) printf '{"target":"%s"}' "$FAKE_OVH_IP" ;;
   https://eu.api.ovh.com/*) echo '{}' ;;

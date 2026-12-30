@@ -1,6 +1,5 @@
 ---
-# Another domain of the brand: 301 to the website, like deploy/setup-redirect.sh writes it. Only
-# when the file is missing (certbot edits it in place afterwards).
+# Another domain of the brand: 301 to the website. Only when the file is missing (certbot edits it in place afterwards).
 - name: Is the name served by another file
   ansible.builtin.include_tasks: served.yml
   vars:

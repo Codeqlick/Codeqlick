@@ -1,7 +1,7 @@
 ---
 # Cloud's hosting site (*.<hosting domain>) and, when the storage is in use, the S3 site. These
 # files are written whole: certbot never edits them (their wildcard certificate comes from
-# `certonly`). The certificate itself, the DNS records and the folders stay with setup-cloud.sh.
+# `certonly`). The certificate itself and the folders stay with setup-cloud.sh.
 - name: The hosting domain's certificate
   ansible.builtin.stat:
     path: "{{ sites_le }}/live/{{ sites_hosting_domain }}/fullchain.pem"
