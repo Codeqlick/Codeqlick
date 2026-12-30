@@ -356,16 +356,24 @@ def memory():
 for fn in (burn, burn, disk, memory):
     child(fn)
 host, port = target.rsplit(":", 1)
-held, failed = [], 0
+socks = []
 for _ in range(conns):
     c = socket.socket()
-    c.settimeout(1)
+    c.setblocking(False)
     try:
         c.connect((host, int(port)))
+    except OSError:
+        pass
+    socks.append(c)
+time.sleep(4)
+held = []
+for c in socks:
+    try:
+        c.getpeername()
         held.append(c)
     except OSError:
-        failed += 1
-        c.close()
+        pass
+failed = len(socks) - len(held)
 print("connected", len(held), "failed", failed, flush=True)
 while time.time() < end:
     time.sleep(0.5)
@@ -468,7 +476,7 @@ JS
 
 counter() { # RULE-NAME: packets the rule "<machine>-RULE-NAME" counted so far (0 when it isn't there)
   { nft list table inet "$TABLE"; nft list table bridge "$L2TABLE"; } 2>/dev/null | awk -v n="comment \"$NAME-$1\"" '
-    index($0, n) { for (i = 1; i <= NF; i++) if ($i == "packets") { print $(i + 1); found = 1; exit } }
+    index($0, n) { for (i = 1; i < NF; i++) if ($i == "counter" && $(i + 1) == "packets") { print $(i + 2); found = 1; exit } }
     END { if (!found) print 0 }'
 }
 
@@ -566,6 +574,36 @@ blocked_raw() {
   fi
 }
 
+# docker_drops ADDRESS: the packets Docker's own rule in the raw table dropped for a container's
+# address (it drops what reaches a container's address from outside its bridge, before any of ours).
+docker_drops() {
+  iptables -w -t raw -L PREROUTING -n -v -x 2>/dev/null | awk -v a="$1" '$3 == "DROP" && index($0, " " a " ") { n += $1 } END { print n + 0 }'
+}
+
+# blocked_container NAME CONTAINER-ADDRESS PORT: like blocked, but the packets may be dropped by
+# our rule 'fwd-blocked' or by Docker's own rule for the container's address, whichever comes first;
+# the line says which, and one of the two must have counted them.
+blocked_container() {
+  target=$2:$3
+  before=$(counter fwd-blocked)
+  dbefore=$(docker_drops "$2")
+  c=$(probe_guest "$target")
+  now=$(counter fwd-blocked)
+  dnow=$(docker_drops "$2")
+  h=$(host_ctrl "$2" "$3")
+  if [ "$h" != open ]; then
+    fail "$1" "control failed: from the host, $target gave '$h' (wanted open)"
+  elif [ "$c" != timeout ]; then
+    fail "$1" "from the guest, $target gave '$c' (wanted timeout)"
+  elif [ "$now" -gt "$before" ]; then
+    pass "$1 (guest: timeout; control from the host: open; our rule 'fwd-blocked' counted $(rose "$before" "$now"))"
+  elif [ "$dnow" -gt "$dbefore" ]; then
+    pass "$1 (guest: timeout; control from the host: open; dropped by Docker's own rule for the container's address, which counted $(rose "$dbefore" "$dnow"); ours is behind it)"
+  else
+    fail "$1" "timed out, but neither our rule 'fwd-blocked' nor Docker's rule for $2 counted anything: something else dropped it"
+  fi
+}
+
 reached() { # NAME TARGET
   expect "$1" open "$(probe_guest "$2")"
 }
@@ -589,10 +627,12 @@ as_vm_user() {
     /usr/bin/python3 -I - unix "$t" <"$WORK/qprobe.py" 2>/dev/null || true
 }
 
-# The unit forbids every address family (so no socket at all). What that means for the sockets of
-# the host: the same user, with the same setting, cannot connect to an abstract socket (which has no
-# file and no permissions, and is reached through the network namespace the unit shares with the
-# host) nor to the system's D-Bus; with the setting left out, the same user does connect.
+# The unit allows no address family at all (so no socket). What that means for the sockets of the
+# host: the same user, under an allow-list of address families without AF_UNIX (systemd-run cannot
+# take the empty list the unit's file has, and the process of QEMU cannot be joined by another
+# process's seccomp filter), cannot connect to an abstract socket (which has no file and no
+# permissions, and is reached through the network namespace the unit shares with the host) nor to the
+# system's D-Bus; with the setting left out, the same user does connect.
 unix_probe_checks() {
   python3 -I - "$ABSTRACT" <"$WORK/abstract.py" >"$WORK/abstract.out" 2>&1 &
   PIDS="$PIDS $!"
@@ -607,13 +647,13 @@ unix_probe_checks() {
     target=${what#*:}
     ctrl=$(python3 -I - unix "$target" <"$WORK/qprobe.py" 2>/dev/null || true)
     free=$(as_vm_user "$target")
-    got=$(as_vm_user "$target" -p RestrictAddressFamilies=none)
+    got=$(as_vm_user "$target" -p RestrictAddressFamilies=AF_INET)
     if [ "$ctrl" != open ] || [ "$free" != open ]; then
       fail "the machine's user cannot reach $label" "control failed: from the host (root) the socket gave '$ctrl', as the machine's user without the restriction '$free' (wanted open both)"
     else
       case "$got" in
-        error:97) pass "the machine's user, with the unit's setting, cannot reach $label (EAFNOSUPPORT; without the setting the same user connects)" ;;
-        *) fail "the machine's user cannot reach $label" "with RestrictAddressFamilies=none the probe gave '${got:-nothing}' (wanted error:97)" ;;
+        error:97) pass "the machine's user, without AF_UNIX among its address families, cannot reach $label (EAFNOSUPPORT; without the restriction the same user connects)" ;;
+        *) fail "the machine's user cannot reach $label" "with an allow-list of address families without AF_UNIX the probe gave '${got:-nothing}' (wanted error:97)" ;;
       esac
     fi
   done
@@ -627,11 +667,15 @@ section_host() {
   expect "the guard timer is active" active "$(systemctl is-active codeqlick-apps-guard.timer 2>/dev/null || true)"
   expect "the machine's user is in no group but kvm" kvm "$(id -nG "$VM_USER" 2>/dev/null || echo unknown)"
   for kv in NoNewPrivileges=yes DevicePolicy=closed OOMScoreAdjust=1000 \
-    MemorySwapMax=0 ProtectHome=yes ProtectSystem=strict "IPAddressDeny=0.0.0.0/0 ::/0"; do
+    MemorySwapMax=0 ProtectHome=yes ProtectSystem=strict; do
     k=${kv%%=*}
     expect "the unit has $k" "${kv#*=}" "$(systemctl show "$UNIT" -p "$k" --value 2>/dev/null || echo unknown)"
   done
-  expect "the unit allows no address family at all (no socket, so no Unix socket of the host, abstract ones included)" none "$(systemctl show "$UNIT" -p RestrictAddressFamilies --value 2>/dev/null || echo unknown)"
+  # systemd prints the two ranges in either order.
+  expect "the unit has IPAddressDeny" "0.0.0.0/0 ::/0" "$(systemctl show "$UNIT" -p IPAddressDeny --value 2>/dev/null | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')"
+  # `systemctl show` prints an empty list for "none" and for "not set" alike, so the unit's file is read.
+  expect "the unit allows no address family at all (no socket, so no Unix socket of the host, abstract ones included)" yes \
+    "$(systemctl cat "$UNIT" 2>/dev/null | grep -qx 'RestrictAddressFamilies=none' && echo yes || echo no)"
   expect "the unit has no capability" "" "$(systemctl show "$UNIT" -p CapabilityBoundingSet --value 2>/dev/null || echo unknown)"
   mem_max=$(systemctl show "$UNIT" -p MemoryMax --value 2>/dev/null || echo unknown)
   want_max=$(((MEMORY_MIB + 768) * 1048576))
@@ -675,8 +719,9 @@ section_host() {
     fail "QEMU runs" "the unit has no main process"
     return 0
   fi
+  expect "QEMU runs under a seccomp filter (the address families, among other things)" 2 "$(awk '/^Seccomp:/ { print $2 }' "/proc/$pid/status" 2>/dev/null || echo unknown)"
   cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null || true)
-  for flag in '-nodefaults' '-no-user-config' '-sandbox on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny' \
+  for flag in '-cpu host,-vmx' 'discard=ignore' '-nodefaults' '-no-user-config' '-sandbox on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny' \
     'script=no' 'vhost=off' 'virtio-blk-pci' 'virtio-net-pci'; do
     case "$cmd" in
       *"$flag"*) pass "QEMU runs with $flag" ;;
@@ -727,8 +772,8 @@ section_host() {
   else
     fail "QEMU sees nothing of /etc/codeqlick-apps" "could not look into QEMU's mount namespace"
   fi
-  if [ -n "$(find /run -mindepth 1 -maxdepth 1 2>/dev/null | head -n 1)" ] && seen=$(nsenter -t "$pid" -m -- ls -A /run 2>/dev/null); then
-    expect "QEMU sees nothing of /run (D-Bus, systemd, Docker and every other socket there)" "" "$(printf '%s\n' "$seen" | head -n 1)"
+  if [ -n "$(find /run -mindepth 1 -maxdepth 1 2>/dev/null | head -n 1)" ] && seen=$(nsenter -t "$pid" -m -- find /run -mindepth 1 -not -path /run/systemd -not -path /run/systemd/incoming 2>/dev/null); then
+    expect "QEMU sees nothing of /run (D-Bus, systemd, Docker and every other socket there; only systemd's own empty folder)" "" "$(printf '%s\n' "$seen" | head -n 1)"
   else
     fail "QEMU sees nothing of /run" "control failed or QEMU's mount namespace could not be read"
   fi
@@ -914,7 +959,7 @@ section_network() {
   blocked "the host's end of the bridge ($HOST_IP): dropped" "$HOST_IP:$PORT" in-other
   blocked "the host's SSH at the bridge's address: dropped" "$HOST_IP:22" in-other
   blocked "the server's public address, a port that is not 443 or 5432: dropped" "$PUB:$PORT" in-other
-  if [ -n "$CIP" ]; then blocked "a container on another Docker network ($CIP): dropped" "$CIP:9000" fwd-blocked; fi
+  if [ -n "$CIP" ]; then blocked_container "a container on another Docker network ($CIP): dropped" "$CIP" 9000; fi
   blocked_forged "a forged source in the guests' range: dropped" "$PUB:443/198.19.77.77" in-forged
   blocked_forged "a forged public source: dropped" "$PUB:443/8.8.8.8" in-forged
   blocked_martian "the host's own address as source: dropped" "$PUB:443/$HOST_IP"
