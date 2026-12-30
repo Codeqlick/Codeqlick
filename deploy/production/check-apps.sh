@@ -1091,9 +1091,11 @@ disk_ms() { python3 -I - "${CQ_CHECK_DISK_FILE:-/var/tmp/.cqchk-disk}" <"$WORK/d
 # The load's name is never written whole in the commands sent to the guest: `pkill -f` and `pgrep -f`
 # match the command line of the shell that runs them, and would end or count that shell itself.
 guest_stop_load() {
+  # shellcheck disable=SC2016 # the guest's shell expands them
   gssh 'p=cqchk-stres; pkill -f "${p}[s]"; sleep 1; pkill -9 -f "${p}[s]"; rm -f "/var/tmp/${p}s"' >/dev/null 2>&1 || true
 }
 guest_load_left() {
+  # shellcheck disable=SC2016 # the guest's shell expands them
   gssh 'p=cqchk-stres; pgrep -f "${p}[s]" | wc -l; [ -e "/var/tmp/${p}s" ] && echo 1 || echo 0' 2>/dev/null | tr '\n' ' '
 }
 
@@ -1173,7 +1175,9 @@ section_load() {
     if [ "$left" = "0 0 " ]; then
       pass "after the stop no load is left in the guest (no process, no file)"
     else
-      fail "after the stop no load is left in the guest" "processes and files left: $left; the guest says: $(gssh 'p=cqchk-stres; ps -eo pid,ppid,stat,args | grep "${p}[s]"' 2>&1 | gtext 300 | tr '\n' '|')"
+      # shellcheck disable=SC2016 # the guest's shell expands it
+      says=$(gssh 'p=cqchk-stres; ps -eo pid,ppid,stat,args | grep "${p}[s]"' 2>&1 | gtext 300 | tr '\n' '|')
+      fail "after the stop no load is left in the guest" "processes and files left: $left; the guest says: $says"
     fi
     return 0
   fi
