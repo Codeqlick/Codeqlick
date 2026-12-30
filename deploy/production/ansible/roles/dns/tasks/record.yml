@@ -3,6 +3,11 @@
   ansible.builtin.include_tasks: ovh.yml
   vars:
     dns_call: {method: GET, path: "{{ dns_records }}/{{ dns_id }}"}
-- name: What it says
+# By what the record says of itself, never by the filter alone: asked for the domain itself (an empty
+# subDomain) OVH lists every name of the zone.
+- name: Kept only when it is of this name and type
   ansible.builtin.set_fact:
     dns_found: "{{ dns_found + [{'id': dns_id, 'target': dns_answer.json.target}] }}"
+  when:
+    - dns_answer.json.subDomain | default('', true) == dns_sub
+    - dns_answer.json.fieldType == dns_type

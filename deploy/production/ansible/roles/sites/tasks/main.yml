@@ -37,18 +37,7 @@
   when: sites_leftover.stat.exists and not ansible_check_mode
 
 - name: Nginx accepts its configuration before anything is written
-  ansible.builtin.command: nginx -t
-  register: sites_nginx_before
-  changed_when: false
-  failed_when: false
-  check_mode: false
-- name: Stop when it doesn't, writing nothing
-  ansible.builtin.fail:
-    msg: >-
-      Nginx's configuration was already broken before this run, so nothing was written:
-      {{ sites_nginx_before.stderr_lines | select('search', '\[emerg\]') | first
-      | default(sites_nginx_before.stderr_lines | first | default('see `nginx -t`')) }}
-  when: sites_nginx_before.rc != 0
+  ansible.builtin.import_tasks: accepts.yml
 # Bytes that aren't ASCII become "?": Ansible refuses output that isn't UTF-8, and an accent in an
 # old encoding in any project's comment would stop the run.
 - name: Every file Nginx loads (kept in memory, never printed or logged)

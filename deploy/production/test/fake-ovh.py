@@ -2,10 +2,11 @@
 
     fake-ovh.py <port> <state.json> <calls.log>
 
-It checks every request's signature like OVH does (keys ci/ci/ci, its clock an hour ahead of the
+It checks every request's signature like OVH does (keys ci-application, ci-secret and ci-consumer, its clock an hour ahead of the
 machine's, so a caller that ignores /auth/time is refused), reads the zones from state.json at each
 request and writes them back, and logs each call's method, path and body. A zone's "broken": true
-answers 500 to every write, "broken": "refresh" only to that one.
+answers 500 to every write, "broken": "refresh" only to that one, and "broken": "POST" only to
+that method. Asked for an empty subDomain it lists every name of the zone, as OVH does.
 """
 import hashlib
 import json
@@ -40,6 +41,8 @@ class Api(BaseHTTPRequestHandler):
         stamp = self.headers.get("X-Ovh-Timestamp", "0")
         signed = "+".join(["ci-secret", "ci-consumer", self.command, BASE + path, body, stamp])
         good = "$1$" + hashlib.sha1(signed.encode()).hexdigest()
+        if self.headers.get("X-Ovh-Application") != "ci-application":
+            return self.answer(403, {"message": "Invalid application key"})
         if self.headers.get("X-Ovh-Signature") != good or abs(int(stamp) - now) > 60:
             return self.answer(400, {"message": "Invalid signature"})
         with open(CALLS, "a", encoding="utf-8") as log:
@@ -52,7 +55,7 @@ class Api(BaseHTTPRequestHandler):
         if zone is None:
             return self.answer(404, {"message": "This service does not exist"})
         broken = zone.get("broken")
-        if self.command != "GET" and (broken is True or (broken and parts[-1] == broken)):
+        if self.command != "GET" and (broken is True or broken in (parts[-1], self.command)):
             return self.answer(500, {"message": "Internal error"})
         records = zone["records"]
         rest = parts[3:]
@@ -66,7 +69,7 @@ class Api(BaseHTTPRequestHandler):
             result = [
                 r["id"]
                 for r in records
-                if r["fieldType"] == query["fieldType"][0] and r["subDomain"] == query["subDomain"][0]
+                if r["fieldType"] == query["fieldType"][0] and query["subDomain"][0] in ("", r["subDomain"])
             ]
         elif rest == ["record"] and self.command == "POST":
             new = json.loads(body)

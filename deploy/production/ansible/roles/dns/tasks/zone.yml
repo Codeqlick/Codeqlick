@@ -3,11 +3,12 @@
 - name: "Does OVH have, for these keys, the zone {{ dns_zone.zone }}"
   ansible.builtin.include_tasks: ovh.yml
   vars:
-    dns_call: {method: GET, path: "/domain/zone/{{ dns_zone.zone }}", also: [403, 404]}
+    dns_call: {method: GET, path: "/domain/zone/{{ dns_zone.zone }}", also: "{{ [404] if dns_zone.zone != sites_zone else [] }}"}
 - name: Keep the answer
   ansible.builtin.set_fact:
     dns_has_zone: "{{ dns_answer.status == 200 }}"
     dns_zone_changed: false
+    dns_apex_here: true
 - name: Is a change of an earlier run still unpublished
   ansible.builtin.stat:
     path: "{{ dns_pending }}/{{ dns_zone.zone }}"
@@ -23,6 +24,11 @@
     loop_var: dns_sub
     label: "{{ dns_sub | default('@', true) }}"
   when: dns_has_zone
+- name: A change of an earlier run was never published
+  ansible.builtin.debug:
+    msg: "{{ 'would be: ' if ansible_check_mode else '' }}{{ dns_zone.zone }} published (an earlier run changed it and stopped)"
+  changed_when: true
+  when: dns_has_zone and dns_unpublished.stat.exists
 - name: "Publish the changes of {{ dns_zone.zone }}"
   ansible.builtin.include_tasks: ovh.yml
   vars:

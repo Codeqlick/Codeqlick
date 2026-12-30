@@ -233,7 +233,7 @@ role() { # role <log name> [ansible options]
   name=$1
   shift
   # shellcheck disable=SC2086 # two words, or none
-  if ! sh "$ROOT/deploy/production/run.sh" -e "dns_ovh_api=$OVH dns_wait_tries=1 dns_wait_delay=1" $no_dns "$@" >"$LOGS/$name.log" 2>&1; then
+  if ! sh "$ROOT/deploy/production/run.sh" -e "dns_ovh_api=$OVH dns_wait_seconds=1" $no_dns "$@" >"$LOGS/$name.log" 2>&1; then
     tail -n 60 "$LOGS/$name.log" >&2
     fail "$name: the playbook failed"
   fi
@@ -242,7 +242,7 @@ role_fails() {
   name=$1
   shift
   # shellcheck disable=SC2086 # two words, or none
-  if sh "$ROOT/deploy/production/run.sh" -e "dns_ovh_api=$OVH dns_wait_tries=1 dns_wait_delay=1" $no_dns "$@" >"$LOGS/$name.log" 2>&1; then
+  if sh "$ROOT/deploy/production/run.sh" -e "dns_ovh_api=$OVH dns_wait_seconds=1" $no_dns "$@" >"$LOGS/$name.log" 2>&1; then
     tail -n 40 "$LOGS/$name.log" >&2
     fail "$name: the playbook should have failed"
   fi
@@ -826,7 +826,9 @@ if want V; then
 drop('codeqlick.com', 'meetings', 'citas', 'account'); put('codeqlick.com', 'citas', '203.0.113.9')
 put('codeqlick.com', 'account', 'elsewhere.example.', 'CNAME'); put('codeqlick.com', '', '203.0.113.7'); put('codeqlick.com', '', 'mail.example.', 'MX')
 drop('$REDIRECT', '', 'www'); put('$REDIRECT', '', '213.186.33.5'); put('$REDIRECT', 'www', '$REDIRECT.', 'CNAME'); put('$REDIRECT', '', 'mx1.example.', 'MX')
-drop('$REDIRECT2', '', 'www'); put('$REDIRECT2', '', '203.0.113.9'); put('$REDIRECT2', '', '$IP')
+put('$REDIRECT', 'shop', '213.186.33.5'); put('$REDIRECT', 'vpn', '203.0.113.8'); put('$REDIRECT', 'docs', 'elsewhere.example.', 'CNAME')
+drop('$REDIRECT2', '', 'www'); put('$REDIRECT2', '', '203.0.113.9'); put('$REDIRECT2', '', '$IP'); put('$REDIRECT2', 'www', '$REDIRECT2.', 'CNAME')
+drop('codeqlick.com', 'status'); put('codeqlick.com', 'status', '2001:db8::1', 'AAAA')
 drop('$HOSTING', '', '*'); put('$HOSTING', 'www', '213.186.33.5')"
   sed -i "s/^REDIRECT_DOMAINS=.*/REDIRECT_DOMAINS=$REDIRECT $REDIRECT2 not-ours-example.test/" "$ROOT/.env"
   cp "$ZONES" "$LOGS/v0.json"
@@ -846,10 +848,12 @@ assert rec('codeqlick.com', 'account') == [] and rec('codeqlick.com', 'account',
 assert rec('codeqlick.com', '') == ['203.0.113.7'] and rec('codeqlick.com', '', 'MX') == ['mail.example.'], 'a name that is not the role\'s'
 assert rec('$REDIRECT', '') == [ip] and rec('$REDIRECT', 'www') == [ip] and rec('$REDIRECT', 'www', 'CNAME') == [], 'the parked domain'
 assert rec('$REDIRECT', '', 'MX') == ['mx1.example.'], 'the MX'
-assert sorted(rec('$REDIRECT2', '')) == sorted(['203.0.113.9', ip]) and rec('$REDIRECT2', 'www') == [ip], 'the half-ours domain'
+assert rec('$REDIRECT', 'shop') == ['213.186.33.5'] and rec('$REDIRECT', 'vpn') == ['203.0.113.8'] and rec('$REDIRECT', 'docs', 'CNAME') == ['elsewhere.example.'], 'a name of the zone nobody listed'
+assert rec('codeqlick.com', 'status') == [], 'a name with only IPv6 elsewhere'
+assert sorted(rec('$REDIRECT2', '')) == sorted(['203.0.113.9', ip]) and rec('$REDIRECT2', 'www') == [] and rec('$REDIRECT2', 'www', 'CNAME') == ['$REDIRECT2.'], 'the domain kept elsewhere'
 assert rec('$HOSTING', '') == [ip] and rec('$HOSTING', '*') == [ip] and rec('$HOSTING', 'www') == [ip], 'the hosting domain'
-assert [z[n].get('refreshed') for n in ('codeqlick.com', '$REDIRECT', '$REDIRECT2', '$HOSTING')] == [1, 1, 1, 1], 'one refresh per zone'"
-  for n in citas.codeqlick.com account.codeqlick.com $REDIRECT2; do grep -q "$n was left alone" "$LOGS/v-real.log" || fail "V: no note about $n"; done
+assert [z[n].get('refreshed') for n in ('codeqlick.com', '$REDIRECT', '$REDIRECT2', '$HOSTING')] == [1, 1, None, 1], 'one refresh per changed zone'"
+  for n in citas.codeqlick.com account.codeqlick.com status.codeqlick.com $REDIRECT2 www.$REDIRECT2; do grep -q "$n was left alone" "$LOGS/v-real.log" || fail "V: no note about $n"; done
   grep -q 'no DNS zone not-ours-example.test' "$LOGS/v-real.log" || fail "V: no note about the zone OVH doesn't have"
   for f in v-check v-real; do if grep -q 'ci-secret\|ci-consumer\|ci-application' "$LOGS/$f.log"; then fail "V: a key is in $f.log"; fi; done
   serving V
@@ -880,9 +884,35 @@ if want V2; then
   zones "z['codeqlick.com']['broken'] = 'refresh'"
   role_fails v2-unpublished
   zones "assert rec('codeqlick.com', 'meetings') == ['$IP'], 'the record'; z['codeqlick.com']['refreshed'] = 0; del z['codeqlick.com']['broken']"
+  role v2-check --check --diff
+  grep -q 'would be: codeqlick.com published' "$LOGS/v2-check.log" || fail "V2: check mode doesn't mention the unpublished change"
   role v2-published
   zones "assert z['codeqlick.com']['refreshed'] == 1, 'the change stayed unpublished'"
   [ -z "$(find /var/lib/codeqlick-dns -mindepth 1)" ] || fail "V2: the mark of the unpublished zone stayed"
+
+  say "V2. OVH deletes a CNAME and then fails: the next run makes the A record; a CNAME of the hosting domain stays"
+  zones "
+drop('$REDIRECT', 'www'); put('$REDIRECT', 'www', '$REDIRECT.', 'CNAME'); z['$REDIRECT']['broken'] = 'POST'
+put('$HOSTING', 'www', '$HOSTING.', 'CNAME')"
+  role_fails v2-swap
+  zones "assert rec('$REDIRECT', 'www', 'CNAME') == [] and rec('$REDIRECT', 'www') == [], 'the failure point'; del z['$REDIRECT']['broken']"
+  role v2-swapped
+  zones "
+assert rec('$REDIRECT', 'www') == ['$IP'] and z['$REDIRECT']['refreshed'] == 1, 'the interrupted swap'
+assert rec('$HOSTING', 'www', 'CNAME') == ['$HOSTING.'], 'the hosting domain\\'s CNAME'"
+
+  say "V2. keys OVH refuses stop the run; Nginx broken by someone else stops it before any record"
+  sed -i 's/^OVH_APPLICATION_KEY=.*/OVH_APPLICATION_KEY=wrong/' "$ROOT/.env"
+  role_fails v2-refused
+  grep -q "OVH's API answered 403" "$LOGS/v2-refused.log" || fail "V2: refused keys are not said"
+  sed -i 's/^OVH_APPLICATION_KEY=.*/OVH_APPLICATION_KEY=ci-application/' "$ROOT/.env"
+  zones "drop('codeqlick.com', 'meetings')"
+  cp -a /etc/nginx/sites-available/$OTHER.conf "$LOGS/other.conf.keep"
+  printf 'this_is_not_a_directive on;\n' >>/etc/nginx/sites-available/$OTHER.conf
+  : >"$LOGS/ovh-calls"
+  role_fails v2-nginx
+  [ -z "$(ovh_writes)" ] || fail "V2: a record was changed although Nginx was already broken"
+  cp -a "$LOGS/other.conf.keep" /etc/nginx/sites-available/$OTHER.conf
 
   say "V2. without OVH's keys nothing is asked, and the rest runs"
   sed -i '/^OVH_CONSUMER_KEY=/d' "$ROOT/.env"

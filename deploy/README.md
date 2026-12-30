@@ -985,10 +985,11 @@ and `api-uploads.sh` do, and adopts what they left. The wildcard certificate, th
 `setup-webapps.sh` and `webapp-site.sh`.
 
 Before the sites it looks at the DNS records at OVH of those same names (the apps', `@` and `www` of
-`REDIRECT_DOMAINS`, `@` and `*` of `CLOUD_HOSTING_DOMAIN`), with the OVH keys in `.env`. It creates
+`REDIRECT_DOMAINS`, `@`, `*` and an existing `www` of `CLOUD_HOSTING_DOMAIN`), with the OVH keys in `.env`. It creates
 the ones that are missing and points here those OVH left on its parking page. **A record that points
 anywhere else is never changed**: the run says which one and goes on; change it in OVH if it should
-be here. Check mode only reads, and shows each change as `would be: …`. If OVH's API fails the run
+be here. The only record it deletes is OVH's default `CNAME` from a redirect domain's `www` to that
+domain, to put the `A` record in its place. Check mode only reads, and shows each change as `would be: …`. If OVH's API fails the run
 stops before it writes anything of Nginx's: run it again, or add `--skip-tags dns` to do the rest.
 A release never runs it. It never restarts Nginx (`nginx -t`, then reload; if Nginx rejects what
 it wrote, the previous files are put back) and never touches `/srv/domfeliu`, `/srv/circlesfera*`
@@ -1049,17 +1050,26 @@ Domains registered only to protect the brand (e.g. `codeqlick.es`) send every vi
 https://codeqlick.com with a permanent redirect that keeps the path. Once the domain is
 registered at OVH with the team's account:
 
+add it to `REDIRECT_DOMAINS` in `/srv/codeqlick/.env` (several separated by spaces) and run the
+playbook, check mode first ("DNS records and Nginx sites from a playbook"):
+
 ```bash
-cd /srv/codeqlick && sudo ./deploy/setup-redirect.sh codeqlick.es
+cd /srv/codeqlick && sudo sh deploy/production/run.sh --check --diff
+```
+
+```bash
+cd /srv/codeqlick && sudo sh deploy/production/run.sh
 ```
 
 It points `@` and `www` at the server through OVH's API (replacing OVH's parking records; MX and
 the rest stay), adds the Nginx site `redirect-<domain>.conf` and gets the certificate for both
 names. Safe to run again; if the names don't resolve here yet, run it again a few minutes later.
+(`setup-redirect.sh`, which did the same and overwrites any `A` record, goes once the playbook has
+managed the DNS on the server.)
 
 To check it, both must answer `301`: `curl -sI https://codeqlick.es` and
 `curl -sI https://www.codeqlick.es`. A certificate error means the last step didn't finish: run the
-command again.
+playbook again.
 
 ## Codeqlick: hosting
 

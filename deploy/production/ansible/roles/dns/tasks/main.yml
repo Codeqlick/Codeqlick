@@ -6,6 +6,17 @@
   ansible.builtin.import_role:
     name: sites
     tasks_from: settings.yml
+# A name is not pointed here while Nginx can't take a new site. After an interrupted run the sites
+# role first puts its files back, so then the check is only there.
+- name: Look for a run that was interrupted
+  ansible.builtin.stat:
+    path: "{{ sites_journal }}"
+  register: dns_leftover
+- name: Nginx accepts its configuration before a record is changed
+  ansible.builtin.import_role:
+    name: sites
+    tasks_from: accepts.yml
+  when: not dns_leftover.stat.exists
 - name: OVH's keys (never printed)
   ansible.builtin.set_fact:
     dns_ak: "{{ dns_env | regex_findall('(?m)^OVH_APPLICATION_KEY=(.*)$') | last | default('') }}"
@@ -56,19 +67,20 @@
           | map('combine', {'names': ['', 'www'], 'parked': true, 'optional': []}) | list)
           + ([{'zone': sites_hosting_domain, 'names': ['', '*', 'www'], 'parked': true, 'optional': ['www']}]
           if sites_hosting_domain != '' else []) }}
-    - name: Wait for the new names to resolve here (one that doesn't is no failure)
+    - name: Wait for the new names to resolve here, together (one that doesn't is no failure)
       ansible.builtin.command:
-        argv: [getent, ahostsv4, "{{ dns_name }}"]
-      loop: "{{ dns_new_names }}"
-      loop_control:
-        loop_var: dns_name
-      register: dns_seen
-      retries: "{{ dns_wait_tries }}"
-      delay: "{{ dns_wait_delay }}"
-      until: dns_seen.stdout is match('^' ~ (sites_ip | replace('.', '[.]')) ~ '[ \t]')
+        argv: "{{ ['sh', '-c', dns_wait, 'sh', sites_ip, dns_wait_seconds | string] + dns_new_names }}"
+      vars:
+        dns_wait: |
+          ip=$1 end=$(($(date +%s) + $2)); shift 2
+          for name; do
+            until [ "$(getent ahostsv4 "$name" | awk 'NR == 1 { print $1 }')" = "$ip" ]; do
+              [ "$(date +%s)" -lt "$end" ] || exit 0
+              sleep 5
+            done
+          done
       changed_when: false
-      failed_when: false
-      when: not ansible_check_mode
+      when: not ansible_check_mode and dns_new_names | length > 0
     - name: What was left alone
       ansible.builtin.debug:
         msg: "{{ dns_notes }}"
