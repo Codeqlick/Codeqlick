@@ -175,8 +175,11 @@ for spec in sys.argv[1:]:
 print("ready", flush=True)
 while True:
     for key, _ in sel.select():
-        conn, _ = key.fileobj.accept()
-        conn.close()
+        try:
+            conn, _ = key.fileobj.accept()
+            conn.close()
+        except OSError:
+            pass
 ' "$@" >"$WORK/$label.out" 2>&1 &
   PIDS="$PIDS $!"
   i=0

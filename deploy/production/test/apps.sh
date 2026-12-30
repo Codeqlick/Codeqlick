@@ -98,25 +98,32 @@ python3 -c 'import socket; s = socket.create_connection(("127.0.0.1", 18080), 3)
 # closes, unless something already listens there. Port 5432 stays free: the check's load test
 # opens its own listener there to try the cap on connections.
 python3 -I -c '
-import selectors, socket
+import selectors, socket, sys
 sel = selectors.DefaultSelector()
 for port in (443,):
     s = socket.socket()
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         s.bind(("0.0.0.0", port))
-    except OSError:
+    except OSError as e:
+        print("not bound: %s: %s" % (port, e), flush=True)
         continue
-    s.listen(16)
+    s.listen(64)
     sel.register(s, selectors.EVENT_READ)
+    print("listening: %s" % port, flush=True)
 while True:
     for key, _ in sel.select(timeout=1):
-        conn, _ = key.fileobj.accept()
-        conn.close()
-' >/dev/null 2>&1 &
+        try:
+            conn, _ = key.fileobj.accept()
+            conn.close()
+        except OSError:
+            pass
+' >"$LOGS/standin.log" 2>&1 &
 listeners=$!
 trap 'kill $listeners 2>/dev/null || true' EXIT
 sleep 1
+cat "$LOGS/standin.log"
+ss -ltn | grep -E ':(443|5432) ' || true
 
 say "The machine before anything"
 snapshot "$LOGS/before"
