@@ -8,6 +8,7 @@
     update_cache: true
     cache_valid_time: 3600
   when: not ansible_check_mode
+  changed_when: false  # a refresh of the lists is not a change of the server, so a second run an hour later still says changed=0
 - name: The packages' install changes nothing already installed
   ansible.builtin.command: apt-get -s install --no-upgrade --no-install-recommends {{ apps_packages | join(' ') }}  # noqa command-instead-of-module
   register: apps_plan

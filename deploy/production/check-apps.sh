@@ -10,24 +10,25 @@
 #   --with-restart      also restart the machine, and run the network checks again
 #   --with-table-delete also delete our table and our chain, wait for the guard to put them back,
 #                       and run the network checks again
-#   --with-ufw-reload   also reload UFW (`ufw reload`) and run the network checks again
 #   --with-load         also fill the guest's memory, CPU, disk and connections for about 30
 #                       seconds while a listener on the host is timed: stops by itself, and stops
-#                       at once when the host's free memory falls below 2 GiB or its load is high
+#                       at once when the host's free memory falls below 2 GiB, its load is high or its disk is slow
 #   --quick             skip the speed comparison of the Node page
 #
 # Every "blocked" result has a control: the same destination is reached from the host, so a timeout
 # from the guest can only be a dropped packet, never an address nobody listens on; and the rule
 # that should have dropped it counted packets while that one probe ran (the counter is read before
 # and after each probe, one probe at a time). Only a timeout counts as blocked: a refusal means the
-# packet arrived. The rules that drop carry a counter and a name; the rules that limit and the ones
-# that accept have neither, and are proved by what they allow and stop.
+# packet arrived. The rules that drop carry a counter and a name, the rules that limit too; only the
+# ones that accept have neither, and are proved by what they allow. It never reloads UFW: that
+# turns the firewall of a server with other people's projects off and on again.
 #
 # What it never does: start, stop, restart or reconfigure Docker, or touch a container, network,
 # folder or rule that isn't its own. It makes, for the time of the run: one network namespace
 # (cqchkapps) with a veth pair and /32 routes, one container (cqchk-apps-target) on one Docker
 # network (cqchk-apps-net) of its own, listeners on ports 39731 and 39732 (and, with --with-load,
-# one on the server's own address, port 443 or 5432, whichever is free), and temporary files. It
+# one on the server's own address, port 5432 or 443, whichever nothing listens on or redirects),
+# a small file in /var/tmp, and temporary files. It
 # pulls busybox and Node images only when missing and removes only what it pulled. The heavy work
 # is two runs of a Node page of a few seconds each. A run killed in the middle leaves nothing that
 # blocks the next one: its listeners end with it.
@@ -40,7 +41,6 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 NAME=owner
 RESTART=0
 TABLEDEL=0
-UFW=0
 LOAD=0
 QUICK=0
 usage() {
@@ -52,7 +52,6 @@ while [ $# -gt 0 ]; do
     --machine) [ $# -ge 2 ] || usage; NAME=$2; shift 2 ;;
     --with-restart) RESTART=1; shift ;;
     --with-table-delete) TABLEDEL=1; shift ;;
-    --with-ufw-reload) UFW=1; shift ;;
     --with-load) LOAD=1; shift ;;
     --quick) QUICK=1; shift ;;
     *) usage ;;
@@ -124,7 +123,7 @@ cleanup() {
   stop_listeners
   if [ -n "${STRESS_PID:-}" ]; then
     kill "$STRESS_PID" 2>/dev/null || true
-    gssh 'pkill -f cqchk-stress; rm -f /var/tmp/cqchk-stress' >/dev/null 2>&1 || true
+    gssh 'pkill -f '[c]qchk-stress'; rm -f /var/tmp/cqchk-stress' >/dev/null 2>&1 || true
   fi
   gssh_reset
   standins_down
@@ -253,6 +252,7 @@ PY
 #   arp2  the same from the guest's own MAC, an invented sender IP
 #   arp3  the same from the guest's own MAC and IP, an invented sender MAC inside the ARP
 #   arp4  well-formed ARP requests: the guest's own MAC and IP
+#   resv  frames to the reserved group address 01:80:c2:00:00:0e (they skip the bridge's prerouting hook)
 cat >"$WORK/l2probe.py" <<'PY'
 import random, socket, struct, sys
 kind, bridge_mac, own_mac, own_ip, host_ip, count = sys.argv[1:7]
@@ -269,6 +269,8 @@ sent = 0
 for _ in range(count):
     if kind == "mac":
         f = b"\xff" * 6 + rnd_mac() + b"\x08\x00" + b"\0" * 46
+    elif kind == "resv":
+        f = bytes.fromhex("0180c200000e") + mac(own_mac) + b"\x88\xcc" + b"\0" * 46
     elif kind == "arp1":
         m = rnd_mac(); f = arp(m, rnd_ip(), m)
     elif kind == "arp2":
@@ -313,7 +315,8 @@ PY
 
 # The load of --with-load, run in the guest, ending by itself after SECONDS whatever happens: memory
 # (touched, not just asked for), CPU (two processes), disk (writes with fsync), and held connections.
-# Arguments: seconds, memory in MiB, connections to open, then HOST:PORT to open them to.
+# Arguments: seconds, memory in MiB, connections to open, HOST:PORT to open them to (or - for none),
+# then a marker word that lets the host find and end it (`pkill -f '[c]qchk-stress'`).
 cat >"$WORK/stress.py" <<'PY'
 import os, signal, socket, sys, time
 seconds, mem_mib, conns, target = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
@@ -336,12 +339,17 @@ def disk():
     path = "/var/tmp/cqchk-stress"
     try:
         with open(path, "wb") as f:
-            block = b"\xa5" * (4 << 20)
+            # Modest: other projects' databases share this disk. 8 MiB with a sync every half
+            # second (16 MB a second), in a file that never grows past 128 MiB.
+            block = b"\xa5" * (8 << 20)
             while time.time() < end:
                 for _ in range(16):
                     f.write(block)
-                f.flush()
-                os.fsync(f.fileno())
+                    f.flush()
+                    os.fsync(f.fileno())
+                    time.sleep(0.5)
+                    if time.time() >= end:
+                        break
                 f.seek(0)
     finally:
         try:
@@ -358,9 +366,9 @@ def memory():
         time.sleep(0.5)
 for fn in (burn, burn, disk, memory):
     child(fn)
-host, port = target.rsplit(":", 1)
 socks = []
-for _ in range(conns):
+host, port = target.rsplit(":", 1) if target != "-" else ("", "0")
+for _ in range(conns if target != "-" else 0):
     c = socket.socket()
     c.setblocking(False)
     try:
@@ -404,6 +412,24 @@ for _ in range(n):
     s.close()
 t.sort()
 print("%.2f %.2f" % (t[len(t) // 2], t[-1]))
+PY
+
+# The host's disk, as a database sees it: the slowest of 20 small writes, each synced, in ms.
+cat >"$WORK/disklat.py" <<'PY'
+import os, sys, time
+path = sys.argv[1]
+worst = 0.0
+fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+try:
+    for _ in range(20):
+        t0 = time.perf_counter()
+        os.write(fd, b"x" * 4096)
+        os.fsync(fd)
+        worst = max(worst, (time.perf_counter() - t0) * 1000)
+finally:
+    os.close(fd)
+    os.unlink(path)
+print("%.1f" % worst)
 PY
 
 # A listener that keeps what it accepts, for --with-load: HOST:PORT; prints the number held every second.
@@ -704,6 +730,8 @@ section_host() {
   expect "the bridge accepts no ICMP redirects" 0 "$(cat "/proc/sys/net/ipv4/conf/$BRIDGE/accept_redirects" 2>/dev/null || echo unknown)"
   expect "the bridge answers ARP only for its own subnet (arp_ignore)" 2 "$(cat "/proc/sys/net/ipv4/conf/$BRIDGE/arp_ignore" 2>/dev/null || echo unknown)"
   expect "the bridge does not learn the guest's address (learning off on the tap)" yes "$(bridge -d link show dev "$TAP" 2>/dev/null | grep -q 'learning off' && echo yes || echo no)"
+  expect "the tap does not do ARP itself" yes "$(ip -o link show dev "$TAP" 2>/dev/null | grep -q NOARP && echo yes || echo no)"
+  expect "the bridge's address is the fixed one" "$(printf '%s' "$MAC" | sed 's/..$/ff/')" "$(cat "/sys/class/net/$BRIDGE/address" 2>/dev/null || echo unknown)"
   expect "the bridge takes no part in multicast snooping" 0 "$(ip -d -o link show dev "$BRIDGE" 2>/dev/null | sed -n 's/.* mcast_snooping \([0-9]*\).*/\1/p')"
   expect "the guest is a fixed entry of the host's neighbour table" yes "$(ip neigh show dev "$BRIDGE" 2>/dev/null | grep -q "^$GUEST_IP lladdr $MAC .*PERMANENT" && echo yes || echo no)"
   fdb_max=$(ip -d -o link show dev "$BRIDGE" 2>/dev/null | sed -n 's/.* fdb_max_learned \([0-9]*\).*/\1/p')
@@ -914,6 +942,7 @@ l2_case() {
 
 layer2_checks() {
   l2_case "300 frames from invented source addresses stop at the bridge" mac 300 l2-mac 285
+  l2_case "300 frames to a reserved group address stop at the bridge's input" resv 300 l2-reserved 285
   l2_case "300 ARP requests from an invented address and MAC fill nothing" arp1 300 l2-mac 285
   l2_case "300 ARP requests with the guest's MAC and an invented IP fill nothing" arp2 300 l2-arp-ip 285
   l2_case "300 ARP requests with an invented MAC inside the ARP fill nothing" arp3 300 l2-arp-mac 285
@@ -1047,33 +1076,51 @@ free_mib() { awk '/^MemAvailable:/ { print int($2 / 1024) }' /proc/meminfo; }
 load_x10() { awk '{ printf "%d", $1 * 10 }' /proc/loadavg; }
 latency() { python3 -I - "$LOAD_PORT" 100 <"$WORK/lat.py" 2>/dev/null || echo "0 0"; }
 
+# A port of the server's own address is free for the connection-cap test only when nothing listens
+# on it and nothing redirects it (Docker publishes some through its nat table, with no process of
+# its own to see): the load must never reach a site or a database.
+port_taken() {
+  ss -H -ltn "sport = :$1" 2>/dev/null | grep -q . && return 0
+  iptables -w -t nat -S 2>/dev/null | grep -qE -- "--dport $1( |$)" && return 0
+  return 1
+}
+
+disk_ms() { python3 -I - "${CQ_CHECK_DISK_FILE:-/var/tmp/.cqchk-disk}" <"$WORK/disklat.py" 2>/dev/null || echo 99999; }
+
+guest_load_left() { gssh "pgrep -f '[c]qchk-stress' | wc -l; ls /var/tmp/cqchk-stress 2>/dev/null | wc -l" 2>/dev/null | tr '\n' ' '; }
+
 section_load() {
-  echo "-- The guest at full load: memory, CPU, disk and connections for about 30 seconds"
+  echo "-- The guest at full load: memory, CPU, a modest disk write and connections for about 30 seconds"
   if [ "${GUEST_UP:-0}" != 1 ]; then fail "the load test" "the guest does not answer"; return 0; fi
   ncpu=$(nproc)
   avail=$(free_mib)
+  abort_mib=${CQ_LOAD_ABORT_BELOW_MIB:-2048}
+  max_disk_ms=${CQ_LOAD_MAX_DISK_MS:-1000}
   if [ "$avail" -lt 2048 ]; then fail "the load test" "not run: the host has $avail MiB of memory available, below the 2048 it needs as a safety margin"; return 0; fi
   if [ "$(load_x10)" -gt "$((ncpu * 5))" ]; then fail "the load test" "not run: the host's load ($(cut -d' ' -f1 /proc/loadavg)) is already above half its $ncpu cores"; return 0; fi
-  # The server's own address, whichever of its two ports nobody listens on: the connection cap is
-  # tested there, never on the port of a site.
   PUB=$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p')
   port=''
   for p in 5432 443; do
-    if ss -H -ltn "sport = :$p" 2>/dev/null | grep -q .; then :; elif [ -z "$port" ]; then port=$p; fi
+    if port_taken "$p"; then :; elif [ -z "$port" ]; then port=$p; fi
   done
-  if [ -z "$PUB" ] || [ -z "$port" ]; then fail "the connection cap" "not run: nobody may listen on both ports 443 and 5432 of the server's address, and one of them must be free for this test"; return 0; fi
-  listen_bg lat - "127.0.0.1:$LOAD_PORT" || { fail "the load test" "could not start its listener"; return 0; }
-  python3 -I - "$PUB:$port" <"$WORK/hold.py" >"$WORK/hold.out" 2>&1 &
-  PIDS="$PIDS $!"
-  i=0
-  while ! grep -qx ready "$WORK/hold.out" 2>/dev/null; do
-    i=$((i + 1))
-    [ "$i" -lt 50 ] || break
-    sleep 0.1
-  done
-  base=$(latency)
   cap=$(sed -n "s/.*add @srv_$NAME { ip saddr ct count over \([0-9]*\) }.*/\1/p" /etc/codeqlick-apps/apps.nft 2>/dev/null | head -n 1)
-  if [ -z "$cap" ]; then fail "the connection cap" "it is not in /etc/codeqlick-apps/apps.nft"; return 0; fi
+  target=-
+  conns=0
+  if [ -n "$PUB" ] && [ -n "$port" ] && [ -n "$cap" ]; then
+    python3 -I - "$PUB:$port" <"$WORK/hold.py" >"$WORK/hold.out" 2>&1 &
+    PIDS="$PIDS $!"
+    i=0
+    while ! grep -qx ready "$WORK/hold.out" 2>/dev/null; do
+      i=$((i + 1))
+      [ "$i" -lt 50 ] || break
+      sleep 0.1
+    done
+    target=$PUB:$port
+    conns=$((cap + 60))
+  fi
+  listen_bg lat - "127.0.0.1:$LOAD_PORT" || { fail "the load test" "could not start its listener"; return 0; }
+  base=$(latency)
+  disk0=$(disk_ms)
   guest_mem=$(gssh "free -m | awk '/^Mem:/ { print \$7 }'" 2>/dev/null || echo 0)
   use=$((guest_mem - 400))
   [ "$use" -gt 256 ] || use=256
@@ -1081,18 +1128,22 @@ section_load() {
   qcg=/sys/fs/cgroup$(systemctl show "$UNIT" -p ControlGroup --value 2>/dev/null || true)
   cpu0=$(awk '/^usage_usec/ { print $2 }' "$qcg/cpu.stat" 2>/dev/null || echo 0)
   t_start=$(date +%s)
-  gssh "timeout 50 python3 -I - 30 $use $((cap + 60)) $PUB:$port" <"$WORK/stress.py" >"$WORK/stress.out" 2>&1 &
+  gssh "timeout 50 python3 -I - 30 $use $conns $target cqchk-stress" <"$WORK/stress.py" >"$WORK/stress.out" 2>&1 &
   STRESS_PID=$!
   sleep 6
   worst=0
+  worst_disk=$disk0
   min_avail=$avail
   aborted=''
   stop_at=$(($(date +%s) + 24))
   while [ "$(date +%s)" -lt "$stop_at" ]; do
     a=$(free_mib)
     [ "$a" -ge "$min_avail" ] || min_avail=$a
-    if [ "$a" -lt 2048 ]; then aborted="the host's available memory fell to $a MiB"; break; fi
+    if [ "$a" -lt "$abort_mib" ]; then aborted="the host's available memory fell to $a MiB"; break; fi
     if [ "$(load_x10)" -gt "$((ncpu * 15))" ]; then aborted="the host's load rose above $((ncpu * 3 / 2)) ($(cut -d' ' -f1 /proc/loadavg))"; break; fi
+    d=$(disk_ms)
+    if awk -v d="$d" -v w="$worst_disk" 'BEGIN { exit !(d > w) }'; then worst_disk=$d; fi
+    if awk -v d="$d" -v m="$max_disk_ms" 'BEGIN { exit !(d > m) }'; then aborted="the host's disk took $d ms for a small synced write (the limit is $max_disk_ms)"; break; fi
     l=$(latency)
     med=${l% *}
     if awk -v m="$med" -v w="$worst" 'BEGIN { exit !(m > w) }'; then worst=$med; fi
@@ -1100,9 +1151,11 @@ section_load() {
   done
   if [ -n "$aborted" ]; then
     kill "$STRESS_PID" 2>/dev/null || true
-    gssh 'pkill -f cqchk-stress; rm -f /var/tmp/cqchk-stress' >/dev/null 2>&1 || true
+    gssh "pkill -f '[c]qchk-stress'; sleep 1; pkill -9 -f '[c]qchk-stress'; rm -f /var/tmp/cqchk-stress" >/dev/null 2>&1 || true
     STRESS_PID=''
     fail "the load test" "stopped at once: $aborted"
+    left=$(guest_load_left)
+    if [ "$left" = "0 0 " ]; then pass "after the stop no load is left in the guest (no process, no file)"; else fail "after the stop no load is left in the guest" "processes and files left: $left"; fi
     return 0
   fi
   cpu1=$(awk '/^usage_usec/ { print $2 }' "$qcg/cpu.stat" 2>/dev/null || echo 0)
@@ -1116,11 +1169,10 @@ section_load() {
     fail "the guest's CPU load" "its machine used $used cores over $((t_end - t_start)) seconds (wanted from 1.0 to $CPUS)"
   fi
   gssh 'rm -f /var/tmp/cqchk-stress' >/dev/null 2>&1 || true
-  held=$(awk '/^held/ { if ($2 > m) m = $2 } END { print m + 0 }' "$WORK/hold.out")
   line=$(grep '^connected' "$WORK/stress.out" | gtext 80 || true)
   base_med=${base% *}
   if awk -v w="$worst" -v b="$base_med" 'BEGIN { exit !(w <= 5 * b + 2) }'; then
-    pass "a listener on the host answers in ${worst} ms (median of 100 connections) while the guest fills its memory, CPU, disk and connections, against ${base_med} ms when it is idle; the host's memory available never fell below $min_avail MiB"
+    pass "a listener on the host answers in ${worst} ms (median of 100 connections) while the guest fills its memory, CPU, disk and connections, against ${base_med} ms when it is idle; the host's memory available never fell below $min_avail MiB; its disk's slowest small synced write was ${worst_disk} ms (${disk0} ms before)"
   else
     fail "the host's own listener while the guest is at full load" "median ${worst} ms against ${base_med} ms idle (more than 5 times and 2 ms)"
   fi
@@ -1128,11 +1180,16 @@ section_load() {
     "connected "*) pass "the guest's own report: $line" ;;
     *) fail "the guest's load ran" "its report: '${line:-nothing}'" ;;
   esac
-  now_conns=$(counter in-conns)
-  if [ "$held" -le "$((cap + 5))" ] && [ "$held" -ge "$((cap - 20))" ] && [ "$now_conns" -gt "$before_conns" ]; then
-    pass "the connection cap: the host's listener held at most $held connections of the $((cap + 60)) the guest tried (the cap is $cap); the rule 'in-conns' counted $((now_conns - before_conns))"
+  if [ "$target" = - ]; then
+    printf 'SKIP  the connection cap was not tried here: ports 443 and 5432 of the server'"'"'s address are both in use or redirected, and the load never goes near a site or a database (CI tries it where they are free)\n'
   else
-    fail "the connection cap" "the listener held $held connections (wanted about $cap, not more than $((cap + 5))); the rule 'in-conns' counted $((now_conns - before_conns))"
+    held=$(awk '/^held/ { if ($2 > m) m = $2 } END { print m + 0 }' "$WORK/hold.out")
+    now_conns=$(counter in-conns)
+    if [ "$held" -le "$((cap + 5))" ] && [ "$held" -ge "$((cap - 20))" ] && [ "$now_conns" -gt "$before_conns" ]; then
+      pass "the connection cap: the host's listener held at most $held connections of the $((cap + 60)) the guest tried (the cap is $cap); the rule 'in-conns' counted $((now_conns - before_conns))"
+    else
+      fail "the connection cap" "the listener held $held connections (wanted about $cap, not more than $((cap + 5))); the rule 'in-conns' counted $((now_conns - before_conns))"
+    fi
   fi
   expect "the machine is still running after the load" active "$(systemctl is-active "$UNIT" 2>/dev/null || true)"
   if [ "$(gssh echo up 2>/dev/null || true)" = up ]; then pass "the guest still answers on SSH after the load"; else fail "the guest still answers on SSH after the load"; fi
@@ -1201,16 +1258,6 @@ if [ "$TABLEDEL" = 1 ]; then
   fi
   expect "the machine kept running" active "$(systemctl is-active "$UNIT" 2>/dev/null || true)"
   section_network "after deleting our table"
-fi
-if [ "$UFW" = 1 ]; then
-  echo "-- Reloading UFW"
-  if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
-    ufw reload >/dev/null 2>&1 || true
-    pass "UFW reloaded"
-    section_network "after reloading UFW"
-  else
-    fail "UFW reloaded" "UFW is not active here, so there is nothing to reload"
-  fi
 fi
 
 finish 60

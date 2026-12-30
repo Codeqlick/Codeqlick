@@ -19,6 +19,14 @@ delete table bridge codeqlick_apps_l2
 # so before it could learn an address from it) and before the host's own stack sees it: one source
 # address (the machine's), only IPv4 and ARP, ARP only from that address, and ARP at a bounded rate.
 table bridge codeqlick_apps_l2 {
+	# Frames to the reserved group addresses 01:80:c2:00:00:00 to 0f skip the prerouting hook of the
+	# bridge and go to its own stack through the input hook: dropped there, also before anything else.
+	chain input {
+		type filter hook input priority -300; policy accept;
+{% for vm in apps_vms %}
+		iifname "{{ vm.tap }}" ether daddr & ff:ff:ff:ff:ff:f0 == 01:80:c2:00:00:00 counter drop comment "{{ vm.name }}-l2-reserved"
+{% endfor %}
+	}
 	chain prerouting {
 		type filter hook prerouting priority -300; policy accept;
 {% for vm in apps_vms %}
@@ -107,6 +115,8 @@ table inet codeqlick_apps {
 		iifname "{{ vm.bridge }}" ct state new add @conn_{{ vm.name }} { ip saddr ct count over {{ apps_max_connections }} } counter drop comment "{{ vm.name }}-fwd-conns"
 		iifname "{{ vm.bridge }}" ct state new limit rate over {{ apps_new_per_second }}/second burst {{ apps_new_per_second * 2 }} packets counter drop comment "{{ vm.name }}-fwd-newrate"
 		# Cloud's databases at the public address, after Docker's redirection (matched by the original destination).
+		# The same cap as in the input chain (they share the set), for 5432, which Docker redirects through here.
+		iifname "{{ vm.bridge }}" ct original ip daddr {{ apps_public_ip }} ct original proto-dst 5432 meta l4proto tcp ct state new add @srv_{{ vm.name }} { ip saddr ct count over {{ apps_max_server_connections }} } counter drop comment "{{ vm.name }}-fwd-conns-db"
 		iifname "{{ vm.bridge }}" ct original ip daddr {{ apps_public_ip }} ct original proto-dst 5432 meta l4proto tcp accept
 		iifname "{{ vm.bridge }}" ct original ip daddr {{ apps_public_ip }} counter drop comment "{{ vm.name }}-fwd-server"
 		iifname "{{ vm.bridge }}" ip daddr @blocked counter drop comment "{{ vm.name }}-fwd-blocked"

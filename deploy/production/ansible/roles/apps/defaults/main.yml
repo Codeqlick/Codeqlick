@@ -26,7 +26,8 @@ apps_mem_overhead_mib: 768
 # (in all of the firewall's chains together).
 apps_max_connections: 4000
 apps_new_per_second: 200
-# Connections of a machine open at once to the server's own port 443 (and 5432), far below Nginx's
+# Connections of a machine open at once to the server's own port 443 and 5432 together (5432 is
+# counted in the forward chain, where Docker redirects it), far below Nginx's
 # worker_connections, so a machine can never use up the connections every site shares.
 apps_max_server_connections: 100
 # ARP frames a second a machine may send (what it needs is a handful).

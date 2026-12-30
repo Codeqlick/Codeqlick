@@ -43,6 +43,7 @@ nft_state() {
   done
   nft -s list set inet "$TABLE" blocked || return 1
   nft -s list limits table inet "$TABLE" || return 1
+  nft -s list chain bridge "$L2TABLE" input || return 1
   nft -s list chain bridge "$L2TABLE" prerouting
 }
 
@@ -125,7 +126,11 @@ up() {
   # The rules first: the tap of this machine is named in them, but needs not to exist yet.
   with_lock fw >/dev/null
   fw_ok || { echo "The rules are not in place: the machine does not start." >&2; return 1; }
-  ip link show "$BRIDGE" >/dev/null 2>&1 || ip link add "$BRIDGE" type bridge stp_state 0
+  # A fixed address of its own: udev may otherwise change the bridge's while it comes up, and the
+  # kernel then deletes even the permanent neighbour entries of the interface.
+  bridge_mac=$(printf '%s' "$MAC" | sed 's/..$/ff/')
+  ip link show "$BRIDGE" >/dev/null 2>&1 || ip link add "$BRIDGE" address "$bridge_mac" type bridge stp_state 0
+  ip link set dev "$BRIDGE" address "$bridge_mac"
   # Before the bridge is up: no IPv6, no router advertisements, no redirects, and ARP answered only
   # for what is meant (arp_ignore 2: the sender must be in the bridge's own subnet). Only frames of
   # IPv4 and ARP mean anything to the host's stack. (rp_filter is set too, but the kernel uses the
@@ -143,6 +148,8 @@ up() {
   ip -4 addr show dev "$BRIDGE" | grep -q "inet $HOST_IP/30" || ip addr add "$HOST_IP/30" dev "$BRIDGE"
   ip link show "$TAP" >/dev/null 2>&1 || ip tuntap add dev "$TAP" mode tap user "$VM_USER" vnet_hdr
   [ ! -w "/proc/sys/net/ipv6/conf/$TAP/disable_ipv6" ] || printf '1\n' >"/proc/sys/net/ipv6/conf/$TAP/disable_ipv6"
+  # The host's stack has no use for ARP on the tap: the bridge's own address answers.
+  ip link set dev "$TAP" arp off
   ip link set "$TAP" master "$BRIDGE"
   # The bridge learns no address from the guest: its one address is fixed (static entry), so a
   # guest that sends frames from thousands of invented addresses fills nothing.
@@ -165,7 +172,9 @@ down() {
 # Asks the guest to power off through QEMU's control pipe (ACPI), and waits up to 90 seconds for
 # QEMU to end. When it does not, systemd ends it after this returns. Never fails the stop.
 shutdown_vm() {
-  # Runs in the unit's own mount namespace, where /etc/codeqlick-apps is hidden: the name is the argument.
+  # Runs as a `+` command: with full privileges, and without the unit's InaccessiblePaths (so
+  # /etc/codeqlick-apps is readable), but it still sees the unit's TemporaryFileSystem (the folder
+  # /var/lib/codeqlick-apps read-only, /run read-only). The machine's name is the argument.
   case $1 in '' | *[!a-z0-9]*) echo "Bad machine name: $1" >&2; return 1 ;; esac
   pipe=$LIB/vm/$1/qmp.in
   pid=${MAINPID:-0}
@@ -193,11 +202,18 @@ guard() {
   for f in "$ETC"/*.env; do
     [ -e "$f" ] || continue
     n=$(basename "$f" .env)
-    ! systemctl is-active --quiet "codeqlick-apps-vm@$n.service" || running=1
+    # A machine on its way up or down still counts: it holds its network.
+    case $(systemctl is-active "codeqlick-apps-vm@$n.service" 2>/dev/null || true) in
+      active | activating | deactivating) running=1 ;;
+    esac
   done
   [ "$running" = 1 ] || return 0
   fw_ok && return 0
   echo "The firewall of the apps machines differs from ours: loading it again."
+  with_lock fw_apply || true
+  fw_ok && return 0
+  # One failed load is not yet a reason to end the machines: a second try after a moment.
+  sleep 2
   with_lock fw_apply || true
   fw_ok && return 0
   echo "The firewall of the apps machines cannot be loaded again: stopping the machines." >&2

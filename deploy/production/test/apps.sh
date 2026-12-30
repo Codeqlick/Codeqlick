@@ -220,6 +220,18 @@ other_now=$(docker inspect -f '{{.Id}} {{.State.StartedAt}}' cq-other-project)
 [ "$other_now" = "$other_before" ] || fail "the other project's container was restarted"
 python3 -c 'import socket; s = socket.create_connection(("127.0.0.1", 18080), 3); s.close()' || fail "the other project's container stopped answering"
 
+say "The load test can be stopped, and leaves nothing running in the guest"
+guest_ssh() { ssh -F /dev/null -i /etc/codeqlick-apps/owner.key -o BatchMode=yes -o UserKnownHostsFile=/etc/codeqlick-apps/owner.known_hosts -o ConnectTimeout=10 root@198.18.0.2 "$@"; }
+# A disk limit of 0 ms is always exceeded: the load must be ended at once, in the guest as well.
+abort_rc=0
+CQ_LOAD_MAX_DISK_MS=0 sh "$SRC/deploy/production/check-apps.sh" --quick --with-load >"$LOGS/abort.log" 2>&1 || abort_rc=$?
+cat "$LOGS/abort.log"
+[ "$abort_rc" != 0 ] || fail "the load test did not fail when it was stopped"
+grep -q '^      stopped at once: ' "$LOGS/abort.log" || fail "the load test was not stopped by the disk limit"
+grep -q '^PASS  after the stop no load is left in the guest' "$LOGS/abort.log" || fail "a load was left in the guest after the stop"
+[ "$(guest_ssh "pgrep -f '[c]qchk-stress' | wc -l")" = 0 ] || fail "a process of the load is still running in the guest"
+echo "ok: a stopped load test leaves nothing running"
+
 say "A deliberately broken rule: the check must catch it"
 systemctl stop codeqlick-apps-guard.timer
 # One layer broken (our table accepts a private range): Docker's chain still drops it, so the guest
@@ -243,6 +255,15 @@ systemctl start codeqlick-apps-guard.timer
 sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/fixed.log" 2>&1 || { cat "$LOGS/fixed.log"; fail "the check fails after the rules were put back"; }
 echo "ok: with the rules back the check passes"
 
+say "Docker restarts: the guard puts our chain and its jump back, and the check passes"
+systemctl restart docker
+i=0
+until docker info >/dev/null 2>&1 || [ "$i" -ge 60 ]; do i=$((i + 1)); sleep 1; done
+sleep 15
+[ "$(systemctl is-active codeqlick-apps-vm@owner || true)" = active ] || fail "the machine is not running after Docker restarted"
+sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/docker-restart.log" 2>&1 || { cat "$LOGS/docker-restart.log"; fail "the check fails 15 seconds after Docker restarted"; }
+echo "ok: after a restart of Docker the rules are in place and the check passes"
+
 say "The guard fails closed: rules that cannot be loaded stop the machine and are not taken for the expected ones"
 systemctl stop codeqlick-apps-guard.timer
 echo 'this is not a rule' >>/etc/codeqlick-apps/apps.nft
@@ -264,7 +285,6 @@ sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/repaired.log" 2>&1 || 
 echo "ok: a run puts the written rules back and the machine runs again"
 
 say "A machine that ends by itself does not start again without the rules"
-guest_ssh() { ssh -F /dev/null -i /etc/codeqlick-apps/owner.key -o BatchMode=yes -o UserKnownHostsFile=/etc/codeqlick-apps/owner.known_hosts -o ConnectTimeout=10 root@198.18.0.2 "$@"; }
 systemctl stop codeqlick-apps-guard.timer
 guest_ssh systemctl poweroff || true
 i=0

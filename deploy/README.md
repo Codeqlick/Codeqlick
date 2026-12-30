@@ -1091,17 +1091,28 @@ All the commands run on this server, from the checkout, as root.
    them; it never starts, stops or reconfigures Docker or touches anything of another project.
    It also tries the bridge's layer 2 with bounded bursts of frames from the guest's card (a few
    hundred, not a flood) and counts the bridge's address table and this server's neighbour table
-   before and after. `--with-restart`, `--with-table-delete` and `--with-ufw-reload` also check
-   again after restarting the machine, after deleting our rules (the guard puts them back within
-   10 seconds) and after reloading UFW. `--with-load` fills the guest's memory, CPU, disk and
-   connections for 30 seconds while a listener here is timed; it stops by itself, and at once if
-   this server's available memory falls below 2 GiB or its load rises (it needs port 5432 or 443 of
-   this server's own address to be free of listeners for a few seconds, and says so if neither is).
-   `--quick` skips the speed comparison. A full run takes several minutes; the load test, one more.
+   before and after. `--with-restart` and `--with-table-delete` also check again after restarting the machine and
+   after deleting our rules (the guard puts them back within 10 seconds). `--quick` skips the speed
+   comparison. A full run takes several minutes. Not tested here: our rules after `ufw reload`
+   (reading UFW 0.36.2's source, a reload touches only its own chains and the default policies
+   while `MANAGE_BUILTINS=no`, Ubuntu's default, so our rules should survive; the test is not run
+   because it would turn this server's firewall off and on, and CI has no active UFW).
 
    ```sh
    cd /srv/codeqlick && sudo sh deploy/production/check-apps.sh
-   cd /srv/codeqlick && sudo sh deploy/production/check-apps.sh --with-restart --with-table-delete --with-ufw-reload --with-load
+   cd /srv/codeqlick && sudo sh deploy/production/check-apps.sh --with-restart --with-table-delete
+   ```
+
+   Optional, later, at a quiet moment (not as the first check): `--with-load` fills the guest's
+   memory, CPU, a modest disk write and connections for about 30 seconds while a listener here is
+   timed. It ends by itself, and at once, in the guest too, if this server's available memory falls
+   below 2 GiB, its load rises, or a small synced write to its disk takes more than a second (other
+   projects' databases share that disk). The connection cap is tried only on port 5432 or 443 of
+   this server's own address when nothing listens on it and Docker does not redirect it; otherwise
+   the test says it was not tried here (CI tries it) and the rest of the load still runs.
+
+   ```sh
+   cd /srv/codeqlick && sudo sh deploy/production/check-apps.sh --quick --with-load
    ```
 
 4. **Remove it, leaving no trace** (QEMU's packages stay). The machine, its disk and image, its
