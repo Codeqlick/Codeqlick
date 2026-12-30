@@ -310,7 +310,10 @@ t0=$(date +%s)
 systemctl stop codeqlick-apps-vm@owner
 t1=$(date +%s)
 journalctl -u codeqlick-apps-vm@owner --no-pager -n 40 | grep -q 'The guest powered off after' || { journalctl -u codeqlick-apps-vm@owner --no-pager -n 40; fail "the stop did not wait for the guest to power off"; }
-[ "$((t1 - t0))" -ge 2 ] || fail "the stop took $((t1 - t0)) seconds: that is a power cut, not a shutdown"
+# Whole seconds of the clock: a guest that powers off in a second and a half shows as 1. What tells a
+# shutdown from a power cut is the line only the wait for the guest prints, with the seconds it counted.
+waited=$(journalctl -u codeqlick-apps-vm@owner --no-pager -n 40 | sed -n 's/.*The guest powered off after \([0-9]*\) seconds.*/\1/p' | tail -n 1)
+[ -n "$waited" ] && [ "$waited" -ge 1 ] || fail "the stop did not wait for the guest: the log says '${waited:-nothing}' seconds"
 [ "$((t1 - t0))" -lt 100 ] || fail "the stop took $((t1 - t0)) seconds"
 echo "ok: the guest powered off by itself and the stop took $((t1 - t0)) seconds"
 
