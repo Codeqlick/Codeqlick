@@ -52,7 +52,8 @@ snapshot() { # DIR
     grep -vE 'nf_conntrack_count|nf_conntrack_buckets|tcp_available_|\.random\.|entropy|neigh/|\.docker0\.|\.veth|\.br-|\.cq-' | sort >"$d/sysctl"
   getent passwd | sort >"$d/passwd"
   getent group | sort >"$d/group"
-  systemctl list-unit-files --no-legend 2>/dev/null | awk '{ print $1, $2 }' | sort >"$d/unit-files"
+  # Transient units (a scope the runner's log collection makes at any moment) are not files of the server.
+  systemctl list-unit-files --no-legend 2>/dev/null | awk '$2 != "transient" { print $1, $2 }' | sort >"$d/unit-files"
   find /etc/systemd /usr/local /etc/codeqlick-apps /var/lib/codeqlick-apps /run/codeqlick-apps.lock \
     -xdev 2>/dev/null | sort >"$d/files"
   find /etc/sudoers.d /etc/sysctl.d /etc/modules-load.d /etc/udev /etc/cron.d /etc/apparmor.d /etc/nftables.conf /etc/docker /etc/ssh \
