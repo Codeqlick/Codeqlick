@@ -93,7 +93,12 @@ cat > "$BIN/curl" <<'STUB'
 #!/bin/sh
 [ ! -f "$STATE/down" ]
 STUB
-printf '#!/bin/sh\nexit 0\n' > "$BIN/sudo"
+# A release never asks for root.
+cat > "$BIN/sudo" <<'STUB'
+#!/bin/sh
+echo "sudo $*" >> "$STATE/sudo"
+exit 1
+STUB
 printf '#!/bin/sh\nexit 0\n' > "$BIN/sleep"
 chmod +x "$BIN/docker" "$BIN/curl" "$BIN/sudo" "$BIN/sleep"
 
@@ -107,7 +112,7 @@ make_origin() {
   git -C "$T/$1-work" checkout -q -b main 2> /dev/null || true
   mkdir -p "$T/$1-work/deploy/cloud-pg" "$T/$1-work/docs"
   cp "$here/deploy.sh" "$here/image-paths" "$T/$1-work/deploy/"
-  printf '#!/bin/sh\n' > "$T/$1-work/deploy/webapps.sh"
+  printf '#!/bin/sh\necho zz-new-app\n' > "$T/$1-work/deploy/webapps.sh"
   chmod +x "$T/$1-work/deploy/webapps.sh"
   : > "$T/$1-work/deploy/cloud-pg/entrypoint.sh"
   : > "$T/$1-work/deploy/cloud-pg/pg_hba.conf"
@@ -470,6 +475,19 @@ release
 expect_status 0 "serves"
 expect_output "no commit of its history" "says why"
 expect_call "RELEASE_TAG=local $C build" "builds as local"
+
+echo "== an app without its site: the release serves, says what to run and never asks for root"
+expect_output "zz-new-app.codeqlick.com" "names the app"
+expect_output "sudo sh deploy/production/run.sh" "says what to run"
+mkdir -p "$T/nginx"
+for site in zz-new-app account; do echo "    ssl_certificate /x;" > "$T/nginx/$site.codeqlick.com.conf"; done
+NGINX_SITES="$T/nginx"
+export NGINX_SITES
+release
+expect_status 0 "serves"
+expect_output "Not published yet: status.codeqlick.com" "names only the one with no certificate"
+unset NGINX_SITES
+check "no release ran sudo" test ! -e "$STATE/sudo"
 
 echo "== the image paths are the same in the workflow and in deploy/image-paths"
 workflow="$here/../.github/workflows/images.yml"

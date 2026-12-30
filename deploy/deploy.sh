@@ -365,23 +365,18 @@ prune_images
 cloud_pg_failed=
 release_cloud_pg "$cloud_pg_before" || cloud_pg_failed=1
 
-# Web apps whose subdomain isn't published yet (their Nginx site has no certificate), and the
-# account site (account.codeqlick.com, decision 108) and status site (status.codeqlick.com,
-# decision 151): the helper that deploy/setup-webapps.sh
-# installs adds the DNS record, the site and the certificate. It never fails the release; the next
-# one tries again.
+# Web apps whose subdomain isn't published yet (their Nginx site has no certificate), and the account
+# and status sites (decisions 108 and 151). Publishing one needs root, which a release doesn't have:
+# the production playbook does it (architecture 8.6). It never fails the release.
+unpublished=
 for app in $(./deploy/webapps.sh) account status; do
-  grep -qs ssl_certificate "/etc/nginx/sites-enabled/$app.codeqlick.com.conf" && continue
-  # An installed helper that predates the status site would write it with an /ws of its own, and
-  # never rewrites a site: leave it to deploy/setup-webapps.sh, which installs the new helper.
-  if [ "$app" = status ] && ! grep -qs '^ *# serves: status' /usr/local/sbin/codeqlick-webapp-site; then
-    echo "status.codeqlick.com waits for: sudo ./deploy/setup-webapps.sh"
-    continue
-  fi
-  log "Publishing $app.codeqlick.com"
-  sudo -n /usr/local/sbin/codeqlick-webapp-site "$app" ||
-    echo "Warning: $app.codeqlick.com isn't published yet (if the error is about sudo, run sudo ./deploy/setup-webapps.sh once)."
+  grep -qs ssl_certificate "${NGINX_SITES:-/etc/nginx/sites-enabled}/$app.codeqlick.com.conf" ||
+    unpublished="$unpublished $app.codeqlick.com"
 done
+if [ -n "$unpublished" ]; then
+  log "Not published yet:$unpublished"
+  echo "Someone with sudo has to run: cd /srv/codeqlick && sudo sh deploy/production/run.sh"
+fi
 
 if [ -n "$cloud_pg_failed" ]; then
   log "RELEASE FAILED: the site is serving, but cloud-pg isn't healthy with its new configuration"

@@ -2,7 +2,7 @@
 # The checkout: run.sh gives it through the environment, never through a file or an option.
 sites_root: "{{ lookup('ansible.builtin.env', 'CQ_ROOT') }}"
 sites_zone: codeqlick.com
-# Web apps' names that are never an app (the same list as the helper deploy/webapp-site.sh).
+# Web apps' names that are never an app.
 sites_reserved: [www, api, stats, staging, mail, smtp, ftp, admin]
 # Sites published like an app's, without its WebSocket.
 sites_extra_apps: [account, status]

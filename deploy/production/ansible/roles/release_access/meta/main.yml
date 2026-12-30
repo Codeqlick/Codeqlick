@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  author: Codeqlick
+  description: What a release may run as root on the server (architecture 8.6, part 4)
+  license: proprietary
+  min_ansible_version: "2.21"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+dependencies: []

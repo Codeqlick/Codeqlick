@@ -1,0 +1,36 @@
+---
+# Takes back what let a release publish a subdomain as root: a sudo rule and the program it allowed
+# (architecture 8.6, part 4). The rule goes first, so that it never names a missing file. A rule
+# somebody added to is left alone, with its program, and said.
+- name: Look for the sudo rule
+  ansible.builtin.stat:
+    path: "{{ release_access_rule }}"
+  register: release_access_found
+- name: What it allows
+  ansible.builtin.slurp:
+    src: "{{ release_access_rule }}"
+  register: release_access_text
+  when: release_access_found.stat.exists and release_access_found.stat.isreg
+- name: Lines of it that are not ours
+  ansible.builtin.set_fact:
+    release_access_foreign: >-
+      {{ [] if not release_access_found.stat.exists else ['not a regular file'] if not release_access_found.stat.isreg else
+      (release_access_text.content | b64decode).splitlines() | map('trim') | reject('equalto', '')
+      | reject('match', '^[a-z_][a-z0-9_-]* ALL=\(root\) NOPASSWD: ' ~ (release_access_helper | regex_escape) ~ '$') | list }}
+- name: Say that the rule is left alone
+  ansible.builtin.debug:
+    msg: >-
+      {{ release_access_rule }} is not as Codeqlick wrote it: it and {{ release_access_helper }}
+      were left alone. Releases don't use them any more; take the rule for {{ release_access_helper }}
+      out by hand.
+  when: release_access_foreign | length > 0
+- name: The sudo rule goes
+  ansible.builtin.file:
+    path: "{{ release_access_rule }}"
+    state: absent
+  when: release_access_foreign | length == 0
+- name: The program it allowed goes
+  ansible.builtin.file:
+    path: "{{ release_access_helper }}"
+    state: absent
+  when: release_access_foreign | length == 0
