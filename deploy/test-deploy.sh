@@ -94,7 +94,11 @@ cat > "$BIN/curl" <<'STUB'
 [ ! -f "$STATE/down" ]
 STUB
 # A release never asks for root.
-printf '#!/bin/sh\necho "sudo $*" >> "$STATE/sudo"\nexit 1\n' > "$BIN/sudo"
+cat > "$BIN/sudo" <<'STUB'
+#!/bin/sh
+echo "sudo $*" >> "$STATE/sudo"
+exit 1
+STUB
 printf '#!/bin/sh\nexit 0\n' > "$BIN/sleep"
 chmod +x "$BIN/docker" "$BIN/curl" "$BIN/sudo" "$BIN/sleep"
 
