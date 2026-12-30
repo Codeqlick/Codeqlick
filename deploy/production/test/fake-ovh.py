@@ -57,7 +57,9 @@ class Api(BaseHTTPRequestHandler):
         records = zone["records"]
         rest = parts[3:]
         result = None
-        if rest == ["refresh"] and self.command == "POST":
+        if not rest and self.command == "GET":
+            result = {"name": parts[2]}
+        elif rest == ["refresh"] and self.command == "POST":
             zone["refreshed"] = zone.get("refreshed", 0) + 1
         elif rest == ["record"] and self.command == "GET":
             query = parse_qs(url.query, keep_blank_values=True)

@@ -1,6 +1,6 @@
 ---
 # One zone: each of its names, then one refresh if a record changed.
-- name: "Does OVH have the zone {{ dns_zone.zone }} for these keys"
+- name: "Does OVH have, for these keys, the zone {{ dns_zone.zone }}"
   ansible.builtin.include_tasks: ovh.yml
   vars:
     dns_call: {method: GET, path: "/domain/zone/{{ dns_zone.zone }}", also: [403, 404]}

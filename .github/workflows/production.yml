@@ -91,7 +91,9 @@ jobs:
           - name: rollbacks, kills, other projects' files
             only: "G H H2 I I2 J K L"
           - name: interrupted runs, two runs, names served elsewhere
-            only: "M N O P Q S T U"
+            only: "M N O P Q S T"
+          - name: a new hosting domain, the DNS records
+            only: "U V V2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
