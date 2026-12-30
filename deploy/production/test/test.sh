@@ -853,7 +853,7 @@ assert rec('codeqlick.com', 'status') == [], 'a name with only IPv6 elsewhere'
 assert sorted(rec('$REDIRECT2', '')) == sorted(['203.0.113.9', ip]) and rec('$REDIRECT2', 'www') == [] and rec('$REDIRECT2', 'www', 'CNAME') == ['$REDIRECT2.'], 'the domain kept elsewhere'
 assert rec('$HOSTING', '') == [ip] and rec('$HOSTING', '*') == [ip] and rec('$HOSTING', 'www') == [ip], 'the hosting domain'
 assert [z[n].get('refreshed') for n in ('codeqlick.com', '$REDIRECT', '$REDIRECT2', '$HOSTING')] == [1, 1, None, 1], 'one refresh per changed zone'"
-  for n in citas.codeqlick.com account.codeqlick.com status.codeqlick.com $REDIRECT2 www.$REDIRECT2; do grep -q "$n was left alone" "$LOGS/v-real.log" || fail "V: no note about $n"; done
+  for n in citas.codeqlick.com account.codeqlick.com status.codeqlick.com $REDIRECT2 www.$REDIRECT2; do grep -qE "(\"|- |^ *)$n was left alone" "$LOGS/v-real.log" || fail "V: no note about $n"; done
   grep -q 'no DNS zone not-ours-example.test' "$LOGS/v-real.log" || fail "V: no note about the zone OVH doesn't have"
   for f in v-check v-real; do if grep -q 'ci-secret\|ci-consumer\|ci-application' "$LOGS/$f.log"; then fail "V: a key is in $f.log"; fi; done
   serving V
@@ -885,10 +885,33 @@ if want V2; then
   role_fails v2-unpublished
   zones "assert rec('codeqlick.com', 'meetings') == ['$IP'], 'the record'; z['codeqlick.com']['refreshed'] = 0; del z['codeqlick.com']['broken']"
   role v2-check --check --diff
-  grep -q 'would be: codeqlick.com published' "$LOGS/v2-check.log" || fail "V2: check mode doesn't mention the unpublished change"
+  grep -q 'codeqlick.com: would publish what an earlier run' "$LOGS/v2-check.log" || fail "V2: check mode doesn't mention the unpublished change"
   role v2-published
   zones "assert z['codeqlick.com']['refreshed'] == 1, 'the change stayed unpublished'"
   [ -z "$(find /var/lib/codeqlick-dns -mindepth 1)" ] || fail "V2: the mark of the unpublished zone stayed"
+
+  say "V2. a hosting domain kept elsewhere stays whole; an IPv6 address left on a moved name is said"
+  zones "
+drop('$HOSTING', '', '*'); put('$HOSTING', '', '203.0.113.9'); put('$HOSTING', 'www', '213.186.33.5')
+drop('$REDIRECT', ''); put('$REDIRECT', '', '213.186.33.5'); put('$REDIRECT', '', '2001:db8::2', 'AAAA')"
+  role v2-elsewhere
+  zones "
+assert rec('$HOSTING', '') == ['203.0.113.9'] and rec('$HOSTING', '*') == [] and rec('$HOSTING', 'www') == ['213.186.33.5'], 'the hosting domain kept elsewhere'
+assert rec('$REDIRECT', '') == ['$IP'] and rec('$REDIRECT', '', 'AAAA') == ['2001:db8::2'], 'the moved name'
+drop('$HOSTING', '', 'www'); put('$HOSTING', '', '$IP'); put('$HOSTING', '*', '$IP'); drop('$REDIRECT', ''); put('$REDIRECT', '', '$IP'); z['$REDIRECT']['refreshed'] = 0"
+  grep -q "$REDIRECT still has an IPv6 address (2001:db8::2)" "$LOGS/v2-elsewhere.log" || fail "V2: no note about the IPv6 address"
+
+  say "V2. a run killed with a file Nginx rejects: with the DNS role on, the next one still recovers"
+  cp "$ROOT/deploy/nginx/cloud-hosting.conf.template" "$LOGS/template.keep"
+  printf 'this_is_not_a_directive on;\n' >>"$ROOT/deploy/nginx/cloud-hosting.conf.template"
+  printf t >/tmp/cq-kill-marker
+  sleep 1
+  role_fails v2-killed
+  rm -f /tmp/cq-kill-marker
+  if nginx -t -q 2>/dev/null; then fail "V2: the kill left nothing invalid on disk: nothing to prove"; fi
+  cp "$LOGS/template.keep" "$ROOT/deploy/nginx/cloud-hosting.conf.template"
+  role v2-recovered
+  no_journal "V2: the journal was left"
 
   say "V2. OVH deletes a CNAME and then fails: the next run makes the A record; a CNAME of the hosting domain stays"
   zones "

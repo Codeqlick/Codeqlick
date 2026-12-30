@@ -24,11 +24,6 @@
     loop_var: dns_sub
     label: "{{ dns_sub | default('@', true) }}"
   when: dns_has_zone
-- name: A change of an earlier run was never published
-  ansible.builtin.debug:
-    msg: "{{ 'would be: ' if ansible_check_mode else '' }}{{ dns_zone.zone }} published (an earlier run changed it and stopped)"
-  changed_when: true
-  when: dns_has_zone and dns_unpublished.stat.exists
 - name: "Publish the changes of {{ dns_zone.zone }}"
   ansible.builtin.include_tasks: ovh.yml
   vars:
@@ -40,3 +35,8 @@
     state: absent
   changed_when: false
   when: dns_has_zone and not ansible_check_mode
+- name: Say that an earlier run's change is published now
+  ansible.builtin.debug:
+    msg: "{{ dns_zone.zone }}: {{ 'would publish' if ansible_check_mode else 'published' }} what an earlier run changed before it stopped"
+  changed_when: true
+  when: dns_has_zone and dns_unpublished.stat.exists

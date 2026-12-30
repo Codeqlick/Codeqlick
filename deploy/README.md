@@ -988,7 +988,8 @@ Before the sites it looks at the DNS records at OVH of those same names (the app
 `REDIRECT_DOMAINS`, `@`, `*` and an existing `www` of `CLOUD_HOSTING_DOMAIN`), with the OVH keys in `.env`. It creates
 the ones that are missing and points here those OVH left on its parking page. **A record that points
 anywhere else is never changed**: the run says which one and goes on; change it in OVH if it should
-be here. The only record it deletes is OVH's default `CNAME` from a redirect domain's `www` to that
+be here. When a redirect domain or the hosting domain itself points elsewhere, its `www` and its
+wildcard stay as they are too. The only record it deletes is OVH's default `CNAME` from a redirect domain's `www` to that
 domain, to put the `A` record in its place. Check mode only reads, and shows each change as `would be: …`. If OVH's API fails the run
 stops before it writes anything of Nginx's: run it again, or add `--skip-tags dns` to do the rest.
 A release never runs it. It never restarts Nginx (`nginx -t`, then reload; if Nginx rejects what
@@ -1048,10 +1049,9 @@ makes with the first site it certifies: a server with none yet isn't supported b
 
 Domains registered only to protect the brand (e.g. `codeqlick.es`) send every visit to
 https://codeqlick.com with a permanent redirect that keeps the path. Once the domain is
-registered at OVH with the team's account:
-
-add it to `REDIRECT_DOMAINS` in `/srv/codeqlick/.env` (several separated by spaces) and run the
-playbook, check mode first ("DNS records and Nginx sites from a playbook"):
+registered at OVH with the team's account, add it to `REDIRECT_DOMAINS` in `/srv/codeqlick/.env`
+(several separated by spaces) and run the playbook, check mode first ("DNS records and Nginx sites
+from a playbook"):
 
 ```bash
 cd /srv/codeqlick && sudo sh deploy/production/run.sh --check --diff

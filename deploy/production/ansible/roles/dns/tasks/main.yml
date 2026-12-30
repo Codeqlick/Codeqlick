@@ -70,6 +70,8 @@
     - name: Wait for the new names to resolve here, together (one that doesn't is no failure)
       ansible.builtin.command:
         argv: "{{ ['sh', '-c', dns_wait, 'sh', sites_ip, dns_wait_seconds | string] + dns_new_names }}"
+        # The shell's own variables, not the environment's.
+        expand_argument_vars: false
       vars:
         dns_wait: |
           ip=$1 end=$(($(date +%s) + $2)); shift 2

@@ -9,7 +9,7 @@
 - name: Stop when it doesn't, writing nothing
   ansible.builtin.fail:
     msg: >-
-      Nginx's configuration was already broken before this run, so nothing was written:
+      Nginx's configuration was already broken before this run, so nothing of Nginx's was written:
       {{ sites_nginx_before.stderr_lines | select('search', '\[emerg\]') | first
       | default(sites_nginx_before.stderr_lines | first | default('see `nginx -t`')) }}
   when: sites_nginx_before.rc != 0
