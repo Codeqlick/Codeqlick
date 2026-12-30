@@ -809,6 +809,9 @@ script: add a read-only deploy key of that server to the repository, then
 
 ## Codeqlick: the apps' machine (architecture 8.5, slice 1)
 
+> **For later: don't order a machine.** Apps run on the production VPS for now, inside virtual
+> machines (architecture 8.5, "Where it runs"). This section is for the day they move.
+
 A machine of its own will run the team's apps in sandboxes. This slice only installs and proves
 the machine: Docker, gVisor, a firewall, disk quotas, Caddy and a WireGuard tunnel to this VPS. It is
 installed by an Ansible playbook (`deploy/runner/ansible/`, architecture 8.6 part 3) that you run on
