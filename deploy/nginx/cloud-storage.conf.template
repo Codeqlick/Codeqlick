@@ -1,7 +1,7 @@
 # The platform's object storage (architecture 4.13 "Object storage", decision 48):
 # https://s3.__DOMAIN__ is Garage's S3 API (path-style), with the hosting domain's wildcard
 # certificate, and /_public/<bucket>/ its website endpoint for public read buckets (decision 111). An exact server_name wins over cloud-hosting.conf's regular expression.
-# Rendered and installed by deploy/setup-storage.sh as /etc/nginx/sites-available/cloud-storage.conf.
+# Written by the production playbook (deploy/production/run.sh) as /etc/nginx/sites-available/cloud-storage.conf.
 
 server {
     listen 443 ssl;

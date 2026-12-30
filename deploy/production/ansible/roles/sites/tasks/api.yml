@@ -1,9 +1,9 @@
 ---
 # The API's site (api.codeqlick.com) was copied once from deploy/nginx/ and then changed by
 # certbot, so it is never written whole: only the two things Cloud needs are added to it when
-# missing, as setup-cloud.sh and api-uploads.sh do (builds of up to 55 MB; 404 for the routes only
-# the hosting sites' Nginx may call). They are added before every `location / {`, as the scripts
-# do, and then checked: the server block that has the certificate (the HTTPS one) must have both,
+# missing, the same two the retired scripts added (builds of up to 55 MB; 404 for the routes only
+# the hosting sites' Nginx may call). They are added before every `location / {`, as those
+# scripts did, and then checked: the server block that has the certificate (the HTTPS one) must have both,
 # or the run says so. Everything else in the file stays byte for byte. A mention in a comment
 # doesn't count as the directive.
 - name: Look for the API's site

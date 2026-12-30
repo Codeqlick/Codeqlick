@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Lets the build agent upload a built site of up to 50 MB, like the CLI: the API's Nginx site took
 # only 2 MB from it, so larger builds from Git failed (architecture 8.4). As root, on the server
-# with that site; run by setup-cloud.sh and deploy/builder/update.sh. Safe to run again.
+# with that site; run by deploy/builder/update.sh; the production playbook makes the same change. Safe to run again.
 set -euo pipefail
 
 API_SITE="${API_SITE:-/etc/nginx/sites-available/api.codeqlick.com.conf}"
@@ -18,7 +18,7 @@ if grep -qF "$NEW" "$API_SITE"; then
   exit 0
 fi
 if ! grep -qF "$OLD" "$API_SITE"; then
-  echo "Warning: $API_SITE has no uploads block; run deploy/setup-cloud.sh first." >&2
+  echo "Warning: $API_SITE has no uploads block; run sudo sh deploy/production/run.sh first." >&2
   exit 1
 fi
 

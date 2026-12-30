@@ -1,6 +1,5 @@
 ---
-# Cloud's hosting site (*.<hosting domain>), as deploy/setup-cloud.sh writes it, and the S3 site
-# (deploy/setup-storage.sh) when the storage is in use. These files are written whole: certbot
+# Cloud's hosting site (*.<hosting domain>) and, when the storage is in use, the S3 site. These files are written whole: certbot
 # never edits them (their wildcard certificate comes from `certonly`). The certificate itself, the
 # DNS records and the folders stay with setup-cloud.sh.
 - name: The hosting domain's certificate

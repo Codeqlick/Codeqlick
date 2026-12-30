@@ -358,7 +358,7 @@ services:
 
   # The platform's object storage (architecture 4.13 "Object storage", decision 48): Garage,
   # its S3 API on 127.0.0.1:3900 and its website endpoint (public buckets) on 127.0.0.1:3902, behind
-  # Nginx at s3.<hosting domain> (deploy/setup-storage.sh);
+  # Nginx at s3.<hosting domain> (deploy/production/run.sh);
   # its admin API only inside Docker. Started with the `cloud-data` profile.
   cloud-storage:
     container_name: codeqlick-prod-cloud-storage

@@ -15,7 +15,6 @@ on:
       - 'deploy/webapps.sh'
       - 'deploy/setup-cloud.sh'
       - 'deploy/setup-redirect.sh'
-      - 'deploy/setup-storage.sh'
       - 'deploy/api-uploads.sh'
       - 'codeqlick-backend/src/common/webapps.ts'
       - '.github/workflows/production.yml'
@@ -30,7 +29,6 @@ on:
       - 'deploy/webapps.sh'
       - 'deploy/setup-cloud.sh'
       - 'deploy/setup-redirect.sh'
-      - 'deploy/setup-storage.sh'
       - 'deploy/api-uploads.sh'
       - 'codeqlick-backend/src/common/webapps.ts'
       - '.github/workflows/production.yml'
@@ -88,12 +86,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: today's scripts, adoption, a broken template
+          - name: what the scripts left, adoption, a broken template
             only: "A B C D E F"
           - name: rollbacks, kills, other projects' files
             only: "G H H2 I I2 J K L"
           - name: interrupted runs, two runs, names served elsewhere
-            only: "M N O P Q S T"
+            only: "M N O P Q S T U"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
