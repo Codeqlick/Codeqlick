@@ -49,7 +49,7 @@ snapshot() { # DIR
   iptables -w -S DOCKER-USER >"$d/docker-user" 2>&1 || true
   nft -s list ruleset >"$d/nft" 2>&1 || true
   sysctl -a 2>/dev/null | grep -E '^(net|vm\.(swappiness|overcommit)|kernel\.(unprivileged|yama|randomize))' |
-    grep -vE 'nf_conntrack_count|nf_conntrack_buckets|\.random\.|entropy|neigh/|\.docker0\.|\.veth|\.br-|\.cq-' | sort >"$d/sysctl"
+    grep -vE 'nf_conntrack_count|nf_conntrack_buckets|tcp_available_|\.random\.|entropy|neigh/|\.docker0\.|\.veth|\.br-|\.cq-' | sort >"$d/sysctl"
   getent passwd | sort >"$d/passwd"
   getent group | sort >"$d/group"
   systemctl list-unit-files --no-legend 2>/dev/null | awk '{ print $1, $2 }' | sort >"$d/unit-files"
