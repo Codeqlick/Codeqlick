@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { exec as execCallback } from 'node:child_process';
+import { promisify } from 'node:util';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import { NODE_IMAGES } from '../src/limits.ts';
 import {
@@ -64,6 +66,10 @@ function scenario(name: string, body: () => Promise<void>, timeout = 240_000): v
     }
   });
 }
+
+const exec = promisify(execCallback);
+/** How the machine restarts Docker (CI: systemd; elsewhere set it). */
+const DOCKER_RESTART = process.env.CQ_IT_DOCKER_RESTART ?? 'sudo systemctl restart docker';
 
 const running = (id: string) =>
   ourContainers().then((all) => all.find((c) => c.appId === id && c.state === 'running'));
@@ -357,6 +363,53 @@ describe(
       console.log(`CADDY_RESTORED_IN_MS ${took}`);
       assert.ok(took < 12_000, `${took} ms`);
     });
+
+    scenario(
+      'a restart of Docker, with live-restore on, leaves the app running and watched',
+      async () => {
+        const omega = app('omega', artifact);
+        m.api.list = [omega];
+        m.runner.start();
+        await becomesServed(m, omega, 'hello from omega');
+        const before = await running(omega.id);
+        assert.ok(before);
+        const started = (await inspect(before.id)).State.StartedAt;
+        // Docker goes down and comes back, as the playbook's daemon.json (live-restore) expects.
+        await exec(DOCKER_RESTART, { shell: '/bin/sh' });
+        await until(
+          'Docker to answer',
+          async () => {
+            try {
+              await docker('info');
+              return true;
+            } catch {
+              return false;
+            }
+          },
+          60_000,
+        );
+        // The same container, never started again, and the app went on answering.
+        const after = await running(omega.id);
+        assert.equal(after?.id, before.id);
+        assert.equal((await inspect(before.id)).State.StartedAt, started);
+        await becomesServed(m, omega, 'hello from omega', 30_000);
+        assert.equal(m.api.last(omega.id)?.restarts ?? 0, 0);
+        assert.equal(m.api.last(omega.id)?.state, 'running');
+        // And the runner is still watching it: a kill is seen and answered.
+        await docker('kill', before.id);
+        await until(
+          'the app to be started again',
+          async () => {
+            const now = await running(omega.id);
+            return now !== undefined && now.id !== before.id;
+          },
+          90_000,
+        );
+        await becomesServed(m, omega, 'hello from omega', 60_000);
+        assert.ok((m.api.last(omega.id)?.restarts ?? 0) >= 1);
+      },
+      420_000,
+    );
 
     scenario("a freed address is never reached by another app's host after a crash", async () => {
       const alpha = app('reuse-a', artifact);

@@ -22,7 +22,6 @@ async function appFolder(): Promise<string> {
   if (!artifactDir) {
     artifactDir = await mkdtemp(join(tmpdir(), 'cq-it-app-'));
     folders.push(artifactDir);
-    await chmod(artifactDir, 0o755);
     const { gz } = await appArtifact();
     await unpackTarGz(
       (async function* () {
@@ -30,6 +29,9 @@ async function appFolder(): Promise<string> {
       })(),
       artifactDir,
     );
+    // Anyone may write to it as far as the file permissions go, so that only the read-only mount
+    // can refuse a write (the CI user owns it, and root in the container has no capabilities).
+    await chmod(artifactDir, 0o777);
   }
   return artifactDir;
 }

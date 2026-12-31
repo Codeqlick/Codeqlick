@@ -70,19 +70,25 @@ describe(
       const state = await report(launched);
       assert.equal(state.cwd, '/app');
       assert.equal(state.writes.tmp, 'ok');
-      // As the app (10001) the file permissions refuse first (EACCES), which proves nothing about
-      // the mount: as root, only the read-only mount can refuse.
-      const asRoot = await docker(
-        'exec',
-        '-u',
-        '0',
-        launched.id,
-        'sh',
-        '-c',
-        'for p in /app/x /etc/x /x /usr/x; do touch $p 2>&1; done; touch /tmp/x && echo tmp-ok',
-      );
-      assert.equal(asRoot.match(/Read-only file system/g)?.length, 4, asRoot);
-      assert.match(asRoot, /tmp-ok/);
+      // The app's folder is open to everyone (test/launch.ts), so only the read-only mount can
+      // refuse these writes, for the app's own user and for root alike.
+      for (const [user, paths] of [
+        ['0', '/app/x /etc/x /x /usr/x'],
+        ['10001', '/app/x'],
+      ] as const) {
+        const out = await docker(
+          'exec',
+          '-u',
+          user,
+          launched.id,
+          'sh',
+          '-c',
+          `for p in ${paths}; do touch $p 2>&1; done; touch /tmp/x && echo tmp-ok`,
+        );
+        const refused = paths.split(' ').length;
+        assert.equal(out.match(/Read-only file system/g)?.length, refused, `user ${user}: ${out}`);
+        assert.match(out, /tmp-ok/);
+      }
     });
 
     it('has /tmp in memory, 128 MB, and no more', async () => {
