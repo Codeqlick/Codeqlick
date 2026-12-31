@@ -2,6 +2,7 @@ import { constants } from 'node:fs';
 import { chmod, mkdir, open, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { writeAll } from './writeall.ts';
 import { createGunzip } from 'node:zlib';
 
 /**
@@ -34,6 +35,12 @@ export interface UnpackLimits {
   maxMetaBytes: number;
   /** One path, in characters. */
   maxPathChars: number;
+  /** One path or link target, in bytes (Linux refuses longer ones). */
+  maxPathBytes: number;
+  /** One part of a path, in bytes (Linux refuses longer ones). */
+  maxPartBytes: number;
+  /** Work spent checking every link together, in characters of path looked at. */
+  maxLinkSteps: number;
   /** All names and link targets kept in memory. */
   maxNameBytesTotal: number;
 }
@@ -43,6 +50,9 @@ export const DEFAULT_LIMITS: UnpackLimits = {
   maxEntries: 200_000,
   maxMetaBytes: 64 * 1024,
   maxPathChars: 1024,
+  maxPathBytes: 2048,
+  maxPartBytes: 255,
+  maxLinkSteps: 400_000_000,
   maxNameBytesTotal: 64 * 1024 * 1024,
 };
 
@@ -217,25 +227,51 @@ function parsePax(body: Buffer): Pax {
   return out;
 }
 
-function validateLink(path: string, target: string, model: Map<string, Node>): void {
-  const parent = path.split('/').slice(0, -1);
-  const current = parent;
-  const pending = target.split('/');
+/** Work left for checking all the links together, and when the event loop last had a turn. */
+interface Budget {
+  left: number;
+  sinceYield: number;
+}
+
+const yieldTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+/**
+ * Follows a link through the archive's other links to see that it never leaves the folder. The
+ * steps of all links share one budget (chains of links can multiply them) and the loop is given
+ * a turn every few thousand steps.
+ */
+async function validateLink(
+  path: string,
+  target: string,
+  model: Map<string, Node>,
+  budget: Budget,
+): Promise<void> {
+  let current = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+  const pending = target.split('/').reverse();
   let hops = 0;
   while (pending.length > 0) {
-    const part = pending.shift() as string;
+    if (--budget.left < 0) throw new ArchiveRefused('the links need too much work to check');
+    if (++budget.sinceYield >= 20_000) {
+      budget.sinceYield = 0;
+      await yieldTurn();
+    }
+    const part = pending.pop() as string;
     if (part === '' || part === '.') continue;
     if (part === '..') {
-      if (current.length === 0) throw new ArchiveRefused(`the link ${path} leaves the folder`);
-      current.pop();
+      if (current === '') throw new ArchiveRefused(`the link ${path} leaves the folder`);
+      const cut = current.lastIndexOf('/');
+      current = cut < 0 ? '' : current.slice(0, cut);
       continue;
     }
-    const node = model.get([...current, part].join('/'));
+    const key = current === '' ? part : `${current}/${part}`;
+    budget.left -= key.length;
+    const node = model.get(key);
     if (node?.kind === 'link') {
       if (++hops > MAX_HOPS) throw new ArchiveRefused(`the link ${path} loops or is too deep`);
-      pending.unshift(...node.target.split('/'));
+      const next = node.target.split('/');
+      for (let i = next.length - 1; i >= 0; i -= 1) pending.push(next[i] as string);
     } else {
-      current.push(part);
+      current = key;
     }
   }
 }
@@ -263,6 +299,9 @@ export async function unpackTarGz(
     return await unpack(reader, dest, max);
   } catch (error) {
     const code = (error as { code?: unknown }).code;
+    if (!(error instanceof ArchiveRefused) && code === 'ENAMETOOLONG') {
+      throw new ArchiveRefused('a path is too long for the file system');
+    }
     if (!(error instanceof ArchiveRefused) && typeof code === 'string' && code.startsWith('Z_')) {
       throw new ArchiveRefused(`the compressed data is corrupt or cut short (${code})`);
     }
@@ -297,6 +336,9 @@ async function unpack(
     if (raw.length > max.maxPathChars) {
       throw new ArchiveRefused(`a path is longer than ${max.maxPathChars} characters`);
     }
+    if (Buffer.byteLength(raw) > max.maxPathBytes) {
+      throw new ArchiveRefused(`a path is longer than ${max.maxPathBytes} bytes`);
+    }
     if (raw.startsWith('/')) throw new ArchiveRefused(`an absolute name: ${raw.slice(0, 80)}`);
     let name = raw;
     if (name === '.' || name === './') return null;
@@ -311,6 +353,9 @@ async function unpack(
       if (segment === '') throw new ArchiveRefused(`an empty part in a name: ${raw.slice(0, 80)}`);
       if (segment === '.') throw new ArchiveRefused(`a "." part in a name: ${raw.slice(0, 80)}`);
       if (segment === '..') throw new ArchiveRefused(`a ".." in a name: ${raw.slice(0, 80)}`);
+      if (Buffer.byteLength(segment) > max.maxPartBytes) {
+        throw new ArchiveRefused(`a part of a name is longer than ${max.maxPartBytes} bytes`);
+      }
     }
     return segments;
   };
@@ -431,7 +476,9 @@ async function unpack(
       if (segments === null) throw new ArchiveRefused('a link in the place of the root folder');
       if (linkRaw === '') throw new ArchiveRefused(`a link with no target: ${raw.slice(0, 80)}`);
       if (linkRaw.includes('\0')) throw new ArchiveRefused('a link target has a NUL');
-      if (linkRaw.length > max.maxPathChars) throw new ArchiveRefused('a link target is too long');
+      if (linkRaw.length > max.maxPathChars || Buffer.byteLength(linkRaw) > max.maxPathBytes) {
+        throw new ArchiveRefused('a link target is too long');
+      }
       if (linkRaw.startsWith('/')) {
         throw new ArchiveRefused(`an absolute link target: ${linkRaw.slice(0, 80)}`);
       }
@@ -463,7 +510,7 @@ async function unpack(
       let left = size;
       while (left > 0) {
         const chunk = await reader.pull(Math.min(left, CHUNK));
-        await handle.write(chunk);
+        await writeAll(handle, chunk);
         left -= chunk.length;
       }
     } finally {
@@ -477,8 +524,9 @@ async function unpack(
   }
 
   // Every link is checked as part of the whole before the first one exists.
+  const budget: Budget = { left: max.maxLinkSteps, sinceYield: 0 };
   for (const path of links)
-    validateLink(path, (model.get(path) as { target: string }).target, model);
+    await validateLink(path, (model.get(path) as { target: string }).target, model, budget);
   for (const path of links) {
     await symlink((model.get(path) as { target: string }).target, join(dest, ...path.split('/')));
   }

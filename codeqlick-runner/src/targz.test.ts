@@ -412,3 +412,53 @@ describe("the API's own test app archive", () => {
     }
   });
 });
+
+describe('hostile work and names the file system refuses', () => {
+  it('refuses chained links that would take for ever to check, and stays quick', async () => {
+    // Thirty-nine links each pointing at the next through five hundred parts, then many short ones.
+    const filler = '/' + Array.from({ length: 500 }, () => 'a').join('/');
+    const parts: Buffer[] = [];
+    for (let i = 1; i <= 39; i += 1)
+      parts.push(
+        pax({ linkpath: (i < 39 ? `l${i + 1}` : 'z') + filler }),
+        symlinkEntry(`l${i}`, 'x'),
+      );
+    for (let i = 0; i < 3000; i += 1) parts.push(symlinkEntry(`s${i}`, 'l1'));
+    const began = Date.now();
+    await refused(tar(parts), /too much work/);
+    assert.ok(Date.now() - began < 20_000, `took ${Date.now() - began} ms`);
+  });
+
+  it('gives the event loop turns while it checks links', async () => {
+    const parts: Buffer[] = [];
+    for (let i = 0; i < 10_000; i += 1) parts.push(symlinkEntry(`s${i}`, 'a/b/c/d/e/f/g/h'));
+    let worst = 0;
+    let last = Date.now();
+    const timer = setInterval(() => {
+      worst = Math.max(worst, Date.now() - last);
+      last = Date.now();
+    }, 5);
+    await accepted(tar(parts));
+    clearInterval(timer);
+    assert.ok(worst < 1500, `the loop was blocked ${worst} ms`);
+  });
+
+  it('refuses a part of a name over 255 bytes, a path or link over its limit in bytes', async () => {
+    await refused(tar([pax({ path: 'a'.repeat(256) }), file('x', 'x')]), /part of a name/);
+    await refused(tar([pax({ path: '\u6f22'.repeat(100) }), file('x', 'x')]), /part of a name/);
+    // Few characters, but over the limit in bytes: ten parts of 240 bytes.
+    const wide = Array.from({ length: 10 }, () => '\u6f22'.repeat(80)).join('/');
+    await refused(tar([pax({ path: wide }), file('x', 'x')]), /longer than/);
+    await refused(tar([pax({ linkpath: wide }), symlinkEntry('l', 'x')]), /too long/);
+  });
+
+  it('a path the file system refuses is a refusal, not a retry', async (t) => {
+    if (process.platform !== 'linux') return t.skip('Linux names only');
+    const long = Array.from({ length: 24 }, () => 'd'.repeat(200)).join('/');
+    const result = await run(tar([file(`${long}/f`, 'x')]), {
+      maxPathBytes: 100_000,
+      maxPathChars: 100_000,
+    });
+    assert.ok(result.error instanceof ArchiveRefused, String(result.error));
+  });
+});
