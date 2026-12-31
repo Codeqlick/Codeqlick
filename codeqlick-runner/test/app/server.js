@@ -101,18 +101,24 @@ const handlers = {
     };
     let pending = 0;
     for (let i = 0; i < want; i += 1) {
-      const child = spawn('sleep', ['30'], { stdio: 'ignore' });
       pending += 1;
-      child.on('spawn', () => {
-        children.push(child);
-        if (--pending === 0) done();
-      });
-      child.on('error', (error) => {
+      try {
+        const child = spawn('sleep', ['30'], { stdio: 'ignore' });
+        child.on('spawn', () => {
+          children.push(child);
+          if (--pending === 0) done();
+        });
+        child.on('error', (error) => {
+          failure = error.code || String(error);
+          if (--pending === 0) done();
+        });
+      } catch (error) {
+        // Some kernels refuse in the call itself.
         failure = error.code || String(error);
-        if (--pending === 0) done();
-      });
+        pending -= 1;
+      }
     }
-    if (want === 0) done();
+    if (pending === 0) done();
   },
   '/die': (q, res) => {
     res.end('bye');

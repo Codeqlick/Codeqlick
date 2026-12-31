@@ -30,3 +30,7 @@ npm run format:check && npm run typecheck && npm test   # unit tests, no Docker 
 ```
 
 Integration tests (`npm run test:integration`) use a stand-in API written in the tests, a real Caddy and real Docker. They run only with `CQ_IT=1`, and need `caddy` (or `CQ_IT_CADDY`), Docker with the runtime of `CQ_IT_RUNTIME` (default `runsc`) and, unless `CQ_IT_NO_SLICE=1`, the slice `codeqlick-apps.slice` with `MemoryMax=4G`. CI runs them with gVisor, Caddy and Docker at the playbook's versions (`.github/workflows/runner-agent.yml`). On a machine without gVisor, `CQ_IT_RUNTIME=runc CQ_IT_NO_SLICE=1` runs everything but what is specific to gVisor and to the slice.
+
+## Processes under gVisor
+
+The limit of processes counts the sandbox's own threads. Measured in CI with the test app: it peaks at 98 processes, and a limit of 32 never starts it. The runner accepts 64 to 1024; the API's test app asks for 256, well above what Node needs.

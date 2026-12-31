@@ -455,7 +455,7 @@ describe('hostile work and names the file system refuses', () => {
   it('a path the file system refuses is a refusal, not a retry', async (t) => {
     if (process.platform !== 'linux') return t.skip('Linux names only');
     const long = Array.from({ length: 24 }, () => 'd'.repeat(200)).join('/');
-    const result = await run(tar([file(`${long}/f`, 'x')]), {
+    const result = await run(tar([pax({ path: `${long}/f` }), file('x', 'x')]), {
       maxPathBytes: 100_000,
       maxPathChars: 100_000,
     });

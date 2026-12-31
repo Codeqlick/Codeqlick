@@ -37,7 +37,7 @@ describe(
       if (RUNTIME === 'runsc') {
         // gVisor's kernel says so: its own made-up version, not the host's.
         const version = await get(launched.ip, '/version');
-        assert.match(version, /4\.4\.0/);
+        assert.match(version, /gvisor/i);
       }
     });
 
@@ -69,10 +69,20 @@ describe(
       await ready(launched);
       const state = await report(launched);
       assert.equal(state.cwd, '/app');
-      assert.equal(state.writes.app, 'EROFS');
-      assert.equal(state.writes.root, 'EROFS');
-      assert.equal(state.writes.etc, 'EROFS');
       assert.equal(state.writes.tmp, 'ok');
+      // As the app (10001) the file permissions refuse first (EACCES), which proves nothing about
+      // the mount: as root, only the read-only mount can refuse.
+      const asRoot = await docker(
+        'exec',
+        '-u',
+        '0',
+        launched.id,
+        'sh',
+        '-c',
+        'for p in /app/x /etc/x /x /usr/x; do touch $p 2>&1; done; touch /tmp/x && echo tmp-ok',
+      );
+      assert.equal(asRoot.match(/Read-only file system/g)?.length, 4, asRoot);
+      assert.match(asRoot, /tmp-ok/);
     });
 
     it('has /tmp in memory, 128 MB, and no more', async () => {
@@ -140,7 +150,8 @@ describe(
     });
 
     it('limits processes: it cannot start more than the limit', async () => {
-      const launched = await launch({ pids: 256 });
+      // Memory is generous, so only the limit of processes can be what stops it.
+      const launched = await launch({ pids: 256, memoryMb: 2048 });
       await ready(launched);
       const result = JSON.parse(await get(launched.ip, '/spawn?n=400')) as {
         started: number;
@@ -150,7 +161,12 @@ describe(
       assert.ok(result.failure, 'no child failed to start');
       const info = (await inspect(launched.id)).HostConfig as { PidsLimit?: number };
       assert.equal(info.PidsLimit, 256);
-      if (!NO_SLICE) assert.equal(await read(join(await cgroupOf(launched.id), 'pids.max')), '256');
+      assert.equal((await inspect(launched.id)).State.OOMKilled, false, 'the memory ended it');
+      if (!NO_SLICE) {
+        const group = await cgroupOf(launched.id);
+        assert.equal(await read(join(group, 'pids.max')), '256');
+        assert.match(await read(join(group, 'pids.events')), /max [1-9]/, 'pids.events saw no refusal');
+      }
     });
 
     it('limits memory, with no swap, and kills what takes more', async () => {

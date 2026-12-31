@@ -153,6 +153,9 @@ describe('the API answer', () => {
     refuses(one({ cpus: '1' }), /cpus/);
     refuses(one({ pids: 1025 }), /pids/);
     refuses(one({ pids: 1 }), /pids/);
+    // Under gVisor a Node app peaks at 98 processes and a limit of 32 never starts it.
+    refuses(one({ pids: 63 }), /pids/);
+    assert.equal(parseList(one({ pids: 64 }))[0]?.pids, 64);
     refuses(one({ pids: null }), /pids/);
     refuses(one({ memoryMb: undefined }), /memoryMb/);
   });

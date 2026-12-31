@@ -141,21 +141,43 @@ jobs:
         working-directory: codeqlick-runner
         run: npm ci
 
-      - name: Each container option under gVisor, and the processes measured
+      # Each of these runs even when an earlier one failed (the job still ends red), so one run
+      # shows every failure.
+      - name: Each container option under gVisor
+        if: ${{ !cancelled() }}
         working-directory: codeqlick-runner
         env:
           CQ_IT: '1'
           CQ_IT_RUNTIME: runsc
           CQ_IT_CADDY: /usr/local/bin/caddy
-        run: node --test --test-concurrency=1 --test-timeout=300000 test/container.test.ts test/pids.test.ts
+        run: node --test --test-concurrency=1 --test-timeout=300000 test/container.test.ts
+
+      - name: Connections to the apps that die abruptly
+        if: ${{ !cancelled() }}
+        working-directory: codeqlick-runner
+        env:
+          CQ_IT: '1'
+          CQ_IT_RUNTIME: runsc
+          CQ_IT_CADDY: /usr/local/bin/caddy
+        run: node --test --test-concurrency=1 --test-timeout=300000 test/keepalive.test.ts
 
       - name: The runner as a program (routes, restarts, races)
+        if: ${{ !cancelled() }}
         working-directory: codeqlick-runner
         env:
           CQ_IT: '1'
           CQ_IT_RUNTIME: runsc
           CQ_IT_CADDY: /usr/local/bin/caddy
-        run: node --test --test-concurrency=1 --test-timeout=600000 test/runner.test.ts test/keepalive.test.ts
+        run: node --test --test-concurrency=1 --test-timeout=600000 test/runner.test.ts
+
+      - name: The processes of a real app, measured
+        if: ${{ !cancelled() }}
+        working-directory: codeqlick-runner
+        env:
+          CQ_IT: '1'
+          CQ_IT_RUNTIME: runsc
+          CQ_IT_CADDY: /usr/local/bin/caddy
+        run: node --test --test-concurrency=1 --test-timeout=300000 test/pids.test.ts
 
       - name: What Docker and gVisor said, when it failed
         if: failure()

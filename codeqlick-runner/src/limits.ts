@@ -24,9 +24,10 @@ export const LIMITS = {
   cpus: { min: 0.1, max: 2 },
   /**
    * Processes. Under gVisor this counts the sandbox's own threads, so it is far above what the app
-   * itself runs; the ceiling is set from the measure of a real app (test/pids.test.ts).
+   * itself runs. Measured under gVisor (CI, test/pids.test.ts): a Node app peaks at 98 processes and
+   * a limit of 32 never starts it, so the least accepted is 64.
    */
-  pids: { min: 32, max: 1024 },
+  pids: { min: 64, max: 1024 },
   startCommandChars: 300,
   healthPathChars: 200,
   envBytes: 64 * 1024,
