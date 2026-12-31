@@ -752,6 +752,36 @@
   margin-bottom: var(--space-3);
 }
 
+/* The last lines an app printed (Admin → Cloud → Apps' machines): hostile text, shown as text in
+   a block that scrolls and can be reached with the keyboard. */
+.outputBlock {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-4);
+  max-height: 14rem;
+  overflow: auto;
+  border-radius: var(--radius-md);
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-family: var(--font-family-mono);
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.outputBlock pre {
+  margin: 0;
+  font: inherit;
+  white-space: inherit;
+  overflow-wrap: inherit;
+}
+
+.outputBlock:focus-visible {
+  outline: 3px solid var(--color-fuchsia-light);
+  outline-offset: 2px;
+}
+
 /* A grid of cards: each card fills its cell, so a row lines up. */
 .cards > li > * {
   height: 100%;

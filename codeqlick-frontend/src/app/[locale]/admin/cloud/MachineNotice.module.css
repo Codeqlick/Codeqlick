@@ -1,0 +1,10 @@
+/* Focus comes here by script after a change; it shows for keyboard users. */
+.box:focus {
+  outline: none;
+}
+
+.box:focus-visible {
+  outline: 3px solid var(--color-fuchsia);
+  outline-offset: 2px;
+  border-radius: var(--radius-md);
+}

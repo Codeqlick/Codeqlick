@@ -22,15 +22,16 @@ import {
 } from '@/lib/api/cloud';
 import { formatBytes } from '@/lib/cloud';
 import { firstParam, formatDateTime } from '@/lib/format';
+import { Machines } from './Machines';
 import { closeReportAction, suspendAction, unsuspendAction } from './actions';
 
-type Tab = 'projects' | 'teams' | 'reports' | 'closed';
+type Tab = 'projects' | 'teams' | 'reports' | 'closed' | 'machines';
 type PageProps = {
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-const TABS: readonly Tab[] = ['projects', 'teams', 'reports', 'closed'];
+const TABS: readonly Tab[] = ['projects', 'teams', 'reports', 'closed', 'machines'];
 
 /** The disk Cloud shares with the platform, and what Cloud keeps on it (decision 49). */
 async function Disk({ locale }: { locale: AppLocale }) {
@@ -161,6 +162,14 @@ export default async function AdminCloudPage({ params, searchParams }: PageProps
         <Projects locale={locale} q={q} suspended={suspended} page={page} />
       ) : null}
       {tab === 'teams' ? <Teams locale={locale} q={q} page={page} /> : null}
+      {tab === 'machines' ? (
+        <Machines
+          locale={locale}
+          done={firstParam(query.done)}
+          machine={firstParam(query.machine)}
+          at={firstParam(query.at)}
+        />
+      ) : null}
       {tab === 'reports' || tab === 'closed' ? (
         <Reports locale={locale} status={tab === 'closed' ? 'CLOSED' : 'OPEN'} page={page} />
       ) : null}

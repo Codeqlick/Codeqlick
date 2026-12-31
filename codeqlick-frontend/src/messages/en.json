@@ -1758,6 +1758,14 @@
         "newsletter": {
           "subscriber_deleted": "deleted a subscriber from the newsletter"
         },
+        "cloud": {
+          "runner_added": "added the apps' machine <target>{label}</target>",
+          "runner_updated": "changed the apps' machine <target>{label}</target>",
+          "runner_untrusted": "stopped trusting the apps' machine <target>{label}</target>",
+          "runner_deleted": "deleted the apps' machine <target>{label}</target>",
+          "test_app_started": "started the test app on <target>{label}</target>",
+          "test_app_stopped": "stopped the test app on <target>{label}</target>"
+        },
         "menu": {
           "suspend": "suspended the menu <target>{label}</target>",
           "unsuspend": "lifted the suspension of the menu <target>{label}</target>",
@@ -5870,7 +5878,8 @@
       "projects": "Projects",
       "teams": "Teams",
       "reports": "Reports",
-      "closed": "Closed reports"
+      "closed": "Closed reports",
+      "machines": "Apps' machines"
     },
     "search": "Search",
     "searchPlaceholder": "Name, address or email",
@@ -5899,6 +5908,115 @@
     "close": "Close",
     "note": "Note (optional)",
     "closedNote": "Closed {when}: {note}",
+    "machines": {
+      "lead": "The machines that run apps: one for the owner's apps and one for users' apps.",
+      "slow": "This is taking longer than usual. Reload the page to see the latest state.",
+      "empty": "No machine added yet.",
+      "none": "—",
+      "machines": {
+        "OWNER": "Owner's apps",
+        "USERS": "Users' apps"
+      },
+      "states": {
+        "untrusted": "Not trusted",
+        "never": "Waiting for its first contact",
+        "ok": "Working",
+        "silent": "Not answering"
+      },
+      "instanceStates": {
+        "preparing": "Preparing",
+        "starting": "Starting",
+        "running": "Running",
+        "crashed": "Crashed",
+        "failed": "Failed",
+        "stopping": "Stopping"
+      },
+      "notReported": "Not reported yet",
+      "contact": "{address} · Last contact: {when} · Version: {version}",
+      "memoryFree": "Memory free",
+      "diskFree": "Disk free",
+      "placesTaken": "Apps (places taken)",
+      "placesLeft": "{count, plural, one {# place left} other {# places left}}",
+      "lastContactData": "Data from the last contact.",
+      "strayStopping": "An app that is being stopped can take up to 30 seconds to go.",
+      "machineError": "The machine reports: {error}",
+      "stray": "{count, plural, one {# app that should not be there} other {# apps that should not be there}}",
+      "apps": "Apps on {name}",
+      "app": "App",
+      "testAppName": "Test app",
+      "columns": {
+        "app": "App",
+        "state": "State",
+        "restarts": "Restarts",
+        "memory": "Memory",
+        "since": "Running since"
+      },
+      "restartsCount": "{count, plural, one {# restart} other {# restarts}}",
+      "reason": "Reason",
+      "reasonLine": "Reason: {error} (exit code: {code})",
+      "lastOutput": "Last output of the app",
+      "testAppHelp": "The test app has no public address: it only serves to check that the machine works.",
+      "testApp": {
+        "start": "Start the test app",
+        "stop": "Stop the test app",
+        "pendingStart": "Starting…",
+        "pendingStop": "Stopping…"
+      },
+      "fingerprintHint": "The installation on the server prints it. It is not a secret.",
+      "fingerprint": {
+        "replace": "Replace the fingerprint",
+        "set": "Set the fingerprint",
+        "newKey": "Paste the one printed after installing with a new key.",
+        "submit": "Save the fingerprint",
+        "pending": "Saving…"
+      },
+      "untrust": {
+        "open": "Stop trusting",
+        "warning": "The machine's calls will be refused at once. What it runs keeps running.",
+        "submit": "Stop trusting the machine",
+        "pending": "Stopping…"
+      },
+      "delete": {
+        "open": "Delete",
+        "warning": "Delete {name}? Add it again later with its fingerprint.",
+        "submit": "Delete the machine",
+        "pending": "Deleting…",
+        "hasApps": "To delete it, stop its apps first."
+      },
+      "add": {
+        "title": "Add a machine",
+        "none": "Both machines are already added.",
+        "name": "Name",
+        "machine": "Which machine",
+        "address": "Address",
+        "addressHint": "The IP address its calls come from. The installation on the server prints it together with the fingerprint.",
+        "fingerprint": "Fingerprint",
+        "submit": "Add the machine",
+        "pending": "Adding…"
+      },
+      "done": {
+        "added": "Machine added.",
+        "updated": "Fingerprint saved.",
+        "untrusted": "The machine is no longer trusted.",
+        "deleted": "Machine deleted."
+      },
+      "errors": {
+        "exists": "Another machine already uses that fingerprint or address, or this machine is already added.",
+        "hasApps": "The machine still has apps: stop them first.",
+        "testAppExists": "The test app is already on the machine.",
+        "full": "The machine has no place left.",
+        "testAppMissing": "The test app is not on the machine.",
+        "notFound": "That machine no longer exists.",
+        "invalid": "Check the values and try again.",
+        "failed": "It did not work. Try again in a moment.",
+        "machineTaken": "That machine is already added.",
+        "addressTaken": "Another machine already has that address.",
+        "tooLong": "It must be 60 characters at most.",
+        "badAddress": "It must be an IP address.",
+        "required": "Fill in this field.",
+        "badFingerprint": "It must be 64 hexadecimal characters (0-9, a-f)."
+      }
+    },
     "builder": {
       "title": "Build server",
       "states": {

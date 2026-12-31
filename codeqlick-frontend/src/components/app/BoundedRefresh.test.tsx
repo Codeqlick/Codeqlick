@@ -68,4 +68,55 @@ describe('BoundedRefresh', () => {
     await tick(10_000);
     expect(container.querySelector('output')?.textContent).toBe('');
   });
+
+  it('starts the wait again when what it waits for changes, and forgets it was slow', async () => {
+    const view = (key: string) =>
+      act(() =>
+        root.render(
+          <BoundedRefresh active slowText="slow" everyMs={1000} forMs={5000} restartKey={key} />,
+        ),
+      );
+    view('a');
+    await tick(7000);
+    expect(container.querySelector('output')?.textContent).toBe('slow');
+    const calls = refresh.mock.calls.length;
+    view('b');
+    expect(container.querySelector('output')?.textContent).toBe('');
+    await tick(2000);
+    expect(refresh.mock.calls.length).toBe(calls + 2);
+  });
+
+  it('forgets it was slow when it stops being active', async () => {
+    show(true);
+    await tick(7000);
+    show(false);
+    show(true);
+    expect(container.querySelector('output')?.textContent).toBe('');
+  });
+
+  it('never refreshes for longer than the total limit, however often the wait restarts', async () => {
+    const view = (key: string) =>
+      act(() =>
+        root.render(
+          <BoundedRefresh
+            active
+            slowText="slow"
+            everyMs={1000}
+            forMs={5000}
+            restartKey={key}
+            maxTotalMs={8000}
+          />,
+        ),
+      );
+    view('a');
+    await tick(4000);
+    view('b');
+    await tick(4000);
+    view('c');
+    await tick(1000);
+    const calls = refresh.mock.calls.length;
+    await tick(10_000);
+    expect(refresh.mock.calls.length).toBe(calls);
+    expect(container.querySelector('output')?.textContent).toBe('slow');
+  });
 });

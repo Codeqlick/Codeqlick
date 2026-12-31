@@ -2013,3 +2013,69 @@ export type AdminCloudBuilder = {
 };
 
 export const adminCloudBuilder = () => apiFetch<AdminCloudBuilder>('/admin/cloud/builder', auth);
+
+// ── The apps' machines (architecture 8.5, slice 2) ──────────────────────────────────────────
+
+export type CloudRunnerMachine = 'OWNER' | 'USERS';
+export type CloudRunnerState = 'untrusted' | 'never' | 'ok' | 'silent';
+export type CloudInstanceState =
+  'preparing' | 'starting' | 'running' | 'crashed' | 'failed' | 'stopping';
+
+/** An app on a machine, as the machine last reported it. Every reported value may be null. */
+export type CloudRunnerInstance = {
+  id: string;
+  testApp: boolean;
+  state: CloudInstanceState | null;
+  restarts: number | null;
+  startedAt: string | null;
+  memoryBytes: number | null;
+  exitCode: number | null;
+  /** Text written by the machine or the app: never HTML, never a link. */
+  error: string | null;
+  output: string | null;
+  reportedAt: string | null;
+};
+
+export type CloudRunner = {
+  id: string;
+  name: string;
+  machine: CloudRunnerMachine;
+  address: string;
+  trusted: boolean;
+  state: CloudRunnerState;
+  lastSeenAt: string | null;
+  version: string | null;
+  memoryFreeMb: number | null;
+  diskFreeMb: number | null;
+  error: string | null;
+  strayInstances: number;
+  /** How many more apps of the test app's size fit. */
+  places: number;
+  instances: CloudRunnerInstance[];
+  createdAt: string;
+};
+
+export const adminCloudRunners = () => apiFetch<CloudRunner[]>('/admin/cloud/runners', auth);
+
+export const createCloudRunner = (input: {
+  name: string;
+  machine: CloudRunnerMachine;
+  address: string;
+  fingerprint: string;
+}) => apiFetch<CloudRunner>('/admin/cloud/runners', { ...write, method: 'POST', body: input });
+
+/** `fingerprint: null` stops trusting the machine at once. */
+export const updateCloudRunner = (
+  id: string,
+  input: { name?: string; address?: string; fingerprint?: string | null },
+) =>
+  apiFetch<CloudRunner>(`/admin/cloud/runners/${id}`, { ...write, method: 'PATCH', body: input });
+
+export const deleteCloudRunner = (id: string) =>
+  apiFetch<void>(`/admin/cloud/runners/${id}`, { ...write, method: 'DELETE' });
+
+export const startCloudTestApp = (id: string) =>
+  apiFetch<CloudRunner>(`/admin/cloud/runners/${id}/test-app`, { ...write, method: 'POST' });
+
+export const stopCloudTestApp = (id: string) =>
+  apiFetch<void>(`/admin/cloud/runners/${id}/test-app`, { ...write, method: 'DELETE' });
