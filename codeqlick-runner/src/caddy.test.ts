@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   buildConfig,
+  DIAL_TIMEOUT,
   GRACE_PERIOD,
   loadedRoutes,
   sameConfig,
@@ -68,6 +69,7 @@ describe('Caddy configuration', () => {
     assert.deepEqual(routes[1]?.handle[0], {
       handler: 'reverse_proxy',
       upstreams: [{ dial: '172.17.0.5:3000' }],
+      transport: { protocol: 'http', dial_timeout: DIAL_TIMEOUT },
       stream_close_delay: STREAM_CLOSE_DELAY,
     });
     assert.equal(STREAM_CLOSE_DELAY, '12h');

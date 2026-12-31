@@ -14,6 +14,7 @@ export interface RouterDeps {
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   minIntervalMs?: number;
+  log?: (message: string) => void;
 }
 
 /**
@@ -25,6 +26,8 @@ export class Router {
   private chain: Promise<unknown> = Promise.resolve();
   private pending: Promise<void> | null = null;
   private lastLoad = Number.NEGATIVE_INFINITY;
+  private lastRemoval = Number.NEGATIVE_INFINITY;
+  private loadedPairs = new Set<string>();
   /** Why the last attempt failed, or null. Reported as the machine's error. */
   error: string | null = null;
 
@@ -33,6 +36,7 @@ export class Router {
       now: () => Date.now(),
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       minIntervalMs: TIMING.caddyLoadEveryMs,
+      log: () => undefined,
       ...deps,
     };
   }
@@ -47,12 +51,33 @@ export class Router {
     return run;
   }
 
+  /** A route to an address that is no longer in the configuration: requests may still be dialling it. */
+  private noteRemovals(): void {
+    const now = new Set(
+      this.deps
+        .routes()
+        .filter((r) => r.ip !== null)
+        .map((r) => `${r.host}=${r.ip}`),
+    );
+    for (const pair of this.loadedPairs) {
+      if (!now.has(pair)) this.lastRemoval = this.deps.now();
+    }
+    this.loadedPairs = now;
+  }
+
   private loadNow(): Promise<void> {
     return this.exclusive(async () => {
       const config = this.desired();
+      this.deps.log(
+        `caddy load: ${this.deps
+          .routes()
+          .map((r) => `${r.host}=${r.ip ?? 'off'}`)
+          .join(' ')}`,
+      );
       try {
         await this.deps.admin.load(config);
         this.lastLoad = this.deps.now();
+        this.noteRemovals();
         if (!sameConfig(await this.deps.admin.loaded(), config))
           throw new Error('Caddy does not hold the configuration just loaded');
         this.error = null;
@@ -113,8 +138,14 @@ export class Router {
         if (!route.dial.endsWith(suffix)) return true;
         return !held(route.host, route.dial.slice(0, -suffix.length));
       });
-      if (bad.length === 0) return;
+      if (bad.length === 0) {
+        const wait = this.lastRemoval + TIMING.addressQuarantineMs - this.deps.now();
+        if (wait > 0) await this.deps.sleep(wait);
+        return;
+      }
+      this.deps.log(`address rule: out ${bad.map((r) => `${r.host}=${r.dial}`).join(' ')}`);
       await this.loadNow();
+      this.lastRemoval = this.deps.now();
     }
     throw new Error('Caddy still has a route to an address that is not held');
   }

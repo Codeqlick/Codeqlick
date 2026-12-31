@@ -100,6 +100,7 @@ export class Supervisor implements Ports {
         admin: settings.caddyAdmin,
       },
       routes: () => this.currentRoutes(),
+      log: (message) => this.log(message),
     });
   }
 

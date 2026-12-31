@@ -127,6 +127,25 @@ describe('the router', () => {
     assert.equal(caddy.loads, 1);
   });
 
+  it('waits after a route went out, so a request dialling the dead address has ended', async () => {
+    const { state, router } = setup();
+    state.routes = [{ host: 'a.example.com', ip: '172.17.0.2' }];
+    await router.apply(true);
+    state.sleeps.length = 0;
+    // Nothing went out yet: no wait.
+    await router.ensureSound(() => true);
+    assert.deepEqual(state.sleeps, []);
+    state.routes = [{ host: 'a.example.com', ip: null }];
+    await router.apply(true);
+    state.now += 1000;
+    await router.ensureSound(() => false);
+    assert.deepEqual(state.sleeps, [2000]);
+    // Later the wait is over.
+    state.sleeps.length = 0;
+    await router.ensureSound(() => false);
+    assert.deepEqual(state.sleeps, []);
+  });
+
   it('a route to an address another host holds is also taken out', async () => {
     const { caddy, state, router } = setup();
     caddy.config = buildConfig([{ host: 'a.example.com', ip: '172.17.0.2' }], options);

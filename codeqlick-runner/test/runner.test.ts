@@ -373,7 +373,10 @@ describe(
           const reply = await m.caddy
             .get(alpha.host, '/', 1500)
             .catch(() => ({ status: 0, body: '' }));
-          if (reply.status === 200 && reply.body !== 'hello from reuse-a') wrong.push(reply.body);
+          if (reply.status === 200 && reply.body !== 'hello from reuse-a')
+            wrong.push(
+              `${new Date().toISOString()} ${reply.body} config=${JSON.stringify(await m.caddy.config().catch(() => null)).replace(/.*"routes"/, '')}`,
+            );
           await sleep(15);
         }
       })();

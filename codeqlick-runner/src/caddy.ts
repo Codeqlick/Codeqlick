@@ -26,6 +26,12 @@ export interface CaddyOptions {
 /** Closes WebSockets that were open before a load only after this: a change must not cut everyone's. */
 export const STREAM_CLOSE_DELAY = '12h';
 export const GRACE_PERIOD = '5m';
+/**
+ * A request that was dialling a container's address when the container died hangs on the dead
+ * address, and would be answered by the next container to get it. The dial is cut off here, and
+ * the runner starts nothing for a little longer than that after a route goes out.
+ */
+export const DIAL_TIMEOUT = '2s';
 
 function adminListen(admin: string): string {
   const url = new URL(admin);
@@ -51,6 +57,7 @@ export function buildConfig(routes: readonly Route[], options: CaddyOptions): un
             {
               handler: 'reverse_proxy',
               upstreams: [{ dial: `${route.ip}:${APP.port}` }],
+              transport: { protocol: 'http', dial_timeout: DIAL_TIMEOUT },
               stream_close_delay: STREAM_CLOSE_DELAY,
             },
           ],
