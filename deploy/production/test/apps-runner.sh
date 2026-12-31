@@ -37,6 +37,16 @@ runner_pid() { guest_ssh 'systemctl show codeqlick-runner.service -p MainPID --v
 rm -rf "$LOGS"
 mkdir -p "$LOGS" "$STAND"
 
+# What the playbook needs, as apps.sh makes it (run.sh refuses a checkout without a .env).
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq python3-apt qemu-system-x86 qemu-utils xorriso iproute2 iptables nftables \
+  openssh-client util-linux ca-certificates openssl >/dev/null
+systemctl is-active --quiet docker || fail "Docker is not running here"
+getent group kvm >/dev/null || fail "no group kvm"
+chgrp kvm /dev/kvm && chmod 0660 /dev/kvm
+[ -e "$SRC/.env" ] || : >"$SRC/.env"
+
 # The server's public address, as in apps.sh: a runner of CI has a private one, which the guest's firewall
 # drops first, so a documentation address on a dummy interface stands in for it.
 real_src=$(ip -4 -o route get 1.1.1.1 | sed -n 's/.* src \([^ ]*\).*/\1/p')
@@ -145,6 +155,7 @@ guest_ssh 'grep -q "changed by the test" /opt/codeqlick-runner/src/hash.ts' && f
 [ "$(containers)" = "$cid " ] || fail "a new token touched the app"
 w=0
 until [ "$(guest_ssh 'journalctl -u codeqlick-runner.service --no-pager --since "-90 seconds" | grep -c "does not accept the runner (401)"')" -ge 1 ] || [ "$w" -ge 90 ]; do w=$((w + 3)); sleep 3; done
+[ "$(guest_ssh 'journalctl -u codeqlick-runner.service --no-pager --since "-90 seconds" | grep -c "does not accept the runner (401)"')" -ge 1 ] || fail "the API never refused the runner with the new token (401 not in its log in 90 seconds)"
 answers || fail "the app stopped answering when the runner was not trusted any more"
 printf '%s\n' "$FP2" >"$STAND/trusted"
 echo "ok: the program changed (runner restarted, app untouched), a new token was refused (app kept running) and is trusted now"
@@ -170,9 +181,12 @@ answers || fail "the app stopped answering when the runner restarted"
 echo "ok: the runner restarted with the API away, the app was adopted untouched"
 
 say "Docker restarts, with the API away"
+before=$(since)
 guest_ssh 'systemctl restart docker.service'
 wait_answers 180 || { guest_ssh 'journalctl -u codeqlick-runner --no-pager -n 40' || true; fail "the app did not come back after Docker restarted"; }
-echo "ok: the app answers after Docker restarted"
+[ "$(containers)" = "$cid " ] || fail "Docker's restart replaced the app's container (live-restore should keep it)"
+[ "$(since)" = "$before" ] || fail "Docker's restart restarted the app (its start time changed)"
+echo "ok: the app answers after Docker restarted, in the same container and without a restart"
 
 say "The guest reboots, with the API away"
 boot0=$(guest_ssh 'cat /proc/sys/kernel/random/boot_id')
