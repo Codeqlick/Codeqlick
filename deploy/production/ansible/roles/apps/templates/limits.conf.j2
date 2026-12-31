@@ -1,0 +1,9 @@
+# {{ ansible_managed }}: the fixed share of the server of machine {{ vm.name }} (architecture 8.5).
+# The memory is the guest's own plus what QEMU needs for itself; it is allocated at the start.
+[Service]
+MemoryMax={{ vm.memory_mib + apps_mem_overhead_mib }}M
+CPUQuota={{ vm.cpus * 100 }}%
+{% if apps_io_device | length > 0 %}
+IOReadIOPSMax={{ apps_io_device }} {{ apps_iops_read }}
+IOWriteIOPSMax={{ apps_io_device }} {{ apps_iops_write }}
+{% endif %}

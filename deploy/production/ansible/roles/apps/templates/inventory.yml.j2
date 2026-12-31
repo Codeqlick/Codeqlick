@@ -1,0 +1,12 @@
+---
+# {{ ansible_managed }}: the guest of machine {{ vm.name }}, for the playbook of deploy/runner.
+all:
+  hosts:
+    runner:
+      ansible_host: {{ vm.guest_ip }}
+      ansible_user: root
+      ansible_python_interpreter: /usr/bin/python3
+      ansible_ssh_private_key_file: {{ apps_etc }}/{{ vm.name }}.key
+      ansible_ssh_common_args: >-
+        -F /dev/null -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=5 -o ServerAliveCountMax=3
+        -o UserKnownHostsFile={{ apps_etc }}/{{ vm.name }}.known_hosts -o ConnectTimeout=10

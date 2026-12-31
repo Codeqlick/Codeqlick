@@ -1,0 +1,22 @@
+---
+# The virtual machines of Cloud's apps on the production server (architecture 8.5, "Where it
+# runs"). Nothing happens unless the owner asks: -e apps_state=present or -e apps_state=absent.
+- name: Say that nothing is asked
+  ansible.builtin.debug:
+    msg: >-
+      The apps' virtual machines are left alone (apps_state is not set). Create them with
+      -e apps_state=present, remove them with -e apps_state=absent; add --check --diff first.
+  when: apps_state == 'none'
+- name: The state asked is one of the three
+  ansible.builtin.assert:
+    that: apps_state in ['none', 'present', 'absent']
+    fail_msg: "apps_state is {{ apps_state }}: it must be present or absent (or not given)."
+- name: Preflight
+  ansible.builtin.import_tasks: preflight.yml
+  when: apps_state != 'none'
+- name: Create the machines
+  ansible.builtin.import_tasks: present.yml
+  when: apps_state == 'present'
+- name: Remove everything the role made
+  ansible.builtin.import_tasks: absent.yml
+  when: apps_state == 'absent'

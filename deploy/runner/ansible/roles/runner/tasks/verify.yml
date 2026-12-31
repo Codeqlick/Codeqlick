@@ -11,14 +11,23 @@
   register: runner_checks
   changed_when: false
   check_mode: false
-  when: not ansible_check_mode
+  when: not ansible_check_mode and runner_mode != 'vm'
 - name: What the checks said
   ansible.builtin.debug:
     var: runner_checks.stdout_lines
   when: runner_checks.stdout_lines is defined
+# In a guest of the production server the isolation is proved from the host (deploy/production/check-apps.sh).
+- name: Docker runs the gVisor runtime in this guest
+  ansible.builtin.command: docker run --rm --runtime runsc --cap-drop ALL {{ runner_node_image }} cat /proc/version
+  register: runner_vm_gvisor
+  changed_when: false
+  check_mode: false
+  failed_when: "'gvisor' not in runner_vm_gvisor.stdout"
+  when: runner_mode == 'vm' and not ansible_check_mode
 - name: This machine's WireGuard public key (the private one never leaves it)
   ansible.builtin.debug:
     msg:
       - "{{ runner_pubkey.stdout | default('(not known in check mode)') }}"
       - "{{ 'Tunnel configured. Prove it: sudo sh /opt/codeqlick-runner/deploy/runner/check-runner.sh' if runner_peer_key | length > 0
         else 'Next: give this key to vps-tunnel.sh on the production VPS, then run this again with --vps-public-key.' }}"
+  when: runner_mode != 'vm'

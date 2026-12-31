@@ -1,0 +1,14 @@
+# Compares the firewall of Cloud's apps machines with the rules we loaded, every 10 seconds
+# (codeqlick-apps-guard.timer): puts them back when they differ, stops a running machine when it
+# can't (architecture 8.5, "Its network"). Installed by the role `apps` of the production playbook.
+[Unit]
+Description=Codeqlick apps' machines, firewall guard
+After=docker.service
+
+[Service]
+Type=oneshot
+# Six runs a minute would fill the shared journal with "Starting" and "Finished"; what matters is
+# said at notice level and above.
+SyslogLevel=notice
+LogLevelMax=notice
+ExecStart=/usr/local/sbin/codeqlick-apps guard

@@ -1,0 +1,194 @@
+---
+# The order is the security design: the rules exist before the machine, and a run that stops
+# anywhere can be run again.
+# The lists are refreshed first, so the simulation sees what the real install will: it is run
+# against these lists, and the install itself does not refresh them again.
+- name: Refresh the package lists (only a real run; check mode reads the lists as they are)
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  when: not ansible_check_mode
+  changed_when: false  # a refresh of the lists is not a change of the server, so a second run an hour later still says changed=0
+- name: The packages' install changes nothing already installed
+  ansible.builtin.command: apt-get -s install --no-upgrade --no-install-recommends {{ apps_packages | join(' ') }}  # noqa command-instead-of-module
+  register: apps_plan
+  changed_when: false
+  check_mode: false
+- name: Refuse to upgrade or remove other packages
+  ansible.builtin.assert:
+    that: (apps_plan.stdout_lines | select('match', '^Remv |^Inst [^ ]+ \[') | list | length) == 0
+    fail_msg: >-
+      Installing {{ apps_packages | join(', ') }} would upgrade or remove packages that are already
+      installed. Run 'apt-get -s install {{ apps_packages | join(' ') }}' to see which, deal with them
+      yourself, and run this again.
+- name: Packages (QEMU and the tools the rules and the first-boot disk need)
+  ansible.builtin.apt:
+    name: "{{ apps_packages }}"
+    state: present
+    install_recommends: false
+    update_cache: false
+  environment:
+    NEEDRESTART_SUSPEND: "1"
+
+- name: The group that owns /dev/kvm (it exists on Ubuntu; nothing changes there)
+  ansible.builtin.group:
+    name: kvm
+    system: true
+- name: The machines' users (no login, no home, in no group but kvm)
+  ansible.builtin.user:
+    name: "{{ item.user }}"
+    group: kvm
+    groups: []
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    home: /nonexistent
+    comment: "Codeqlick apps machine {{ item.name }}"
+  loop: "{{ apps_vms }}"
+  loop_control:
+    label: "{{ item.name }}"
+- name: Folders
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ apps_etc }}", mode: "0755" }
+    - { path: "{{ apps_lib }}", mode: "0755" }
+    - { path: "{{ apps_lib }}/images", mode: "0755" }
+    - { path: "{{ apps_lib }}/vm", mode: "0755" }
+    - { path: "{{ apps_lib }}/seed", mode: "0700" }
+    - { path: "{{ apps_lib }}/work", mode: "0700" }
+  loop_control:
+    label: "{{ item.path }}"
+- name: Is Ubuntu's cloud image here
+  ansible.builtin.stat:
+    path: "{{ apps_lib }}/images/{{ apps_image_file }}"
+  register: apps_image
+- name: Ubuntu's cloud image, the pinned release, only if it is the file we expect
+  ansible.builtin.get_url:
+    url: "{{ apps_image_url }}"
+    dest: "{{ apps_lib }}/images/{{ apps_image_file }}"
+    checksum: "sha256:{{ apps_image_sha256 }}"
+    mode: "0644"
+    timeout: 120
+  when: not ansible_check_mode
+- name: Say what check mode does not do
+  ansible.builtin.debug:
+    msg: >-
+      Check mode writes nothing and downloads nothing: {{ 'the image is here' if apps_image.stat.exists else
+      'the image (about 600 MB) would be downloaded and checked against its SHA-256' }}. It does not start a machine, so it
+      does not run the guest's playbook, and where a folder that does not exist yet would hold a file it can only say the file is new.
+  when: ansible_check_mode
+
+- name: Do the folders exist (check mode makes none, so what goes in them can only be named)
+  ansible.builtin.stat:
+    path: "{{ apps_etc }}"
+  register: apps_etc_stat
+- name: Files can be written
+  ansible.builtin.set_fact:
+    apps_ready: "{{ not ansible_check_mode or apps_etc_stat.stat.exists }}"
+
+- name: Each machine's own files
+  ansible.builtin.include_tasks: machine.yml
+  loop: "{{ apps_vms }}"
+  loop_control:
+    loop_var: vm
+    label: "{{ vm.name }}"
+
+- name: The helper and the rules
+  when: apps_ready
+  block:
+    - name: The helper the unit and the guard call
+      ansible.builtin.copy:
+        src: codeqlick-apps
+        dest: "{{ apps_sbin }}"
+        owner: root
+        group: root
+        mode: "0755"
+    - name: The rules of the firewall (checked by nft before they replace the old ones)
+      ansible.builtin.template:
+        src: apps.nft.j2
+        dest: "{{ apps_etc }}/apps.nft"
+        owner: root
+        group: root
+        mode: "0644"
+        validate: /usr/sbin/nft --check --file %s
+    - name: The rules of the chain in DOCKER-USER
+      ansible.builtin.template:
+        src: apps.ipt.j2
+        dest: "{{ apps_etc }}/apps.ipt"
+        owner: root
+        group: root
+        mode: "0644"
+- name: The machine's unit and the guard's
+  ansible.builtin.template:
+    src: codeqlick-apps-vm@.service.j2
+    dest: "{{ apps_unit_dir }}/codeqlick-apps-vm@.service"
+    owner: root
+    group: root
+    mode: "0644"
+  register: apps_unit_file
+- name: The network's unit and the guard's unit and timer
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ apps_unit_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [codeqlick-apps-net@.service, codeqlick-apps-guard.service, codeqlick-apps-guard.timer]
+- name: Load the rules now (the machine does not start without them; the guard keeps them)
+  ansible.builtin.command: "{{ apps_sbin }} fw"
+  register: apps_fw
+  changed_when: "'changed' in apps_fw.stdout"
+  when: not ansible_check_mode
+- name: Read the units
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: not ansible_check_mode
+- name: A machine the guard stopped, or that failed to start too often, may be started again (the failure is forgotten, nothing else)
+  ansible.builtin.command: systemctl reset-failed {{ item.unit }} {{ item.net_unit }}  # noqa command-instead-of-module
+  loop: "{{ apps_vms }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+- name: The guard runs every 10 seconds (before any machine does)
+  ansible.builtin.systemd_service:
+    name: codeqlick-apps-guard.timer
+    enabled: true
+    state: started
+  when: not ansible_check_mode
+- name: The machines run now and after a reboot
+  ansible.builtin.systemd_service:
+    name: "{{ item.unit }}"
+    enabled: true
+    state: started
+  loop: "{{ apps_vms }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: not ansible_check_mode
+- name: A running machine keeps the unit it started with
+  ansible.builtin.debug:
+    msg: >-
+      The unit changed. A machine that was running keeps what it started with: restart it with
+      `systemctl restart codeqlick-apps-vm@<name>` (its apps stop for a minute) when you want the change.
+  when: apps_unit_file is changed and (apps_active.results | selectattr('stdout', 'eq', 'active') | list | length) > 0  # noqa no-handler
+
+- name: Each machine's system
+  ansible.builtin.include_tasks: guest.yml
+  loop: "{{ apps_vms }}"
+  loop_control:
+    loop_var: vm
+    label: "{{ vm.name }}"
+  when: not ansible_check_mode
+- name: Check mode stops before the guests
+  ansible.builtin.debug:
+    msg: Check mode does not start a machine, so it does not run the guests' playbook either.
+  when: ansible_check_mode
+- name: Next
+  ansible.builtin.debug:
+    msg: "Prove the isolation: sudo sh {{ apps_root }}/deploy/production/check-apps.sh"

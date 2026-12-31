@@ -1,0 +1,145 @@
+---
+# One machine's files (loop variable: vm).
+- name: Folder of the machine's two files (root's, so the machine's user opens the files in it and adds, removes or replaces none)
+  ansible.builtin.file:
+    path: "{{ vm.dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0711"
+    follow: false
+- name: Folder of the first-boot disk's files
+  ansible.builtin.file:
+    path: "{{ apps_lib }}/seed/{{ vm.name }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+    follow: false
+- name: The files of the machine
+  when: apps_ready
+  block:
+    - name: The key the host gets in with (made here, readable only by root, never printed)
+      community.crypto.openssh_keypair:
+        path: "{{ apps_etc }}/{{ vm.name }}.key"
+        type: ed25519
+        comment: "codeqlick-apps-{{ vm.name }}"
+        owner: root
+        group: root
+        mode: "0600"
+    - name: Its public half
+      ansible.builtin.slurp:
+        src: "{{ apps_etc }}/{{ vm.name }}.key.pub"
+      register: apps_pubkey
+      failed_when: false
+    - name: The machine's settings
+      ansible.builtin.template:
+        src: machine.env.j2
+        dest: "{{ apps_etc }}/{{ vm.name }}.env"
+        owner: root
+        group: root
+        mode: "0644"
+    - name: The inventory of the playbook that runs inside it
+      ansible.builtin.template:
+        src: inventory.yml.j2
+        dest: "{{ apps_etc }}/{{ vm.name }}.inventory.yml"
+        owner: root
+        group: root
+        mode: "0644"
+    - name: What the first boot reads (the host's public key and the address; no secret)
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "{{ apps_lib }}/seed/{{ vm.name }}/{{ item }}"
+        owner: root
+        group: root
+        mode: "0600"
+      loop: [user-data, meta-data, network-config]
+    - name: Is the first-boot disk older than its files
+      ansible.builtin.command: find {{ apps_lib }}/seed/{{ vm.name }} -type f -newer {{ vm.dir }}/seed.iso
+      register: apps_seed_newer
+      changed_when: false
+      check_mode: false
+      failed_when: false
+    - name: Is there one
+      ansible.builtin.stat:
+        path: "{{ vm.dir }}/seed.iso"
+      register: apps_seed_iso
+    - name: The first-boot disk, made in a folder only root enters and moved in whole
+      when: not ansible_check_mode and (not apps_seed_iso.stat.exists or (apps_seed_newer.stdout | length) > 0)
+      block:
+        - name: A clean folder for it
+          ansible.builtin.shell:
+            cmd: |
+              set -eu
+              rm -rf -- "{{ apps_lib }}/work/{{ vm.name }}"
+              mkdir -p -m 0700 -- "{{ apps_lib }}/work/{{ vm.name }}"
+          changed_when: false
+        - name: Make it (volume cidata)
+          ansible.builtin.command:
+            cmd: xorriso -as mkisofs -quiet -output {{ apps_lib }}/work/{{ vm.name }}/seed.iso -volid cidata -joliet -rock user-data meta-data network-config
+            chdir: "{{ apps_lib }}/seed/{{ vm.name }}"
+          changed_when: true
+        - name: Its owner (the machine's user reads it, nobody writes it)
+          ansible.builtin.file:
+            path: "{{ apps_lib }}/work/{{ vm.name }}/seed.iso"
+            owner: "{{ vm.user }}"
+            group: kvm
+            mode: "0400"
+            follow: false
+        - name: In place (a rename, which replaces a link instead of following it)
+          ansible.builtin.command: mv -T -- {{ apps_lib }}/work/{{ vm.name }}/seed.iso {{ vm.dir }}/seed.iso
+          changed_when: true
+    - name: The machine's disk (a copy of the image, with its space reserved up front)
+      when: not ansible_check_mode and vm.name in (apps_fresh | map(attribute='name'))
+      block:
+        - name: A clean folder for it
+          ansible.builtin.shell:
+            cmd: |
+              set -eu
+              rm -rf -- "{{ apps_lib }}/work/{{ vm.name }}"
+              mkdir -p -m 0700 -- "{{ apps_lib }}/work/{{ vm.name }}"
+          changed_when: false
+        - name: Copy the image
+          ansible.builtin.command: qemu-img convert -O qcow2 {{ apps_lib }}/images/{{ apps_image_file }} {{ apps_lib }}/work/{{ vm.name }}/disk.qcow2
+          changed_when: true
+        - name: Grow it to its size, the space reserved
+          ansible.builtin.command: qemu-img resize --preallocation=falloc {{ apps_lib }}/work/{{ vm.name }}/disk.qcow2 {{ vm.disk_gb }}G
+          changed_when: true
+        - name: Its owner
+          ansible.builtin.file:
+            path: "{{ apps_lib }}/work/{{ vm.name }}/disk.qcow2"
+            owner: "{{ vm.user }}"
+            group: kvm
+            mode: "0600"
+            follow: false
+        - name: In place
+          ansible.builtin.command: mv -T -- {{ apps_lib }}/work/{{ vm.name }}/disk.qcow2 {{ vm.dir }}/disk.qcow2
+          changed_when: true
+    - name: The two pipes of the machine's control channel (made here, so the machine's user adds nothing to its folder)
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          for f in qmp.in qmp.out; do
+            [ -p "{{ vm.dir }}/$f" ] && continue
+            rm -f -- "{{ vm.dir }}/$f"
+            mkfifo -m 0600 -- "{{ vm.dir }}/$f"
+            chown {{ vm.user }}:kvm -- "{{ vm.dir }}/$f"
+            echo made
+          done
+      register: apps_fifos
+      changed_when: "'made' in apps_fifos.stdout"
+      when: not ansible_check_mode
+- name: Folder of the unit's limits
+  ansible.builtin.file:
+    path: "{{ vm.dropin }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+- name: The machine's fixed share of the server
+  ansible.builtin.template:
+    src: limits.conf.j2
+    dest: "{{ vm.dropin }}/limits.conf"
+    owner: root
+    group: root
+    mode: "0644"
