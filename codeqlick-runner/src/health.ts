@@ -21,12 +21,6 @@ export interface HealthDeps {
   expected?: { ip: string; startedAt: number };
 }
 
-/**
- * Step 4 of starting an app: its address is read again from Docker, the health path is asked every
- * 2 seconds, three answers between 200 and 399 in a row are needed within 60 seconds, and then the
- * same container must still be running at the same address. A container that ends meanwhile is a
- * crash (`ContainerEnded`); one that is alive but never answers well is the app's fault.
- */
 /** Docker's view is of a container that is not the one we started (it came back elsewhere). */
 function differs(view: HealthView, expected: HealthDeps['expected']): boolean {
   return (
@@ -35,6 +29,12 @@ function differs(view: HealthView, expected: HealthDeps['expected']): boolean {
   );
 }
 
+/**
+ * Step 4 of starting an app: its address is read again from Docker, the health path is asked every
+ * 2 seconds, three answers between 200 and 399 in a row are needed within 60 seconds, and then the
+ * same container must still be running at the same address. A container that ends meanwhile is a
+ * crash (`ContainerEnded`); one that is alive but never answers well is the app's fault.
+ */
 export async function waitHealthy(deps: HealthDeps): Promise<void> {
   const deadline = deps.now() + TIMING.healthWithinMs;
   let streak = 0;

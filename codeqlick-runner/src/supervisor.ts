@@ -28,7 +28,7 @@ import { Router } from './router.ts';
 import type { Settings } from './settings.ts';
 import { Store } from './state.ts';
 import { cleanLine, cleanTail, describeError } from './text.ts';
-import { Work } from './work.ts';
+import { isInstanceId, Work } from './work.ts';
 
 interface RouteEntry {
   id: string;
@@ -82,8 +82,10 @@ export class Supervisor implements Ports {
   private adopted = false;
   private runtimes: { at: number; names: Set<string> } | null = null;
   private adoptError: string | null = null;
-  /** Containers that must go and could not yet: each tick tries again, on its own. */
-  /** Container id to the app id on its label: what is being stopped and not gone yet. */
+  /**
+   * Container id to the app id on its label: what is being stopped and not gone yet. A container
+   * that cannot be removed stays here and is tried again at every tick, API or no API.
+   */
   private readonly undeleted = new Map<string, string>();
   private reaping = false;
   private lastKeys = '';
@@ -275,10 +277,11 @@ export class Supervisor implements Ports {
           try {
             await this.docker.stop(id, TIMING.stopGraceSeconds);
             await this.docker.remove(id);
-            this.undeleted.delete(id);
             // Its folder was kept for it; an app that is not in the list any more loses it now.
-            if (!(this.wanted ?? []).some((definition) => definition.id === appId))
-              await this.work.remove(appId).catch(() => undefined);
+            // The container counts as gone only after that, so a failure here is tried again.
+            if (isInstanceId(appId) && !(this.wanted ?? []).some((d) => d.id === appId))
+              await this.work.remove(appId);
+            this.undeleted.delete(id);
           } catch (error) {
             this.log(
               `container ${id.slice(0, 12)} could not be removed yet: ${describeError(error)}`,
@@ -302,6 +305,7 @@ export class Supervisor implements Ports {
   /** The list is held but Docker did not answer when it came: try again. */
   async retry(): Promise<void> {
     if (this.wanted && !this.adopted) await this.hold(this.wanted);
+    else void this.reapPending();
   }
 
   /** The runner stopping leaves the apps running. */
@@ -600,6 +604,10 @@ export class Supervisor implements Ports {
       problems.push(describeError(error));
     }
     if (this.adoptError) problems.push(this.adoptError);
+    if (this.undeleted.size > 0)
+      problems.push(
+        `${this.undeleted.size} container(s) of removed or changed apps cannot be removed yet`,
+      );
     return problems.length ? cleanLine(problems.join('; '), LIMITS.errorChars) : null;
   }
 

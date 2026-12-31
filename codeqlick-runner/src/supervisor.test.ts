@@ -269,7 +269,7 @@ describe('adoption of what runs when the runner starts', () => {
   });
 
   it('a container that cannot be removed is tried again on its own, without touching the others', async () => {
-    const { supervisor, docker, caddy, work } = await setup();
+    const { supervisor, docker, caddy, work } = await setup({ skipSliceCheck: true });
     const a = app(ID_A, 'a.example.com', 'a');
     const stuck = app(ID_C, 'stuck.example.com', 'stuck');
     await work.prepare(a, new AbortController().signal);
@@ -284,11 +284,18 @@ describe('adoption of what runs when the runner starts', () => {
     for (let i = 0; i < 100 && !docker.events.includes('stop c-3c3c 30'); i += 1)
       await new Promise((resolve) => setTimeout(resolve, 20));
     await new Promise((resolve) => setTimeout(resolve, 100));
+    // Nobody is told by the API, but the machine says so.
+    assert.match(
+      (await supervisor.machineError(1000)) ?? '',
+      /1 container\(s\).*cannot be removed/,
+    );
     docker.failRemove.clear();
-    await supervisor.hold([a]);
+    // No answer from the API: only the tick's own retry runs, and it is enough.
+    await supervisor.retry();
     for (let i = 0; i < 100 && docker.containers.has('c-3c3c'); i += 1)
       await new Promise((resolve) => setTimeout(resolve, 50));
     assert.ok(!docker.containers.has('c-3c3c'), docker.events.join());
+    assert.equal(await supervisor.machineError(1000), null);
     assert.equal(supervisor.instances.size, 1);
     await supervisor.detach();
   });
@@ -370,6 +377,33 @@ describe('a container that is being stopped', () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     assert.ok(!(await readdir(join(settings.workDir, 'instances'))).includes(ID_C));
     await supervisor.detach();
+  });
+});
+
+describe('the folder of a container that was stopped', () => {
+  it('counts the container as gone only once its folder is gone too', async () => {
+    const { supervisor, docker, work, settings } = await setup({ skipSliceCheck: true });
+    const gone = app(ID_C, 'gone.example.com', 'gone');
+    await work.prepare(gone, new AbortController().signal);
+    docker.containers.set('c-3c3c', labelled(gone, '172.17.0.9'));
+    const real = work.remove.bind(work);
+    let failures = 1;
+    work.remove = async (id: string) => {
+      if (failures-- > 0) throw new Error('the folder cannot be deleted');
+      await real(id);
+    };
+    await supervisor.hold([]);
+    for (let i = 0; i < 100 && !docker.events.includes('remove c-3c3c'); i += 1)
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    // The container is gone but its folder is not: it is still on the list of what must go.
+    assert.match((await supervisor.machineError(1000)) ?? '', /cannot be removed/);
+    assert.ok((await readdir(join(settings.workDir, 'instances'))).includes(ID_C));
+    await supervisor.retry();
+    for (let i = 0; i < 100 && (await supervisor.machineError(1000)) !== null; i += 1)
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(await supervisor.machineError(1000), null);
+    assert.ok(!(await readdir(join(settings.workDir, 'instances'))).includes(ID_C));
   });
 });
 

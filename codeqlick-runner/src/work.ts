@@ -16,6 +16,7 @@ import { ArchiveRefused, unpackTarGz } from './targz.ts';
 const run = promisify(execFile);
 
 /** Everything on the apps' disk: artifacts downloaded, unpacked and kept per instance. */
+export const isInstanceId = (id: string): boolean => ID.test(id);
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MARKER = '.artifact';
 
