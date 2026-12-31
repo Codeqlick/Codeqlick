@@ -35,6 +35,8 @@ export class SyncLoop {
   private lastSaved = '';
   private running = false;
   private lastWarned = 0;
+  /** The last round went well from end to end: said once, when it starts to be true. */
+  private accepted = false;
   /** Why the list could not be kept on disk, or null: reported, and never a reason to ignore it. */
   saveError: string | null = null;
 
@@ -74,6 +76,7 @@ export class SyncLoop {
           `UNSAFE TEST-ONLY SETTING ${name}: the apps are not isolated as in production`,
         );
     }
+    let synced = false;
     try {
       await this.supervisor.retry();
       const report = await this.report();
@@ -96,7 +99,10 @@ export class SyncLoop {
             this.saveError = null;
           }
           await this.supervisor.hold(list);
+          synced = this.saveError === null;
+          if (!synced) this.accepted = false;
         } catch (error) {
+          this.accepted = false;
           if (error instanceof Unauthorized) {
             this.blockedUntil = Date.now() + TIMING.unauthorizedRetryMs;
             console.error(`${error.message}; the apps go on, next try in a minute`);
@@ -109,7 +115,14 @@ export class SyncLoop {
       }
       // Caddy must hold what it should, also when it restarted.
       await this.supervisor.reconcileRoutes();
+      // The newest of this line and the ones that report a failure is the state: check-runner.sh
+      // reads it.
+      if (synced && !this.accepted) {
+        this.accepted = true;
+        console.log('the API accepts the runner; its list is held');
+      }
     } catch (error) {
+      this.accepted = false;
       console.error(`tick failed: ${describeError(error)}`);
     }
   }
