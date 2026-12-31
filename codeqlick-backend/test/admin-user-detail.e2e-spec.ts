@@ -187,6 +187,15 @@ describe('A user’s detail in the admin panel (e2e)', () => {
     await prisma.supportTicket.create({
       data: { clientId: personId, type: 'BUG', title: 'It broke', status: 'OPEN' },
     });
+    const day = (offset: number) => new Date(Date.now() + offset * DAY_MS);
+    await prisma.proposal.createMany({
+      data: [
+        { title: 'Late', status: 'SENT' as const, validUntil: day(-5) },
+        { title: 'In date', status: 'SENT' as const, validUntil: day(5) },
+        { title: 'Accepted late', status: 'ACCEPTED' as const, validUntil: day(-5) },
+        { title: 'Draft late', status: 'DRAFT' as const, validUntil: day(-5) },
+      ].map((p) => ({ ...p, clientId: personId, summary: 'x' })),
+    });
     await prisma.proposal.create({
       data: { clientId: outsiderId, title: 'Not theirs', summary: 'x' },
     });
@@ -406,18 +415,21 @@ describe('A user’s detail in the admin panel (e2e)', () => {
         },
       ],
     });
-    expect(body.proposals).toMatchObject({
-      total: 1,
-      items: [
-        {
-          number: expect.any(Number),
-          title: 'Redesign',
-          status: 'SENT',
-          total: 125_000,
-          currency: 'EUR',
-        },
-      ],
+    expect(body.proposals.total).toBe(5);
+    const byTitle = Object.fromEntries(
+      body.proposals.items.map((p: { title: string }) => [p.title, p]),
+    );
+    expect(byTitle['Redesign']).toMatchObject({
+      number: expect.any(Number),
+      status: 'SENT',
+      total: 125_000,
+      currency: 'EUR',
+      expired: false,
     });
+    expect(byTitle['Late'].expired).toBe(true);
+    expect(byTitle['In date'].expired).toBe(false);
+    expect(byTitle['Accepted late'].expired).toBe(false);
+    expect(byTitle['Draft late'].expired).toBe(false);
     expect(body.tickets).toMatchObject({
       total: 1,
       items: [{ title: 'It broke', status: 'OPEN' }],

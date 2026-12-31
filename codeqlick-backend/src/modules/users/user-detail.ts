@@ -6,7 +6,7 @@ import type {
   ProposalStatus,
   TicketStatus,
 } from '../../generated/prisma/client.js';
-import { proposalTotal } from '../proposals/proposal-total.js';
+import { proposalExpired, proposalTotal } from '../proposals/proposal-total.js';
 import { appsOf, signupAppOf } from './account-kind.js';
 import type { UserDetailRepository } from './user-detail.repository.js';
 
@@ -67,6 +67,7 @@ export type AdminUserDetail = {
     status: ProposalStatus;
     total: number;
     currency: string;
+    expired: boolean;
     createdAt: string;
   }>;
   tickets: Listed<{
@@ -152,7 +153,11 @@ function planOf(
 }
 
 /** Builds the answer from what was read; no query, no secret. */
-export function toUserDetail(source: DetailSource, urls: DetailUrls): AdminUserDetail {
+export function toUserDetail(
+  source: DetailSource,
+  urls: DetailUrls,
+  today: string,
+): AdminUserDetail {
   const { account } = source;
   return {
     account: {
@@ -216,6 +221,11 @@ export function toUserDetail(source: DetailSource, urls: DetailUrls): AdminUserD
         status: row.status,
         total: proposalTotal(row.items),
         currency: row.currency,
+        expired: proposalExpired(
+          row.status,
+          row.validUntil?.toISOString().slice(0, 10) ?? null,
+          today,
+        ),
         createdAt: row.createdAt.toISOString(),
       })),
     },

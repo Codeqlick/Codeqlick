@@ -9,6 +9,8 @@ const urls: DetailUrls = {
   bookingPage: (slug) => `https://citas.test/en/${slug}`,
 };
 
+const TODAY = '2026-06-01';
+
 const empty = <T>(): { total: number; rows: T[] } => ({ total: 0, rows: [] });
 
 function source(over: Partial<DetailSource> = {}): DetailSource {
@@ -38,7 +40,7 @@ function source(over: Partial<DetailSource> = {}): DetailSource {
 
 describe('toUserDetail', () => {
   it('describes a person with nothing: empty lists, no plan, no activity', () => {
-    const detail = toUserDetail(source(), urls);
+    const detail = toUserDetail(source(), urls, TODAY);
     expect(detail.account).toEqual({
       createdAt: '2026-01-02T03:04:05.000Z',
       registeredAt: null,
@@ -59,6 +61,7 @@ describe('toUserDetail', () => {
     const detail = toUserDetail(
       source({ account: { ...source().account, signupApp: 'ageofvelkara' } }),
       urls,
+      TODAY,
     );
     expect(detail.account.signupApp).toBeNull();
   });
@@ -81,6 +84,7 @@ describe('toUserDetail', () => {
         },
       }),
       urls,
+      TODAY,
     );
     expect(detail.account.twoFactor).toBe(true);
     expect(detail.tickets.total).toBe(41);
@@ -98,6 +102,7 @@ describe('toUserDetail', () => {
         },
       }),
       urls,
+      TODAY,
     );
     expect(withStatus.menuPlan).toEqual({
       status: 'active',
@@ -115,6 +120,7 @@ describe('toUserDetail', () => {
         },
       }),
       urls,
+      TODAY,
     );
     expect(never.menuPlan).toBeNull();
   });
@@ -165,6 +171,7 @@ describe('toUserDetail', () => {
               title: 'Site',
               status: 'SENT',
               currency: 'EUR',
+              validUntil: null,
               createdAt: new Date('2026-05-01T00:00:00.000Z'),
               items: [
                 { quantity: 2, unitPrice: 100 },
@@ -175,6 +182,7 @@ describe('toUserDetail', () => {
         },
       }),
       urls,
+      TODAY,
     );
     expect(detail.teams.items[0]).toMatchObject({
       subscription: null,
@@ -186,6 +194,44 @@ describe('toUserDetail', () => {
       },
     });
     expect(detail.proposals.items[0]?.total).toBe(250);
+  });
+});
+
+describe('proposal expiry', () => {
+  it('is true only for a sent proposal past its last day', () => {
+    const row = (status: 'SENT' | 'ACCEPTED' | 'DRAFT', day: string | null) => ({
+      id: 'x',
+      number: 1,
+      title: 't',
+      status,
+      currency: 'EUR',
+      validUntil: day ? new Date(`${day}T00:00:00.000Z`) : null,
+      createdAt: new Date('2026-05-01T00:00:00.000Z'),
+      items: [],
+    });
+    const detail = toUserDetail(
+      source({
+        proposals: {
+          total: 5,
+          rows: [
+            row('SENT', '2026-05-31'),
+            row('SENT', '2026-06-01'),
+            row('SENT', null),
+            row('ACCEPTED', '2026-05-31'),
+            row('DRAFT', '2026-05-31'),
+          ],
+        },
+      }),
+      urls,
+      TODAY,
+    );
+    expect(detail.proposals.items.map((p) => p.expired)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });
 

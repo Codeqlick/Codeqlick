@@ -160,6 +160,7 @@ export class UserDetailRepository {
           title: true,
           status: true,
           currency: true,
+          validUntil: true,
           createdAt: true,
           items: { select: { quantity: true, unitPrice: true } },
         },

@@ -3,6 +3,7 @@ import { toApiLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
 import { CloudTeamsService } from '../cloud/cloud-teams.service.js';
 import { projectAddress } from '../cloud/cloud.storage.js';
+import { madridToday } from '../proposals/proposals.service.js';
 import { UserDetailRepository } from './user-detail.repository.js';
 import { toUserDetail, type AdminUserDetail } from './user-detail.js';
 
@@ -64,6 +65,7 @@ export class UserDetailService {
         menu: (slug) => `${this.config.webappUrl('menu')}/${slug}`,
         bookingPage: (slug) => `${this.config.webappUrl('citas')}/${locale}/${slug}`,
       },
+      madridToday(),
     );
   }
 }
