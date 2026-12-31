@@ -17,7 +17,11 @@ const SCHEMAS = join(
 describe.skipIf(!existsSync(SCHEMAS) && !process.env.CI)('the activity log texts', () => {
   const actions = [
     ...new Set(
-      [...readFileSync(SCHEMAS, 'utf8').matchAll(/'([a-z]+\.[a-z_]+)'/g)].map((match) => match[1]!),
+      [
+        ...(existsSync(SCHEMAS) ? readFileSync(SCHEMAS, 'utf8') : '').matchAll(
+          /'([a-z]+\.[a-z_]+)'/g,
+        ),
+      ].map((match) => match[1]!),
     ),
   ];
 
