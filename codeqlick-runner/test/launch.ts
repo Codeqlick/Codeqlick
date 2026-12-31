@@ -1,3 +1,4 @@
+import { slicePath } from '../src/cgroup.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chmod, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
@@ -98,7 +99,7 @@ export const report = async (launched: Launched): Promise<Report> =>
 
 /** The folder of this container in the host's cgroups, under the apps' slice. */
 export async function cgroupOf(id: string): Promise<string> {
-  const base = `/sys/fs/cgroup/${SLICE}`;
+  const base = slicePath('/sys/fs/cgroup', SLICE);
   const walk = async (folder: string, depth: number): Promise<string | null> => {
     for (const entry of await readdir(folder, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;

@@ -1,3 +1,4 @@
+import { slicePath } from '../src/cgroup.ts';
 import assert from 'node:assert/strict';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -192,10 +193,11 @@ describe(
           SLICE,
         );
         const group = await cgroupOf(launched.id);
-        assert.ok(group.startsWith(`/sys/fs/cgroup/${SLICE}/`), group);
+        const sliceFolder = slicePath('/sys/fs/cgroup', SLICE);
+        assert.ok(group.startsWith(`${sliceFolder}/`), group);
         assert.ok((await read(join(group, 'cgroup.procs'))).length > 0, 'no process in the group');
-        assert.equal(await read(`/sys/fs/cgroup/${SLICE}/memory.max`), String(4096 * 1024 * 1024));
-        assert.equal(await read(`/sys/fs/cgroup/${SLICE}/memory.swap.max`), '0');
+        assert.equal(await read(join(sliceFolder, 'memory.max')), String(4096 * 1024 * 1024));
+        assert.equal(await read(join(sliceFolder, 'memory.swap.max')), '0');
       },
     );
 
