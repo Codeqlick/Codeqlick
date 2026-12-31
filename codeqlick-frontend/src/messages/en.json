@@ -1586,6 +1586,112 @@
         "app": "They only use our apps. Send them a proposal or a project and they become clients.",
         "none": "They signed up on codeqlick.com but have no projects yet and use no app.",
         "admin": "The Codeqlick team."
+      },
+      "detail": {
+        "tabsLabel": "Sections of this page",
+        "tabOverview": "Overview",
+        "tabSettings": "Settings",
+        "unavailable": "The overview couldn't be loaded. Try again in a moment; Settings still works.",
+        "showing": "Showing the latest {shown} of {total}.",
+        "on": "On",
+        "off": "Off",
+        "none": "None",
+        "account": {
+          "title": "Account",
+          "role": "Role",
+          "language": "Language of emails",
+          "created": "Created",
+          "registered": "Registered",
+          "invited": "Invited, not registered yet",
+          "signupApp": "Signed up from",
+          "website": "The website or the team",
+          "apps": "Apps they use",
+          "twoFactor": "Two-step verification",
+          "passkeys": "Passkeys",
+          "sessions": "Open sessions",
+          "lastActive": "Last active",
+          "company": "Company account",
+          "appNames": {
+            "meetings": "Meetings",
+            "citas": "Citas",
+            "cloud": "Console",
+            "menu": "Menu"
+          }
+        },
+        "teams": {
+          "title": "Teams",
+          "empty": "They aren't a member of any team.",
+          "role": {
+            "OWNER": "Owner",
+            "ADMIN": "Admin",
+            "MEMBER": "Member"
+          },
+          "plan": {
+            "FREE": "Free plan",
+            "PRO": "PRO plan"
+          },
+          "members": "{count, plural, one {# member} other {# members}}",
+          "storage": "{size} stored",
+          "noSubscription": "No subscription",
+          "subscriptionStatus": "{status, select, active {Active} trialing {Trial} past_due {Payment failed} canceled {Cancelled} unpaid {Unpaid} incomplete {Not completed} incomplete_expired {Never completed} paused {Paused} other {{status}}}",
+          "renews": "renews on {date}",
+          "ends": "ends on {date}",
+          "perMonth": "{amount} a month",
+          "projects": "Projects",
+          "noProjects": "No projects yet.",
+          "project": "Project",
+          "published": "Last published",
+          "status": "Status",
+          "neverPublished": "Not published yet",
+          "suspended": "Suspended",
+          "active": "Online",
+          "inCloud": "Find in Admin → Console"
+        },
+        "work": {
+          "title": "Client work",
+          "projects": "Projects",
+          "proposals": "Proposals",
+          "tickets": "Support requests",
+          "project": "Project",
+          "phase": "Phase",
+          "progress": "Progress",
+          "site": "Website",
+          "maintenance": "Maintenance",
+          "proposal": "Proposal",
+          "status": "Status",
+          "total": "Total",
+          "request": "Request",
+          "maintenanceStates": {
+            "NONE": "None",
+            "PENDING": "Pending",
+            "ACTIVE": "Active",
+            "PAST_DUE": "Unpaid",
+            "CANCELED": "Cancelled"
+          },
+          "percent": "{value}%"
+        },
+        "tools": {
+          "title": "Menus, meetings and booking pages",
+          "menuPlan": "Menu plan",
+          "menus": "Menus",
+          "rooms": "Meeting rooms",
+          "bookings": "Booking pages",
+          "business": "Business",
+          "state": "State",
+          "published": "Published",
+          "paused": "Not published",
+          "suspended": "Suspended",
+          "lastUsed": "Last used {date}",
+          "neverUsed": "Never used",
+          "enabled": "Open",
+          "disabled": "Closed",
+          "address": "Address",
+          "findMenu": "Find in Admin → Menus",
+          "title2": "Title"
+        },
+        "activity": {
+          "title": "Activity"
+        }
       }
     },
     "activity": {

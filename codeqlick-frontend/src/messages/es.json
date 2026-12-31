@@ -1586,6 +1586,112 @@
         "app": "Solo usan nuestras apps. Si les envías una propuesta o un proyecto, pasan a ser clientes.",
         "none": "Se registraron en codeqlick.com pero aún no tienen proyectos ni usan ninguna app.",
         "admin": "El equipo de Codeqlick."
+      },
+      "detail": {
+        "tabsLabel": "Secciones de esta página",
+        "tabOverview": "Ficha",
+        "tabSettings": "Ajustes",
+        "unavailable": "No se pudo cargar la ficha. Prueba de nuevo en un momento; Ajustes sigue funcionando.",
+        "showing": "Se muestran los últimos {shown} de {total}.",
+        "on": "Activada",
+        "off": "Desactivada",
+        "none": "Ninguna",
+        "account": {
+          "title": "Cuenta",
+          "role": "Rol",
+          "language": "Idioma de los emails",
+          "created": "Creada",
+          "registered": "Registrada",
+          "invited": "Invitada, aún sin registrar",
+          "signupApp": "Se registró desde",
+          "website": "La web o el equipo",
+          "apps": "Apps que usa",
+          "twoFactor": "Verificación en dos pasos",
+          "passkeys": "Passkeys",
+          "sessions": "Sesiones abiertas",
+          "lastActive": "Última actividad",
+          "company": "Cuenta de empresa",
+          "appNames": {
+            "meetings": "Meetings",
+            "citas": "Citas",
+            "cloud": "Consola",
+            "menu": "Menu"
+          }
+        },
+        "teams": {
+          "title": "Equipos",
+          "empty": "No es miembro de ningún equipo.",
+          "role": {
+            "OWNER": "Propietario",
+            "ADMIN": "Administrador",
+            "MEMBER": "Miembro"
+          },
+          "plan": {
+            "FREE": "Plan gratuito",
+            "PRO": "Plan PRO"
+          },
+          "members": "{count, plural, one {# miembro} other {# miembros}}",
+          "storage": "{size} guardados",
+          "noSubscription": "Sin suscripción",
+          "subscriptionStatus": "{status, select, active {Activa} trialing {En prueba} past_due {Cobro fallido} canceled {Cancelada} unpaid {Impagada} incomplete {Sin completar} incomplete_expired {No llegó a completarse} paused {En pausa} other {{status}}}",
+          "renews": "se renueva el {date}",
+          "ends": "termina el {date}",
+          "perMonth": "{amount} al mes",
+          "projects": "Proyectos",
+          "noProjects": "Aún no tiene proyectos.",
+          "project": "Proyecto",
+          "published": "Última publicación",
+          "status": "Estado",
+          "neverPublished": "Sin publicar aún",
+          "suspended": "Suspendido",
+          "active": "En línea",
+          "inCloud": "Buscar en Admin → Consola"
+        },
+        "work": {
+          "title": "Trabajo para el cliente",
+          "projects": "Proyectos",
+          "proposals": "Propuestas",
+          "tickets": "Solicitudes de soporte",
+          "project": "Proyecto",
+          "phase": "Fase",
+          "progress": "Avance",
+          "site": "Web",
+          "maintenance": "Mantenimiento",
+          "proposal": "Propuesta",
+          "status": "Estado",
+          "total": "Total",
+          "request": "Solicitud",
+          "maintenanceStates": {
+            "NONE": "Ninguno",
+            "PENDING": "Pendiente",
+            "ACTIVE": "Activo",
+            "PAST_DUE": "Impagado",
+            "CANCELED": "Cancelado"
+          },
+          "percent": "{value} %"
+        },
+        "tools": {
+          "title": "Menús, reuniones y páginas de citas",
+          "menuPlan": "Plan de Menu",
+          "menus": "Menús",
+          "rooms": "Salas de reunión",
+          "bookings": "Páginas de citas",
+          "business": "Negocio",
+          "state": "Estado",
+          "published": "Publicado",
+          "paused": "Sin publicar",
+          "suspended": "Suspendido",
+          "lastUsed": "Último uso el {date}",
+          "neverUsed": "Sin usar",
+          "enabled": "Abierta",
+          "disabled": "Cerrada",
+          "address": "Dirección",
+          "findMenu": "Buscar en Admin → Menús",
+          "title2": "Título"
+        },
+        "activity": {
+          "title": "Actividad"
+        }
       }
     },
     "activity": {

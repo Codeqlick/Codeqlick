@@ -32,3 +32,14 @@ export function displayLinkUrl(url: string): string {
 export function isHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url);
 }
+
+/** The address as an absolute `http(s)` link, or null for anything else (`javascript:`, `data:`…). */
+export function safeHttpHref(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
