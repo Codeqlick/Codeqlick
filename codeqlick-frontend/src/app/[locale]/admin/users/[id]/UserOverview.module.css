@@ -64,10 +64,16 @@
 }
 
 .link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
   overflow-wrap: anywhere;
+}
+
+/* A 44 px target to the touch (architecture 6.6). */
+@media (pointer: coarse) {
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 
 .address {

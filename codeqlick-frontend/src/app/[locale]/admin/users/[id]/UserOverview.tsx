@@ -205,7 +205,9 @@ export async function UserOverview({
                               <th scope="row">
                                 {project.name}
                                 <span className={styles.sub}>
-                                  <External url={project.url} />{' '}
+                                  <External url={project.url} />
+                                </span>
+                                <span className={styles.sub}>
                                   <Link
                                     href={{ pathname: '/admin/cloud', query: { q: project.name } }}
                                   >
@@ -395,7 +397,9 @@ export async function UserOverview({
                         <th scope="row">
                           {menu.businessName}
                           <span className={styles.sub}>
-                            <External url={menu.url} />{' '}
+                            <External url={menu.url} />
+                          </span>
+                          <span className={styles.sub}>
                             <Link href={{ pathname: '/admin/menus', query: { q: menu.slug } }}>
                               {t('tools.findMenu')}
                             </Link>
