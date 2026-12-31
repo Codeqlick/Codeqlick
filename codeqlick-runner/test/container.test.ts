@@ -165,7 +165,11 @@ describe(
       if (!NO_SLICE) {
         const group = await cgroupOf(launched.id);
         assert.equal(await read(join(group, 'pids.max')), '256');
-        assert.match(await read(join(group, 'pids.events')), /max [1-9]/, 'pids.events saw no refusal');
+        assert.match(
+          await read(join(group, 'pids.events')),
+          /max [1-9]/,
+          'pids.events saw no refusal',
+        );
       }
     });
 
