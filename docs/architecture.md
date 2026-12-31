@@ -1617,6 +1617,22 @@ Categories (20), items per category (60) and everything else are the same.
 
 **Not included:** ordering, payments, tables or reservations (Citas does bookings), a contact form, languages other than English (part 2a) and French and German (3d), custom colours (built in 3b: one accent colour), a PNG of the QR and structured opening hours (both in 3c), visit statistics, allergen filters (they need JavaScript), importing a menu from a file or a photo, a menu on the visitor's own domain, and several people editing one menu (one owner per menu).
 
+### 4.21 A user's page in the admin panel (`modules/users`, owner's request 2026-12-31)
+
+`/[locale]/admin/users/<id>` was only the form that edits an account. It now opens on everything that person has on the platform, and the form moves to a second tab.
+
+- **Two tabs** (`ui/Tabs`, segmented): **Overview** ("Ficha"), the default, and **Settings** ("Ajustes", `?tab=settings`), with what the page had: the form, the company's people, invitation, weekly summary, password and deletion. Nothing of it changes; links and results that led to a part of it now carry the tab.
+- **Overview**, from `GET /admin/users/:id/detail`, in this order. A section with nothing in it isn't shown, except the account and the teams, which say so:
+  1. **Account:** kind, role, active or not, language, created, registered (or "invited, not yet registered"), the app they signed up from, the apps they use, two-step verification on or off, how many passkeys, how many open sessions and when they were last active; the company they belong to.
+  2. **Teams:** each team they are a member of, with their role, plan, state of the subscription (renews or ends on a date, monthly amount), members, storage, and its projects: name, address, whether it is suspended and when it last published. A project links to its address and to Admin → Cloud → Projects searching for it.
+  3. **Apps and machines:** the apps of those teams, each with its state, memory, restarts and the machine it runs on. It arrives with the slice of 8.5 that lets a project be published as an app: until then no instance belongs to anyone (the only one is the test app, in Admin → Cloud → Apps' machines), so the field isn't in the answer and the section isn't on the page.
+  4. **Client work:** projects (phase, progress, site and maintenance plan), proposals (status, total) and support requests (status), each linked to its admin page.
+  5. **Menus, meetings and booking pages:** the Menu plan, each menu (published, suspended), rooms and booking pages.
+  6. **Activity:** the last 10 entries of the activity log they made or that are about their account.
+- **Limits:** at most 20 of each list, newest first, with the real `total` beside it; one query per list, never one per row.
+- **What it never shows:** IP addresses, browsers, passwords, tokens, keys, variables, form answers, messages, the content of menus or databases, or anyone's visits. It is a summary of what exists; its only personal data are the ones the panel already had. Administrators only, with the two-step rule of every admin route.
+- **Nothing is written:** opening the page changes nothing and sends nothing.
+
 ## 5. API contract (v1)
 
 
@@ -2093,6 +2109,7 @@ Team routes take the team's `slug`; project routes the project's `id`. Not a mem
 | DELETE | `/admin/media/:filename` | `204`; `409` while any content still uses the image; `404` for an unknown name |
 | GET / POST | `/admin/users` | POST `{ email, name, password?, role, locale?, memberOfId? }` (`memberOfId`: add a person to a client company's main account; 400 unless both are clients and it is a main account); GET `?role&memberOf=<account id>&accounts=true&kind&app&q` (`accounts`: main client accounts only; `kind`: `client` | `app` | `none`, decision 29; `app`: accounts that signed up from or use that web app, clients included; `q`: part of the name or email). Users carry `kind` (`client` | `app` | `none`, null for admins), `apps` (the web apps they signed up from or use) and `signupApp`. Users carry `memberOfId`. `locale` (default `en`) is stored as the user's email language. Without `password` the account gets a random one nobody knows and the user is emailed (in that language) a link valid 7 days: an admin to `SITE_URL/{locale}/reset-password?token=…&welcome=1`, a client (left unregistered) to create their account at `SITE_URL/{locale}/register?invitation=…`; the answer then carries `invitationSent: boolean` (a failed email keeps the account). Users carry `registered: boolean` |
 | PATCH / DELETE | `/admin/users/:id` | PATCH `{ name?, password?, isActive?, role?, locale?, weeklyDigest?, monthlyReport? }` (the two old email preferences stay settable by an admin, decision 152) (a `password` is checked like any new one: `400 password: breached`, 4.3; also on POST) / DELETE → `204`: the account and what hangs from it go (sessions, its company's people, proposals, support requests); its posts, updates, comments, files, hours and activity stay without author, and leads it became stay unlinked. 400 for your own account, 409 while it owns projects (delete them first). `user.deleted` in the activity log. User views carry `owns: { projects, members, proposals, tickets }` (counts, on `GET /admin/users/:id`) **(4.20, 3e):** DELETE cancels the Menu paid plan first (`503` when that fails). **(Decision 165):** DELETE also cancels Cloud PRO of the teams left with no owner (`503` when that fails). |
+| GET | `/admin/users/:id/detail` | → `AdminUserDetail` (4.21): everything the person has, at most 20 of each list with its `total`; `404` when there is no such user |
 | POST | `/admin/users/:id/invitation` | `{ locale? }` (default: the user's) → `204`: sends the welcome email again (to an unregistered client: the invitation to create their account), replacing any earlier link. `400` for a deactivated account, `503` when the email can't be sent |
 
 | GET | `/admin/cloud/teams` | `?q&page&pageSize` → `Paginated<{ id, slug, name, plan, owners: { id, name, email }[], members, projects, storageBytes, createdAt }>` |
@@ -2377,6 +2394,61 @@ type AdminSearch = {
   q: string; // as searched (trimmed)
   groups: { kind: AdminSearchKind; items: { id: string; label: string; sublabel: string | null }[] }[];
 }; // section 4.14
+
+// GET /admin/users/:id/detail (section 4.21)
+type Listed<T> = { total: number; items: T[] }; // at most 20, newest first
+type AdminUserDetail = {
+  account: {
+    createdAt: string;
+    registeredAt: string | null;
+    signupApp: string | null;
+    apps: string[];
+    twoFactor: boolean;
+    passkeys: number;
+    sessions: number; // open ones
+    lastActiveAt: string | null; // null: no session is kept
+    memberOf: { id: string; name: string } | null;
+  };
+  teams: Listed<{
+    id: string;
+    slug: string;
+    name: string;
+    role: CloudRole;
+    plan: CloudPlan;
+    subscription: {
+      status: string;
+      currentPeriodEnd: string | null;
+      cancelAtPeriodEnd: boolean;
+      amountCents: number | null;
+    } | null;
+    members: number;
+    storageBytes: number;
+    projects: Listed<{
+      id: string;
+      slug: string;
+      name: string;
+      url: string;
+      suspendedAt: string | null;
+      lastDeployedAt: string | null;
+    }>;
+  }>;
+  projects: Listed<{
+    id: string;
+    name: string;
+    phase: ProjectPhase;
+    progress: number;
+    siteUrl: string | null;
+    maintenance: MaintenanceStatus;
+    createdAt: string;
+  }>;
+  proposals: Listed<{ id: string; number: number; title: string; status: ProposalStatus; total: number; currency: string; createdAt: string }>;
+  tickets: Listed<{ id: string; number: number; title: string; status: TicketStatus; createdAt: string }>;
+  menuPlan: { status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; amountCents: number | null } | null;
+  menus: Listed<{ id: string; slug: string; businessName: string; url: string; enabled: boolean; suspendedAt: string | null; createdAt: string }>;
+  meetingRooms: Listed<{ id: string; title: string; lastUsedAt: string | null; createdAt: string }>;
+  bookingPages: Listed<{ id: string; title: string; slug: string; url: string; enabled: boolean; createdAt: string }>;
+  activity: { id: string; action: string; actorName: string; targetType: string; targetLabel: string | null; createdAt: string }[]; // 10
+};
 ```
 
 Slugs match `^[a-z0-9]+(?:-[a-z0-9]+)*$`. A post or portfolio item missing the requested locale falls back to English.
@@ -3797,3 +3869,4 @@ Changes that touch neither app (only docs or `deploy/` scripts) trigger none of 
 | 174 | Production's Nginx sites move to the playbook first (section 8.6 part 4): a role `sites`, run by the owner on the server with `deploy/production/run.sh`, check mode first, never by a release. It writes whole only the files nothing else edits, creates once the sites certbot edits in place and adds two blocks to the API's site, restores every file when `nginx -t` fails, and never restarts Nginx or touches another project's files. No script was deleted until the role had run on the server; the web-app helper and its sudo rule stayed at first (removed since: decision 176) | Run on the server by the owner (2026-12-30), and the first scripts it replaces deleted since. The server is shared and its state isn't visible from the repository, so adoption and a safe failure matter more than reaching every script at once. |
 | 175 | Apps run on the production VPS, users' apps too, not on a machine of their own (section 8.5, "Where it runs"): inside two virtual machines, one for the owner's apps and one for users', each with its own kernel, Docker and disk and each app under gVisor, closed by a firewall on the host and with a fixed share (5 GiB, 2 cores, 36 GiB of disk; seven apps each). Opened in steps: the owner's projects, invited teams, everyone | Owner's decision (2026-12-29, and 2026-12-30 for users), with the owner's projects isolated; the figures from the server as measured on 2026-12-30. It costs nothing more. A separate VPS for users' apps was recommended, because this server holds the platform's database and a block of its address would take everything down; the layers, the abuse limits and the steps are what lowers that risk. It replaces the separate VPS and the physical server of the first approval |
 | 176 | A release no longer publishes the subdomains of Codeqlick's own web apps: it says which are missing, and the production playbook, run by whoever has sudo, makes them (section 8.6 part 4). The root helper and its sudo rule are removed from the server by the role `release_access` | Owner's decision (2026-12-30). One way of publishing a subdomain instead of two, two scripts and a sudo rule less, for one command with each new app. It replaces decision 25. It doesn't take root away from releases: the deploy user is still in the `docker` group and may run `cq-site` |
+| 177 | A user's page in the admin panel opens on what they have (account, teams, projects, plans, apps when there are any), and the form that edits the account is its second tab (section 4.21) | The owner wants to see each person's profile from the panel (2026-12-31). One read-only route answers all of it, with no IP addresses, secrets or contents |
