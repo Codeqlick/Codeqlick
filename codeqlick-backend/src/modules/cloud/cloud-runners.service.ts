@@ -173,7 +173,13 @@ export class CloudRunnersService {
             notRunningSince: running ? null : resumed ? now : (row.notRunningSince ?? now),
           },
         });
-      } else if (resumed && row.notRunningSince) {
+      } else if (!row.notRunningSince) {
+        // It was running and the machine no longer says so: not running until it does.
+        updates.push({
+          id: row.id,
+          data: { state: null, startedAt: null, memoryBytes: null, notRunningSince: now },
+        });
+      } else if (resumed) {
         updates.push({ id: row.id, data: { notRunningSince: now } });
       }
     }

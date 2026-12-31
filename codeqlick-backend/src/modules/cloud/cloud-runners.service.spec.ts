@@ -299,6 +299,21 @@ describe('CloudRunnersService', () => {
       await service.sync(runner, { instances: [{ id: ID, state: 'starting' }] }, NOW);
       expect(stored?.updates[0]?.data.notRunningSince).toEqual(rows[0]?.notRunningSince);
     });
+
+    it('no longer counts an app as running when the machine stops saying so', async () => {
+      rows[0] = { ...rows[0]!, state: 'RUNNING', notRunningSince: null };
+      await service.sync(runner, { instances: [] }, NOW);
+      expect(stored?.updates).toEqual([
+        {
+          id: ID,
+          data: { state: null, startedAt: null, memoryBytes: null, notRunningSince: NOW },
+        },
+      ]);
+      // The next report without it leaves the clock where it started.
+      rows[0] = { ...rows[0]!, state: null, notRunningSince: new Date(NOW.getTime() - 60_000) };
+      await service.sync(runner, { instances: [] }, NOW);
+      expect(stored?.updates).toEqual([]);
+    });
   });
 
   describe('openArtifact', () => {
