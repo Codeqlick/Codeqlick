@@ -33,6 +33,7 @@
 # it with `tail -f` while this task (which shows nothing until it ends) is quiet. The guest's output
 # is not trusted: at most apps_guest_log_max_bytes of it reach the log and this task's result, and a
 # longer one ends the run (the pipe breaks, and with pipefail the task fails) instead of filling the disk.
+# stdbuf: head would otherwise hold the lines back in blocks, and the log would not follow the run.
 - name: Docker, gVisor, Caddy and the disk with quotas in the machine (no tunnel; ten minutes the first time, a few later)
   ansible.builtin.shell:
     cmd: |
@@ -41,7 +42,7 @@
       {{ apps_ansible_playbook }} -i {{ apps_etc }}/{{ vm.name }}.inventory.yml site.yml \
         -e runner_mode=vm -e runner_vm_host={{ vm.host_ip }} -e runner_vm_address={{ vm.guest_ip }} \
         -e runner_caddy_port={{ apps_caddy_port }} -e runner_disk_gb={{ vm.apps_gb | default(apps_default_apps_gb) }} \
-        2>&1 | head -c {{ apps_guest_log_max_bytes }} | tee {{ apps_lib }}/{{ vm.name }}-guest.log
+        2>&1 | stdbuf -oL head -c {{ apps_guest_log_max_bytes }} | tee {{ apps_lib }}/{{ vm.name }}-guest.log
     executable: /bin/bash
     chdir: "{{ apps_root }}/deploy/runner/ansible"
   environment:

@@ -97,24 +97,34 @@ gssh_reset() { ssh -F /dev/null -o ControlPath="$WORK/cm-%C" -O exit "root@$GUES
 
 # The guest is not trusted: no ssh configuration of the host's is read, nothing runs longer than
 # two minutes (gssh_for gives another limit), a silent connection ends by itself, and no command
-# gives back more than GUEST_OUT_CAP bytes (a guest that tried to fill the host's memory or disk
-# with what it says gets its connection cut at the cap).
+# gives back more than GUEST_OUT_CAP bytes on its output, nor on its errors (a guest that tried to
+# fill the host's memory or disk with what it says gets its connection cut at the cap).
 GUEST_OUT_CAP=1000000
 gssh() { gssh_for 120 "$@"; }
 # gssh_for SECONDS COMMAND...: the same, with another limit (the check inside the guest takes minutes).
-# The status is the command's (141 or so when the cap cut it).
+# The status is the command's (not zero when the cap cut it). Two pipes, one per stream: 3 carries the
+# errors to the second cap, 4 the capped output past it, so a caller's 2>&1 or 2>/dev/null still works.
+# Never send both to one FILE: Ubuntu 26.04's head splices its pipe into the file, and two of them on
+# the same one can wait for each other for ever. To a pipe, a variable or two files it is fine.
 gssh_for() {
   limit=$1
   shift
   rcf=$(mktemp "$WORK/rc.XXXXXX")
   {
-    grc=0
-    # shellcheck disable=SC2153 # GUEST_IP comes from the machine's settings file sourced above
-    timeout "$limit" ssh -F /dev/null -i "$KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN" \
-      -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o LogLevel=ERROR \
-      -o ControlMaster=auto -o ControlPath="$WORK/cm-%C" -o ControlPersist=120 "root@$GUEST_IP" "$@" || grc=$?
-    echo "$grc" >"$rcf"
-  } | head -c "$GUEST_OUT_CAP"
+    {
+      {
+        grc=0
+        # shellcheck disable=SC2153 # GUEST_IP comes from the machine's settings file sourced above
+        timeout "$limit" ssh -F /dev/null -i "$KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN" \
+          -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o LogLevel=ERROR \
+          -o ControlMaster=auto -o ControlPath="$WORK/cm-%C" -o ControlPersist=120 "root@$GUEST_IP" "$@" 2>&3 3>&- 4>&- || grc=$?
+        echo "$grc" >"$rcf"
+        # Out of time: the shared connection still holds both pipes for a command that goes on in
+        # the guest, and the caps would wait for it. Ending it closes them; the next call opens another.
+        [ "$grc" != 124 ] || gssh_reset
+      } | head -c "$GUEST_OUT_CAP" >&4
+    } 3>&1 | head -c "$GUEST_OUT_CAP" >&2
+  } 4>&1
   grc=$(cat "$rcf" 2>/dev/null || true)
   rm -f "$rcf"
   return "${grc:-1}"
@@ -1188,6 +1198,7 @@ section_apps_network() {
   esac
   if [ -n "$CIP" ]; then blocked_app "an app: a container of another project on another Docker network ($CIP): dropped" "$CIP:9000" "$(range_of "$CIP")" fwd-blocked; fi
   reached "an app reaches the internet (1.1.1.1:443)" "1.1.1.1:443"
+  [ "$(range_of "$PUB")" = none ] || echo "      (the address $PUB is in a private range, which an app cannot reach: the next two lines fail for that reason)"
   reached "an app reaches the server's public address, port 443 (the API, the buckets, the sites)" "$PUB:443"
   arrives "an app reaches the server's public address, port 5432 (the databases)" "$PUB:5432"
   APP_MODE=0
@@ -1210,11 +1221,13 @@ section_runner_vm() {
   rc=0
   tar -C "$HERE/../runner" -cf - check-runner.sh check-lib.sh |
     gssh_for 1200 "d=\$(mktemp -d /var/tmp/cqchk-runner.XXXXXX) && trap 'rm -rf \"\$d\"' EXIT && tar -C \"\$d\" -xf - && CQ_CHECK_IMAGE=$NODE_IMAGE sh \"\$d/check-runner.sh\" --vm" \
-      >"$WORK/runner-vm.raw" 2>&1 || rc=$?
-  # What came is bounded (GUEST_OUT_CAP, by gssh_for); more than that is a failure in itself.
+      >"$WORK/runner-vm.raw" 2>"$WORK/runner-vm.err" || rc=$?
+  # What came is bounded (GUEST_OUT_CAP each, by gssh_for); more than that is a failure in itself.
   rawsz=$(wc -c <"$WORK/runner-vm.raw")
-  tr -cd '[:print:]\n' <"$WORK/runner-vm.raw" | head -c "$GUEST_OUT_CAP" >"$WORK/runner-vm.out"
-  rm -f "$WORK/runner-vm.raw"
+  errsz=$(wc -c <"$WORK/runner-vm.err")
+  [ "$errsz" -le "$rawsz" ] || rawsz=$errsz
+  cat "$WORK/runner-vm.raw" "$WORK/runner-vm.err" | tr -cd '[:print:]\n' >"$WORK/runner-vm.out"
+  rm -f "$WORK/runner-vm.raw" "$WORK/runner-vm.err"
   p=$(grep -c '^PASS  ' "$WORK/runner-vm.out" || true)
   f=$(grep -c '^FAIL' "$WORK/runner-vm.out" || true)
   # Its lines are shown, prefixed, but are not the host's own results: a guest that were hostile
@@ -1237,6 +1250,8 @@ section_runner_vm() {
     rm -f "$WORK/guest-fails"
   fi
 }
+
+skipped_guest() { echo "SKIP  the check inside the guest was not run (--skip-guest-config)"; }
 
 # ---------------------------------------------------------------- the time of a page
 section_speed() {
@@ -1328,7 +1343,7 @@ section_load() {
   qcg=/sys/fs/cgroup$(systemctl show "$UNIT" -p ControlGroup --value 2>/dev/null || true)
   cpu0=$(awk '/^usage_usec/ { print $2 }' "$qcg/cpu.stat" 2>/dev/null || echo 0)
   t_start=$(date +%s)
-  gssh "timeout 50 python3 -I - 30 $use $conns $target cqchk-stress" <"$WORK/stress.py" >"$WORK/stress.out" 2>&1 &
+  gssh "timeout 50 python3 -I - 30 $use $conns $target cqchk-stress" <"$WORK/stress.py" >"$WORK/stress.out" 2>"$WORK/stress.err" &
   STRESS_PID=$!
   sleep 6
   worst=0
@@ -1440,9 +1455,10 @@ listen_bg early - "127.0.0.1:$LOOP_PORT" || { echo "Could not start a listener o
 section_host
 stop_listeners
 section_guest
+[ -z "${CQ_CHECK_PUB:-}" ] || echo "Public address used: $CQ_CHECK_PUB (CQ_CHECK_PUB, instead of this server's own)"
 section_network "now"
 section_apps_network "now"
-[ "$SKIPGUEST" = 1 ] || section_runner_vm
+if [ "$SKIPGUEST" = 1 ]; then skipped_guest; else section_runner_vm; fi
 [ "$QUICK" = 1 ] || section_speed
 [ "$LOAD" = 0 ] || section_load
 
@@ -1457,7 +1473,7 @@ if [ "$RESTART" = 1 ]; then
   stop_listeners
   section_network "after the restart"
   section_apps_network "after the restart"
-  [ "$SKIPGUEST" = 1 ] || section_runner_vm
+  if [ "$SKIPGUEST" = 1 ]; then skipped_guest; else section_runner_vm; fi
 fi
 if [ "$TABLEDEL" = 1 ]; then
   echo "-- Deleting our table and our chain"

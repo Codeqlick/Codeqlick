@@ -275,11 +275,12 @@ section_config() {
   fi
   expect "stopping the firewall service does not remove the rules (no ExecStop)" "" "$(systemctl show nftables.service -p ExecStop --value 2>/dev/null || echo unknown)"
   if [ "$VM" = 1 ]; then
-    # Every rule that accepts, whole: nothing else lets a packet in.
+    # Every rule that accepts, whole, as nft prints it (it always writes the default burst): nothing
+    # else lets a packet in.
     ports=$(printf '%s' "$CQ_SSH_PORTS" | sed 's/ /, /g')
     want_acc=$(printf '%s\n' 'iifname "lo" accept' 'ct state established,related accept' \
       "ip saddr ${CQ_VM_HOST} tcp dport { ${ports}, ${CQ_CADDY_PORT} } accept" \
-      'icmp type echo-request limit rate 5/second accept' 'meta l4proto ipv6-icmp accept' \
+      'icmp type echo-request limit rate 5/second burst 5 packets accept' 'meta l4proto ipv6-icmp accept' \
       'ip6 saddr fe80::/10 udp dport 546 accept' | sort | tr '\n' ';')
     got_acc=$(printf '%s\n' "$fw_in_n" | grep ' accept$' | sort | tr '\n' ';')
     expect "the input chain accepts exactly these: loopback, replies, SSH and Caddy's port from the host's end (${CQ_VM_HOST}), ping at a bounded rate, IPv6's own messages" "$want_acc" "$got_acc"
