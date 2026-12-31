@@ -20,5 +20,8 @@
   when: runner_mode != 'vm'
 - name: Caddy
   ansible.builtin.import_tasks: caddy.yml
+- name: The runner (the program that starts and watches apps), in a guest
+  ansible.builtin.import_tasks: agent.yml
+  when: runner_mode == 'vm'
 - name: Verify
   ansible.builtin.import_tasks: verify.yml

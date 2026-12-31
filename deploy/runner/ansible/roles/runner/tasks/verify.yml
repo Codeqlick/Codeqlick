@@ -1,9 +1,15 @@
 ---
+# By digest, through Docker's own command (the pin has one).
+- name: Is the image of the apps here
+  ansible.builtin.command: docker image inspect --format '{{ '{{' }}.Id{{ '}}' }}' {{ runner_node_image }}
+  register: runner_image_have
+  changed_when: false
+  failed_when: false
+  check_mode: false
 - name: The image of the apps
-  community.docker.docker_image:
-    name: "{{ runner_node_image }}"
-    source: pull
-  when: not ansible_check_mode
+  ansible.builtin.command: docker pull --quiet {{ runner_node_image }}
+  when: runner_image_have.rc != 0 and not ansible_check_mode
+  changed_when: true
 # The checks are independent of this playbook on purpose: they run apps in sandboxes and probe the
 # network from them, whatever the playbook believes it did.
 - name: The local checks (isolation, firewall, quotas; no tunnel needed)
@@ -33,6 +39,16 @@
   retries: 10
   delay: 1
   changed_when: false
+  check_mode: false
+  when: runner_mode == 'vm' and not ansible_check_mode
+- name: The runner runs
+  ansible.builtin.systemd_service:
+    name: codeqlick-runner.service
+    state: started
+  register: runner_vm_runner
+  until: runner_vm_runner.status.ActiveState | default('') == 'active'
+  retries: 20
+  delay: 1
   check_mode: false
   when: runner_mode == 'vm' and not ansible_check_mode
 - name: The apps' disk is mounted with project quotas

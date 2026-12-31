@@ -12,10 +12,15 @@
   changed_when: false
   check_mode: false
   failed_when: false
+- name: The newest of them
+  ansible.builtin.set_fact:
+    runner_stale_newest: >-
+      {{ ((runner_stale_stats.results | selectattr('stat.exists') | map(attribute='stat.mtime') | map('int') | list)
+      + (runner_stale_extra_mtimes | default([])) + [0]) | max }}
 - name: Restart it when a file is newer than the process
   ansible.builtin.systemd_service:
     name: "{{ runner_stale_unit }}"
     state: restarted
   when:
     - (runner_stale_started.stdout | default('0')) | int > 0
-    - (runner_stale_stats.results | selectattr('stat.exists') | map(attribute='stat.mtime') | list | max) | int > (runner_stale_started.stdout | int)
+    - runner_stale_newest | int > (runner_stale_started.stdout | int)

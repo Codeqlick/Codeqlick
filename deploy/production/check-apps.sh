@@ -1212,15 +1212,37 @@ section_apps_network() {
 # an app's limits of memory, CPU and disk, and what an app reaches inside the guest (the guest itself,
 # another app, the private ranges, port 25), each with its control. It takes minutes, and shows nothing
 # until it has ended.
+# From the host, which does not take the guest's word: the runner's files in the guest are the
+# checkout's (same names, same SHA-256, nothing else), the images this check uses are the ones the
+# runner's code pins, and nothing of the token is on this server.
+runner_program_here() {
+  repo=$(cd "$HERE/../.." && pwd)
+  src=$repo/codeqlick-runner
+  want24=$(sed -n "s/^ *24: '\(node:24-bookworm-slim@sha256:[0-9a-f]\{64\}\)',\$/\1/p" "$src/src/limits.ts" 2>/dev/null)
+  expect "the image these checks use is the runner's Node 24 image (codeqlick-runner/src/limits.ts)" "${want24:-none}" "$NODE_IMAGE"
+  mine=$(cd "$src" && for f in src/*.ts package.json; do case $f in *.test.ts) ;; *) sha256sum "$f" ;; esac; done | sort | tr '\n' ';')
+  theirs=$(gssh "cd /opt/codeqlick-runner && sha256sum src/*.ts package.json" 2>/dev/null | sort | tr '\n' ';')
+  if [ -n "$mine" ] && [ "$mine" = "$theirs" ]; then
+    pass "the runner's program in the guest is this checkout's ($(printf '%s' "$mine" | tr -cd ';' | wc -c) files, the same SHA-256)"
+  else
+    fail "the runner's program in the guest is this checkout's" "the guest has $(printf '%s' "$theirs" | tr -cd ';' | wc -c) files against $(printf '%s' "$mine" | tr -cd ';' | wc -c) here, or one differs"
+  fi
+  expect "the guest has no other file of the program" "$(printf '%s' "$mine" | tr -cd ';' | wc -c)" \
+    "$(gssh "find /opt/codeqlick-runner -type f | wc -l" 2>/dev/null | head -c 20)"
+  expect "no token of the runner is anywhere on this server (it is made in the guest and stays there)" "" \
+    "$(grep -rlIE 'cqr_[0-9a-f]{32}' /var/lib/codeqlick-apps /etc/codeqlick-apps 2>/dev/null | head -n 3 | tr '\n' ' ')"
+}
+
 section_runner_vm() {
   echo "-- Inside the guest: the apps' machine's own check (a few minutes; nothing is printed until it ends)"
   if [ "${GUEST_UP:-0}" != 1 ]; then
     fail "the check inside the guest" "the guest does not answer"
     return 0
   fi
+  runner_program_here
   rc=0
   tar -C "$HERE/../runner" -cf - check-runner.sh check-lib.sh |
-    gssh_for 1200 "d=\$(mktemp -d /var/tmp/cqchk-runner.XXXXXX) && trap 'rm -rf \"\$d\"' EXIT && tar -C \"\$d\" -xf - && CQ_CHECK_IMAGE=$NODE_IMAGE sh \"\$d/check-runner.sh\" --vm" \
+    gssh_for 1200 "d=\$(mktemp -d /var/tmp/cqchk-runner.XXXXXX) && trap 'rm -rf \"\$d\"' EXIT && tar -C \"\$d\" -xf - && CQ_CHECK_ALLOW_API_CA=${CQ_CHECK_ALLOW_API_CA:-0} CQ_CHECK_IMAGE=$NODE_IMAGE sh \"\$d/check-runner.sh\" --vm" \
       >"$WORK/runner-vm.raw" 2>"$WORK/runner-vm.err" || rc=$?
   # What came is bounded (GUEST_OUT_CAP each, by gssh_for); more than that is a failure in itself.
   rawsz=$(wc -c <"$WORK/runner-vm.raw")

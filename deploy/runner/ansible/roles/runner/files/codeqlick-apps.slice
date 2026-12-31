@@ -1,0 +1,10 @@
+# The share of the machine the apps have together (architecture 8.5, slice 2): the parent of every
+# app's group. The runner reads this limit back and starts no app if it is not this one.
+[Unit]
+Description=Codeqlick apps: the memory they share
+Documentation=https://codeqlick.com
+
+[Slice]
+MemoryAccounting=yes
+MemoryMax=4G
+MemorySwapMax=0

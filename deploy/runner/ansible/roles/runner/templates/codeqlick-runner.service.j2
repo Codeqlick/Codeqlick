@@ -1,0 +1,43 @@
+# {{ ansible_managed }}
+# The runner (codeqlick-runner/, architecture 8.5, slice 2): one Node service with no dependencies. It is root
+# because Docker's socket is root's here anyway, and the unit closes the rest. It opens no port.
+# Stopping or updating it leaves the apps running (they are Docker's containers, not its children).
+[Unit]
+Description=Codeqlick runner: starts, checks, routes and stops the apps of this machine
+Documentation=https://codeqlick.com
+# The apps' group exists before the first app, also after a reboot.
+Wants=codeqlick-apps.slice
+After=codeqlick-apps.slice
+# The apps' disk must be mounted: nothing is ever written to the system disk in its place.
+RequiresMountsFor={{ runner_apps_dir }}
+# After Docker, Caddy and the firewall, without depending on them: a change of the firewall restarts Docker.
+After=network-online.target nftables.service docker.service caddy.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile={{ runner_service_env }}
+ExecStart={{ runner_node_dir }}/node-v{{ runner_node_version }}-linux-x64/bin/node {{ runner_program_dir }}/src/runner.ts
+WorkingDirectory={{ runner_program_dir }}
+Restart=always
+RestartSec=2
+# Only the folders it writes to are writable.
+ProtectSystem=strict
+ReadWritePaths={{ runner_apps_dir }} {{ runner_state_dir }}
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# Stopping it must not stop the apps: only its own process goes.
+KillMode=process
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

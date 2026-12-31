@@ -15,6 +15,19 @@
 table inet codeqlick
 delete table inet codeqlick
 table inet codeqlick {
+{% if runner_mode == 'vm' %}
+	# Room for the runner (architecture 8.5, slice 2): what all the apps together may take of the
+	# server's own address and of the way out, a little below what the host lets this machine take,
+	# so no app can cut the runner off.
+	set srv_conns {
+		type ipv4_addr
+		flags dynamic
+	}
+	set all_conns {
+		type ifname
+		flags dynamic
+	}
+{% endif %}
 	chain input {
 		type filter hook input priority -10; policy drop;
 		iifname "lo" accept
@@ -50,5 +63,12 @@ table inet codeqlick {
 {% for range in runner_blocked_ranges %}
 		iifname "{{ runner_bridge }}" ip daddr {{ range }}{{ cnt() }} drop{{ tag('to-' ~ range) }}
 {% endfor %}
+{% if runner_mode == 'vm' %}
+		iifname "{{ runner_bridge }}" oifname != "{{ runner_bridge }}" ip daddr {{ runner_server_address }} ct state new add @srv_conns { ip daddr ct count over {{ runner_server_max_connections }} }{{ cnt() }} drop{{ tag('srv-conns') }}
+		iifname "{{ runner_bridge }}" oifname != "{{ runner_bridge }}" ip daddr {{ runner_server_address }} ct state new limit rate over {{ runner_server_new_per_second }}/second burst {{ runner_server_new_per_second * 2 }} packets{{ cnt() }} drop{{ tag('srv-new') }}
+		iifname "{{ runner_bridge }}" oifname != "{{ runner_bridge }}" ct state new add @all_conns { iifname ct count over {{ runner_total_max_connections }} }{{ cnt() }} drop{{ tag('conns') }}
+		iifname "{{ runner_bridge }}" oifname != "{{ runner_bridge }}" ct state new limit rate over {{ runner_total_new_per_second }}/second burst {{ runner_total_new_per_second * 2 }} packets{{ cnt() }} drop{{ tag('new') }}
+		iifname "{{ runner_bridge }}" oifname != "{{ runner_bridge }}" limit rate over {{ runner_out_mbytes_per_second }} mbytes/second{{ cnt() }} drop{{ tag('bw') }}
+{% endif %}
 	}
 }

@@ -42,14 +42,30 @@
       {{ apps_ansible_playbook }} -i {{ apps_etc }}/{{ vm.name }}.inventory.yml site.yml \
         -e runner_mode=vm -e runner_vm_host={{ vm.host_ip }} -e runner_vm_address={{ vm.guest_ip }} \
         -e runner_caddy_port={{ apps_caddy_port }} -e runner_disk_gb={{ vm.apps_gb | default(apps_default_apps_gb) }} \
+        -e runner_server_address={{ apps_public_ip }} -e runner_new_token={{ (runner_new_token | default(false) | bool) | lower }} \
+        {{ apps_runner_extra_args }} \
         2>&1 | stdbuf -oL head -c {{ apps_guest_log_max_bytes }} | tee {{ apps_lib }}/{{ vm.name }}-guest.log
     executable: /bin/bash
     chdir: "{{ apps_root }}/deploy/runner/ansible"
+  vars:
+    apps_runner_extra_args: >-
+      {{ ('-e runner_api_url=' ~ apps_runner_api_url) if apps_runner_api_url | length > 0 else '' }}
+      {{ ('-e runner_api_ca_src=' ~ apps_runner_api_ca_src) if apps_runner_api_ca_src | length > 0 else '' }}
   environment:
     LC_ALL: C.UTF-8
     PYTHONUNBUFFERED: "1"
   register: apps_guest_run
   changed_when: apps_guest_run.stdout is search('changed=[1-9]')
-- name: What the guest's run ended with
+# What the owner gives to Admin -> Cloud -> Apps' machines. Only what has the shape of an address or of
+# a fingerprint is taken from what the guest printed.
+- name: What the guest's run ended with, and what to give the panel
   ansible.builtin.debug:
-    msg: "{{ apps_guest_run.stdout_lines[-3:] }}"
+    msg:
+      - "The machine's address as the API sees it: {{ apps_runner_address }}"
+      - "The runner's token fingerprint: {{ apps_runner_fingerprint }}"
+      - "{{ apps_guest_run.stdout_lines[-3:] }}"
+  vars:
+    apps_runner_address: >-
+      {{ apps_guest_run.stdout | regex_findall('CQ-RUNNER-ADDRESS ([0-9]{1,3}(?:\.[0-9]{1,3}){3})') | first | default('(none printed)') }}
+    apps_runner_fingerprint: >-
+      {{ apps_guest_run.stdout | regex_findall('CQ-RUNNER-FINGERPRINT ([0-9a-f]{64})') | first | default('(none printed)') }}

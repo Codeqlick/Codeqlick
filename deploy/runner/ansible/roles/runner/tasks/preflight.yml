@@ -23,6 +23,13 @@
       - runner_mode != 'vm' or runner_vm_host is match(runner_ipv4_re)
       - runner_mode != 'vm' or runner_vm_address is match(runner_ipv4_re)
       - runner_mode != 'vm' or runner_vm_address != runner_vm_host
+      - runner_mode != 'vm' or runner_server_address is match(runner_ipv4_re)
+      - runner_api_url is match('^https://[A-Za-z0-9.:\[\]-]+(/[A-Za-z0-9._~/-]*)?$')
+      - runner_server_max_connections | int > 0
+      - runner_total_max_connections | int > runner_server_max_connections | int
+      - runner_server_new_per_second | int > 0
+      - runner_total_new_per_second | int > 0
+      - runner_out_mbytes_per_second | int > 0
       - runner_tunnel_vps is match(runner_ipv4_re)
       - runner_tunnel_runner is match(runner_ipv4_re)
       - runner_vps_public_key == '' or runner_vps_public_key is match(runner_wgkey_re)
