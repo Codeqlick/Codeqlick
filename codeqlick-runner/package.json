@@ -1,0 +1,22 @@
+{
+  "name": "codeqlick-runner",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The runner of Codeqlick Cloud: starts, checks, routes and stops the apps of the apps' machine (architecture 8.5)",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/runner.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/*.test.ts",
+    "test:integration": "node --test --test-concurrency=1 --test-timeout=300000 test/*.test.ts",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "prettier": "3.10.3",
+    "typescript": "7.0.2"
+  }
+}
