@@ -389,3 +389,26 @@ describe('links', () => {
 });
 
 void END;
+
+describe("the API's own test app archive", () => {
+  it('unpacks: a flat ustar archive with no folder entries, stored gzip blocks', async () => {
+    const { testAppArtifact } = await import('./testing/cloud-test-app.ts');
+    const { mkdtemp, readFile, rm } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = await mkdtemp(join(tmpdir(), 'cq-testapp-'));
+    try {
+      const { bytes } = testAppArtifact();
+      await unpackTarGz(
+        (async function* () {
+          yield bytes;
+        })(),
+        dir,
+      );
+      assert.match(await readFile(join(dir, 'server.js'), 'utf8'), /Codeqlick test app/);
+      assert.match(await readFile(join(dir, 'package.json'), 'utf8'), /codeqlick-test-app/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

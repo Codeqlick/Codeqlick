@@ -224,3 +224,26 @@ describe('the API answer', () => {
     );
   });
 });
+
+describe('the API as built', () => {
+  it('accepts its exact answer: nodeVersion as text, env as an object, the test app host', () => {
+    const [item] = parseList({
+      instances: [
+        {
+          id: ID_A,
+          host: 'test-app.internal',
+          nodeVersion: '24',
+          startCommand: 'node server.js',
+          healthPath: '/',
+          memoryMb: 512,
+          cpus: 1,
+          pids: 256,
+          env: {},
+          artifact: { sha256: 'c'.repeat(64), bytes: 700 },
+        },
+      ],
+    });
+    assert.equal(item?.nodeVersion, 24);
+    assert.deepEqual(item?.env, []);
+  });
+});

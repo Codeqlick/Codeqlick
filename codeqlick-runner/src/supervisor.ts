@@ -489,10 +489,11 @@ export class Supervisor implements Ports {
         return {
           id: status.id,
           state: status.state,
-          restarts: status.restarts,
+          restarts: Math.min(status.restarts, 1_000_000),
           startedAt: status.startedAt === null ? null : new Date(status.startedAt).toISOString(),
           memoryBytes,
-          exitCode: status.exitCode,
+          exitCode:
+            status.exitCode !== null && Math.abs(status.exitCode) <= 255 ? status.exitCode : null,
           error: status.error === null ? null : cleanLine(status.error, LIMITS.errorChars),
           output: crashed && status.output ? cleanTail(status.output, LIMITS.outputChars) : null,
         };

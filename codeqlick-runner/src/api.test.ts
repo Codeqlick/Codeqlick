@@ -57,7 +57,9 @@ describe('the sync call', () => {
   it('is Unauthorized on 401 and an ordinary error on anything else', async () => {
     handler = (_req, res) => res.writeHead(401).end('{}');
     await assert.rejects(new Api(base, 't').sync(report), Unauthorized);
-    for (const status of [404, 429, 500, 503]) {
+    handler = (_req, res) => res.writeHead(429).end('{}');
+    await assert.rejects(new Api(base, 't').sync(report), Unauthorized);
+    for (const status of [404, 500, 503]) {
       handler = (_req, res) => res.writeHead(status).end('{}');
       await assert.rejects(new Api(base, 't').sync(report), (error: unknown) => {
         assert.ok(error instanceof Error && !(error instanceof Unauthorized));

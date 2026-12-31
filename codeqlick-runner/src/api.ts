@@ -3,10 +3,13 @@ import { type Definition, parseAnswer } from './list.ts';
 import { LIMITS, TIMING } from './limits.ts';
 import { AppFault } from './instance.ts';
 
-/** `401`: the token is not trusted (any more). The runner tries once a minute and goes on meanwhile. */
+/**
+ * `401` (the token is not trusted any more) or `429` (too many failed calls) count as no API: the
+ * runner tries once a minute and goes on meanwhile.
+ */
 export class Unauthorized extends Error {
-  constructor() {
-    super('the API does not accept the runner token (401)');
+  constructor(status = 401) {
+    super(`the API does not accept the runner (${status})`);
   }
 }
 
@@ -52,9 +55,9 @@ export class Api {
         ? AbortSignal.any([signal, AbortSignal.timeout(TIMING.syncRequestMs)])
         : AbortSignal.timeout(TIMING.syncRequestMs),
     });
-    if (response.status === 401) {
+    if (response.status === 401 || response.status === 429) {
       await response.body?.cancel();
-      throw new Unauthorized();
+      throw new Unauthorized(response.status);
     }
     if (!response.ok) {
       await response.body?.cancel();
