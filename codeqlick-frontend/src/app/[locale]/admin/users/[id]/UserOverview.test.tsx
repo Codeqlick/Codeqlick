@@ -3,6 +3,7 @@
  * the page's two tabs. Nothing from the API is HTML and only http(s) addresses are links.
  */
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { Suspense } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createTranslator } from 'use-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -82,6 +83,7 @@ vi.mock('../actions', () => {
 });
 
 import EditUserPage from './page';
+import { OverviewSkeleton } from './OverviewSkeleton';
 import { UserOverview } from './UserOverview';
 
 /** Runs the components of a tree, async ones included (React's static renderer can't wait for them). */
@@ -213,6 +215,7 @@ function full(): AdminUserDetail {
           number: 7,
           title: 'Tienda online',
           status: 'ACCEPTED',
+          expired: false,
           total: 120000,
           currency: 'EUR',
           createdAt: '2026-03-01T10:00:00.000Z',
@@ -271,6 +274,14 @@ function full(): AdminUserDetail {
       ],
     },
     activity: [
+      {
+        id: 'a0',
+        action: 'account.sessions_revoked',
+        actorName: 'Ana Prueba',
+        targetType: 'account',
+        targetLabel: null,
+        createdAt: '2026-12-30T08:00:00.000Z',
+      },
       {
         id: 'a1',
         action: 'user.updated',
@@ -378,6 +389,45 @@ describe("a user's overview", () => {
     expect(await overview(few)).not.toContain('<summary>');
   });
 
+  it('never says "all their other devices" when the activity has no details', async () => {
+    const out = await overview(full());
+    expect(out).toContain('signed out other devices');
+    expect(out).not.toContain('all their other devices');
+    expect(
+      (await overview(full(), { locale: 'es' })).includes('cerró la sesión en otros dispositivos'),
+    ).toBe(true);
+  });
+
+  it('gives a cancelled subscription neither a renewal date nor an amount', async () => {
+    const d = full();
+    const cancelled = {
+      status: 'canceled',
+      currentPeriodEnd: '2027-01-15T00:00:00.000Z',
+      cancelAtPeriodEnd: false,
+      amountCents: 900,
+    };
+    d.teams.items[0]!.subscription = cancelled;
+    d.menuPlan = { ...cancelled, status: 'unpaid' };
+    const out = await overview(d);
+    expect(out).toContain('Subscription: cancelled<');
+    expect(out).toContain('Menu plan: unpaid<');
+    expect(out).not.toContain('renews on');
+    expect(out).not.toContain('a month');
+    for (const status of ['active', 'trialing', 'past_due']) {
+      d.teams.items[0]!.subscription = { ...cancelled, status };
+      expect(await overview(d)).toContain('renews on 15 Jan 2027 · €9.00 a month');
+    }
+  });
+
+  it("shows an expired proposal with the panel's expired badge", async () => {
+    const d = full();
+    d.proposals.items[0] = { ...d.proposals.items[0]!, status: 'SENT', expired: true };
+    const out = await overview(d);
+    expect(out).toMatch(/_warning_[a-z0-9]+">Expired</);
+    expect(out).not.toContain('>Sent<');
+    expect(await overview(full())).toContain('>Accepted<');
+  });
+
   it('leaves out empty sections, except the account and the teams, which say so', async () => {
     const out = await overview(detail());
     expect(out).toContain('>Account</h2>');
@@ -464,6 +514,40 @@ describe("a user's page", () => {
     api.detail.mockRejectedValue(new Error('down'));
     expect(await page()).toContain('The overview couldn&#x27;t be loaded');
     expect(await page('settings')).toContain('name="weeklyDigest"');
+  });
+
+  it('shows the header and the tabs at once: the detail loads inside a Suspense boundary', async () => {
+    const element = await EditUserPage({
+      params: Promise.resolve({ locale: 'en', id: 'u1' }),
+      searchParams: Promise.resolve({}),
+    });
+    expect(api.detail).not.toHaveBeenCalled();
+    const found: ReactElement<{ fallback?: ReactElement }>[] = [];
+    const walk = (node: ReactNode): void => {
+      if (Array.isArray(node)) return node.forEach(walk);
+      if (!isValidElement(node)) return;
+      const el = node as ReactElement<{ children?: ReactNode; fallback?: ReactElement }>;
+      if (el.type === Suspense) found.push(el);
+      walk(el.props.children);
+    };
+    walk(element);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.props.fallback?.type).toBe(OverviewSkeleton);
+    const skeleton = renderToStaticMarkup(await settle(<OverviewSkeleton locale="es" />));
+    expect(skeleton).toContain('Cargando la ficha…');
+    expect(skeleton).toContain('aria-busy="true"');
+  });
+
+  it("reads the company's people and account only for Settings", async () => {
+    api.user.mockResolvedValue(user({ memberOfId: 'c1' }));
+    api.list.mockRejectedValue(new Error('down'));
+    await page();
+    expect(api.user).toHaveBeenCalledTimes(1);
+    expect(api.list).not.toHaveBeenCalled();
+    api.user.mockResolvedValue(user());
+    api.list.mockResolvedValue({ items: [] });
+    await page('settings');
+    expect(api.list).toHaveBeenCalledWith({ memberOf: 'u1', pageSize: 100 });
   });
 
   it('treats an unknown tab as the overview', async () => {

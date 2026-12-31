@@ -560,6 +560,8 @@ export type AdminUserDetail = {
     number: number;
     title: string;
     status: ProposalStatus;
+    /** A sent proposal past its valid-until date. */
+    expired: boolean;
     total: number;
     currency: string;
     createdAt: string;

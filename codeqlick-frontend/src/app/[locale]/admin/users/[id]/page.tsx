@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { ActionForm, FormCheckbox, FormInput, FormSelect } from '@/components/app/ActionForm';
 import { AccountKindBadge } from '@/components/app/AccountKindBadge';
@@ -10,6 +11,8 @@ import { Badge } from '@/components/ui/Badge';
 import { Tabs } from '@/components/ui/Tabs';
 import { SubmitButton } from '@/components/ui/SubmitButton';
 import { resolveLocale } from '@/i18n/locale';
+import type { AppLocale } from '@/i18n/routing';
+import type { AdminUser } from '@/lib/api/types';
 import { adminGetUser, adminGetUserDetail, adminListUsers } from '@/lib/api/users';
 import { getCurrentUser } from '@/lib/auth/session';
 import { Link } from '@/i18n/navigation';
@@ -23,7 +26,17 @@ import {
   sendWeeklyDigestAction,
   updateUserAction,
 } from '../actions';
+import { OverviewSkeleton } from './OverviewSkeleton';
 import { UserOverview } from './UserOverview';
+
+/**
+ * The overview reads the detail in its own boundary: the header and the tabs show at once and a
+ * slow or failing detail never holds back the page (it says so instead).
+ */
+async function LoadedOverview({ user, locale }: { user: AdminUser; locale: AppLocale }) {
+  const detail = await adminGetUserDetail(user.id).catch(() => null);
+  return <UserOverview detail={detail} user={user} locale={locale} />;
+}
 
 /** A user's page (architecture 4.21): what they have (default) and, under `?tab=settings`, the form. */
 export default async function EditUserPage({
@@ -53,17 +66,18 @@ export default async function EditUserPage({
     );
   }
 
-  // The overview never stops the settings: a detail that can't be read is told on its tab.
-  const detail = tab === 'overview' ? await adminGetUserDetail(id).catch(() => null) : null;
-
-  // A client's main account lists its people; a person links back to it.
+  // A client's main account lists its people; a person links back to it. Only Settings reads
+  // them, so a failure there can't break the overview.
   const isAccount = user.role === 'CLIENT' && !user.memberOfId;
-  const [people, account] = await Promise.all([
-    isAccount
-      ? adminListUsers({ memberOf: user.id, pageSize: 100 }).then((page) => page.items)
-      : Promise.resolve([]),
-    user.memberOfId ? adminGetUser(user.memberOfId) : Promise.resolve(undefined),
-  ]);
+  const [people, account] =
+    tab === 'settings'
+      ? await Promise.all([
+          isAccount
+            ? adminListUsers({ memberOf: user.id, pageSize: 100 }).then((page) => page.items)
+            : Promise.resolve([]),
+          user.memberOfId ? adminGetUser(user.memberOfId) : Promise.resolve(undefined),
+        ])
+      : [[], undefined];
 
   return (
     <div className={styles.stack}>
@@ -107,7 +121,9 @@ export default async function EditUserPage({
       />
 
       {tab === 'overview' ? (
-        <UserOverview detail={detail} user={user} locale={locale} />
+        <Suspense fallback={<OverviewSkeleton locale={locale} />}>
+          <LoadedOverview user={user} locale={locale} />
+        </Suspense>
       ) : (
         <>
           <p className={styles.muted}>{t(`kindHint.${user.kind ?? 'admin'}`)}</p>

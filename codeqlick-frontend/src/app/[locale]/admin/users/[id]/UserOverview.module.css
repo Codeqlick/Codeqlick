@@ -124,3 +124,75 @@
 .rest {
   margin-top: var(--space-1);
 }
+
+/* 44 px targets to the touch (architecture 6.6): the disclosure's summary and links among text. */
+@media (pointer: coarse) {
+  .rest.rest > summary {
+    min-height: 44px;
+  }
+
+  .touch {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* What shows while the detail loads: the panels' own look, no moving parts under reduced motion. */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.skeletonBlock {
+  background: var(--color-white);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.skeletonLine {
+  height: 1rem;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--color-line);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.skeletonLine.short {
+  width: 40%;
+}
+
+.skeletonTitle {
+  height: 1.5rem;
+  width: 8rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-line-strong);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonLine,
+  .skeletonTitle {
+    animation: none;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

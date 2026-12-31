@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ActivityList } from '@/components/app/ActivityList';
 import styles from '@/components/app/app.module.css';
 import { Alert } from '@/components/ui/Alert';
+import { ProposalStatusBadge } from '@/components/app/StatusBadges';
 import { Badge, type BadgeTone } from '@/components/ui/Badge';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
@@ -11,7 +12,6 @@ import type {
   AdminUserDetail,
   DetailSubscription,
   Listed,
-  ProposalStatus,
   TicketStatus,
 } from '@/lib/api/types';
 import { formatBytes } from '@/lib/cloud';
@@ -24,13 +24,8 @@ type Translate = Awaited<ReturnType<typeof getTranslations>>;
 /** How many rows of a list show at once; the rest wait in a "Show N more" disclosure. */
 export const SHOWN = 5;
 
-const PROPOSAL_TONES: Record<ProposalStatus, BadgeTone> = {
-  DRAFT: 'neutral',
-  SENT: 'info',
-  ACCEPTED: 'success',
-  DECLINED: 'danger',
-  WITHDRAWN: 'neutral',
-};
+/** Statuses of a subscription that is still running (it renews, or ends on its date). */
+const LIVE_STATUSES = ['active', 'trialing', 'past_due'];
 
 const TICKET_TONES: Record<TicketStatus, BadgeTone> = {
   OPEN: 'info',
@@ -134,11 +129,13 @@ function planLine(
   locale: AppLocale,
 ): string {
   const parts = [t(key, { status: plan.status })];
-  if (plan.currentPeriodEnd) {
+  // A cancelled or unpaid plan renews nothing and charges nothing: no date, no amount.
+  const running = LIVE_STATUSES.includes(plan.status);
+  if (running && plan.currentPeriodEnd) {
     const date = formatDate(plan.currentPeriodEnd, locale);
     parts.push(t(plan.cancelAtPeriodEnd ? 'teams.ends' : 'teams.renews', { date }));
   }
-  if (plan.amountCents !== null) {
+  if (running && plan.amountCents !== null) {
     parts.push(t('teams.perMonth', { amount: formatMoney(plan.amountCents, 'EUR', locale) }));
   }
   return parts.join(' · ');
@@ -163,6 +160,7 @@ export async function UserOverview({
   const tp = await getTranslations({ locale, namespace: 'Phases' });
   const tq = await getTranslations({ locale, namespace: 'Proposals.statuses' });
   const ts = await getTranslations({ locale, namespace: 'Support.statuses' });
+  const tpe = await getTranslations({ locale, namespace: 'Proposals' });
 
   const { account, teams, projects, proposals, tickets, menuPlan, menus } = detail;
   const { meetingRooms, bookingPages, activity } = detail;
@@ -193,7 +191,11 @@ export async function UserOverview({
   if (account.memberOf) {
     facts.push({
       label: t('account.company'),
-      value: <Link href={`/admin/users/${account.memberOf.id}`}>{account.memberOf.name}</Link>,
+      value: (
+        <Link href={`/admin/users/${account.memberOf.id}`} className={own.touch}>
+          {account.memberOf.name}
+        </Link>
+      ),
     });
   }
 
@@ -370,9 +372,11 @@ export async function UserOverview({
                           </Link>
                         </th>
                         <td data-label={t('work.status')} data-badge>
-                          <Badge tone={PROPOSAL_TONES[proposal.status]}>
-                            {tq(proposal.status)}
-                          </Badge>
+                          <ProposalStatusBadge
+                            status={proposal.status}
+                            expired={proposal.expired}
+                            label={proposal.expired ? tpe('expired') : tq(proposal.status)}
+                          />
                         </td>
                         <td data-label={t('work.total')}>
                           {formatMoney(proposal.total, proposal.currency, locale)}
