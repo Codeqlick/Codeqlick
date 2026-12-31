@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { liveSessionsWhere } from '../auth/auth.repository.js';
-import { CloudRepository } from '../cloud/cloud.repository.js';
 
 /** How many rows of each list the detail carries. */
 export const DETAIL_LIST_LIMIT = 20;
@@ -26,10 +25,7 @@ export type TeamProjectRow = {
  */
 @Injectable()
 export class UserDetailRepository {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly cloud: CloudRepository,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   /** The account's own facts; null when there is no such person. */
   findAccount(id: string) {
@@ -55,18 +51,20 @@ export class UserDetailRepository {
     });
   }
 
-  /** Open sign-ins (the account's own sessions list counts these) and the latest activity. */
+  /**
+   * How many sign-ins are open (as the account's own sessions list counts them) and the newest
+   * activity of any kept session, revoked ones too.
+   */
   async sessions(userId: string, now: Date): Promise<{ count: number; lastActiveAt: Date | null }> {
-    const sum = await this.prisma.session.aggregate({
-      where: liveSessionsWhere(userId, now),
-      _count: { _all: true },
-      _max: { createdAt: true },
-    });
-    return { count: sum._count._all, lastActiveAt: sum._max.createdAt };
+    const [open, latest] = await Promise.all([
+      this.prisma.session.count({ where: liveSessionsWhere(userId, now) }),
+      this.prisma.session.aggregate({ where: { userId }, _max: { createdAt: true } }),
+    ]);
+    return { count: open, lastActiveAt: latest._max.createdAt };
   }
 
   /**
-   * The teams they belong to, newest membership first, with their storage and their projects.
+   * The teams they belong to, newest membership first, with their projects.
    */
   async teams(userId: string) {
     const where: Prisma.CloudMemberWhereInput = { userId };
@@ -97,11 +95,8 @@ export class UserDetailRepository {
       }),
     ]);
     const ids = rows.map((row) => row.team.id);
-    const [storage, projects] = await Promise.all([
-      this.cloud.teamStorage(ids),
-      this.teamProjects(ids),
-    ]);
-    return { total, rows, storage, projects };
+    const projects = await this.teamProjects(ids);
+    return { total, rows, projects };
   }
 
   /**
@@ -253,7 +248,15 @@ export class UserDetailRepository {
   /** What they did, or was done to their account: never the details. */
   activity(userId: string) {
     return this.prisma.activityLog.findMany({
-      where: { OR: [{ actorId: userId }, { targetType: 'user', targetId: userId }] },
+      where: {
+        OR: [
+          { actorId: userId },
+          // Entries that store the person's id as their target: the team's changes to the
+          // account, the account's own, and the Menu plan's (which has no actor).
+          { targetType: { in: ['user', 'account'] }, targetId: userId },
+          { targetType: 'menu', action: 'menu.plan_changed', targetId: userId },
+        ],
+      },
       orderBy: newest,
       take: DETAIL_ACTIVITY_LIMIT,
       select: {

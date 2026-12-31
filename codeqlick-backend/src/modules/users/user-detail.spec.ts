@@ -55,6 +55,14 @@ describe('toUserDetail', () => {
     expect(detail.activity).toEqual([]);
   });
 
+  it('answers null for the app of a name that is no longer one', () => {
+    const detail = toUserDetail(
+      source({ account: { ...source().account, signupApp: 'ageofvelkara' } }),
+      urls,
+    );
+    expect(detail.account.signupApp).toBeNull();
+  });
+
   it('turns on two-step verification from its date and keeps the real total beside the items', () => {
     const detail = toUserDetail(
       source({

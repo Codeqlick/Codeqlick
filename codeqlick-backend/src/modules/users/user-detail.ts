@@ -7,7 +7,7 @@ import type {
   TicketStatus,
 } from '../../generated/prisma/client.js';
 import { proposalTotal } from '../proposals/proposal-total.js';
-import { appsOf } from './account-kind.js';
+import { appsOf, signupAppOf } from './account-kind.js';
 import type { UserDetailRepository } from './user-detail.repository.js';
 
 /** At most 20 rows, newest first, with how many there are in all. */
@@ -114,7 +114,7 @@ export type AdminUserDetail = {
 export type DetailSource = {
   account: NonNullable<Awaited<ReturnType<UserDetailRepository['findAccount']>>>;
   sessions: Awaited<ReturnType<UserDetailRepository['sessions']>>;
-  teams: Awaited<ReturnType<UserDetailRepository['teams']>>;
+  teams: Awaited<ReturnType<UserDetailRepository['teams']>> & { storage: Map<string, number> };
   projects: Awaited<ReturnType<UserDetailRepository['projects']>>;
   proposals: Awaited<ReturnType<UserDetailRepository['proposals']>>;
   tickets: Awaited<ReturnType<UserDetailRepository['tickets']>>;
@@ -158,7 +158,7 @@ export function toUserDetail(source: DetailSource, urls: DetailUrls): AdminUserD
     account: {
       createdAt: account.createdAt.toISOString(),
       registeredAt: iso(account.registeredAt),
-      signupApp: account.signupApp,
+      signupApp: signupAppOf(account),
       apps: appsOf(account),
       twoFactor: account.totpEnabledAt !== null,
       passkeys: account._count.passkeys,

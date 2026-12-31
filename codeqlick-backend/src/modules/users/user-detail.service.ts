@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { toApiLocale } from '../../common/schemas/common.schemas.js';
 import { AppConfigService } from '../../config/app-config.service.js';
+import { CloudTeamsService } from '../cloud/cloud-teams.service.js';
 import { projectAddress } from '../cloud/cloud.storage.js';
 import { UserDetailRepository } from './user-detail.repository.js';
 import { toUserDetail, type AdminUserDetail } from './user-detail.js';
@@ -11,6 +12,7 @@ export class UserDetailService {
   constructor(
     private readonly repository: UserDetailRepository,
     private readonly config: AppConfigService,
+    private readonly cloud: CloudTeamsService,
   ) {}
 
   async get(id: string): Promise<AdminUserDetail> {
@@ -40,13 +42,14 @@ export class UserDetailService {
       bookingPages,
       activity,
     ] = rest;
+    const storage = await this.cloud.teamStorage(teams.rows.map((row) => row.team.id));
     const locale = toApiLocale(account.locale);
     const domain = this.config.cloudHosting?.domain;
     return toUserDetail(
       {
         account,
         sessions,
-        teams,
+        teams: { ...teams, storage },
         projects,
         proposals,
         tickets,

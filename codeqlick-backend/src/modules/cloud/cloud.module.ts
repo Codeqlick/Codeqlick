@@ -212,6 +212,6 @@ import { CloudTransferService } from './cloud-transfer.service.js';
     CloudTransferService,
     { provide: API_TOKEN_RESOLVER, useExisting: CloudTokensService },
   ],
-  exports: [API_TOKEN_RESOLVER, CloudRepository, CloudTeamsService, CloudBillingService],
+  exports: [API_TOKEN_RESOLVER, CloudTeamsService, CloudBillingService],
 })
 export class CloudModule {}

@@ -6,6 +6,7 @@ import { AppConfigService } from '../../config/app-config.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { cloudReportEmail, cloudSuspendedEmail } from './cloud-emails.js';
+import { DEFAULT_CLOUD_DOMAIN } from './cloud.storage.js';
 import { CloudRepository } from './cloud.repository.js';
 import type { AdminListQuery, ReportInput, ReportsQuery } from './cloud.schemas.js';
 import { CloudProjectsService } from './cloud-projects.service.js';
@@ -107,7 +108,7 @@ export class CloudAdminService {
     } catch {
       return null;
     }
-    const hosting = this.config.cloudHosting?.domain ?? 'codeqlick.app';
+    const hosting = this.config.cloudHosting?.domain ?? DEFAULT_CLOUD_DOMAIN;
     if (host.endsWith(`.${hosting}`)) {
       const label = host.slice(0, -hosting.length - 1);
       if (label.includes('.')) return null;

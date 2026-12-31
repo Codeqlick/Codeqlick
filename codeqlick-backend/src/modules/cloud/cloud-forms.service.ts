@@ -33,6 +33,7 @@ import {
   toStored,
 } from './cloud-form-fields.js';
 import { CloudFormsRepository, type FormWithProject } from './cloud-forms.repository.js';
+import { DEFAULT_CLOUD_DOMAIN } from './cloud.storage.js';
 import { CloudNotificationsService } from './cloud-notifications.service.js';
 import {
   CLOUD_PLANS,
@@ -365,7 +366,7 @@ export class CloudFormsService implements OnApplicationBootstrap, OnApplicationS
     if (!form || !form.enabled || form.project.deletedAt || form.project.suspendedAt) {
       throw new NotFoundException('Form not found');
     }
-    const hosting = this.config.cloudHosting?.domain ?? 'codeqlick.app';
+    const hosting = this.config.cloudHosting?.domain ?? DEFAULT_CLOUD_DOMAIN;
     const project = {
       slug: form.project.slug,
       hostingDomain: hosting,

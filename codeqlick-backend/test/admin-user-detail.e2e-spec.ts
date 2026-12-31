@@ -287,7 +287,29 @@ describe('A user’s detail in the admin panel (e2e)', () => {
           targetId: outsiderId,
           targetLabel: emails.outsider,
         },
-        // A target of another kind that happens to carry the same id doesn't count.
+        // The Menu plan's change has no actor and stores the person's id; so do the account's own.
+        {
+          actorId: null,
+          actorName: 'Stripe',
+          action: 'menu.plan_changed',
+          targetType: 'menu',
+          targetId: personId,
+        },
+        {
+          actorName: 'Someone',
+          action: 'account.password_changed',
+          targetType: 'account',
+          targetId: personId,
+        },
+        // A menu entry about a menu (not the plan) doesn't count, nor does another kind of target
+        // that happens to carry the same id.
+        {
+          actorId: adminId,
+          actorName: 'Detail Admin',
+          action: 'menu.suspend',
+          targetType: 'menu',
+          targetId: personId,
+        },
         {
           actorId: adminId,
           actorName: 'Detail Admin',
@@ -305,7 +327,9 @@ describe('A user’s detail in the admin panel (e2e)', () => {
   afterAll(async () => {
     if (prisma) {
       const users = { email: { contains: `-${tag}@` } };
-      await prisma.activityLog.deleteMany({ where: { actorId: { in: [adminId, personId] } } });
+      await prisma.activityLog.deleteMany({
+        where: { OR: [{ actorId: { in: [adminId, personId] } }, { targetId: personId }] },
+      });
       await prisma.cloudTeam.deleteMany({ where: { slug: { in: teamSlugs } } });
       await prisma.clientProject.deleteMany({ where: { client: users } });
       await prisma.user.deleteMany({ where: users });
@@ -416,7 +440,9 @@ describe('A user’s detail in the admin panel (e2e)', () => {
 
     // What they did and what was done to their account, not what was done to somebody else.
     expect(body.activity.map((e: { action: string }) => e.action).sort()).toEqual([
+      'account.password_changed',
       'cloud.suspended',
+      'menu.plan_changed',
       'user.updated',
     ]);
     expect(
@@ -455,6 +481,26 @@ describe('A user’s detail in the admin panel (e2e)', () => {
       .expect(200);
     const team = body.items.find((t: { slug: string }) => t.slug === teamSlugs[1]);
     expect(team.storageBytes).toBe(5_000_000_000);
+  });
+
+  it('dates the last activity from any kept session, revoked ones too', async () => {
+    const revoked = await prisma.user.create({
+      data: { email: `e2e-ud-revoked-${tag}@codeqlick.test`, name: 'Revoked Only', passwordHash },
+    });
+    const at = new Date(Date.now() - 2 * DAY_MS);
+    await prisma.session.create({
+      data: {
+        userId: revoked.id,
+        tokenHash: `${SECRET_HASH}-${randomUUID()}`,
+        familyId: randomUUID(),
+        expiresAt: new Date(Date.now() + DAY_MS),
+        revokedAt: new Date(),
+        createdAt: at,
+      },
+    });
+    const { body } = await detail(revoked.id).expect(200);
+    expect(body.account.sessions).toBe(0);
+    expect(body.account.lastActiveAt).toBe(at.toISOString());
   });
 
   it('works for an administrator and for a person with nothing', async () => {

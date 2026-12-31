@@ -45,6 +45,7 @@ import { madridMonth } from './cloud-form-fields.js';
 import { ANALYTICS_DAYS, CLOUD_PLANS } from './cloud-plans.js';
 import { analyticsShareTokenSchema } from './cloud.schemas.js';
 import { CloudProjectsService } from './cloud-projects.service.js';
+import { DEFAULT_CLOUD_DOMAIN } from './cloud.storage.js';
 import { CloudRepository } from './cloud.repository.js';
 import { CloudTeamsService } from './cloud-teams.service.js';
 
@@ -191,7 +192,7 @@ export class CloudAnalyticsService implements OnApplicationBootstrap, OnApplicat
   private async site(host: string): Promise<AnalyticsSite | null> {
     const cached = this.sites.get(host);
     if (cached && Date.now() - cached.at < SITE_CACHE_MS) return cached.site;
-    const hosting = this.config.cloudHosting?.domain ?? 'codeqlick.app';
+    const hosting = this.config.cloudHosting?.domain ?? DEFAULT_CLOUD_DOMAIN;
     const where = siteOf(host, hosting);
     const site = !where
       ? null
