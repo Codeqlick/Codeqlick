@@ -22,22 +22,22 @@ export function BoundedRefresh({
   forMs?: number;
   /** When it changes while still active, the wait starts again (a new thing is being waited for). */
   restartKey?: string;
-  /** Never refresh for longer than this in all, however often the wait restarts. */
+  /** Never spend longer than this refreshing in all, however often the wait restarts. */
   maxTotalMs?: number;
 }) {
   const router = useRouter();
   const [slow, setSlow] = useState(false);
-  const visit = useRef<number | null>(null);
+  /** Time spent refreshing in the waits before this one. */
+  const spent = useRef(0);
   useEffect(() => {
     // Whatever ends this wait (it settled, or a new one starts) also ends the slow note.
     if (!active) return () => setSlow(false);
     const started = Date.now();
-    visit.current ??= started;
+    let stopped: number | null = null;
     const timer = setInterval(() => {
-      if (
-        Date.now() - started > forMs ||
-        (maxTotalMs !== undefined && Date.now() - (visit.current ?? started) > maxTotalMs)
-      ) {
+      const waited = Date.now() - started;
+      if (waited > forMs || (maxTotalMs !== undefined && spent.current + waited > maxTotalMs)) {
+        stopped = Date.now();
         clearInterval(timer);
         setSlow(true);
       } else if (!document.hidden) {
@@ -46,6 +46,7 @@ export function BoundedRefresh({
     }, everyMs);
     return () => {
       clearInterval(timer);
+      spent.current += (stopped ?? Date.now()) - started;
       setSlow(false);
     };
   }, [active, router, everyMs, forMs, restartKey, maxTotalMs]);

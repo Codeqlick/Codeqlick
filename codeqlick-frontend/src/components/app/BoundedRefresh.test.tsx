@@ -119,4 +119,28 @@ describe('BoundedRefresh', () => {
     expect(refresh.mock.calls.length).toBe(calls);
     expect(container.querySelector('output')?.textContent).toBe('slow');
   });
+
+  it('counts only the time spent refreshing towards the limit, not the time in between', async () => {
+    const view = (active: boolean) =>
+      act(async () =>
+        root.render(
+          <BoundedRefresh
+            active={active}
+            slowText="slow"
+            everyMs={1000}
+            forMs={5000}
+            maxTotalMs={8000}
+          />,
+        ),
+      );
+    await view(true);
+    await tick(2000);
+    await view(false);
+    await tick(60_000);
+    refresh.mockClear();
+    await view(true);
+    await tick(3000);
+    expect(refresh.mock.calls.length).toBe(3);
+    expect(container.querySelector('output')?.textContent).toBe('');
+  });
 });
