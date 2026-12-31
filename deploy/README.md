@@ -1192,7 +1192,8 @@ the runner's own code pins, the apps' memory slice (4 GiB, no swap), the runner'
 firewall's limits for apps (a little below the host's). The token is made inside the guest and never
 leaves it; the run prints only its fingerprint, which is not a secret.
 
-1. Look first (quiet for the first 10 to 60 seconds, then one line per task; it changes nothing):
+1. Look first (quiet for the first 10 to 60 seconds, then one line per task; it changes nothing). It shows
+   what would change on the server, not inside the machine: the part in the guest is run only by step 2.
    ```sh
    cd /srv/codeqlick && sudo sh deploy/production/run.sh --tags apps -e apps_state=present --check --diff 2>&1 | tee /tmp/apps-runner-check.log
    ```
@@ -1216,7 +1217,7 @@ leaves it; the run prints only its fingerprint, which is not a secret.
    prefixed `guest| `):
    ```sh
    cd /srv/codeqlick && sudo sh deploy/production/check-apps.sh --quick 2>&1 | tee /tmp/apps-check.log
-   grep -A 1 '^FAIL' /tmp/apps-check.log; grep 'guest| ' /tmp/apps-check.log | grep -i 'does not accept\|accepts'; tail -n 3 /tmp/apps-check.log
+   grep -A 1 '^FAIL' /tmp/apps-check.log; grep 'guest| ' /tmp/apps-check.log | grep 'this runner yet\|accepts the runner'; tail -n 3 /tmp/apps-check.log
    ```
    Right now the API does not know this machine, so the line you will see is `the API does not accept
    this runner yet (401): normal until the owner adds this machine ...`. **That is a pass, not a failure:**
@@ -1229,13 +1230,16 @@ leaves it; the run prints only its fingerprint, which is not a secret.
    apps_state=present -e runner_new_token=true`, copy the new fingerprint, and change it in the panel.
    Until then the runner is refused (401) and what runs keeps running.
 
-To stop only the runner: "Stop trusting it" in the panel (its calls get a 401; what it runs keeps
-running until the machine is stopped), or inside the machine `sudo ssh -i /etc/codeqlick-apps/owner.key
--o UserKnownHostsFile=/etc/codeqlick-apps/owner.known_hosts root@198.18.0.2 systemctl disable --now
-codeqlick-runner`; its apps keep running. To stop everything, `sudo systemctl disable --now
-codeqlick-apps-vm@owner`. To go back to a machine without the runner there is nothing to undo on this
-server: stop the service as above (or remove the machine, below, which removes the runner and its token
-with it); the runner never touches Nginx, Codeqlick's own sites or another project.
+To stop only the runner, either of these (what it runs keeps running):
+- In the panel, "Stop trusting it": its calls get a 401. Nothing is typed on any machine.
+- On the server (the production VPS), type this one command, which logs into the guest and stops the runner there:
+  `sudo ssh -i /etc/codeqlick-apps/owner.key -o UserKnownHostsFile=/etc/codeqlick-apps/owner.known_hosts
+  root@198.18.0.2 systemctl disable --now codeqlick-runner`.
+
+The next run of step 2 installs and starts the runner again. To stop everything, on the server: `sudo
+systemctl disable --now codeqlick-apps-vm@owner`. To go back to a machine without the runner there is
+nothing to undo on this server: stop the runner as above (or remove the machine, below, which removes the
+runner and its token with it); the runner never touches Nginx, Codeqlick's own sites or another project.
 
 To stop it without removing it: `sudo systemctl disable --now codeqlick-apps-vm@owner` (it asks the
 guest to power off and waits up to 90 seconds before ending QEMU). After the guard has stopped it,

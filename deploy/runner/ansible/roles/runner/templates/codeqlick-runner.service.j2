@@ -13,6 +13,8 @@ RequiresMountsFor={{ runner_apps_dir }}
 # After Docker, Caddy and the firewall, without depending on them: a change of the firewall restarts Docker.
 After=network-online.target nftables.service docker.service caddy.service
 Wants=network-online.target
+# Started again whenever it stops, however often (a fault is for the checks to say, not for systemd to give up on).
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -30,6 +32,11 @@ NoNewPrivileges=yes
 CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+PrivateDevices=yes
+UMask=0077
 ProtectControlGroups=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes

@@ -51,6 +51,35 @@
   delay: 1
   check_mode: false
   when: runner_mode == 'vm' and not ansible_check_mode
+- name: The runner's process and its restarts, now
+  ansible.builtin.systemd_service:
+    name: codeqlick-runner.service
+  register: runner_vm_run_a
+  check_mode: false
+  when: runner_mode == 'vm' and not ansible_check_mode
+- name: A few seconds on (a program that stops at once and is started again would show here)
+  ansible.builtin.pause:
+    seconds: 6
+  when: runner_mode == 'vm' and not ansible_check_mode
+- name: The runner's process and its restarts, then
+  ansible.builtin.systemd_service:
+    name: codeqlick-runner.service
+  register: runner_vm_run_b
+  check_mode: false
+  when: runner_mode == 'vm' and not ansible_check_mode
+- name: The runner is the same process after those seconds (it is not in a crash loop)
+  ansible.builtin.assert:
+    that:
+      - runner_vm_run_a.status.MainPID == runner_vm_run_b.status.MainPID
+      - runner_vm_run_a.status.NRestarts == runner_vm_run_b.status.NRestarts
+      - runner_vm_run_b.status.MainPID | int > 0
+    fail_msg: >-
+      The runner restarted by itself in the seconds after it started (process {{ runner_vm_run_a.status.MainPID }}
+      then {{ runner_vm_run_b.status.MainPID }}, restarts {{ runner_vm_run_a.status.NRestarts }}
+      then {{ runner_vm_run_b.status.NRestarts }}): it is in a crash loop.
+      Look at it with: journalctl -u codeqlick-runner -n 50
+    quiet: true
+  when: runner_mode == 'vm' and not ansible_check_mode
 - name: The apps' disk is mounted with project quotas
   ansible.builtin.command: findmnt -no OPTIONS {{ runner_apps_dir }}
   register: runner_vm_mount

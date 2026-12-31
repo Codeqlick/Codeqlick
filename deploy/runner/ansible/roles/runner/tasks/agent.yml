@@ -50,28 +50,38 @@
     owner: root
     group: root
     mode: "0755"
-- name: Node, for the runner only (it is not on the PATH of anything else)
+- name: Is Node unpacked already (the folder only appears whole, see below)
+  ansible.builtin.stat:
+    path: "{{ runner_node_dir }}/node-v{{ runner_node_version }}-linux-x64"
+  register: runner_node_unpacked
+- name: Nothing left of an unpacking that was cut short
+  ansible.builtin.file:
+    path: "{{ runner_node_dir }}/.unpacking"
+    state: absent
+  when: not runner_node_unpacked.stat.exists
+- name: The folder to unpack in
+  ansible.builtin.file:
+    path: "{{ runner_node_dir }}/.unpacking"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: not runner_node_unpacked.stat.exists
+- name: Node, for the runner only, unpacked beside its place (it is not on the PATH of anything else)
   ansible.builtin.unarchive:
     src: "/var/cache/node-v{{ runner_node_version }}-linux-x64.tar.xz"
-    dest: "{{ runner_node_dir }}"
+    dest: "{{ runner_node_dir }}/.unpacking"
     remote_src: true
     owner: root
     group: root
-    creates: "{{ runner_node_dir }}/node-v{{ runner_node_version }}-linux-x64/bin/node"
-- name: Builds of Node left by an earlier version
-  ansible.builtin.find:
-    paths: "{{ runner_node_dir }}"
-    patterns: ["node-v*"]
-    excludes: ["node-v{{ runner_node_version }}-linux-x64"]
-    file_type: directory
-  register: runner_node_old
-- name: Gone
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ runner_node_old.files }}"
-  loop_control:
-    label: "{{ item.path | basename }}"
+  when: not runner_node_unpacked.stat.exists
+- name: Node in its place, in one step, so that its folder is never half there
+  ansible.builtin.command:
+    cmd: >-
+      mv {{ runner_node_dir }}/.unpacking/node-v{{ runner_node_version }}-linux-x64
+      {{ runner_node_dir }}/node-v{{ runner_node_version }}-linux-x64
+    creates: "{{ runner_node_dir }}/node-v{{ runner_node_version }}-linux-x64"
+  when: not runner_node_unpacked.stat.exists
 
 - name: The program's folders
   ansible.builtin.file:
@@ -134,17 +144,28 @@
   register: runner_token_before
 # The token is made here, by this machine's own random numbers, written straight to its file (mode 600,
 # root) and never printed, registered or sent anywhere: this task has no output to show.
-- name: A token, when there is none (or a new one was asked for)
+- name: A token, when there is none, or it is not whole, or a new one was asked for
   ansible.builtin.shell:
     cmd: |
       set -euo pipefail
       umask 077
-      printf 'cqr_%s' "$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')" > "{{ runner_token_file }}.new"
-      mv -f "{{ runner_token_file }}.new" "{{ runner_token_file }}"
+      f="{{ runner_token_file }}"
+      if [ "{{ runner_new_token | bool | lower }}" != true ] && [ -f "$f" ] && grep -Eqx 'cqr_[0-9a-f]{64}' "$f"; then
+        echo kept
+        exit 0
+      fi
+      hex=$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')
+      case "$hex" in
+        *[!0-9a-f]* | "") echo "no random numbers" >&2; exit 1 ;;
+      esac
+      [ "$(printf %s "$hex" | wc -c)" -eq 64 ] || { echo "no random numbers" >&2; exit 1; }
+      printf 'cqr_%s' "$hex" > "$f.new"
+      mv -f "$f.new" "$f"
+      echo made
     executable: /bin/bash
-    creates: "{{ runner_token_file if not (runner_new_token | bool) else omit }}"
+  register: runner_token_made
+  changed_when: runner_token_made.stdout | default('') == 'made'
   no_log: true
-  changed_when: true
 - name: The token's owner and mode
   ansible.builtin.file:
     path: "{{ runner_token_file }}"
@@ -232,6 +253,22 @@
       - "{{ runner_conf_dir }}/api-ca.pem"
       - "{{ runner_node_dir }}/node-v{{ runner_node_version }}-linux-x64/bin/node"
     runner_stale_extra_mtimes: "{{ runner_agent_mtimes.files | map(attribute='mtime') | map('int') | list }}"
+
+# Only now: the unit has been restarted onto the new Node, so nothing uses an old build any more.
+- name: Builds of Node left by an earlier version
+  ansible.builtin.find:
+    paths: "{{ runner_node_dir }}"
+    patterns: ["node-v*"]
+    excludes: ["node-v{{ runner_node_version }}-linux-x64"]
+    file_type: directory
+  register: runner_node_old
+- name: Gone
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ runner_node_old.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
 
 # What the owner pastes into Admin -> Cloud -> Apps' machines: the machine's address as the API sees it
 # (the address its calls leave from) and the token's fingerprint.
