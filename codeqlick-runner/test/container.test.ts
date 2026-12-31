@@ -159,12 +159,17 @@ describe(
       // Memory is generous, so only the limit of processes can be what stops it.
       const launched = await launch({ pids: 256, memoryMb: 2048 });
       await ready(launched);
-      const result = JSON.parse(await get(launched.ip, '/spawn?n=400')) as {
-        started: number;
-        failure: string | null;
-      };
-      assert.ok(result.started < 256, `${result.started} started with a limit of 256`);
-      assert.ok(result.failure, 'no child failed to start');
+      // At the limit, gVisor itself may be refused a thread and the app then never answers: that is
+      // the app's own loss. The kernel's count below is the proof, whether it answers or not.
+      const answer = await get(launched.ip, '/spawn?n=400').catch((error: Error) => {
+        if (NO_SLICE || error.message !== 'timeout') throw error;
+        return null;
+      });
+      if (answer !== null) {
+        const result = JSON.parse(answer) as { started: number; failure: string | null };
+        assert.ok(result.started < 256, `${result.started} started with a limit of 256`);
+        assert.ok(result.failure, 'no child failed to start');
+      }
       const info = (await inspect(launched.id)).HostConfig as { PidsLimit?: number };
       assert.equal(info.PidsLimit, 256);
       assert.equal((await inspect(launched.id)).State.OOMKilled, false, 'the memory ended it');
@@ -176,7 +181,12 @@ describe(
           /max [1-9]/,
           'pids.events saw no refusal',
         );
+        const peak = Number(await read(join(group, 'pids.peak')));
+        assert.ok(peak > 0 && peak <= 256, `${peak} processes at its highest`);
       }
+      // And however stuck it is, it can still be stopped.
+      await api.stop(launched.id, 5);
+      assert.equal((await inspect(launched.id)).State.Running, false);
     });
 
     it('limits memory, with no swap, and kills what takes more', async () => {
