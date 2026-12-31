@@ -90,7 +90,7 @@ mkdir -p /srv/cq-check-marker
 # Another project on the same server: a container with a published port, which must not notice.
 docker rm -f cq-other-project >/dev/null 2>&1 || true
 docker pull -q "$BUSYBOX" >/dev/null
-docker run -d --name cq-other-project -p 127.0.0.1:18080:9000 "$BUSYBOX" nc -lk -p 9000 -e true >/dev/null
+docker run -d --restart unless-stopped --name cq-other-project -p 127.0.0.1:18080:9000 "$BUSYBOX" nc -lk -p 9000 -e true >/dev/null
 sleep 2
 other_before=$(docker inspect -f '{{.Id}} {{.State.StartedAt}}' cq-other-project)
 python3 -c 'import socket; s = socket.create_connection(("127.0.0.1", 18080), 3); s.close()'
@@ -261,6 +261,9 @@ systemctl restart docker
 i=0
 until docker info >/dev/null 2>&1 || [ "$i" -ge 60 ]; do i=$((i + 1)); sleep 1; done
 sleep 15
+# Docker itself brings the other project's container back (its restart policy): same container, new start.
+[ "$(docker inspect -f '{{.State.Running}}' cq-other-project 2>/dev/null || true)" = true ] || fail "the other project's container did not come back with Docker"
+other_before=$(docker inspect -f '{{.Id}} {{.State.StartedAt}}' cq-other-project)
 [ "$(systemctl is-active codeqlick-apps-vm@owner || true)" = active ] || fail "the machine is not running after Docker restarted"
 sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/docker-restart.log" 2>&1 || { cat "$LOGS/docker-restart.log"; fail "the check fails 15 seconds after Docker restarted"; }
 echo "ok: after a restart of Docker the rules are in place and the check passes"
