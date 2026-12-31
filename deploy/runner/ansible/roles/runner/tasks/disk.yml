@@ -9,7 +9,6 @@
   ansible.builtin.file:
     path: "{{ runner_apps_image }}.new"
     state: absent
-  when: not runner_img.stat.exists
 - name: Free space where the image goes (GB)
   ansible.builtin.command: df -BG --output=avail /var/lib
   register: runner_df

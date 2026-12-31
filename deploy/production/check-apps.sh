@@ -1307,10 +1307,8 @@ section_load() {
   echo "-- The guest at full load: memory, CPU, a modest disk write and connections for about 30 seconds"
   if [ "${GUEST_UP:-0}" != 1 ]; then fail "the load test" "the guest does not answer"; return 0; fi
   ncpu=$(nproc)
-  avail=$(free_mib)
   abort_mib=${CQ_LOAD_ABORT_BELOW_MIB:-2048}
   max_disk_ms=${CQ_LOAD_MAX_DISK_MS:-1000}
-  if [ "$avail" -lt 2048 ]; then fail "the load test" "not run: the host has $avail MiB of memory available, below the 2048 it needs as a safety margin"; return 0; fi
   # The checks before this one leave a load of their own behind, and the figure is an average that
   # takes a minute or two to come down: wait for it, with the same limit, before giving up.
   waited=0
@@ -1320,6 +1318,9 @@ section_load() {
     waited=$((waited + 5))
   done
   if [ "$(load_x10)" -gt "$((ncpu * 5))" ]; then fail "the load test" "not run: after $waited seconds the host's load ($(cut -d' ' -f1 /proc/loadavg)) is still above half its $ncpu cores"; return 0; fi
+  # Read after the wait: what was free five minutes ago says nothing about now.
+  avail=$(free_mib)
+  if [ "$avail" -lt 2048 ]; then fail "the load test" "not run: the host has $avail MiB of memory available, below the 2048 it needs as a safety margin"; return 0; fi
   PUB=$(public_address)
   port=''
   for p in 5432 443; do
