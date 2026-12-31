@@ -1758,6 +1758,14 @@
         "newsletter": {
           "subscriber_deleted": "borró a un suscriptor del boletín"
         },
+        "cloud": {
+          "runner_added": "añadió la máquina de apps <target>{label}</target>",
+          "runner_updated": "cambió la máquina de apps <target>{label}</target>",
+          "runner_untrusted": "dejó de confiar en la máquina de apps <target>{label}</target>",
+          "runner_deleted": "eliminó la máquina de apps <target>{label}</target>",
+          "test_app_started": "arrancó la app de prueba en <target>{label}</target>",
+          "test_app_stopped": "paró la app de prueba en <target>{label}</target>"
+        },
         "menu": {
           "suspend": "suspendió la carta <target>{label}</target>",
           "unsuspend": "levantó la suspensión de la carta <target>{label}</target>",
@@ -5870,7 +5878,8 @@
       "projects": "Proyectos",
       "teams": "Equipos",
       "reports": "Denuncias",
-      "closed": "Denuncias cerradas"
+      "closed": "Denuncias cerradas",
+      "machines": "Máquinas de apps"
     },
     "search": "Buscar",
     "searchPlaceholder": "Nombre, dirección o email",
@@ -5899,6 +5908,115 @@
     "close": "Cerrar",
     "note": "Nota (opcional)",
     "closedNote": "Cerrada {when}: {note}",
+    "machines": {
+      "lead": "Las máquinas donde corren las apps: una para las apps del propietario y otra para las de los usuarios.",
+      "slow": "Está tardando más de lo normal. Recarga la página para ver el último estado.",
+      "empty": "Aún no hay ninguna máquina.",
+      "none": "—",
+      "machines": {
+        "OWNER": "Apps del propietario",
+        "USERS": "Apps de usuarios"
+      },
+      "states": {
+        "untrusted": "Sin confianza",
+        "never": "Esperando su primer contacto",
+        "ok": "Funciona",
+        "silent": "No responde"
+      },
+      "instanceStates": {
+        "preparing": "Preparándose",
+        "starting": "Arrancando",
+        "running": "En marcha",
+        "crashed": "Caída",
+        "failed": "Fallida",
+        "stopping": "Parándose"
+      },
+      "notReported": "Aún sin informar",
+      "contact": "{address} · Último contacto: {when} · Versión: {version}",
+      "memoryFree": "Memoria libre",
+      "diskFree": "Disco libre",
+      "placesTaken": "Apps (plazas ocupadas)",
+      "placesLeft": "{count, plural, one {# plaza libre} other {# plazas libres}}",
+      "lastContactData": "Datos del último contacto.",
+      "strayStopping": "Una app que se está parando puede tardar hasta 30 segundos en irse.",
+      "machineError": "La máquina informa: {error}",
+      "stray": "{count, plural, one {# app que no debería estar} other {# apps que no deberían estar}}",
+      "apps": "Apps en {name}",
+      "app": "App",
+      "testAppName": "App de prueba",
+      "columns": {
+        "app": "App",
+        "state": "Estado",
+        "restarts": "Reinicios",
+        "memory": "Memoria",
+        "since": "En marcha desde"
+      },
+      "restartsCount": "{count, plural, one {# reinicio} other {# reinicios}}",
+      "reason": "Motivo",
+      "reasonLine": "Motivo: {error} (código de salida: {code})",
+      "lastOutput": "Última salida de la app",
+      "testAppHelp": "La app de prueba no tiene dirección pública: solo sirve para comprobar que la máquina funciona.",
+      "testApp": {
+        "start": "Arrancar la app de prueba",
+        "stop": "Parar la app de prueba",
+        "pendingStart": "Arrancando…",
+        "pendingStop": "Parando…"
+      },
+      "fingerprintHint": "La instalación en el servidor la muestra. No es un secreto.",
+      "fingerprint": {
+        "replace": "Cambiar la huella",
+        "set": "Poner la huella",
+        "newKey": "Pega la que se muestra al instalar con una clave nueva.",
+        "submit": "Guardar la huella",
+        "pending": "Guardando…"
+      },
+      "untrust": {
+        "open": "Dejar de confiar",
+        "warning": "Las llamadas de la máquina se rechazarán al instante. Lo que ejecuta sigue funcionando.",
+        "submit": "Dejar de confiar en la máquina",
+        "pending": "Quitando…"
+      },
+      "delete": {
+        "open": "Eliminar",
+        "warning": "¿Eliminar {name}? Puedes añadirla de nuevo con su huella.",
+        "submit": "Eliminar la máquina",
+        "pending": "Eliminando…",
+        "hasApps": "Para eliminarla, para antes sus apps."
+      },
+      "add": {
+        "title": "Añadir una máquina",
+        "none": "Ya has añadido las dos máquinas.",
+        "name": "Nombre",
+        "machine": "Qué máquina",
+        "address": "Dirección",
+        "addressHint": "La dirección IP desde la que llama. La instalación en el servidor la muestra junto con la huella.",
+        "fingerprint": "Huella",
+        "submit": "Añadir la máquina",
+        "pending": "Añadiendo…"
+      },
+      "done": {
+        "added": "Máquina añadida.",
+        "updated": "Huella guardada.",
+        "untrusted": "Ya no confías en la máquina.",
+        "deleted": "Máquina eliminada."
+      },
+      "errors": {
+        "exists": "Otra máquina ya usa esa huella o esa dirección, o esa máquina ya está añadida.",
+        "hasApps": "La máquina aún tiene apps: páralas antes.",
+        "testAppExists": "La app de prueba ya está en la máquina.",
+        "full": "A la máquina no le quedan plazas.",
+        "testAppMissing": "La app de prueba no está en la máquina.",
+        "notFound": "Esa máquina ya no existe.",
+        "invalid": "Revisa los valores e inténtalo de nuevo.",
+        "failed": "No ha funcionado. Inténtalo de nuevo en un momento.",
+        "machineTaken": "Esa máquina ya está añadida.",
+        "addressTaken": "Otra máquina ya tiene esa dirección.",
+        "tooLong": "Máximo 60 caracteres.",
+        "badAddress": "Debe ser una dirección IP.",
+        "required": "Rellena este campo.",
+        "badFingerprint": "Debe tener 64 caracteres hexadecimales (0-9, a-f)."
+      }
+    },
     "builder": {
       "title": "Servidor de compilación",
       "states": {

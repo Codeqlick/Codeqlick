@@ -1240,3 +1240,57 @@ export function cloudCommentMentionEmail(input: {
     ),
   };
 }
+
+/**
+ * To the team: an apps' machine stopped calling, or some of its apps are not running, or it is
+ * over. Nothing the runner said goes in: only its name, as the administrator wrote it, and counts.
+ */
+export function cloudRunnerEmail(input: {
+  to: string;
+  /** Null when everything is working again. */
+  problem: 'silent' | 'instances' | null;
+  name: string;
+  lastSeenAt: Date | null;
+  instancesDown: number;
+  adminUrl: string;
+  siteUrl: string;
+}): MailMessage {
+  const over = input.problem === null;
+  const silent = input.problem === 'silent';
+  const title = over
+    ? 'La máquina de apps vuelve a funcionar'
+    : silent
+      ? 'La máquina de apps no responde'
+      : 'Hay apps que no arrancan';
+  const intro = over
+    ? ['Responde y sus apps funcionan. No tienes que hacer nada.']
+    : [
+        silent
+          ? 'Lleva más de 5 minutos sin llamar a la API. Lo que ya corre sigue corriendo, pero no se puede arrancar ni parar nada.'
+          : 'Hay apps que llevan más de 5 minutos sin estar en marcha.',
+        'En la máquina, mira su estado con «systemctl status codeqlick-runner» y sus mensajes con «journalctl -u codeqlick-runner -n 100». Para reiniciarlo: «sudo systemctl restart codeqlick-runner». Lo que corre no se para al reiniciarlo.',
+      ];
+  return {
+    to: input.to,
+    subject: `[codeqlick] ${title}`,
+    ...renderEmail(
+      {
+        locale: 'es',
+        preheader: intro[0] ?? title,
+        title,
+        intro,
+        details: [
+          ['Máquina', input.name],
+          [
+            'Último contacto',
+            input.lastSeenAt ? madridTime(input.lastSeenAt) : 'ninguno desde que se añadió',
+          ],
+          ['Apps que no funcionan', String(input.instancesDown)],
+        ],
+        button: { label: 'Abrir Admin → Cloud', url: input.adminUrl },
+        signoff: [],
+      },
+      input.siteUrl,
+    ),
+  };
+}

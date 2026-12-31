@@ -54,6 +54,14 @@ import { CloudAuditsService } from './cloud-audits.service.js';
 import { CloudProductionChecksService } from './cloud-production-checks.service.js';
 import { CloudBuildsController, CloudBuildsPublicController } from './cloud-builds.controller.js';
 import { CloudBuilderWatchService } from './cloud-builder-watch.service.js';
+import { CloudRunnerController } from './cloud-runner.controller.js';
+import { CloudRunnerDirectory } from './cloud-runner-directory.js';
+import { CloudRunnerGuard } from './cloud-runner.guard.js';
+import { CloudRunnerWatchService } from './cloud-runner-watch.service.js';
+import { CloudRunnersAdminController } from './cloud-runners-admin.controller.js';
+import { CloudRunnersAdminService } from './cloud-runners-admin.service.js';
+import { CloudRunnersRepository } from './cloud-runners.repository.js';
+import { CloudRunnersService } from './cloud-runners.service.js';
 import { CloudBuildsRepository } from './cloud-builds.repository.js';
 import { CloudBuildsService } from './cloud-builds.service.js';
 import { GithubClient } from './github.client.js';
@@ -108,6 +116,8 @@ import { CloudTransferService } from './cloud-transfer.service.js';
     CloudMonitorsPublicController,
     CloudStatusSubscribersPublicController,
     CloudBuildsPublicController,
+    CloudRunnerController,
+    CloudRunnersAdminController,
     CloudDeployHooksPublicController,
     CloudAnalyticsPublicController,
     CloudKvPublicController,
@@ -167,6 +177,12 @@ import { CloudTransferService } from './cloud-transfer.service.js';
     CloudBuildsRepository,
     CloudBuildsService,
     CloudBuilderWatchService,
+    CloudRunnersRepository,
+    CloudRunnerDirectory,
+    CloudRunnersService,
+    CloudRunnerGuard,
+    CloudRunnerWatchService,
+    CloudRunnersAdminService,
     CloudDeployHooksRepository,
     CloudDeployHooksService,
     CloudNotificationsRepository,

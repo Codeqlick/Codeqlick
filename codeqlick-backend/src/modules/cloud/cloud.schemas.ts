@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { localeSchema, paginationSchema } from '../../common/schemas/common.schemas.js';
 import { limitsFor } from './cloud-config.js';
 import { exportRange, isCalendarDay, rangeError } from './cloud-events.js';
+import { normaliseAddress } from './cloud-runner-report.js';
 import { ENV_KEY_PATTERN, ENV_VALUE_MAX } from './cloud-dotenv.js';
 
 const slug = (min: number, max: number) =>
@@ -977,3 +978,42 @@ export type OverlayThreadParam = z.infer<typeof overlayThreadParamSchema>;
 
 export const overlayCommentParamSchema = overlayThreadParamSchema.extend({ commentId: z.uuid() });
 export type OverlayCommentParam = z.infer<typeof overlayCommentParamSchema>;
+
+// ── The apps' machines' runners (architecture 8.5, slice 2) ─────────────────────────────────
+
+const runnerAddress = z
+  .string()
+  .trim()
+  .max(60)
+  .transform((value, ctx) => {
+    const address = normaliseAddress(value);
+    if (!address) {
+      ctx.addIssue({ code: 'custom', message: 'An IPv4 or IPv6 address' });
+      return z.NEVER;
+    }
+    return address;
+  });
+/** The SHA-256 of the runner's token, in hex: what its playbook prints. */
+const runnerFingerprint = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[0-9a-f]{64}$/, 'The 64 hexadecimal characters of the token SHA-256');
+
+export const runnerCreateSchema = z.object({
+  name,
+  machine: z.enum(['OWNER', 'USERS']),
+  address: runnerAddress,
+  fingerprint: runnerFingerprint,
+});
+export type RunnerCreateInput = z.infer<typeof runnerCreateSchema>;
+
+export const runnerUpdateSchema = z
+  .object({
+    name: name.optional(),
+    address: runnerAddress.optional(),
+    /** `null` stops trusting the runner at once. */
+    fingerprint: runnerFingerprint.nullable().optional(),
+  })
+  .refine((value) => Object.keys(value).length > 0, 'Nothing to change');
+export type RunnerUpdateInput = z.infer<typeof runnerUpdateSchema>;

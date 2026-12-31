@@ -1,10 +1,12 @@
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { NextFunction, Request, Response } from 'express';
 import helmet, { type HelmetOptions } from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter.js';
 import { largeJsonBody } from './common/large-json-body.js';
 import { AppConfigService } from './config/app-config.service.js';
+import { REPORT_BODY_MAX } from './modules/cloud/cloud-runner-report.js';
 import { ErrorsService } from './modules/errors/errors.service.js';
 
 /** Routes any page may call from a browser (Cloud's forms, heartbeats, status, analytics, public keys and the `codeqlick.json` schema, 4.13). */
@@ -71,6 +73,14 @@ export function configureApp(app: NestExpressApplication): void {
       'PUT',
       'PATCH',
     ]),
+  );
+  // The apps' runner reports up to 256 KB. Only a call that carries a token of its kind is read
+  // that far: any other keeps the global 100 KB, and the guard refuses it after.
+  const runnerBody = largeJsonBody(/^\/v1\/cloud\/runner\/sync$/, REPORT_BODY_MAX);
+  app.use((req: Request, res: Response, next: NextFunction) =>
+    (req.headers.authorization ?? '').startsWith('Bearer cqr_')
+      ? runnerBody(req, res, next)
+      : next(),
   );
   app.setGlobalPrefix('v1');
   app.useGlobalPipes(new StandardSchemaValidationPipe());

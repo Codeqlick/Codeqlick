@@ -24,6 +24,9 @@ const EXEMPT: Record<string, string> = {
   'POST /cloud/builder/builds/:id/log': "the build agent's secret",
   'POST /cloud/builder/builds/:id/heartbeat': "the build agent's secret",
   'POST /cloud/builder/builds/:id/finish': "the build agent's secret",
+  // The apps' runner (one machine): its token and its machine's address are checked by a guard
+  // that counts calls per machine only after that, and failures apart per address (8.5, slice 2).
+  'POST /cloud/runner/sync': "the runner's token, from its machine's address",
 };
 
 const SRC = join(import.meta.dirname, '..');

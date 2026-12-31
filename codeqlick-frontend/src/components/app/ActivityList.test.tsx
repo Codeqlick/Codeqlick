@@ -138,3 +138,22 @@ describe('the activity labels of Menu’s paid plan (architecture 4.20, 3e)', ()
     expect(await sentence('es', item)).toContain('plan de pago de Menu de una cuenta borrada');
   });
 });
+
+const RUNNER_ACTIONS = [
+  'cloud.runner_added',
+  'cloud.runner_updated',
+  'cloud.runner_untrusted',
+  'cloud.runner_deleted',
+  'cloud.test_app_started',
+  'cloud.test_app_stopped',
+];
+
+describe("the activity labels of the apps' machines", () => {
+  it.each(['en', 'es'] as const)('names every action in %s, never as unknown', async (locale) => {
+    for (const action of RUNNER_ACTIONS) {
+      const text = await sentence(locale, entry(action, 'cloud'));
+      expect(text, action).toContain('Bar Alba');
+      expect(text, action).not.toContain(action);
+    }
+  });
+});
