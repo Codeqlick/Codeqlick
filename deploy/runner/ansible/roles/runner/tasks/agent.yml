@@ -82,6 +82,10 @@
       {{ runner_node_dir }}/node-v{{ runner_node_version }}-linux-x64
     creates: "{{ runner_node_dir }}/node-v{{ runner_node_version }}-linux-x64"
   when: not runner_node_unpacked.stat.exists
+- name: The folder it was unpacked in, empty now
+  ansible.builtin.file:
+    path: "{{ runner_node_dir }}/.unpacking"
+    state: absent
 
 - name: The program's folders
   ansible.builtin.file:

@@ -568,7 +568,8 @@ section_agent() {
   expect "Node is the official build at the pinned version" "v${CQ_NODE_VERSION}" "$("$node" --version 2>/dev/null || echo missing)"
   expect "the downloaded Node archive has the pinned SHA-256" "$CQ_NODE_SHA256" "$(sha256sum "/var/cache/node-v${CQ_NODE_VERSION}-linux-x64.tar.xz" 2>/dev/null | cut -d' ' -f1)"
   expect "only that build of Node is installed for the runner" "node-v${CQ_NODE_VERSION}-linux-x64" "$(find "$nodedir" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | sort | tr '\n' ' ' | sed 's/ $//')"
-  expect "Node's files are root's and nobody else can write them" "" "$(find "$nodedir" \( ! -user root -o -perm /022 \) 2>/dev/null | head -n 3 | tr '\n' ' ')"
+  # A link's own mode is always 777 and means nothing: what it points to is in the same folder.
+  expect "Node's files are root's and nobody else can write them" "" "$(find "$nodedir" \( ! -user root -o ! -type l -perm /022 \) 2>/dev/null | head -n 3 | tr '\n' ' ')"
 
   echo "   The three images"
   want_imgs=$(sed -n "s/^ *\(20\|22\|24\): '\(node:[0-9]*-bookworm-slim@sha256:[0-9a-f]\{64\}\)',\$/\2/p" "$prog/src/limits.ts" 2>/dev/null | sort)
@@ -605,7 +606,8 @@ section_agent() {
   expect "the unit starts after the slice, Docker and Caddy" 3 "$(unit_prop After | tr ' ' '\n' | grep -cxE 'codeqlick-apps.slice|docker.service|caddy.service')"
   expect "the unit does not depend on Docker or Caddy (a change of the firewall restarts Docker)" 0 \
     "$({ unit_prop Requires; unit_prop BindsTo; unit_prop PartOf; unit_prop Wants; } | tr ' ' '\n' | grep -cxE 'docker.service|caddy.service' || true)"
-  expect "the unit requires the apps' disk to be mounted" "$MNT" "$(unit_prop RequiresMountsFor)"
+  # systemd adds the folders of its other settings to the same list.
+  expect "the unit requires the apps' disk to be mounted" 1 "$(unit_prop RequiresMountsFor | tr ' ' '\n' | grep -cxF "$MNT" || true)"
   expect "the unit's program is the pinned Node on the installed program" "$node $prog/src/runner.ts" \
     "$(systemctl cat codeqlick-runner.service 2>/dev/null | sed -n 's/^ExecStart=//p' | head -n 1)"
   expect "the apps' slice has its memory limit (4 GiB)" 4294967296 "$(systemctl show codeqlick-apps.slice -p MemoryMax --value 2>/dev/null || echo unknown)"

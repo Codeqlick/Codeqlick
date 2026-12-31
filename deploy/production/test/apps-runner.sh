@@ -46,6 +46,7 @@ systemctl is-active --quiet docker || fail "Docker is not running here"
 getent group kvm >/dev/null || fail "no group kvm"
 chgrp kvm /dev/kvm && chmod 0660 /dev/kvm
 [ -e "$SRC/.env" ] || : >"$SRC/.env"
+mkdir -p /srv/cq-check-marker # something in /srv, for the check to prove that QEMU can't see it
 
 # The server's public address, as in apps.sh: a runner of CI has a private one, which the guest's firewall
 # drops first, so a documentation address on a dummy interface stands in for it.
