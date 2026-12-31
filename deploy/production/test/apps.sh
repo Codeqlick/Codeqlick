@@ -46,9 +46,31 @@ same() { cmp -s "$1" "$2" || { diff "$1" "$2" | head -n 60 >&2 || true; fail "$3
 # A smaller machine than production's (the runners have 16 GB of memory and less disk), the same
 # in every other way. The refusals' thresholds are the production ones except the disk's.
 MEMORY_MIB=${APPS_TEST_MEMORY_MIB:-4096}
+# The server's public address. The runners' own is private (a range the guest's firewall drops first,
+# which would leave the host's rule for that address untried), so then the machine is told another,
+# a documentation address that no range of ours covers, held by a dummy interface of this test: the
+# real server's is public, and this makes the lines of the check that need that exercised for real.
+real_src=$(ip -4 -o route get 1.1.1.1 | sed -n 's/.* src \([^ ]*\).*/\1/p')
+PUBVAR=''
+if python3 -I -c 'import ipaddress, sys; sys.exit(0 if ipaddress.ip_address(sys.argv[1]).is_global else 1)' "$real_src"; then
+  echo "The server's address ($real_src) is public: used as it is."
+else
+  ip link del cqpub0 2>/dev/null || true
+  ip link add cqpub0 type dummy
+  ip addr add 203.0.113.10/32 dev cqpub0
+  ip link set cqpub0 up
+  PUBVAR=', "apps_public_ip": "203.0.113.10"'
+  CQ_CHECK_PUB=203.0.113.10
+  export CQ_CHECK_PUB
+  echo "The server's address ($real_src) is private: 203.0.113.10 on a dummy interface stands in for the public one."
+fi
 cat >"$LOGS/vars.json" <<JSON
 {"apps_machines": [{"name": "owner", "index": 0, "memory_mib": $MEMORY_MIB, "cpus": 2, "disk_gb": 30, "apps_gb": 10}],
- "apps_min_disk_left_gb": 5}
+ "apps_min_disk_left_gb": 5$PUBVAR}
+JSON
+cat >"$LOGS/vars-gb.json" <<JSON
+{"apps_machines": [{"name": "owner", "index": 0, "memory_mib": $MEMORY_MIB, "cpus": 2, "disk_gb": 30, "apps_gb": 11}],
+ "apps_min_disk_left_gb": 5$PUBVAR}
 JSON
 
 # --- what the machine looks like, to compare before and after -----------------------------------
@@ -141,7 +163,7 @@ while True:
             pass
 ' >"$LOGS/standin.log" 2>&1 &
 listeners=$!
-trap 'kill $listeners 2>/dev/null || true' EXIT
+trap 'kill $listeners 2>/dev/null || true; ip link del cqpub0 2>/dev/null || true' EXIT
 sleep 1
 cat "$LOGS/standin.log"
 ss -ltn | grep -E ':(443|5432) ' || true
@@ -212,6 +234,8 @@ if [ -n "$BASE" ] && [ -d "$BASE/deploy/production" ]; then
   boot_before=$(guest_ssh 'cat /proc/sys/kernel/random/boot_id')
 
   say "Brought up to date while it runs: Caddy and the disk with quotas come, nothing is recreated"
+  # A stopped run of the update left an unfinished image: it must not count as used space, nor stay.
+  guest_ssh 'fallocate -l 1G /var/lib/codeqlick-runner.img.new'
   run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/upgrade-running.log" 2>&1 || { tail -n 80 "$LOGS/upgrade-running.log"; fail "the update of the running machine failed"; }
   grep -Eq 'failed=0' "$LOGS/upgrade-running.log" || fail "the update of the running machine reported a failure"
   [ "$(stat -c %i "$DISK")" = "$inode_before" ] || fail "the machine's disk was replaced"
@@ -223,7 +247,11 @@ if [ -n "$BASE" ] && [ -d "$BASE/deploy/production" ]; then
   systemctl is-enabled --quiet codeqlick-apps-vm@owner || fail "the machine does not start at boot after the update"
   run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/upgrade-running2.log" 2>&1 || { tail -n 60 "$LOGS/upgrade-running2.log"; fail "the second run after the update failed"; }
   grep -Eq 'ok=[0-9]+ +changed=0 +unreachable=0 +failed=0' "$LOGS/upgrade-running2.log" || { grep -E 'changed:|^TASK' "$LOGS/upgrade-running2.log" | grep -B1 'changed:' | head -n 40; fail "the second run after the update changed something"; }
+  [ "$(guest_ssh 'ls /var/lib/codeqlick-runner.img.new 2>/dev/null | wc -l')" = 0 ] || fail "the unfinished image of a stopped run is still in the machine"
   echo "ok: a running machine is brought up to date without being recreated or restarted, and a second run changes nothing"
+  # The whole check (its guest part too) after the update, as the owner will run it.
+  sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/after-update.log" 2>&1 || { cat "$LOGS/after-update.log"; fail "the check fails after the update of the running machine"; }
+  echo "ok: the whole check, the guest's part included, passes after the update"
 
   say "Brought up to date while it is stopped and disabled (what the owner did before running the update)"
   systemctl disable --now codeqlick-apps-vm@owner
@@ -258,6 +286,12 @@ run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/second.log" 2>&1 || { ta
 grep -Eq 'ok=[0-9]+ +changed=0 +unreachable=0 +failed=0' "$LOGS/second.log" || { grep -E 'changed:|^TASK' "$LOGS/second.log" | grep -B1 'changed:' | head -n 40; fail "the second run changed something"; }
 run -e apps_state=present -e "@$LOGS/vars.json" --check --diff >"$LOGS/second-check.log" 2>&1 || fail "check mode of the second run failed"
 grep -Eq 'ok=[0-9]+ +changed=0 +unreachable=0 +failed=0' "$LOGS/second-check.log" || { grep -B2 -A8 'changed:' "$LOGS/second-check.log" | head -n 60; fail "check mode of the second run would change something"; }
+
+say "A different size of the apps' disk is refused, not applied"
+must_fail run -e apps_state=present -e "@$LOGS/vars-gb.json"
+grep -q 'never resized' "$LOGS/last.log" || { tail -n 30 "$LOGS/last.log"; fail "the refusal of another disk size did not say so"; }
+[ "$(guest_ssh 'stat -c %s /var/lib/codeqlick-runner.img')" = "$((10 * 1024 * 1024 * 1024))" ] || fail "the apps' disk was changed"
+echo "ok: another size for an existing apps' disk is refused with its reason"
 
 say "What the install made: the rules read back as written, and the machine's folder is root's"
 nft list chain inet codeqlick_apps forward | grep -q 'ct state invalid' || fail "no rule drops packets in state invalid"
@@ -299,7 +333,7 @@ python3 -c 'import socket; s = socket.create_connection(("127.0.0.1", 18080), 3)
 say "The load test can be stopped, and leaves nothing running in the guest"
 # A disk limit of 0 ms is always exceeded: the load must be ended at once, in the guest as well.
 abort_rc=0
-CQ_LOAD_MAX_DISK_MS=0 sh "$SRC/deploy/production/check-apps.sh" --quick --with-load >"$LOGS/abort.log" 2>&1 || abort_rc=$?
+CQ_LOAD_MAX_DISK_MS=0 sh "$SRC/deploy/production/check-apps.sh" --quick --skip-guest-config --with-load >"$LOGS/abort.log" 2>&1 || abort_rc=$?
 cat "$LOGS/abort.log"
 [ "$abort_rc" != 0 ] || fail "the load test did not fail when it was stopped"
 grep -q '^      stopped at once: ' "$LOGS/abort.log" || fail "the load test was not stopped by the disk limit"
@@ -312,23 +346,32 @@ systemctl stop codeqlick-apps-guard.timer
 # One layer broken (our table accepts a private range): Docker's chain still drops it, so the guest
 # still can't reach it, but the rules are no longer the ones the playbook wrote.
 nft insert rule inet codeqlick_apps forward iifname cq-apps0 ip daddr 10.254.254.2 accept
-if sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/broken1.log" 2>&1; then cat "$LOGS/broken1.log"; fail "the check passed with a rule added to our table"; fi
+if sh "$SRC/deploy/production/check-apps.sh" --quick --skip-guest-config >"$LOGS/broken1.log" 2>&1; then cat "$LOGS/broken1.log"; fail "the check passed with a rule added to our table"; fi
 grep -q '^FAIL  the loaded rules are the ones the playbook wrote' "$LOGS/broken1.log" || { cat "$LOGS/broken1.log"; fail "the check failed, but not on the changed rules"; }
 echo "ok: a rule added to our table is caught"
 # Both layers broken: the guest reaches the private range, and the check says so.
 iptables -w -I CQ-APPS-FWD 1 -i cq-apps0 -j ACCEPT
-if sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/broken2.log" 2>&1; then cat "$LOGS/broken2.log"; fail "the check passed with a private range open"; fi
+if sh "$SRC/deploy/production/check-apps.sh" --quick --skip-guest-config >"$LOGS/broken2.log" 2>&1; then cat "$LOGS/broken2.log"; fail "the check passed with a private range open"; fi
 grep -q '^FAIL  private range, 10.254.254.2' "$LOGS/broken2.log" || { cat "$LOGS/broken2.log"; fail "the check failed, but not on the private range that was opened"; }
 echo "ok: an opened private range is caught"
 /usr/local/sbin/codeqlick-apps fw >/dev/null
 iptables -w -D DOCKER-USER -j CQ-APPS-FWD
-if sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/broken3.log" 2>&1; then cat "$LOGS/broken3.log"; fail "the check passed without the jump in DOCKER-USER"; fi
+if sh "$SRC/deploy/production/check-apps.sh" --quick --skip-guest-config >"$LOGS/broken3.log" 2>&1; then cat "$LOGS/broken3.log"; fail "the check passed without the jump in DOCKER-USER"; fi
 grep -q '^FAIL  DOCKER-USER jumps first' "$LOGS/broken3.log" || { cat "$LOGS/broken3.log"; fail "the check failed, but not on the missing jump"; }
 echo "ok: the missing jump is caught"
 /usr/local/sbin/codeqlick-apps fw >/dev/null
 systemctl start codeqlick-apps-guard.timer
-sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/fixed.log" 2>&1 || { cat "$LOGS/fixed.log"; fail "the check fails after the rules were put back"; }
+sh "$SRC/deploy/production/check-apps.sh" --quick --skip-guest-config >"$LOGS/fixed.log" 2>&1 || { cat "$LOGS/fixed.log"; fail "the check fails after the rules were put back"; }
 echo "ok: with the rules back the check passes"
+
+say "A deliberately broken rule inside the guest: the guest's part of the check must catch it"
+handle=$(guest_ssh "nft -a list chain inet codeqlick forward" | sed -n 's/.*app-port25.* # handle \([0-9]*\).*/\1/p' | head -n 1)
+[ -n "$handle" ] || fail "the guest's rule for port 25 was not found"
+guest_ssh "nft delete rule inet codeqlick forward handle $handle"
+if sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/broken4.log" 2>&1; then cat "$LOGS/broken4.log"; fail "the check passed with a forward rule of the guest deleted"; fi
+grep -q '^FAIL  inside the guest: the forwarding chain has these 12 rules' "$LOGS/broken4.log" || { cat "$LOGS/broken4.log"; fail "the check failed, but not on the guest's missing rule"; }
+guest_ssh 'nft --file /etc/nftables.conf'
+echo "ok: a rule deleted in the guest is caught (and put back)"
 
 say "Docker restarts: the guard puts our chain and its jump back, and the check passes"
 systemctl restart docker
@@ -339,7 +382,7 @@ sleep 15
 [ "$(docker inspect -f '{{.State.Running}}' cq-other-project 2>/dev/null || true)" = true ] || fail "the other project's container did not come back with Docker"
 other_before=$(docker inspect -f '{{.Id}} {{.State.StartedAt}}' cq-other-project)
 [ "$(systemctl is-active codeqlick-apps-vm@owner || true)" = active ] || fail "the machine is not running after Docker restarted"
-sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/docker-restart.log" 2>&1 || { cat "$LOGS/docker-restart.log"; fail "the check fails 15 seconds after Docker restarted"; }
+sh "$SRC/deploy/production/check-apps.sh" --quick --skip-guest-config >"$LOGS/docker-restart.log" 2>&1 || { cat "$LOGS/docker-restart.log"; fail "the check fails 15 seconds after Docker restarted"; }
 echo "ok: after a restart of Docker the rules are in place and the check passes"
 
 say "The guard fails closed: rules that cannot be loaded stop the machine and are not taken for the expected ones"
@@ -359,7 +402,7 @@ grep -q 'Refused' "$LOGS/last.log" || fail "a machine that is not running was no
 echo "ok: a stopped machine whose disk exists is still asked for its memory"
 run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/repair.log" 2>&1 || { tail -n 60 "$LOGS/repair.log"; fail "the run that puts the rules back failed"; }
 [ "$(systemctl is-active codeqlick-apps-vm@owner || true)" = active ] || fail "the machine is not running after the repair"
-sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/repaired.log" 2>&1 || { cat "$LOGS/repaired.log"; fail "the check fails after the repair"; }
+sh "$SRC/deploy/production/check-apps.sh" --quick --skip-guest-config >"$LOGS/repaired.log" 2>&1 || { cat "$LOGS/repaired.log"; fail "the check fails after the repair"; }
 echo "ok: a run puts the written rules back and the machine runs again"
 
 say "A machine that ends by itself does not start again without the rules"
@@ -405,7 +448,16 @@ other_end=$(docker inspect -f '{{.Id}} {{.State.StartedAt}}' cq-other-project)
 [ "$other_end" = "$other_before" ] || fail "the other project's container was restarted"
 docker rm -f cq-other-project >/dev/null
 
-say "Install again after a removal (nothing is left that stops it)"
+say "Install again after a removal, with nothing left of the machine (about ten minutes)"
 run -e apps_state=present -e "@$LOGS/vars.json" --check --diff >"$LOGS/check2.log" 2>&1 || fail "check mode after a removal failed"
+run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/reinstall.log" 2>&1 || { tail -n 80 "$LOGS/reinstall.log"; fail "the install after a removal failed"; }
+grep -Eq 'failed=0' "$LOGS/reinstall.log" || fail "the install after a removal reported a failure"
+wait_ssh 300 || fail "the machine does not answer after the install that follows a removal"
+systemctl is-active --quiet codeqlick-apps-vm@owner || fail "the machine is not running after the install that follows a removal"
+[ "$(guest_ssh 'systemctl is-active caddy')" = active ] || fail "Caddy does not run after the install that follows a removal"
+guest_ssh 'findmnt -no OPTIONS /var/lib/codeqlick-runner' | grep -q prjquota || fail "the apps' disk is not mounted with project quotas after the install that follows a removal"
+run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/reinstall2.log" 2>&1 || { tail -n 60 "$LOGS/reinstall2.log"; fail "the second run after the install that follows a removal failed"; }
+grep -Eq 'ok=[0-9]+ +changed=0 +unreachable=0 +failed=0' "$LOGS/reinstall2.log" || { grep -E 'changed:|^TASK' "$LOGS/reinstall2.log" | grep -B1 'changed:' | head -n 40; fail "the second run after the install that follows a removal changed something"; }
+echo "ok: a full install from nothing, with this version, ends with Caddy, the disk with quotas and a second run that changes nothing"
 echo
 echo "ALL SCENARIOS PASSED"

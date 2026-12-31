@@ -35,7 +35,7 @@ jobs:
   machine:
     name: A virtual machine on a real host
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash

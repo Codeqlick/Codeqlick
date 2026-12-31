@@ -1135,8 +1135,9 @@ the guest; the same steps for any later change of the role). The machine keeps i
 and what it holds: nothing is recreated and it is not restarted, and the same command brings it up
 from running, or from stopped and disabled (what `systemctl disable --now` leaves).
 
-1. Have the merged version in `/srv/codeqlick` (the Deploy workflow does it; otherwise
-   `cd /srv/codeqlick && git pull --ff-only` as the user that owns the checkout).
+1. Have the merged version in `/srv/codeqlick`: the Deploy workflow puts it there. Do not `git pull`
+   by hand (the section on releases above says why). Look at which version is there with
+   `git -C /srv/codeqlick log -1 --oneline`, and run nothing until it is the merged one.
 2. Look first. Quiet for the first 10 to 60 seconds (it prepares Ansible), then one line per task.
    It changes nothing and does not start the machine, so it stops before the guest.
    ```sh
@@ -1149,13 +1150,14 @@ from running, or from stopped and disabled (what `systemctl disable --now` leave
      lines: they are waiting, not errors;
    - **the task "Docker, gVisor, Caddy and the disk with quotas in the machine"** shows nothing until
      it ends: about three to six minutes (it downloads Caddy, makes the 20 GB image inside the
-     guest's 36 GiB disk and formats it; it takes no space on this server's disk until it is used).
+     guest's 36 GiB disk and formats it; it takes no extra space on this server's disk, because the
+     36 GiB were reserved when the machine was made).
    To see it work, open a second terminal and run the second command below: it follows the guest's
    own playbook line by line.
    ```sh
-   cd /srv/codeqlick && tmux new -s apps
+   cd /srv/codeqlick && tmux new -A -s apps
    sudo sh deploy/production/run.sh --tags apps -e apps_state=present 2>&1 | tee /tmp/apps-update.log
-   sudo tail -f /var/lib/codeqlick-apps/owner-guest.log      # in a second terminal
+   sudo tail -f /var/lib/codeqlick-apps/owner-guest.log | tr -cd '[:print:]\n'   # in a second terminal (what the guest says, control characters removed)
    sudo journalctl -fu codeqlick-apps-vm@owner               # the machine itself, in a third
    ```
    What you will see at the end: a last line `production : ok=… changed=N … failed=0` (N is a few
@@ -1164,9 +1166,16 @@ from running, or from stopped and disabled (what `systemctl disable --now` leave
    codeqlick-apps-vm@owner`, `systemctl is-enabled codeqlick-apps-vm@owner`).
 4. Run step 3's first command again: it must end with `changed=0` (a minute or two, quiet only in the
    task of the guest's playbook, which is then short).
-5. Check it. The first lines come quickly; the last part ("Inside the guest: the apps' machine's own
-   check") is silent for **four to eight minutes**, then prints its lines at once. The totals now
-   include it, so they are higher than before (257 passed without it).
+5. Check it. The first lines come quickly; the part "Inside the guest: the apps' machine's own check"
+   is silent for **four to eight minutes**, then prints its lines at once, each prefixed `guest| `.
+   With `--with-restart` that part runs a second time after the machine restarts, so the whole
+   command takes up to twenty minutes. Those lines are the guest's own report, and the host does not
+   count them as its own proofs: it prints one line, "the guest reports N passed, 0 failed", and any
+   `FAIL` of the guest's becomes a `FAIL` here. That part proves the machine's configuration (its
+   firewall, Caddy, quotas and limits); the isolation from a hostile guest is proved by the lines
+   the host makes itself, which do not take the guest's word. The totals are the host's (257 passed
+   before this part existed, a few more now: the lines made from an app, with the rule that dropped
+   each one named, the guest's or the host's).
    ```sh
    cd /srv/codeqlick && sudo sh deploy/production/check-apps.sh --with-restart --with-table-delete 2>&1 | tee /tmp/apps-check.log
    grep -A 1 '^FAIL' /tmp/apps-check.log; tail -n 3 /tmp/apps-check.log

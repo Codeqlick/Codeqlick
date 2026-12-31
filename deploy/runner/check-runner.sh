@@ -253,8 +253,11 @@ section_config() {
   else
     fail "the firewall service is enabled (it loads the rules at boot, before the network) and active"
   fi
+  # In a guest the rules that drop have counters and names (which the host's checks read): the lines
+  # are compared without them, as the playbook wrote them.
   fw_in=$(nft list chain inet codeqlick input 2>/dev/null || true)
-  fw_fwd=$(nft list chain inet codeqlick forward 2>/dev/null | sed 's/^[[:space:]]*//' || true)
+  fw_in_n=$(printf '%s\n' "$fw_in" | sed -E 's/^[[:space:]]+//; s/ counter packets [0-9]+ bytes [0-9]+//; s/ comment "[^"]*"//')
+  fw_fwd=$(nft list chain inet codeqlick forward 2>/dev/null | sed -E 's/^[[:space:]]+//; s/ counter packets [0-9]+ bytes [0-9]+//; s/ comment "[^"]*"//' || true)
   if printf '%s\n' "$fw_in" | grep -Eq 'hook input priority (filter - 10|-10); policy drop;'; then
     pass "INPUT drops what it does not accept, and its chain runs before Docker's rules"
   else
@@ -272,15 +275,15 @@ section_config() {
   fi
   expect "stopping the firewall service does not remove the rules (no ExecStop)" "" "$(systemctl show nftables.service -p ExecStop --value 2>/dev/null || echo unknown)"
   if [ "$VM" = 1 ]; then
-    want_in="ip saddr ${CQ_VM_HOST} tcp dport { $(printf '%s' "$CQ_SSH_PORTS" | sed 's/ /, /g'), ${CQ_CADDY_PORT} } accept"
-    if printf '%s\n' "$fw_in" | sed 's/^[[:space:]]*//' | grep -qxF "$want_in"; then
-      pass "SSH and Caddy's port get in from the host's end of the network (${CQ_VM_HOST}) and from nowhere else"
-    else
-      fail "SSH and Caddy's port get in from the host's end of the network (${CQ_VM_HOST}) and from nowhere else" "no '$want_in' in the input chain"
-    fi
-    expect "the input chain has no other rule that accepts a connection from outside" "1" \
-      "$(printf '%s\n' "$fw_in" | sed 's/^[[:space:]]*//' | grep -E '^(ip saddr|tcp dport|udp dport|meta nfproto ipv4)' | grep -Evc '^ip6 ' || true)" \
-      "the chain accepts the host's connection and nothing more"
+    # Every rule that accepts, whole: nothing else lets a packet in.
+    ports=$(printf '%s' "$CQ_SSH_PORTS" | sed 's/ /, /g')
+    want_acc=$(printf '%s\n' 'iifname "lo" accept' 'ct state established,related accept' \
+      "ip saddr ${CQ_VM_HOST} tcp dport { ${ports}, ${CQ_CADDY_PORT} } accept" \
+      'icmp type echo-request limit rate 5/second accept' 'meta l4proto ipv6-icmp accept' \
+      'ip6 saddr fe80::/10 udp dport 546 accept' | sort | tr '\n' ';')
+    got_acc=$(printf '%s\n' "$fw_in_n" | grep ' accept$' | sort | tr '\n' ';')
+    expect "the input chain accepts exactly these: loopback, replies, SSH and Caddy's port from the host's end (${CQ_VM_HOST}), ping at a bounded rate, IPv6's own messages" "$want_acc" "$got_acc"
+    expect "the input chain drops what comes from the apps' bridges" 2 "$(printf '%s\n' "$fw_in_n" | grep -Ec '^iifname "(docker0|br-\*)" drop$')"
   elif printf '%s\n' "$fw_in" | sed 's/^[[:space:]]*//' | grep -qxF "iifname \"$WG\" drop"; then
     pass "nothing but the VPS's connection to Caddy gets in through the tunnel interface, in IPv4 or IPv6"
   else
@@ -298,6 +301,7 @@ section_config() {
   for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 198.18.0.0/15 192.0.0.0/24 224.0.0.0/4 240.0.0.0/4; do
     printf '%s\n' "$fw_fwd" | grep -qxF "iifname \"$BR\" ip daddr $net drop" || missing="$missing [to $net]"
   done
+  if [ "$VM" = 1 ]; then expect "the forwarding chain has these 12 rules and no other" 12 "$(printf '%s\n' "$fw_fwd" | grep -Ec ' drop$|accept$')"; fi
   expect "the forwarding rules (bridge to bridge, tunnel, new connections into the bridge, port 25, private and reserved ranges) are all there" "" "$missing"
 
   echo "-- Disk quotas"
@@ -442,29 +446,33 @@ MEM_JS='const n = Number(process.argv[1]); const a = []; for (let i = 0; i < n; 
 # shellcheck disable=SC2016
 CPU_JS='const t = Date.now(); let x = 0; for (let i = 0; i < 6e8; i++) { x += i % 7; } console.log("MS " + (Date.now() - t) + " " + (x > 0));'
 # shellcheck disable=SC2016
-DISK_JS='const fs = require("node:fs"); const b = Buffer.alloc(1 << 20, 1); const fd = fs.openSync("/data/f", "w"); try { for (let i = 0; i < 16; i++) { fs.writeSync(fd, b); fs.fsyncSync(fd); } console.log("wrote 16"); } catch (e) { console.log("failed " + e.code); }'
+DISK_JS='const fs = require("node:fs"); const b = Buffer.alloc(1 << 20, 1); const fd = fs.openSync("/data/f", "w"); let n = 0; try { for (let i = 0; i < 16; i++) { fs.writeSync(fd, b); fs.fsyncSync(fd); n++; } console.log("wrote " + n); } catch (e) { console.log("failed " + e.code + " " + n); }'
 
 section_limits() {
   echo "-- An app can't take more than its share"
-  # Memory: 400 MiB are asked of a container allowed 128. The control asks the same of one with no limit.
+  # Memory: a container allowed 128 MiB must first hold 40 (so it did run, under this limit), then be
+  # killed (status 137) when it asks for 400. The control with no limit holds the 400.
   # shellcheck disable=SC2086
   free=$(docker run --rm $LIMIT_APP "$IMAGE" node -e "$MEM_JS" 400 2>&1 | tail -n 1 || true)
   # shellcheck disable=SC2086
-  out=$(docker run --rm $LIMIT_APP --memory 128m --memory-swap 128m "$IMAGE" node -e "$MEM_JS" 400 2>&1 | tail -n 1) || true
-  # The container is killed (the pipe hides the status, so the line it printed is what counts).
+  small=$(docker run --rm $LIMIT_APP --memory 128m --memory-swap 128m "$IMAGE" node -e "$MEM_JS" 40 2>&1 | tail -n 1 || true)
+  rc=0
+  # shellcheck disable=SC2086
+  out=$(docker run --rm $LIMIT_APP --memory 128m --memory-swap 128m "$IMAGE" node -e "$MEM_JS" 400 2>&1) || rc=$?
   if [ "$free" != "held 400" ]; then
     fail "an app takes 400 MiB when nothing limits it (control)" "it printed '$free'"
+  elif [ "$small" != "held 40" ]; then
+    fail "an app limited to 128 MiB holds 40 MiB (it ran, under the limit)" "it printed '$small'"
+  elif [ "$rc" = 137 ] && ! printf '%s\n' "$out" | grep -q '^held 400'; then
+    pass "an app limited to 128 MiB holds 40 MiB, and is killed (status 137) when it asks for 400; with no limit it holds the 400 (control)"
   else
-    case "$out" in
-      "held 400") fail "an app limited to 128 MiB can't take 400 MiB" "it took them" ;;
-      *) pass "an app limited to 128 MiB can't take 400 MiB (limited: '${out:-killed, nothing printed}'; control with no limit: 'held 400')" ;;
-    esac
+    fail "an app limited to 128 MiB can't take 400 MiB" "status $rc (wanted 137: killed), it printed '$(printf '%s' "$out" | tail -n 1)'"
   fi
   # CPU: the same fixed work with a quarter of a core takes several times longer.
   # shellcheck disable=SC2086
-  fast=$(docker run --rm $LIMIT_APP "$IMAGE" node -e "$CPU_JS" 2>&1 | awk '/^MS / { print $2 }' || true)
+  fast=$(docker run --rm $LIMIT_APP "$IMAGE" node -e "$CPU_JS" 2>&1 | awk '/^MS / && $3 == "true" { print $2 }' || true)
   # shellcheck disable=SC2086
-  slow=$(docker run --rm $LIMIT_APP --cpus 0.25 "$IMAGE" node -e "$CPU_JS" 2>&1 | awk '/^MS / { print $2 }' || true)
+  slow=$(docker run --rm $LIMIT_APP --cpus 0.25 "$IMAGE" node -e "$CPU_JS" 2>&1 | awk '/^MS / && $3 == "true" { print $2 }' || true)
   if [ -z "$fast" ] || [ -z "$slow" ]; then
     fail "an app limited to a quarter of a core is slowed down" "no time came back (no limit: '${fast:-none}', limited: '${slow:-none}')"
   elif awk -v f="$fast" -v s="$slow" 'BEGIN { exit !(s >= 2.5 * f) }'; then
@@ -485,9 +493,17 @@ section_limits() {
     if [ "$free" != "wrote 16" ]; then
       fail "an app writes 16 MB in a folder with no quota (control)" "it printed '$free'"
     else
+      # It must have written inside the quota first, then be refused for the quota (not for anything else).
+      done_mb=${over##* }
       case "$over" in
-        failed*) pass "an app can't write 16 MB in its folder under an 8 MB quota (it got: $over; control in a folder with no quota: wrote 16)" ;;
-        *) fail "an app can't write 16 MB in its folder under an 8 MB quota" "it printed '${over:-nothing}'" ;;
+        "failed EDQUOT "[0-9]* | "failed ENOSPC "[0-9]*)
+          if [ "$done_mb" -ge 4 ]; then
+            pass "an app writes $done_mb MB in its folder, then can't write more under an 8 MB quota (${over%% [0-9]*}); with no quota it writes 16 (control)"
+          else
+            fail "an app can't write 16 MB in its folder under an 8 MB quota" "it was refused after only $done_mb MB: '$over'"
+          fi
+          ;;
+        *) fail "an app can't write 16 MB in its folder under an 8 MB quota" "it printed '${over:-nothing}' (wanted a refusal for the quota, EDQUOT or ENOSPC)" ;;
       esac
     fi
     /usr/local/sbin/codeqlick-runner-quota clear "$q" 3999999001 || fail "the quota can be removed again"

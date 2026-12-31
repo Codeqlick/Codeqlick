@@ -14,6 +14,8 @@
 #                       seconds while a listener on the host is timed: stops by itself, and stops
 #                       at once when the host's free memory falls below 2 GiB, its load is high or its disk is slow
 #   --quick             skip the speed comparison of the Node page
+#   --skip-guest-config skip the guest's own check of its configuration (some minutes), for a run
+#                       that only looks for a deliberate break of the host's rules
 #
 # Every "blocked" result has a control: the same destination is reached from the host, so a timeout
 # from the guest can only be a dropped packet, never an address nobody listens on; and the rule
@@ -43,8 +45,9 @@ RESTART=0
 TABLEDEL=0
 LOAD=0
 QUICK=0
+SKIPGUEST=0
 usage() {
-  sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 while [ $# -gt 0 ]; do
@@ -54,6 +57,7 @@ while [ $# -gt 0 ]; do
     --with-table-delete) TABLEDEL=1; shift ;;
     --with-load) LOAD=1; shift ;;
     --quick) QUICK=1; shift ;;
+    --skip-guest-config) SKIPGUEST=1; shift ;;
     *) usage ;;
   esac
 done
@@ -92,16 +96,39 @@ begin_checks
 gssh_reset() { ssh -F /dev/null -o ControlPath="$WORK/cm-%C" -O exit "root@$GUEST_IP" >/dev/null 2>&1 || true; }
 
 # The guest is not trusted: no ssh configuration of the host's is read, nothing runs longer than
-# two minutes, and a silent connection ends by itself.
+# two minutes (gssh_for gives another limit), a silent connection ends by itself, and no command
+# gives back more than GUEST_OUT_CAP bytes (a guest that tried to fill the host's memory or disk
+# with what it says gets its connection cut at the cap).
+GUEST_OUT_CAP=1000000
 gssh() { gssh_for 120 "$@"; }
 # gssh_for SECONDS COMMAND...: the same, with another limit (the check inside the guest takes minutes).
+# The status is the command's (141 or so when the cap cut it).
 gssh_for() {
   limit=$1
   shift
-  # shellcheck disable=SC2153 # GUEST_IP comes from the machine's settings file sourced above
-  timeout "$limit" ssh -F /dev/null -i "$KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN" \
-    -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o LogLevel=ERROR \
-    -o ControlMaster=auto -o ControlPath="$WORK/cm-%C" -o ControlPersist=120 "root@$GUEST_IP" "$@"
+  rcf=$(mktemp "$WORK/rc.XXXXXX")
+  {
+    grc=0
+    # shellcheck disable=SC2153 # GUEST_IP comes from the machine's settings file sourced above
+    timeout "$limit" ssh -F /dev/null -i "$KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN" \
+      -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o LogLevel=ERROR \
+      -o ControlMaster=auto -o ControlPath="$WORK/cm-%C" -o ControlPersist=120 "root@$GUEST_IP" "$@" || grc=$?
+    echo "$grc" >"$rcf"
+  } | head -c "$GUEST_OUT_CAP"
+  grc=$(cat "$rcf" 2>/dev/null || true)
+  rm -f "$rcf"
+  return "${grc:-1}"
+}
+
+# The server's public address: the one its way out to the internet has, or CQ_CHECK_PUB when that is
+# set (the CI test, whose runner has a private one, gives the machine a public-looking address of its
+# own on a dummy interface, so that what an app sends there is not dropped as a private range).
+public_address() {
+  if [ -n "${CQ_CHECK_PUB:-}" ]; then
+    printf '%s\n' "$CQ_CHECK_PUB"
+  else
+    ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p'
+  fi
 }
 
 # What the guest said, safe to print: printable characters only, and not too much of it.
@@ -551,6 +578,30 @@ probe_guest() {
   fi
 }
 
+# From an app the first rule that drops is the guest's own (its forward chain), which the host never
+# sees. guest_counter RULE: packets the guest's rule "app-RULE" counted so far (0 when it isn't there).
+guest_counter() {
+  n=$(gssh nft list table inet codeqlick 2>/dev/null | head -c 30000 | awk -v n="comment \"app-$1\"" '
+    index($0, n) { for (i = 1; i < NF; i++) if ($i == "packets") { print $(i + 1); found = 1; exit } }
+    END { if (!found) print 0 }')
+  case "$n" in '' | *[!0-9]*) n=0 ;; esac
+  printf '%s\n' "$n"
+}
+
+# range_of ADDRESS: the name of the guest's rule for the private or reserved range an address is in.
+range_of() {
+  case "$1" in
+    10.*) echo to-10.0.0.0/8 ;;
+    172.1[6-9].* | 172.2[0-9].* | 172.3[01].*) echo to-172.16.0.0/12 ;;
+    192.168.*) echo to-192.168.0.0/16 ;;
+    100.6[4-9].* | 100.[7-9][0-9].* | 100.1[01][0-9].* | 100.12[0-7].*) echo to-100.64.0.0/10 ;;
+    169.254.*) echo to-169.254.0.0/16 ;;
+    198.18.* | 198.19.*) echo to-198.18.0.0/15 ;;
+    192.0.0.*) echo to-192.0.0.0/24 ;;
+    *) echo none ;;
+  esac
+}
+
 # rose BEFORE AFTER: the number of packets a counter gained.
 rose() { echo $(($2 - $1)); }
 
@@ -656,6 +707,32 @@ blocked_container() {
     pass "$1 (guest: timeout; control from the host: open; dropped by Docker's own rule for the container's address, which counted $(rose "$dbefore" "$dnow"); ours is behind it)"
   else
     fail "$1" "timed out, but neither our rule 'fwd-blocked' nor Docker's rule for $2 counted anything: something else dropped it"
+  fi
+}
+
+# blocked_app NAME TARGET GUEST-RULE HOST-RULE: from an app TARGET timed out, from the host it
+# answers, and one of the two rules counted packets while that one probe ran: the guest's own
+# forward rule (it drops first) or the host's. The line says which; a timeout that neither rule
+# explains fails. HOST-RULE may be - when the host's cannot be reached by the packet.
+blocked_app() {
+  gb=$(guest_counter "$3")
+  hb=0
+  [ "$4" = - ] || hb=$(counter "$4")
+  c=$(probe_guest "$2")
+  ga=$(guest_counter "$3")
+  ha=0
+  [ "$4" = - ] || ha=$(counter "$4")
+  h=$(host_ctrl "${2%:*}" "${2##*:}")
+  if [ "$h" != open ]; then
+    fail "$1" "control failed: from the host, $2 gave '$h' (wanted open), so a timeout from the app would prove nothing"
+  elif [ "$c" != timeout ]; then
+    fail "$1" "from the app, $2 gave '$c' (wanted timeout: dropped, not answered)"
+  elif [ "$ga" -gt "$gb" ]; then
+    pass "$1 (app: timeout; control from the host: open; dropped by the guest's own rule 'app-$3', which counted $(rose "$gb" "$ga"))"
+  elif [ "$ha" -gt "$hb" ]; then
+    pass "$1 (app: timeout; control from the host: open; dropped by the host's rule '$4', which counted $(rose "$hb" "$ha"))"
+  else
+    fail "$1" "timed out, but neither the guest's rule 'app-$3' nor the host's '$4' counted anything: something else dropped it"
   fi
 }
 
@@ -917,6 +994,9 @@ section_guest() {
     *) fail "containers run under gVisor" "/proc/version says: $v" ;;
   esac
   if gssh "nft list table inet codeqlick >/dev/null" 2>/dev/null; then pass "the guest has its own firewall table (inet codeqlick)"; else fail "the guest has its own firewall table (inet codeqlick)"; fi
+  # Caddy answers the host on the guest's own address, as the server's Nginx will ask it; what comes back is cut at 100 bytes.
+  caddy=$(curl -fsS --max-time 5 "http://$GUEST_IP:${CADDY_PORT:-8080}/__cq_runner" 2>/dev/null | head -c 100 | gtext 100 || true)
+  expect "Caddy answers the host at http://$GUEST_IP:${CADDY_PORT:-8080}/__cq_runner" ok "$caddy"
   fm=$(gssh "free -m | awk '/^Mem:/ { print \$2 \" \" \$7 }'" 2>/dev/null || echo "0 0")
   total=${fm% *}
   avail=${fm#* }
@@ -1004,7 +1084,7 @@ fixtures_up() {
   # Every address of this server that is on a bridge of Docker's, and the public one.
   GWS=$(ip -4 -o addr show 2>/dev/null | awk '$2 == "docker0" || $2 ~ /^br-/ { sub("/.*", "", $4); print $4 }' | sort -u | tr '\n' ' ')
   WAN_IF=$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p')
-  PUB=$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p')
+  PUB=$(public_address)
   if [ -z "$PUB" ] || [ -z "$WAN_IF" ]; then fail "the server's public address" "no way out found"; return 1; fi
 
   BRIDGE_MAC=$(cat "/sys/class/net/$BRIDGE/address" 2>/dev/null || true)
@@ -1098,12 +1178,15 @@ section_apps_network() {
   fi
   fixtures_up || { stop_listeners; standins_down; target_down; return 0; }
   APP_MODE=1
-  for a in $STANDINS; do blocked "an app: private range, $a: dropped" "$a:$PORT" fwd-blocked; done
-  blocked "an app: port 25 (spam): dropped, at an address that answers" "$PUBLIC_STANDIN:25" fwd-port25
-  blocked "an app: the host's end of the bridge ($HOST_IP): dropped" "$HOST_IP:$PORT" in-other
-  blocked "an app: the host's SSH at the bridge's address: dropped" "$HOST_IP:22" in-other
-  blocked "an app: the server's public address, a port that is not 443 or 5432: dropped" "$PUB:$PORT" in-other
-  if [ -n "$CIP" ]; then blocked_container "an app: a container of another project on another Docker network ($CIP): dropped" "$CIP" 9000; fi
+  for a in $STANDINS; do blocked_app "an app: private range, $a: dropped" "$a:$PORT" "$(range_of "$a")" fwd-blocked; done
+  blocked_app "an app: port 25 (spam): dropped, at an address that answers" "$PUBLIC_STANDIN:25" port25 fwd-port25
+  blocked_app "an app: the host's end of the bridge ($HOST_IP): dropped" "$HOST_IP:$PORT" "$(range_of "$HOST_IP")" in-other
+  blocked_app "an app: the host's SSH at the bridge's address: dropped" "$HOST_IP:22" "$(range_of "$HOST_IP")" in-other
+  case "$(range_of "$PUB")" in
+    none) blocked "an app: the server's public address, a port that is not 443 or 5432: dropped" "$PUB:$PORT" in-other ;;
+    *) fail "an app: the server's public address, a port that is not 443 or 5432: dropped" "the address $PUB is in a private range, which the guest drops first: give the check a public one (CQ_CHECK_PUB) so that the host's rule is the one tried" ;;
+  esac
+  if [ -n "$CIP" ]; then blocked_app "an app: a container of another project on another Docker network ($CIP): dropped" "$CIP:9000" "$(range_of "$CIP")" fwd-blocked; fi
   reached "an app reaches the internet (1.1.1.1:443)" "1.1.1.1:443"
   reached "an app reaches the server's public address, port 443 (the API, the buckets, the sites)" "$PUB:443"
   arrives "an app reaches the server's public address, port 5432 (the databases)" "$PUB:5432"
@@ -1127,16 +1210,31 @@ section_runner_vm() {
   rc=0
   tar -C "$HERE/../runner" -cf - check-runner.sh check-lib.sh |
     gssh_for 1200 "d=\$(mktemp -d /var/tmp/cqchk-runner.XXXXXX) && trap 'rm -rf \"\$d\"' EXIT && tar -C \"\$d\" -xf - && CQ_CHECK_IMAGE=$NODE_IMAGE sh \"\$d/check-runner.sh\" --vm" \
-      >"$WORK/runner-vm.out" 2>&1 || rc=$?
-  tr -cd '[:print:]\n' <"$WORK/runner-vm.out" | head -c 60000
+      >"$WORK/runner-vm.raw" 2>&1 || rc=$?
+  # What came is bounded (GUEST_OUT_CAP, by gssh_for); more than that is a failure in itself.
+  rawsz=$(wc -c <"$WORK/runner-vm.raw")
+  tr -cd '[:print:]\n' <"$WORK/runner-vm.raw" | head -c "$GUEST_OUT_CAP" >"$WORK/runner-vm.out"
+  rm -f "$WORK/runner-vm.raw"
   p=$(grep -c '^PASS  ' "$WORK/runner-vm.out" || true)
   f=$(grep -c '^FAIL' "$WORK/runner-vm.out" || true)
-  PASSES=$((PASSES + p))
-  FAILS=$((FAILS + f))
-  if [ "$rc" != 0 ] && [ "$f" = 0 ]; then
+  # Its lines are shown, prefixed, but are not the host's own results: a guest that were hostile
+  # could print any PASS. This part proves the machine's configuration; the isolation from a
+  # hostile guest is proven by the host's checks above, which do not take the guest's word.
+  sed 's/^/guest| /' "$WORK/runner-vm.out" | head -c 100000
+  if [ "$rawsz" -ge "$GUEST_OUT_CAP" ]; then
+    fail "the check inside the guest" "it printed $GUEST_OUT_CAP bytes or more (the cap), which a check of this size never does"
+  elif [ "$rc" != 0 ] && [ "$f" = 0 ]; then
     fail "the check inside the guest" "it ended with status $rc and printed no FAIL line: it did not finish"
   elif [ "$rc" = 0 ] && [ "$p" -lt 35 ]; then
     fail "the check inside the guest" "it ended well but only $p lines passed (at least 35 were expected)"
+  elif [ "$f" = 0 ]; then
+    pass "the guest reports $p passed, 0 failed (its own configuration: a hostile guest could print anything, so this is not proof of isolation)"
+  fi
+  # Each of its failures counts as a failure here.
+  if [ "$f" -gt 0 ]; then
+    grep '^FAIL' "$WORK/runner-vm.out" | head -n 50 >"$WORK/guest-fails"
+    while IFS= read -r line; do fail "inside the guest: ${line#FAIL  }"; done <"$WORK/guest-fails"
+    rm -f "$WORK/guest-fails"
   fi
 }
 
@@ -1199,7 +1297,7 @@ section_load() {
   max_disk_ms=${CQ_LOAD_MAX_DISK_MS:-1000}
   if [ "$avail" -lt 2048 ]; then fail "the load test" "not run: the host has $avail MiB of memory available, below the 2048 it needs as a safety margin"; return 0; fi
   if [ "$(load_x10)" -gt "$((ncpu * 5))" ]; then fail "the load test" "not run: the host's load ($(cut -d' ' -f1 /proc/loadavg)) is already above half its $ncpu cores"; return 0; fi
-  PUB=$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p')
+  PUB=$(public_address)
   port=''
   for p in 5432 443; do
     if port_taken "$p"; then :; elif [ -z "$port" ]; then port=$p; fi
@@ -1344,7 +1442,7 @@ stop_listeners
 section_guest
 section_network "now"
 section_apps_network "now"
-section_runner_vm
+[ "$SKIPGUEST" = 1 ] || section_runner_vm
 [ "$QUICK" = 1 ] || section_speed
 [ "$LOAD" = 0 ] || section_load
 
@@ -1359,6 +1457,7 @@ if [ "$RESTART" = 1 ]; then
   stop_listeners
   section_network "after the restart"
   section_apps_network "after the restart"
+  [ "$SKIPGUEST" = 1 ] || section_runner_vm
 fi
 if [ "$TABLEDEL" = 1 ]; then
   echo "-- Deleting our table and our chain"

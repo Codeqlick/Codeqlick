@@ -5,6 +5,11 @@
   ansible.builtin.stat:
     path: "{{ runner_apps_image }}"
   register: runner_img
+- name: A leftover of a stopped run is not an image, and is gone before the free space is read (it would count as used)
+  ansible.builtin.file:
+    path: "{{ runner_apps_image }}.new"
+    state: absent
+  when: not runner_img.stat.exists
 - name: Free space where the image goes (GB)
   ansible.builtin.command: df -BG --output=avail /var/lib
   register: runner_df
@@ -28,13 +33,21 @@
       The apps' disks need at least {{ runner_min_disk_gb }} GB and the system must keep 5 GB free:
       {{ runner_free_gb }} GB are free, {{ runner_img_gb }} GB were asked for (--disk-gb).
   when: not runner_img.stat.exists
+- name: The image that exists is the size asked for
+  ansible.builtin.assert:
+    that:
+      - runner_img.stat.size == (runner_disk_gb | int) * 1024 * 1024 * 1024
+    fail_msg: >-
+      The apps' disk ({{ runner_apps_image }}) is {{ (runner_img.stat.size / 1073741824) | round(1) }} GB and
+      {{ runner_disk_gb }} GB were asked for. An existing disk is never resized (it holds the apps' data):
+      ask for the size it has, or move the apps off, remove the disk and run again.
+  when:
+    - runner_img.stat.exists
+    - runner_mode == 'vm'
+    - runner_disk_gb | string | length > 0
 - name: Make the image under another name, so a stopped run leaves nothing to trust
   when: not runner_img.stat.exists
   block:
-    - name: A leftover of a stopped run counts as used space
-      ansible.builtin.file:
-        path: "{{ runner_apps_image }}.new"
-        state: absent
     - name: Reserve the space (not sparse)
       ansible.builtin.command: fallocate --length {{ runner_img_gb }}G {{ runner_apps_image }}.new
       changed_when: true
