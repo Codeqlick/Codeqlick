@@ -1223,8 +1223,8 @@ leaves it; the run prints only its fingerprint, which is not a secret.
    this runner yet (401): normal until the owner adds this machine ...`. **That is a pass, not a failure:**
    the runner waits, asks again once a minute and starts nothing.
 5. In the panel: Admin -> Cloud -> Máquinas de apps, add a machine with a name, `OWNER`, the address and
-   the fingerprint from step 2. Within a minute the runner is accepted: run step 4 again and the line says
-   "the API accepts the runner". Start the test app from Admin -> Cloud; on the server it answers with
+   the fingerprint from step 2. The runner is accepted within a minute or so: wait two
+   minutes, run step 4 again and the line says "the API accepts the runner". Start the test app from Admin -> Cloud; on the server it answers with
    `curl -s -H 'Host: test-app.internal' -H 'X-Forwarded-Proto: https' http://198.18.0.2:8080/`.
 6. A new token (if the old one could have been seen): `sudo sh deploy/production/run.sh --tags apps -e
    apps_state=present -e runner_new_token=true`, copy the new fingerprint, and change it in the panel.

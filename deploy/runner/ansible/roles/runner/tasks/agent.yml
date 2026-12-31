@@ -50,15 +50,21 @@
     owner: root
     group: root
     mode: "0755"
-- name: Is Node unpacked already (the folder only appears whole, see below)
-  ansible.builtin.stat:
-    path: "{{ runner_node_dir }}/node-v{{ runner_node_version }}-linux-x64"
+- name: Is that Node unpacked already, and does it run
+  ansible.builtin.command:
+    argv: ["{{ runner_node_dir }}/node-v{{ runner_node_version }}-linux-x64/bin/node", "--version"]
   register: runner_node_unpacked
-- name: Nothing left of an unpacking that was cut short
+  check_mode: false
+  changed_when: false
+  failed_when: false
+- name: Nothing left of an unpacking that was cut short, or of a Node that does not run
   ansible.builtin.file:
-    path: "{{ runner_node_dir }}/.unpacking"
+    path: "{{ item }}"
     state: absent
-  when: not runner_node_unpacked.stat.exists
+  loop:
+    - "{{ runner_node_dir }}/.unpacking"
+    - "{{ runner_node_dir }}/node-v{{ runner_node_version }}-linux-x64"
+  when: runner_node_unpacked.stdout | default('') != 'v' ~ runner_node_version
 - name: The folder to unpack in
   ansible.builtin.file:
     path: "{{ runner_node_dir }}/.unpacking"
@@ -66,7 +72,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: not runner_node_unpacked.stat.exists
+  when: runner_node_unpacked.stdout | default('') != 'v' ~ runner_node_version
 - name: Node, for the runner only, unpacked beside its place (it is not on the PATH of anything else)
   ansible.builtin.unarchive:
     src: "/var/cache/node-v{{ runner_node_version }}-linux-x64.tar.xz"
@@ -74,14 +80,19 @@
     remote_src: true
     owner: root
     group: root
-  when: not runner_node_unpacked.stat.exists
+  when: runner_node_unpacked.stdout | default('') != 'v' ~ runner_node_version
+- name: Node on the disk for good before it is moved (a power cut must not leave empty files)
+  ansible.builtin.command:
+    argv: [sync, --file-system, "{{ runner_node_dir }}/.unpacking"]
+  changed_when: false
+  when: runner_node_unpacked.stdout | default('') != 'v' ~ runner_node_version
 - name: Node in its place, in one step, so that its folder is never half there
   ansible.builtin.command:
     cmd: >-
       mv {{ runner_node_dir }}/.unpacking/node-v{{ runner_node_version }}-linux-x64
       {{ runner_node_dir }}/node-v{{ runner_node_version }}-linux-x64
     creates: "{{ runner_node_dir }}/node-v{{ runner_node_version }}-linux-x64"
-  when: not runner_node_unpacked.stat.exists
+  when: runner_node_unpacked.stdout | default('') != 'v' ~ runner_node_version
 - name: The folder it was unpacked in, empty now
   ansible.builtin.file:
     path: "{{ runner_node_dir }}/.unpacking"
@@ -154,9 +165,12 @@
       set -euo pipefail
       umask 077
       f="{{ runner_token_file }}"
-      if [ "{{ runner_new_token | bool | lower }}" != true ] && [ -f "$f" ] && grep -Eqx 'cqr_[0-9a-f]{64}' "$f"; then
-        echo kept
-        exit 0
+      if [ "{{ runner_new_token | bool | lower }}" != true ] && [ -e "$f" ]; then
+        # 1 is a file of another shape; more is a file that could not be read, which may be a good one.
+        rc=0
+        grep -Eqx 'cqr_[0-9a-f]{64}' "$f" || rc=$?
+        if [ "$rc" -eq 0 ]; then echo kept; exit 0; fi
+        [ "$rc" -eq 1 ] || { echo "the token's file cannot be read" >&2; exit 1; }
       fi
       hex=$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')
       case "$hex" in

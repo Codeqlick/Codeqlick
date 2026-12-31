@@ -593,7 +593,7 @@ section_agent() {
   expect "the unit has no private-device, clock, hostname or kernel-log access" "yes yes yes yes" \
     "$(unit_prop PrivateDevices) $(unit_prop ProtectClock) $(unit_prop ProtectHostname) $(unit_prop ProtectKernelLogs)"
   expect "the unit's files are private to root by default (UMask 0077)" "0077" "$(unit_prop UMask)"
-  expect "the unit is started again however often it stops" "0" "$(unit_prop StartLimitIntervalUSec | sed 's/^infinity$/0/;s/^0$/0/')"
+  expect "the unit is started again however often it stops" "0" "$(unit_prop StartLimitIntervalUSec)"
   expect "the unit's file system is read-only except the apps' disk and the runner's state" "strict" "$(unit_prop ProtectSystem)"
   expect "the unit's writable folders are those two" "$MNT /var/lib/codeqlick-runner-state" "$(unit_prop ReadWritePaths | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')"
   expect "the unit hides /home" yes "$(unit_prop ProtectHome)"
@@ -655,42 +655,42 @@ section_agent() {
   echo "   What the runner says"
   # A fresh runner has not been added in Admin -> Cloud yet: the API refuses it (401) once a minute, and that is
   # the normal state until the owner gives the panel its address and fingerprint. Anything else is a fault.
+  # The runner logs one line when a round with the API goes well after a start or a failure, and one for every
+  # round that fails: whichever is newest, since this start, is its state. A failure gets time to end (an API
+  # being released, or a refusal that ended: it is asked again after a minute); a first refusal does not need it.
   since=$(unit_prop ActiveEnterTimestamp)
+  run=$(unit_prop InvocationID)
   started=$(date -d "$since" +%s 2>/dev/null || echo 0)
-  # What a list saved earlier proves is only that the API once accepted the runner: it is believed only when the
-  # service has been up longer than a whole round (the first sync after 5 seconds, then every 30, and 5 more
-  # for the answer) and has logged no failure, refusal or invalid list since it started.
-  settle=35
   i=0
   state=''
   line=''
-  while [ "$i" -lt 80 ]; do
-    now=$(date +%s)
-    line=$(journalctl -u codeqlick-runner.service --no-pager -o short-unix --since "$since" 2>/dev/null | grep -E 'does not accept the runner|sync failed|the API answered|invalid list:|the saved list is not valid|cannot be kept|tick failed' | tail -n 1 || true)
-    ts=${line%%.*}
-    case "$ts" in '' | *[!0-9]*) ts=0 ;; esac
-    if [ "$ts" -gt 0 ] && [ $((now - ts)) -le 90 ]; then
-      state=problem
-      break
-    elif [ -f "$CQ_STATE_DIR/list.json" ] && [ "$started" -gt 0 ] && [ $((now - started)) -gt "$settle" ] && [ "$ts" -eq 0 ]; then
-      state=accepted
-      break
-    fi
+  while [ "$i" -lt 100 ]; do
+    line=$(journalctl "_SYSTEMD_INVOCATION_ID=${run:-none}" --no-pager -o cat 2>/dev/null | grep -E 'the API accepts the runner|does not accept the runner|sync failed|invalid list:|the saved list is not valid|cannot be kept|tick failed' | tail -n 1 || true)
+    case "$line" in
+      'the API accepts the runner'*) state=accepted; break ;;
+      *'does not accept the runner (401)'*)
+        state=problem
+        if [ ! -f "$CQ_STATE_DIR/list.json" ]; then break; fi ;;
+      '')
+        # A log cleaned since then: with a list held, and no failure logged in longer than any round takes.
+        if [ -f "$CQ_STATE_DIR/list.json" ] && [ "$started" -gt 0 ] && [ $(($(date +%s) - started)) -gt 100 ]; then state=accepted; break; fi ;;
+      *) state=problem ;;
+    esac
     i=$((i + 1))
     sleep 1
   done
   case "$state:$line" in
     problem:*"does not accept the runner (401)"*)
       if [ -f "$CQ_STATE_DIR/list.json" ]; then
-        fail "the API accepted this runner before, and now refuses it (401)" "the machine was accepted earlier: the token is a new one, or the machine is no longer trusted in Admin -> Cloud -> Apps' machines (its address or the token's fingerprint changed)"
+        fail "the API accepted this runner before, and now refuses it (401)" "the token is a new one, or the machine is no longer trusted in Admin -> Cloud -> Apps' machines (its address or the token's fingerprint changed)"
       else
         pass "the API does not accept this runner yet (401): normal until the owner adds this machine, with its address and the token's fingerprint, in Admin -> Cloud -> Apps' machines; the runner waits, asks again once a minute and starts nothing"
       fi ;;
     problem:*)
-      fail "the runner talks to the API without a refusal or a failure" "$(printf '%s' "$line" | cut -d' ' -f4- | gtext_line)" ;;
+      fail "the runner talks to the API without a refusal or a failure" "$(printf '%s' "$line" | gtext_line)" ;;
     accepted:*)
-      pass "the API accepts the runner (it holds a list from the API, and the runner has run over a whole round of syncs with no failure)" ;;
-    *) fail "the runner has talked to the API" "after 80 seconds it neither logged a refusal nor saved a list" ;;
+      pass "the API accepts the runner (its last round with the API went well)" ;;
+    *) fail "the runner has talked to the API" "after 100 seconds it logged neither a round that went well nor a failure" ;;
   esac
   expect "the saved list, if there is one, is root's and mode 600 (it holds the apps' variables)" "" \
     "$(if [ -f "$CQ_STATE_DIR/list.json" ]; then [ "$(stat -c '%U:%G %a' "$CQ_STATE_DIR/list.json")" = 'root:root 600' ] || echo wrong; fi)"
