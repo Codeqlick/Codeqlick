@@ -102,7 +102,7 @@ gssh_reset() { ssh -F /dev/null -o ControlPath="$WORK/cm-%C" -O exit "root@$GUES
 GUEST_OUT_CAP=1000000
 gssh() { gssh_for 120 "$@"; }
 # gssh_for SECONDS COMMAND...: the same, with another limit (the check inside the guest takes minutes).
-# The status is the command's (not zero when the cap cut it). Two pipes, one per stream: 3 carries the
+# The status is the command's (usually not zero when the cap cut it; the size is what tells). Two pipes, one per stream: 3 carries the
 # errors to the second cap, 4 the capped output past it, so a caller's 2>&1 or 2>/dev/null still works.
 # Never send both to one FILE: Ubuntu 26.04's head splices its pipe into the file, and two of them on
 # the same one can wait for each other for ever. To a pipe, a variable or two files it is fine.
@@ -1307,11 +1307,20 @@ section_load() {
   echo "-- The guest at full load: memory, CPU, a modest disk write and connections for about 30 seconds"
   if [ "${GUEST_UP:-0}" != 1 ]; then fail "the load test" "the guest does not answer"; return 0; fi
   ncpu=$(nproc)
-  avail=$(free_mib)
   abort_mib=${CQ_LOAD_ABORT_BELOW_MIB:-2048}
   max_disk_ms=${CQ_LOAD_MAX_DISK_MS:-1000}
+  # The checks before this one leave a load of their own behind, and the figure is an average that
+  # takes a minute or two to come down: wait for it, with the same limit, before giving up.
+  waited=0
+  while [ "$(load_x10)" -gt "$((ncpu * 5))" ] && [ "$waited" -lt 300 ]; do
+    [ "$waited" -gt 0 ] || echo "      the host's load is $(cut -d' ' -f1 /proc/loadavg), above half its $ncpu cores: waiting for it to come down (5 minutes at most)"
+    sleep 5
+    waited=$((waited + 5))
+  done
+  if [ "$(load_x10)" -gt "$((ncpu * 5))" ]; then fail "the load test" "not run: after $waited seconds the host's load ($(cut -d' ' -f1 /proc/loadavg)) is still above half its $ncpu cores"; return 0; fi
+  # Read after the wait: what was free five minutes ago says nothing about now.
+  avail=$(free_mib)
   if [ "$avail" -lt 2048 ]; then fail "the load test" "not run: the host has $avail MiB of memory available, below the 2048 it needs as a safety margin"; return 0; fi
-  if [ "$(load_x10)" -gt "$((ncpu * 5))" ]; then fail "the load test" "not run: the host's load ($(cut -d' ' -f1 /proc/loadavg)) is already above half its $ncpu cores"; return 0; fi
   PUB=$(public_address)
   port=''
   for p in 5432 443; do
@@ -1406,7 +1415,7 @@ section_load() {
   fi
   case "$line" in
     "connected "*) pass "the guest's own report: $line" ;;
-    *) fail "the guest's load ran" "its report: '${line:-nothing}'" ;;
+    *) fail "the guest's load ran" "its report: '${line:-nothing}'; its errors: '$(gtext 200 <"$WORK/stress.err" | tr '\n' ' ')'" ;;
   esac
   if [ "$target" = - ]; then
     printf 'SKIP  the connection cap was not tried here: ports 443 and 5432 of the server'"'"'s address are both in use or redirected, and the load never goes near a site or a database (CI tries it where they are free)\n'
