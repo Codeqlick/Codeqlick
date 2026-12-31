@@ -169,6 +169,19 @@ describe('the artifact download', () => {
     );
   });
 
+  it('is the network, not the artifact, when it ends cleanly with fewer bytes than announced', async () => {
+    handler = (_req, res) =>
+      res.writeHead(200, { 'Transfer-Encoding': 'chunked' }).end(body.subarray(0, 5));
+    await assert.rejects(
+      new Api(base, 't').download('a', announced, sink().open, signal),
+      (error: unknown) => {
+        assert.ok(error instanceof Error && !(error instanceof AppFault));
+        assert.match(error.message, /ended after 5 of/);
+        return true;
+      },
+    );
+  });
+
   it('stops when cancelled', async () => {
     handler = () => undefined;
     const controller = new AbortController();

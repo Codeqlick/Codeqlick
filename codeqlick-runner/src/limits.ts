@@ -43,6 +43,8 @@ export const LIMITS = {
 
 export const TIMING = {
   syncMs: 5_000,
+  /** Pulling an image: all of it, however long Docker takes. */
+  pullWithinMs: 10 * 60_000,
   /** After a route goes out nothing starts for this long: longer than Caddy's dial timeout. */
   addressQuarantineMs: 3_000,
   /** A `401` is tried again once a minute. */

@@ -33,18 +33,17 @@ describe('the API answer', () => {
     assert.equal('unknown' in (item ?? {}), false);
   });
 
-  it('accepts an empty list and the variables as a list of pairs', () => {
+  it('accepts an empty list and variables with line breaks', () => {
     assert.deepEqual(parseList({ instances: [] }), []);
-    const [item] = parseList(
-      one({ env: [{ name: 'X', value: 'a\nb' }] }).instances.length
-        ? one({ env: [{ name: 'X', value: 'a\nb' }] })
-        : {},
-    );
+    const [item] = parseList(one({ env: { X: 'a\nb' } }));
     assert.deepEqual(item?.env, [['X', 'a\nb']]);
   });
 
-  it('accepts the Node version as a number or as its text', () => {
+  it('takes the Node version and the variables only in the API form', () => {
     assert.equal(parseList(one({ nodeVersion: '22' }))[0]?.nodeVersion, 22);
+    refuses(one({ nodeVersion: 22 }), /nodeVersion/);
+    refuses(one({ nodeVersion: '18' }), /nodeVersion/);
+    refuses(one({ env: [{ name: 'X', value: '1' }] }), /env must be/);
   });
 
   it('refuses what is not { instances: [] }', () => {
@@ -168,19 +167,9 @@ describe('the API answer', () => {
     refuses(one({ env: { A: 1 } }), /variable A/);
     refuses(one({ env: { A: 'a\0b' } }), /variable A/);
     refuses(one({ env: { A: null } }), /variable A/);
-    refuses(
-      one({
-        env: [
-          { name: 'A', value: '1' },
-          { name: 'A', value: '2' },
-        ],
-      }),
-      /repeated/,
-    );
-    refuses(one({ env: [{ name: 5, value: '1' }] }), /invalid name/);
+    refuses(one({ env: { '1A': '1' } }), /invalid name/);
     refuses(one({ env: 'A=1' }), /env must be/);
     refuses(one({ env: null }), /env must be/);
-    refuses(one({ env: [1] }), /env entries/);
   });
 
   it('refuses variables over 64 KB between them, and keeps __proto__ a plain name', () => {

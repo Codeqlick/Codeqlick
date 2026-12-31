@@ -117,7 +117,10 @@ export class Api {
       hash.update(chunk);
       await out.write(chunk);
     }
-    if (hash.digest('hex') !== announced.sha256 || received !== announced.bytes)
+    // Fewer bytes than announced is a download that was cut: the network's, never the artifact's.
+    if (received < announced.bytes)
+      throw new Error(`the download ended after ${received} of ${announced.bytes} bytes`);
+    if (hash.digest('hex') !== announced.sha256)
       throw new AppFault('the artifact does not match its SHA-256');
   }
 }

@@ -57,15 +57,9 @@ export function validHost(host: string): boolean {
 }
 
 function environment(value: unknown): Array<readonly [string, string]> {
-  const pairs: Array<[string, unknown]> = [];
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      if (!isRecord(item)) throw new InvalidList('env entries must be { name, value }');
-      pairs.push([item.name as string, item.value]);
-    }
-  } else if (isRecord(value)) {
-    for (const [name, content] of Object.entries(value)) pairs.push([name, content]);
-  } else throw new InvalidList('env must be an object or a list of { name, value }');
+  // The API's form, and the only one: an object of names and texts.
+  if (!isRecord(value)) throw new InvalidList('env must be an object of names and texts');
+  const pairs: Array<[string, unknown]> = Object.entries(value);
   const seen = new Set<string>();
   let bytes = 0;
   const out: Array<readonly [string, string]> = [];
@@ -88,9 +82,16 @@ function definition(raw: unknown): Definition {
   if (typeof raw.id !== 'string' || !UUID.test(raw.id)) throw new InvalidList('id must be a UUID');
   if (typeof raw.host !== 'string' || !validHost(raw.host))
     throw new InvalidList('host must be a plain host name');
-  const version = typeof raw.nodeVersion === 'string' ? Number(raw.nodeVersion) : raw.nodeVersion;
-  if (version !== 20 && version !== 22 && version !== 24)
-    throw new InvalidList('nodeVersion must be 20, 22 or 24');
+  // The API's form, and the only one: the text "20", "22" or "24".
+  const version =
+    raw.nodeVersion === '20'
+      ? 20
+      : raw.nodeVersion === '22'
+        ? 22
+        : raw.nodeVersion === '24'
+          ? 24
+          : 0;
+  if (version === 0) throw new InvalidList('nodeVersion must be "20", "22" or "24"');
   const startCommand = text(raw.startCommand, 'startCommand', LIMITS.startCommandChars);
   if (startCommand.trim() === '') throw new InvalidList('startCommand is empty');
   const healthPath = text(raw.healthPath, 'healthPath', LIMITS.healthPathChars);

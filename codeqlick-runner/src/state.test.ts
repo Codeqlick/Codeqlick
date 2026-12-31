@@ -85,3 +85,16 @@ describe('the saved state', () => {
     void ID_B;
   });
 });
+
+describe('a write that fails', () => {
+  it('leaves no temporary file behind', async () => {
+    const dir = await folder();
+    const target = join(dir, 'x.json');
+    // A folder where the file should go: the rename fails after the temporary file is written.
+    await import('node:fs/promises').then(({ mkdir }) =>
+      mkdir(join(target, 'inside'), { recursive: true }),
+    );
+    await assert.rejects(writeFileAtomic(target, '{}'));
+    assert.deepEqual(await readdir(dir), ['x.json']);
+  });
+});

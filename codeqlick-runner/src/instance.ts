@@ -181,9 +181,7 @@ export class Instance {
           // the health check.
           if (!adopted.routed) {
             this.setState('starting');
-            await this.ports.health(definition, container, signal);
-            await this.holdIfFlapping(container, signal);
-            await this.ports.routeIn(definition, container, signal);
+            await this.bringUp(container, signal);
           }
         } else {
           this.setState('preparing');
@@ -191,15 +189,18 @@ export class Instance {
           this.setState('starting');
           container = await this.ports.startContainer(definition, signal);
           this.current = container;
-          await this.ports.health(definition, container, signal);
-          await this.holdIfFlapping(container, signal);
-          await this.ports.routeIn(definition, container, signal);
+          await this.bringUp(container, signal);
         }
         if (signal.aborted) break;
         this.error = null;
         this.output = null;
         this.setState('running');
-        await this.ports.markRan(definition);
+        // Only a note: failing to write it never costs the app its container.
+        try {
+          await this.ports.markRan(definition);
+        } catch (error) {
+          this.ports.log(`instance ${definition.id}: not noted as run: ${describeError(error)}`);
+        }
         const runningSince = this.ports.now();
         const exit = await this.ports.waitExit(container, signal);
         if (!exit || signal.aborted) break;
@@ -216,6 +217,33 @@ export class Instance {
             );
           break;
         }
+      }
+    }
+  }
+
+  /**
+   * The check, the wait for a flapping app and the route. A container that is alive is never
+   * deleted because Caddy, Docker or the disk did not answer: only its end or the app's fault
+   * (both thrown to the caller) end it. Anything else is tried again from the check.
+   */
+  private async bringUp(container: RunningContainer, signal: AbortSignal): Promise<void> {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await this.ports.health(this.definition, container, signal);
+        await this.holdIfFlapping(container, signal);
+        await this.ports.routeIn(this.definition, container, signal);
+        return;
+      } catch (error) {
+        if (signal.aborted || error instanceof ContainerEnded || error instanceof AppFault)
+          throw error;
+        this.error = describeError(error);
+        this.output = null;
+        this.setState('starting');
+        const wait = backoffMs(attempt);
+        this.ports.log(
+          `instance ${this.definition.id}: the container is kept, again in ${Math.round(wait / 1000)} s`,
+        );
+        await this.ports.sleep(wait, signal);
       }
     }
   }

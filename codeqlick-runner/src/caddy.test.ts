@@ -69,7 +69,7 @@ describe('Caddy configuration', () => {
     assert.deepEqual(routes[1]?.handle[0], {
       handler: 'reverse_proxy',
       upstreams: [{ dial: '172.17.0.5:3000' }],
-      transport: { protocol: 'http', dial_timeout: DIAL_TIMEOUT },
+      transport: { protocol: 'http', dial_timeout: DIAL_TIMEOUT, keep_alive: { enabled: false } },
       stream_close_delay: STREAM_CLOSE_DELAY,
     });
     assert.equal(STREAM_CLOSE_DELAY, '12h');

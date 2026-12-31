@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, open, readFile, rename } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type Definition, InvalidList, parseList } from './list.ts';
 
@@ -24,12 +24,18 @@ export async function writeFileAtomic(path: string, content: string, mode = 0o60
   const temporary = `${path}.${randomBytes(6).toString('hex')}.tmp`;
   const handle = await open(temporary, 'wx', mode);
   try {
-    await handle.writeFile(content);
-    await handle.sync();
-  } finally {
-    await handle.close();
+    try {
+      await handle.writeFile(content);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await rename(temporary, path);
+  } catch (error) {
+    // A full disk must not also leave its half-written file behind.
+    await rm(temporary, { force: true }).catch(() => undefined);
+    throw error;
   }
-  await rename(temporary, path);
   await fsyncDir(dir);
 }
 
@@ -81,9 +87,11 @@ export class Store {
   }
 
   async writeList(list: readonly Definition[]): Promise<void> {
+    // The API's own form, so what is read back goes through the same checks.
     const instances = list.map((item) => ({
       ...item,
-      env: item.env.map(([name, value]) => ({ name, value })),
+      nodeVersion: String(item.nodeVersion),
+      env: Object.fromEntries(item.env),
     }));
     await writeFileAtomic(this.listPath, JSON.stringify({ instances }));
   }

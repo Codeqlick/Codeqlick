@@ -1,7 +1,8 @@
+import { writeAll } from './writeall.ts';
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { chmod, mkdir, open, readdir, rename, rm, stat } from 'node:fs/promises';
+import { chmod, mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { Api } from './api.ts';
@@ -9,12 +10,15 @@ import { AppFault } from './instance.ts';
 import type { Definition } from './list.ts';
 import { Mutex } from './mutex.ts';
 import { instancesDir, type Settings, tmpDir } from './settings.ts';
-import { fsyncDir } from './state.ts';
+import { fsyncDir, writeFileAtomic } from './state.ts';
 import { ArchiveRefused, unpackTarGz } from './targz.ts';
 
 const run = promisify(execFile);
 
 /** Everything on the apps' disk: artifacts downloaded, unpacked and kept per instance. */
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MARKER = '.artifact';
+
 export class Work {
   private readonly instances: string;
   private readonly tmp: string;
@@ -35,8 +39,15 @@ export class Work {
     await mkdir(this.tmp, { recursive: true, mode: 0o700 });
   }
 
+  /** Never anything but an instance's own folder: a label or a list is not trusted for a path. */
   folder(id: string): string {
+    if (!ID.test(id)) throw new Error('an instance id is a UUID');
     return join(this.instances, id);
+  }
+
+  /** Beside the folder, written once it is in place: the SHA-256 of the artifact it holds. */
+  private marker(id: string): string {
+    return `${this.folder(id)}${MARKER}`;
   }
 
   async exists(id: string): Promise<boolean> {
@@ -47,11 +58,23 @@ export class Work {
     }
   }
 
+  /** Is the folder there, and unpacked from exactly this definition's artifact? */
+  async holds(definition: Definition): Promise<boolean> {
+    if (!(await this.exists(definition.id))) return false;
+    try {
+      return (
+        (await readFile(this.marker(definition.id), 'utf8')).trim() === definition.artifact.sha256
+      );
+    } catch {
+      return false;
+    }
+  }
+
   /** Folders of instances that are not in `keep`: only called once a valid list is held. */
   async sweep(keep: ReadonlySet<string>): Promise<string[]> {
     const removed: string[] = [];
     for (const name of await readdir(this.instances)) {
-      if (keep.has(name)) continue;
+      if (keep.has(name.endsWith(MARKER) ? name.slice(0, -MARKER.length) : name)) continue;
       await rm(join(this.instances, name), { recursive: true, force: true });
       removed.push(name);
     }
@@ -59,15 +82,16 @@ export class Work {
   }
 
   async remove(id: string): Promise<void> {
+    await rm(this.marker(id), { force: true });
     await rm(this.folder(id), { recursive: true, force: true });
   }
 
   /** Download, check, unpack, sync, rename. A folder already there is the artifact, kept. */
   async prepare(definition: Definition, signal: AbortSignal): Promise<void> {
-    if (await this.exists(definition.id)) return;
+    if (await this.holds(definition)) return;
     await this.downloads.run(async () => {
       signal.throwIfAborted();
-      if (await this.exists(definition.id)) return;
+      if (await this.holds(definition)) return;
       const token = randomBytes(6).toString('hex');
       const file = join(this.tmp, `${definition.id}.${token}.tgz`);
       const folder = join(this.tmp, `${definition.id}.${token}.dir`);
@@ -77,7 +101,7 @@ export class Work {
           await this.api.download(
             definition.id,
             definition.artifact,
-            async () => ({ write: (chunk) => handle.write(chunk).then(() => undefined) }),
+            async () => ({ write: (chunk) => writeAll(handle, chunk) }),
             signal,
           );
         } finally {
@@ -94,14 +118,17 @@ export class Work {
         }
         signal.throwIfAborted();
         await syncFolder(folder);
+        // A folder from another artifact of the same app (changed while the runner was down).
+        await this.remove(definition.id);
         await rename(folder, this.folder(definition.id));
         await fsyncDir(this.instances);
+        await writeFileAtomic(this.marker(definition.id), definition.artifact.sha256, 0o644);
       } finally {
         // Neither a link nor a file inside is followed: `rm` unlinks them.
         await rm(file, { force: true });
         await rm(folder, { recursive: true, force: true });
       }
-    });
+    }, signal);
   }
 }
 

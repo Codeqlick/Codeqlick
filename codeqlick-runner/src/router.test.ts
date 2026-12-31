@@ -127,23 +127,70 @@ describe('the router', () => {
     assert.equal(caddy.loads, 1);
   });
 
-  it('waits after a route went out, so a request dialling the dead address has ended', async () => {
+  it('waits after the runner started and after a route went out', async () => {
     const { state, router } = setup();
     state.routes = [{ host: 'a.example.com', ip: '172.17.0.2' }];
+    // Just started: requests of the runner before may still be dialling.
+    await router.ensureSound(() => true);
+    assert.deepEqual(state.sleeps, [3000]);
     await router.apply(true);
     state.sleeps.length = 0;
-    // Nothing went out yet: no wait.
     await router.ensureSound(() => true);
     assert.deepEqual(state.sleeps, []);
     state.routes = [{ host: 'a.example.com', ip: null }];
     await router.apply(true);
+    assert.ok(router.removedRecently('172.17.0.2'));
     state.now += 1000;
     await router.ensureSound(() => false);
     assert.deepEqual(state.sleeps, [2000]);
-    // Later the wait is over.
+    assert.ok(!router.removedRecently('172.17.0.2'));
     state.sleeps.length = 0;
     await router.ensureSound(() => false);
     assert.deepEqual(state.sleeps, []);
+  });
+
+  it('takes a removal from what Caddy really held, not from the table', async () => {
+    const { caddy, state, router } = setup();
+    state.now += 10_000;
+    // Caddy holds a route our table never had (a runner before this one loaded it).
+    caddy.config = buildConfig([{ host: 'old.example.com', ip: '172.17.0.9' }], options);
+    state.routes = [{ host: 'new.example.com', ip: null }];
+    await router.apply(true);
+    assert.ok(router.removedRecently('172.17.0.9'));
+    state.sleeps.length = 0;
+    await router.ensureSound(() => false);
+    assert.deepEqual(state.sleeps, [3000]);
+  });
+
+  it('checks again after the wait: a route that came meanwhile goes out before it ends', async () => {
+    const { caddy, state, router } = setup();
+    state.now += 10_000;
+    state.routes = [{ host: 'a.example.com', ip: '172.17.0.4' }];
+    await router.apply(true);
+    state.routes = [
+      { host: 'a.example.com', ip: '172.17.0.4' },
+      { host: 'b.example.com', ip: null },
+    ];
+    // Something else went out a moment ago, so the pass has to wait.
+    caddy.config = buildConfig(
+      [
+        { host: 'a.example.com', ip: '172.17.0.4' },
+        { host: 'b.example.com', ip: '172.17.0.5' },
+      ],
+      options,
+    );
+    await router.apply(true);
+    state.sleeps.length = 0;
+    // During the wait the container behind the route turns out to be gone.
+    const slept = state.sleeps;
+    await router.ensureSound(
+      (host) => host === 'a.example.com' && slept.length === 0,
+      async () => {
+        if (slept.length > 0) state.routes = [{ host: 'a.example.com', ip: null }];
+      },
+    );
+    assert.ok(!JSON.stringify(caddy.config).includes('172.17.0.4'));
+    assert.deepEqual(state.sleeps, [3000, 3000]);
   });
 
   it('a route to an address another host holds is also taken out', async () => {

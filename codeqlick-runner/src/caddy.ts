@@ -32,6 +32,12 @@ export const GRACE_PERIOD = '5m';
  * the runner starts nothing for a little longer than that after a route goes out.
  */
 export const DIAL_TIMEOUT = '2s';
+/**
+ * No connection to an app is kept open: an idle one survives a sandbox that dies without closing
+ * it, and Go's transport retries a GET on a new connection to the same address, which by then may
+ * be another app's. Every request opens its own.
+ */
+export const KEEP_ALIVE = { enabled: false };
 
 function adminListen(admin: string): string {
   const url = new URL(admin);
@@ -57,7 +63,11 @@ export function buildConfig(routes: readonly Route[], options: CaddyOptions): un
             {
               handler: 'reverse_proxy',
               upstreams: [{ dial: `${route.ip}:${APP.port}` }],
-              transport: { protocol: 'http', dial_timeout: DIAL_TIMEOUT },
+              transport: {
+                protocol: 'http',
+                dial_timeout: DIAL_TIMEOUT,
+                keep_alive: KEEP_ALIVE,
+              },
               stream_close_delay: STREAM_CLOSE_DELAY,
             },
           ],

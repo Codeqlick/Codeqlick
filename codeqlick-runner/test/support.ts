@@ -125,7 +125,7 @@ export function rawInstance(spec: AppSpec): Record<string, unknown> {
   return {
     id: spec.id,
     host: spec.host,
-    nodeVersion: spec.nodeVersion ?? 24,
+    nodeVersion: String(spec.nodeVersion ?? 24),
     startCommand: spec.startCommand ?? 'node server.js',
     healthPath: spec.healthPath ?? '/health',
     memoryMb: spec.memoryMb ?? 256,
@@ -304,23 +304,30 @@ export class RealCaddy {
   }
 
   /** A request as the host's nginx would send it: to Caddy's address, with the app's Host. */
-  get(host: string, path = '/', timeoutMs = 3000): Promise<{ status: number; body: string }> {
+  get(
+    host: string,
+    path = '/',
+    timeoutMs = 3000,
+    /** Says it would keep the connection, as browsers do: Caddy then keeps its own to the app. */
+    keepAlive = false,
+  ): Promise<{ status: number; body: string }> {
     return new Promise((resolve, reject) => {
       const req = request(
         {
           host: '127.0.0.1',
           port: this.port,
           path,
-          headers: { Host: host },
+          headers: keepAlive ? { Host: host, Connection: 'keep-alive' } : { Host: host },
           agent: false,
           timeout: timeoutMs,
         },
         (res) => {
           const chunks: Buffer[] = [];
           res.on('data', (chunk: Buffer) => chunks.push(chunk));
-          res.on('end', () =>
-            resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') }),
-          );
+          res.on('end', () => {
+            if (keepAlive) req.destroy();
+            resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') });
+          });
         },
       );
       req.on('timeout', () => req.destroy(new Error('timeout')));

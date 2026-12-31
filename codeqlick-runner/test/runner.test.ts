@@ -136,9 +136,10 @@ describe(
         assert.equal(state.env.MULTI, multi);
         const file = join(m.stateDir, 'list.json');
         const saved = JSON.parse(await readFile(file, 'utf8')) as {
-          instances: Array<{ env: Array<{ name: string; value: string }> }>;
+          instances: Array<{ env: Record<string, string>; nodeVersion: string }>;
         };
-        assert.equal(saved.instances[0]?.env.find((e) => e.name === 'MULTI')?.value, multi);
+        assert.equal(saved.instances[0]?.env.MULTI, multi);
+        assert.equal(typeof saved.instances[0]?.nodeVersion, 'string');
         if (process.platform === 'linux') assert.equal((await stat(file)).mode & 0o777, 0o600);
       },
     );
@@ -391,6 +392,8 @@ describe(
       stop = true;
       await hammer;
       console.log(`ADDRESS_REUSE old=${oldIp} new=${betaIp} reused=${oldIp === betaIp}`);
+      // The test means nothing unless Docker did give the freed address to the other app.
+      assert.equal(betaIp, oldIp, 'the freed address was not reused: the case was not tested');
       assert.deepEqual(wrong, [], "one app's host reached another app");
     });
 

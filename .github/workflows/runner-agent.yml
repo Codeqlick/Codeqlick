@@ -10,12 +10,14 @@ on:
     paths:
       - 'codeqlick-runner/**'
       - 'deploy/runner/ansible/roles/runner/files/daemon.json'
+      - 'deploy/runner/ansible/roles/runner/vars/main.yml'
       - '.github/workflows/runner-agent.yml'
   push:
     branches: [main]
     paths:
       - 'codeqlick-runner/**'
       - 'deploy/runner/ansible/roles/runner/files/daemon.json'
+      - 'deploy/runner/ansible/roles/runner/vars/main.yml'
       - '.github/workflows/runner-agent.yml'
 
 concurrency:
@@ -72,6 +74,20 @@ jobs:
           cache: npm
           cache-dependency-path: codeqlick-runner/package-lock.json
 
+      - name: The versions here are the playbook's
+        run: |
+          set -euo pipefail
+          vars=deploy/runner/ansible/roles/runner/vars/main.yml
+          value() { sed -n "s/^$1: *\"\{0,1\}\([^\"]*\)\"\{0,1\} *$/\1/p" "$vars"; }
+          check() { [ "$(value "$1")" = "$2" ] || { echo "$1 is $(value "$1") in the playbook, $2 here"; exit 1; }; }
+          check runner_docker_version "$DOCKER_VERSION"
+          check runner_containerd_version "$CONTAINERD_VERSION"
+          check runner_docker_gpg_sha256 "$DOCKER_GPG_SHA256"
+          check runner_gvisor_release "$GVISOR_RELEASE"
+          check runner_gvisor_sha512 "$GVISOR_SHA512"
+          check runner_caddy_version "$CADDY_VERSION"
+          check runner_caddy_sha256 "$CADDY_SHA256"
+
       - name: Docker at the pinned version (the image's own is replaced, as the playbook does)
         run: |
           set -euo pipefail
@@ -110,7 +126,7 @@ jobs:
           printf '[Unit]\nDescription=Slice of the apps\n\n[Slice]\nMemoryMax=4G\nMemorySwapMax=0\n' | sudo tee /etc/systemd/system/codeqlick-apps.slice > /dev/null
           sudo systemctl daemon-reload
           sudo systemctl start codeqlick-apps.slice
-          cat /sys/fs/cgroup/codeqlick-apps.slice/memory.max /sys/fs/cgroup/codeqlick-apps.slice/memory.swap.max
+          cat /sys/fs/cgroup/codeqlick.slice/codeqlick-apps.slice/memory.max /sys/fs/cgroup/codeqlick.slice/codeqlick-apps.slice/memory.swap.max
 
       - name: Caddy, verified against its SHA-256
         run: |
@@ -139,11 +155,11 @@ jobs:
           CQ_IT: '1'
           CQ_IT_RUNTIME: runsc
           CQ_IT_CADDY: /usr/local/bin/caddy
-        run: node --test --test-concurrency=1 --test-timeout=600000 test/runner.test.ts
+        run: node --test --test-concurrency=1 --test-timeout=600000 test/runner.test.ts test/keepalive.test.ts
 
       - name: What Docker and gVisor said, when it failed
         if: failure()
         run: |
           sudo journalctl --no-pager -n 80 -u docker || true
           docker ps -a || true
-          sudo ls /sys/fs/cgroup/codeqlick-apps.slice || true
+          sudo ls /sys/fs/cgroup/codeqlick.slice/codeqlick-apps.slice || true

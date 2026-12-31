@@ -8,7 +8,7 @@ export function rawInstance(over: Record<string, unknown> = {}): Record<string, 
   return {
     id: ID_A,
     host: 'test-app.apps.example.com',
-    nodeVersion: 24,
+    nodeVersion: '24',
     startCommand: 'node server.js',
     healthPath: '/health',
     memoryMb: 256,

@@ -26,8 +26,10 @@ export class Router {
   private chain: Promise<unknown> = Promise.resolve();
   private pending: Promise<void> | null = null;
   private lastLoad = Number.NEGATIVE_INFINITY;
-  private lastRemoval = Number.NEGATIVE_INFINITY;
-  private loadedPairs = new Set<string>();
+  /** When a route last went out of what Caddy holds; the runner starting counts as one. */
+  private lastRemoval: number;
+  /** The addresses a route to went out of Caddy, and when. */
+  private readonly removedAt = new Map<string, number>();
   /** Why the last attempt failed, or null. Reported as the machine's error. */
   error: string | null = null;
 
@@ -39,6 +41,7 @@ export class Router {
       log: () => undefined,
       ...deps,
     };
+    this.lastRemoval = this.deps.now();
   }
 
   private desired(): unknown {
@@ -51,18 +54,39 @@ export class Router {
     return run;
   }
 
-  /** A route to an address that is no longer in the configuration: requests may still be dialling it. */
-  private noteRemovals(): void {
-    const now = new Set(
-      this.deps
-        .routes()
-        .filter((r) => r.ip !== null)
-        .map((r) => `${r.host}=${r.ip}`),
+  /** The `host=address` pairs a configuration routes to. */
+  private pairsOf(config: unknown): Set<string> {
+    const suffix = `:${APP.port}`;
+    return new Set(
+      loadedRoutes(config).map(
+        (route) =>
+          `${route.host}=${route.dial.endsWith(suffix) ? route.dial.slice(0, -suffix.length) : route.dial}`,
+      ),
     );
-    for (const pair of this.loadedPairs) {
-      if (!now.has(pair)) this.lastRemoval = this.deps.now();
+  }
+
+  /**
+   * What went out of the configuration Caddy actually holds with this load (read from Caddy, not
+   * from our table): requests may still be dialling those addresses.
+   */
+  private noteRemovals(before: Set<string> | null, after: unknown): void {
+    const now = this.deps.now();
+    if (before === null) {
+      this.lastRemoval = now;
+      return;
     }
-    this.loadedPairs = now;
+    const kept = this.pairsOf(after);
+    for (const pair of before) {
+      if (kept.has(pair)) continue;
+      this.lastRemoval = now;
+      this.removedAt.set(pair.slice(pair.lastIndexOf('=') + 1), now);
+    }
+  }
+
+  /** Did a route to this address go out of Caddy less than the quarantine ago? */
+  removedRecently(ip: string): boolean {
+    const at = this.removedAt.get(ip);
+    return at !== undefined && this.deps.now() - at < TIMING.addressQuarantineMs;
   }
 
   private loadNow(): Promise<void> {
@@ -75,10 +99,17 @@ export class Router {
           .join(' ')}`,
       );
       try {
+        let before: Set<string> | null = null;
+        try {
+          before = this.pairsOf(await this.deps.admin.loaded());
+        } catch {
+          // Unknown: counts as a removal.
+        }
         await this.deps.admin.load(config);
         this.lastLoad = this.deps.now();
-        this.noteRemovals();
-        if (!sameConfig(await this.deps.admin.loaded(), config))
+        const after = await this.deps.admin.loaded();
+        this.noteRemovals(before, after);
+        if (!sameConfig(after, config))
           throw new Error('Caddy does not hold the configuration just loaded');
         this.error = null;
       } catch (error) {
@@ -127,25 +158,33 @@ export class Router {
 
   /**
    * The address rule: Docker gives a freed address to the next container, so a route to an address
-   * that its own running container does not hold would send one app's host to another app. Takes
-   * out every loaded route that `held` does not vouch for and confirms it; throws if it cannot.
+   * that its own running container does not hold would send one app's host to another app. Each
+   * pass reads Docker again (`refresh`), takes out every loaded route that `held` does not vouch
+   * for and confirms it, and waits until no route has gone out for the quarantine (requests that
+   * were dialling the dead address end); it ends on a pass that found nothing to do. Throws when it
+   * cannot get there.
    */
-  async ensureSound(held: (host: string, ip: string) => boolean): Promise<void> {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+  async ensureSound(
+    held: (host: string, ip: string) => boolean,
+    refresh: () => Promise<void> = async () => undefined,
+  ): Promise<void> {
+    for (let pass = 0; pass < 20; pass += 1) {
+      await refresh();
       const loaded = await this.deps.admin.loaded();
+      const suffix = `:${APP.port}`;
       const bad = loadedRoutes(loaded).filter((route) => {
-        const suffix = `:${APP.port}`;
         if (!route.dial.endsWith(suffix)) return true;
         return !held(route.host, route.dial.slice(0, -suffix.length));
       });
-      if (bad.length === 0) {
-        const wait = this.lastRemoval + TIMING.addressQuarantineMs - this.deps.now();
-        if (wait > 0) await this.deps.sleep(wait);
-        return;
+      if (bad.length > 0) {
+        this.deps.log(`address rule: out ${bad.map((r) => `${r.host}=${r.dial}`).join(' ')}`);
+        await this.loadNow();
+        this.lastRemoval = this.deps.now();
+        continue;
       }
-      this.deps.log(`address rule: out ${bad.map((r) => `${r.host}=${r.dial}`).join(' ')}`);
-      await this.loadNow();
-      this.lastRemoval = this.deps.now();
+      const wait = this.lastRemoval + TIMING.addressQuarantineMs - this.deps.now();
+      if (wait <= 0) return;
+      await this.deps.sleep(wait);
     }
     throw new Error('Caddy still has a route to an address that is not held');
   }

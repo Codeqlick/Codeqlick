@@ -380,6 +380,52 @@ describe('an instance', () => {
     assert.equal(calls.filter((call) => call === 'cleanup').length, 3);
   });
 
+  it('keeps a live container when Caddy does not answer, and tries the route again', async () => {
+    let failures = 2;
+    const { ports, calls } = fakePorts({
+      routeIn: async () => {
+        calls.push('routeIn');
+        if (failures-- > 0) throw new Error('Caddy is down');
+      },
+    });
+    const instance = new Instance(definition(), ports);
+    instance.start();
+    await until(() => instance.state === 'running');
+    assert.equal(calls.filter((call) => call === 'routeIn').length, 3);
+    assert.equal(calls.filter((call) => call === 'start').length, 1);
+    assert.ok(!calls.includes('remove') && !calls.includes('cleanup'), calls.join());
+    await instance.stop();
+  });
+
+  it('keeps a live container when Docker fails during the check', async () => {
+    let failures = 1;
+    const { ports, calls } = fakePorts({
+      health: async () => {
+        calls.push('health');
+        if (failures-- > 0) throw new Error('Docker is down');
+      },
+    });
+    const instance = new Instance(definition(), ports);
+    instance.start();
+    await until(() => instance.state === 'running');
+    assert.equal(calls.filter((call) => call === 'start').length, 1);
+    assert.ok(!calls.includes('remove'), calls.join());
+    await instance.stop();
+  });
+
+  it('a disk that cannot note the run does not cost the app its container', async () => {
+    const { ports, calls } = fakePorts({
+      markRan: async () => {
+        throw new Error('no space left on device');
+      },
+    });
+    const instance = new Instance(definition(), ports);
+    instance.start();
+    await until(() => instance.state === 'running');
+    assert.ok(!calls.includes('remove'), calls.join());
+    await instance.stop();
+  });
+
   it('works with a different definition each time, never mixing them', () => {
     const other: Definition = definition({ id: '2b2b2b2b-2222-4222-8222-22222222bbbb' });
     assert.notEqual(new Instance(definition(), fakePorts().ports).definition.id, other.id);

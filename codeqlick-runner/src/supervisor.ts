@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type Report } from './api.ts';
+import { slicePath } from './cgroup.ts';
 import { type CaddyAdmin, loadedRoutes, type Route } from './caddy.ts';
 import {
   containerName,
@@ -53,9 +54,13 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
+
+/** The container's IPv4 address, or '' when Docker gave none (or gave another kind). */
 function addressOf(info: ContainerInfo): string {
   const networks = info.NetworkSettings.Networks ?? {};
-  return networks.bridge?.IPAddress || Object.values(networks)[0]?.IPAddress || '';
+  const address = networks.bridge?.IPAddress || Object.values(networks)[0]?.IPAddress || '';
+  return IPV4.test(address) ? address : '';
 }
 
 function startedAtMs(info: ContainerInfo): number {
@@ -77,6 +82,10 @@ export class Supervisor implements Ports {
   private adopted = false;
   private runtimes: { at: number; names: Set<string> } | null = null;
   private adoptError: string | null = null;
+  /** Containers that must go and could not yet: each tick tries again, on its own. */
+  private readonly undeleted = new Set<string>();
+  private reaping = false;
+  private lastKeys = '';
   private sliceError: string | null = null;
   readonly router: Router;
   private readonly settings: Settings;
@@ -129,7 +138,15 @@ export class Supervisor implements Ports {
       }
     }
     this.converge();
-    this.router.apply(false).catch(() => undefined);
+    void this.reapPending();
+    // What the runner remembers of definitions no longer in the list goes with the list.
+    const keys = list.map((d) => `${d.id}:${hashDefinition(d)}`).sort();
+    if (keys.join() !== this.lastKeys) {
+      this.lastKeys = keys.join();
+      await this.store.keepOnly(new Set(keys)).catch((error: unknown) => {
+        this.log(`the run notes could not be pruned: ${describeError(error)}`);
+      });
+    }
   }
 
   private changed(old: Definition, next: Definition): boolean {
@@ -159,9 +176,19 @@ export class Supervisor implements Ports {
     }
   }
 
-  /** On the first valid list: adopt what matches, delete what is ours and no longer belongs. */
+  /**
+   * On the first valid list: adopt what matches, delete what is ours and no longer belongs. It
+   * first reads everything it needs (any failure there leaves nothing created, and it is tried
+   * again whole); then it creates the instances, which cannot fail; whatever else goes wrong
+   * (the folders, the notes, Caddy, a container that will not go) is logged and never undoes it.
+   */
   private async adopt(list: Definition[]): Promise<void> {
     const containers = await this.docker.list(`${LABEL_OURS}=1`);
+    const infos: ContainerInfo[] = [];
+    for (const summary of containers) {
+      const info = await this.docker.inspect(summary.Id);
+      if (info !== null) infos.push(info);
+    }
     let loaded: unknown = null;
     try {
       loaded = await this.caddy.loaded();
@@ -171,25 +198,27 @@ export class Supervisor implements Ports {
     const routed = new Map(loadedRoutes(loaded).map((route) => [route.host, route.dial]));
     const byId = new Map(list.map((definition) => [definition.id, definition]));
     const seen = new Set<string>();
-    for (const summary of containers) {
-      const info = await this.docker.inspect(summary.Id);
-      if (info === null) continue;
+    const keep: Array<{ definition: Definition; info: ContainerInfo }> = [];
+    const drop: ContainerInfo[] = [];
+    for (const info of infos) {
       const labels = info.Config.Labels ?? {};
       const id = labels[LABEL_ID] ?? '';
       const definition = byId.get(id);
       const fields = (labels[LABEL_FIELDS] ?? '').split(',').filter(Boolean);
-      const keep =
+      const matches =
         definition !== undefined &&
         !seen.has(id) &&
         info.State.Running &&
-        (await this.work.exists(id)) &&
+        addressOf(info) !== '' &&
+        (await this.work.holds(definition)) &&
         sameDefinition(definition, { hash: labels[LABEL_HASH] ?? '', fields });
-      if (!keep || definition === undefined) {
-        await this.removeByName(info.Id);
-        if (!definition) await this.work.remove(id).catch(() => undefined);
-        continue;
-      }
-      seen.add(id);
+      if (matches && definition !== undefined) {
+        seen.add(id);
+        keep.push({ definition, info });
+      } else drop.push(info);
+    }
+    // Nothing below can fail.
+    for (const { definition, info } of keep) {
       const container: RunningContainer = {
         containerId: info.Id,
         ip: addressOf(info),
@@ -197,21 +226,53 @@ export class Supervisor implements Ports {
       };
       const rightRoute = routed.get(definition.host) === `${container.ip}:${APP.port}`;
       if (rightRoute)
-        this.routes.set(definition.host, { id, ip: container.ip, containerId: info.Id });
+        this.routes.set(definition.host, {
+          id: definition.id,
+          ip: container.ip,
+          containerId: info.Id,
+        });
       const adoption: Adopted = { container, routed: rightRoute };
       const instance = new Instance(definition, this, adoption);
-      this.instances.set(id, instance);
+      this.instances.set(definition.id, instance);
       instance.start();
     }
     // Folders of instances that are not in the list (only now that a valid list is held).
-    await this.work.sweep(new Set(byId.keys())).catch(() => undefined);
-    await this.store.keepOnly(new Set(list.map((d) => `${d.id}:${hashDefinition(d)}`)));
+    await this.work.sweep(new Set(byId.keys())).catch((error: unknown) => {
+      this.log(`the folders of removed apps could not be swept: ${describeError(error)}`);
+    });
     // At the start only the routes that break the address rule go out.
     await this.router
-      .ensureSound((host, ip) => this.routes.get(host)?.ip === ip)
+      .ensureSound(
+        (host, ip) => this.routes.get(host)?.ip === ip,
+        () => this.refreshRoutes(),
+      )
       .catch((error: unknown) => {
         this.log(`address rule at start: ${describeError(error)}`);
       });
+    // Their routes are out and confirmed: now they are stopped (SIGTERM, 30 seconds, SIGKILL).
+    for (const info of drop) this.undeleted.add(info.Id);
+    void this.reapPending();
+  }
+
+  /** Stops and deletes the containers that must go; one that fails is tried again at the next sync. */
+  private async reapPending(): Promise<void> {
+    if (this.reaping || !this.adopted) return;
+    this.reaping = true;
+    try {
+      for (const id of [...this.undeleted]) {
+        try {
+          await this.docker.stop(id, TIMING.stopGraceSeconds);
+          await this.docker.remove(id);
+          this.undeleted.delete(id);
+        } catch (error) {
+          this.log(
+            `container ${id.slice(0, 12)} could not be removed yet: ${describeError(error)}`,
+          );
+        }
+      }
+    } finally {
+      this.reaping = false;
+    }
   }
 
   /** At every sync: Caddy holds what it should. Nothing is touched before a valid list is held. */
@@ -241,7 +302,8 @@ export class Supervisor implements Ports {
   }
 
   log(message: string): void {
-    console.log(`${new Date().toISOString()} ${message}`);
+    // Names from archives and apps can be in a message: one clean line.
+    console.log(`${new Date().toISOString()} ${cleanLine(message, 2000)}`);
   }
 
   ranBefore(definition: Definition): boolean {
@@ -270,7 +332,7 @@ export class Supervisor implements Ports {
   /** `codeqlick-apps.slice` must be what the playbook installed: its limit, and no swap. */
   async checkSlice(): Promise<void> {
     if (this.settings.skipSliceCheck) return;
-    const folder = join(this.settings.cgroupRoot, this.settings.slice);
+    const folder = slicePath(this.settings.cgroupRoot, this.settings.slice);
     try {
       const max = (await readFile(join(folder, 'memory.max'), 'utf8')).trim();
       const swap = (await readFile(join(folder, 'memory.swap.max'), 'utf8')).trim();
@@ -313,48 +375,81 @@ export class Supervisor implements Ports {
     }
   }
 
-  startContainer(definition: Definition, signal: AbortSignal): Promise<RunningContainer> {
+  /** The image is there before the start lock is taken: a slow pull holds up no other app. */
+  private async ensureImage(image: string, signal: AbortSignal): Promise<void> {
+    if (await this.docker.imageExists(image)) return;
+    await this.docker.pull(
+      image,
+      AbortSignal.any([signal, AbortSignal.timeout(TIMING.pullWithinMs)]),
+    );
+  }
+
+  async startContainer(definition: Definition, signal: AbortSignal): Promise<RunningContainer> {
+    signal.throwIfAborted();
+    await this.assertRuntime();
+    await this.ensureImage(NODE_IMAGES[definition.nodeVersion] as string, signal);
     return this.starts.run(async () => {
-      signal.throwIfAborted();
-      await this.assertRuntime();
-      await this.checkSlice();
-      await this.assertRoom(definition);
-      const image = NODE_IMAGES[definition.nodeVersion] as string;
-      if (!(await this.docker.imageExists(image))) await this.docker.pull(image, signal);
-      // The address rule: no container starts while Caddy points at an address that its own
-      // running container does not hold.
-      await this.refreshRoutes();
-      await this.router.ensureSound((host, ip) => this.routes.get(host)?.ip === ip);
-      signal.throwIfAborted();
-      const name = containerName(definition.id);
-      const id = await this.docker.create(
-        name,
-        containerSpec(definition, {
-          runtime: this.settings.runtime,
-          slice: this.settings.slice,
-          appFolder: this.work.folder(definition.id),
-        }),
-      );
-      try {
+      // A new container may be given an address a route went out of a moment ago: then it is
+      // deleted and the whole rule is applied again (the wait grows past the quarantine).
+      for (let attempt = 0; attempt < 5; attempt += 1) {
         signal.throwIfAborted();
-        await this.docker.start(id);
-        const info = await this.docker.inspect(id);
-        if (!info) throw new Error('the container disappeared after it started');
-        const ip = addressOf(info);
-        this.log(`container of ${definition.id} started at ${ip}`);
-        // Docker may have given a freed address that a route still has: it goes out at once.
-        for (const [host, entry] of [...this.routes]) {
-          if (entry.ip === ip && entry.id !== definition.id) {
-            this.routes.delete(host);
-            await this.router.apply(true);
-          }
-        }
-        return { containerId: id, ip, startedAt: startedAtMs(info) };
-      } catch (error) {
-        await this.docker.remove(id).catch(() => undefined);
-        throw error;
+        await this.assertRuntime();
+        await this.checkSlice();
+        await this.assertRoom(definition);
+        // The address rule: no container starts while Caddy points at an address that its own
+        // running container does not hold, and none until the removals have had their wait.
+        await this.router.ensureSound(
+          (host, ip) => this.routes.get(host)?.ip === ip,
+          () => this.refreshRoutes(),
+        );
+        signal.throwIfAborted();
+        const started = await this.createAndStart(definition, signal);
+        if (started !== null) return started;
       }
-    });
+      throw new Error(
+        'the new containers kept being given addresses that were routed a moment ago',
+      );
+    }, signal);
+  }
+
+  /** null when the address it got was routed to another app a moment ago (the container is gone). */
+  private async createAndStart(
+    definition: Definition,
+    signal: AbortSignal,
+  ): Promise<RunningContainer | null> {
+    const id = await this.docker.create(
+      containerName(definition.id),
+      containerSpec(definition, {
+        runtime: this.settings.runtime,
+        slice: this.settings.slice,
+        appFolder: this.work.folder(definition.id),
+      }),
+    );
+    try {
+      signal.throwIfAborted();
+      await this.docker.start(id);
+      const info = await this.docker.inspect(id);
+      if (!info) throw new Error('the container disappeared after it started');
+      const ip = addressOf(info);
+      if (ip === '') throw new Error('Docker gave the container no IPv4 address');
+      this.log(`container of ${definition.id} started at ${ip}`);
+      // Docker may have given a freed address that a route still has: it goes out at once.
+      for (const [host, entry] of [...this.routes]) {
+        if (entry.ip === ip && entry.id !== definition.id) {
+          this.routes.delete(host);
+          await this.router.apply(true);
+        }
+      }
+      if (this.router.removedRecently(ip)) {
+        this.log(`the address ${ip} was routed a moment ago: the container is deleted`);
+        await this.docker.remove(id);
+        return null;
+      }
+      return { containerId: id, ip, startedAt: startedAtMs(info) };
+    } catch (error) {
+      await this.docker.remove(id).catch(() => undefined);
+      throw error;
+    }
   }
 
   health(definition: Definition, container: RunningContainer, signal: AbortSignal): Promise<void> {
@@ -383,15 +478,17 @@ export class Supervisor implements Ports {
   ): Promise<void> {
     signal.throwIfAborted();
     this.log(`route in: ${definition.host} -> ${container.ip}`);
-    this.routes.set(definition.host, {
+    const entry: RouteEntry = {
       id: definition.id,
       ip: container.ip,
       containerId: container.containerId,
-    });
+    };
+    this.routes.set(definition.host, entry);
     try {
       await this.router.apply(false);
     } catch (error) {
-      this.routes.delete(definition.host);
+      // Only its own entry: another app may hold this host by now.
+      if (this.routes.get(definition.host) === entry) this.routes.delete(definition.host);
       throw error;
     }
   }

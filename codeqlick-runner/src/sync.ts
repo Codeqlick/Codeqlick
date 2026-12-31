@@ -8,6 +8,22 @@ import type { Supervisor } from './supervisor.ts';
 import { describeError } from './text.ts';
 import { VERSION } from './version.ts';
 
+/** Waits, or until `signal` aborts; leaves no listener behind. */
+export function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve) => {
+    if (signal.aborted) return resolve();
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 /**
  * The loop: every 5 seconds, one sync at a time, whatever the instances are doing. The report goes
  * out, the list comes back, and a valid list is kept on disk and held. Without the API everything
@@ -19,6 +35,8 @@ export class SyncLoop {
   private lastSaved = '';
   private running = false;
   private lastWarned = 0;
+  /** Why the list could not be kept on disk, or null: reported, and never a reason to ignore it. */
+  saveError: string | null = null;
 
   private readonly settings: Settings;
   private readonly api: Api;
@@ -34,7 +52,8 @@ export class SyncLoop {
 
   async report(): Promise<Report> {
     const disk = await diskFreeMb(instancesDir(this.settings));
-    const error = await this.supervisor.machineError(disk);
+    const machine = await this.supervisor.machineError(disk);
+    const error = [machine, this.saveError].filter(Boolean).join('; ') || null;
     return {
       version: VERSION,
       startedAt: this.startedAt,
@@ -63,8 +82,15 @@ export class SyncLoop {
           const list = await this.api.sync(report);
           const saved = JSON.stringify(list);
           if (saved !== this.lastSaved) {
-            await this.store.writeList(list);
-            this.lastSaved = saved;
+            try {
+              await this.store.writeList(list);
+              this.lastSaved = saved;
+              this.saveError = null;
+            } catch (error) {
+              // A full disk must not make the runner deaf: the order is held all the same.
+              this.saveError = `the list cannot be kept on disk: ${describeError(error)}`;
+              console.error(this.saveError);
+            }
           }
           await this.supervisor.hold(list);
         } catch (error) {
@@ -93,17 +119,7 @@ export class SyncLoop {
       const began = Date.now();
       await this.tick();
       const wait = Math.max(0, this.settings.period.syncMs - (Date.now() - began));
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, wait);
-        signal.addEventListener(
-          'abort',
-          () => {
-            clearTimeout(timer);
-            resolve();
-          },
-          { once: true },
-        );
-      });
+      await pause(wait, signal);
     }
   }
 }

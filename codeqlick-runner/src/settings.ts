@@ -5,8 +5,8 @@ import { isAbsolute, join } from 'node:path';
 /**
  * The runner's settings come from the environment (the unit's EnvironmentFile), and the token from
  * a file only root reads: never from the command line, never logged. There is no setting that
- * turns the sandbox off by mistake: the two that exist are named TEST_ONLY, must be given exactly,
- * are logged on every sync and appear in the machine's `error`.
+ * turns the sandbox off by mistake: the four that exist are named TEST_ONLY, must be given exactly,
+ * are logged every minute and appear in the machine's `error`.
  */
 
 export interface Settings {
