@@ -21,6 +21,9 @@ import own from './UserOverview.module.css';
 
 type Translate = Awaited<ReturnType<typeof getTranslations>>;
 
+/** How many rows of a list show at once; the rest wait in a "Show N more" disclosure. */
+export const SHOWN = 5;
+
 const PROPOSAL_TONES: Record<ProposalStatus, BadgeTone> = {
   DRAFT: 'neutral',
   SENT: 'info',
@@ -58,6 +61,60 @@ function More<T>({ list, t }: { list: Listed<T>; t: Translate }) {
   );
 }
 
+/** The first rows, and the others inside a native "Show N more" disclosure. */
+function Limited<T>({
+  items,
+  t,
+  children,
+}: {
+  items: T[];
+  t: Translate;
+  children: (rows: T[]) => ReactNode;
+}) {
+  const rest = items.slice(SHOWN);
+  return (
+    <>
+      {children(items.slice(0, SHOWN))}
+      {rest.length > 0 ? (
+        <details className={`${styles.commentForm} ${own.rest}`}>
+          <summary>{t('showMore', { count: rest.length })}</summary>
+          {children(rest)}
+        </details>
+      ) : null}
+    </>
+  );
+}
+
+function DataTable({
+  label,
+  columns,
+  children,
+}: {
+  label: string;
+  columns: string[];
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.tableWrap}>
+      <table
+        className={`${styles.table} ${styles.tableCompact} ${styles.listTable}`}
+        aria-label={label}
+      >
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th key={column} scope="col">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section className={own.section} aria-labelledby={id}>
@@ -69,20 +126,20 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-function subscriptionLine(
-  subscription: DetailSubscription,
+/** "Subscription: active · renews on 15 Jan 2027 · €9.00 a month" (`key`: which plan's wording). */
+function planLine(
+  key: 'teams.subscription' | 'tools.menuPlan',
+  plan: DetailSubscription,
   t: Translate,
   locale: AppLocale,
 ): string {
-  const parts = [t('teams.subscriptionStatus', { status: subscription.status })];
-  if (subscription.currentPeriodEnd) {
-    const date = formatDate(subscription.currentPeriodEnd, locale);
-    parts.push(t(subscription.cancelAtPeriodEnd ? 'teams.ends' : 'teams.renews', { date }));
+  const parts = [t(key, { status: plan.status })];
+  if (plan.currentPeriodEnd) {
+    const date = formatDate(plan.currentPeriodEnd, locale);
+    parts.push(t(plan.cancelAtPeriodEnd ? 'teams.ends' : 'teams.renews', { date }));
   }
-  if (subscription.amountCents !== null) {
-    parts.push(
-      t('teams.perMonth', { amount: formatMoney(subscription.amountCents, 'EUR', locale) }),
-    );
+  if (plan.amountCents !== null) {
+    parts.push(t('teams.perMonth', { amount: formatMoney(plan.amountCents, 'EUR', locale) }));
   }
   return parts.join(' · ');
 }
@@ -147,7 +204,7 @@ export async function UserOverview({
     <div className={own.overview}>
       <Section id="overview-account" title={t('account.title')}>
         <div className={styles.panel}>
-          <dl className={styles.facts}>
+          <dl className={own.facts}>
             {facts.map((fact) => (
               <div key={fact.label}>
                 <dt>{fact.label}</dt>
@@ -163,78 +220,84 @@ export async function UserOverview({
           <p className={styles.muted}>{t('teams.empty')}</p>
         ) : (
           <>
-            {teams.items.map((team) => (
-              <article key={team.id} className={`${styles.panel} ${own.team}`}>
-                <div className={own.teamHead}>
-                  <h3 className={own.teamName}>{team.name}</h3>
-                  <div className={own.badges}>
-                    <Badge tone="ink">{t(`teams.role.${team.role}`)}</Badge>
-                    <Badge tone={team.plan === 'PRO' ? 'brand' : 'neutral'}>
-                      {t(`teams.plan.${team.plan}`)}
-                    </Badge>
-                  </div>
-                </div>
-                <ul className={own.teamFacts}>
-                  <li>
-                    {team.subscription
-                      ? subscriptionLine(team.subscription, t, locale)
-                      : t('teams.noSubscription')}
-                  </li>
-                  <li>{t('teams.members', { count: team.members })}</li>
-                  <li>{t('teams.storage', { size: formatBytes(team.storageBytes, locale) })}</li>
-                </ul>
-                {team.projects.items.length === 0 ? (
-                  <p className={styles.muted}>{t('teams.noProjects')}</p>
-                ) : (
-                  <div className={own.group}>
-                    <div className={styles.tableWrap}>
-                      <table
-                        className={`${styles.table} ${styles.tableCompact} ${styles.listTable}`}
-                        aria-label={`${t('teams.projects')} · ${team.name}`}
-                      >
-                        <thead>
-                          <tr>
-                            <th scope="col">{t('teams.project')}</th>
-                            <th scope="col">{t('teams.published')}</th>
-                            <th scope="col">{t('teams.status')}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {team.projects.items.map((project) => (
-                            <tr key={project.id}>
-                              <th scope="row">
-                                {project.name}
-                                <span className={styles.sub}>
-                                  <External url={project.url} />
-                                </span>
-                                <span className={styles.sub}>
-                                  <Link
-                                    href={{ pathname: '/admin/cloud', query: { q: project.name } }}
-                                  >
-                                    {t('teams.inCloud')}
-                                  </Link>
-                                </span>
-                              </th>
-                              <td data-label={t('teams.published')}>
-                                {project.lastDeployedAt
-                                  ? formatDateTime(project.lastDeployedAt, locale)
-                                  : t('teams.neverPublished')}
-                              </td>
-                              <td data-label={t('teams.status')} data-badge>
-                                <Badge tone={project.suspendedAt ? 'danger' : 'success'}>
-                                  {project.suspendedAt ? t('teams.suspended') : t('teams.active')}
-                                </Badge>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+            <Limited items={teams.items} t={t}>
+              {(rows) =>
+                rows.map((team) => (
+                  <article key={team.id} className={`${styles.panel} ${own.team}`}>
+                    <div className={own.teamHead}>
+                      <h3 className={own.teamName}>{team.name}</h3>
+                      <div className={own.badges}>
+                        <Badge tone="ink">{t(`teams.role.${team.role}`)}</Badge>
+                        <Badge tone={team.plan === 'PRO' ? 'brand' : 'neutral'}>
+                          {t(`teams.plan.${team.plan}`)}
+                        </Badge>
+                      </div>
                     </div>
-                    <More list={team.projects} t={t} />
-                  </div>
-                )}
-              </article>
-            ))}
+                    <ul className={own.teamFacts}>
+                      <li>
+                        {team.subscription
+                          ? planLine('teams.subscription', team.subscription, t, locale)
+                          : t('teams.noSubscription')}
+                      </li>
+                      <li>{t('teams.members', { count: team.members })}</li>
+                      <li>
+                        {t('teams.storage', { size: formatBytes(team.storageBytes, locale) })}
+                      </li>
+                    </ul>
+                    {team.projects.items.length === 0 ? (
+                      <p className={styles.muted}>{t('teams.noProjects')}</p>
+                    ) : (
+                      <div className={own.group}>
+                        <Limited items={team.projects.items} t={t}>
+                          {(projectRows) => (
+                            <DataTable
+                              label={`${t('teams.projects')} · ${team.name}`}
+                              columns={[
+                                t('teams.project'),
+                                t('teams.published'),
+                                t('teams.status'),
+                              ]}
+                            >
+                              {projectRows.map((project) => (
+                                <tr key={project.id}>
+                                  <th scope="row">
+                                    <Link
+                                      href={{
+                                        pathname: '/admin/cloud',
+                                        query: { q: project.name },
+                                      }}
+                                      aria-label={t('teams.findInCloud', { name: project.name })}
+                                    >
+                                      {project.name}
+                                    </Link>
+                                    <span className={styles.sub}>
+                                      <External url={project.url} />
+                                    </span>
+                                  </th>
+                                  <td data-label={t('teams.published')}>
+                                    {formatDateTime(project.lastDeployedAt, locale)}
+                                  </td>
+                                  <td data-label={t('teams.status')} data-badge>
+                                    {project.suspendedAt ? (
+                                      <Badge tone="danger">{t('teams.suspended')}</Badge>
+                                    ) : project.lastDeployedAt ? (
+                                      <Badge tone="success">{t('teams.online')}</Badge>
+                                    ) : (
+                                      <Badge tone="neutral">{t('teams.notPublished')}</Badge>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </DataTable>
+                          )}
+                        </Limited>
+                        <More list={team.projects} t={t} />
+                      </div>
+                    )}
+                  </article>
+                ))
+              }
+            </Limited>
             <More list={teams} t={t} />
           </>
         )}
@@ -245,22 +308,19 @@ export async function UserOverview({
           {projects.items.length > 0 ? (
             <div className={own.group}>
               <h3 className={own.subTitle}>{t('work.projects')}</h3>
-              <div className={styles.tableWrap}>
-                <table
-                  className={`${styles.table} ${styles.tableCompact} ${styles.listTable}`}
-                  aria-label={t('work.projects')}
-                >
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('work.project')}</th>
-                      <th scope="col">{t('work.phase')}</th>
-                      <th scope="col">{t('work.progress')}</th>
-                      <th scope="col">{t('work.site')}</th>
-                      <th scope="col">{t('work.maintenance')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {projects.items.map((project) => (
+              <Limited items={projects.items} t={t}>
+                {(rows) => (
+                  <DataTable
+                    label={t('work.projects')}
+                    columns={[
+                      t('work.project'),
+                      t('work.phase'),
+                      t('work.progress'),
+                      t('work.site'),
+                      t('work.maintenance'),
+                    ]}
+                  >
+                    {rows.map((project) => (
                       <tr key={project.id}>
                         <th scope="row">
                           <Link href={`/admin/projects/${project.id}`}>{project.name}</Link>
@@ -286,9 +346,9 @@ export async function UserOverview({
                         </td>
                       </tr>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </DataTable>
+                )}
+              </Limited>
               <More list={projects} t={t} />
             </div>
           ) : null}
@@ -296,20 +356,13 @@ export async function UserOverview({
           {proposals.items.length > 0 ? (
             <div className={own.group}>
               <h3 className={own.subTitle}>{t('work.proposals')}</h3>
-              <div className={styles.tableWrap}>
-                <table
-                  className={`${styles.table} ${styles.tableCompact} ${styles.listTable}`}
-                  aria-label={t('work.proposals')}
-                >
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('work.proposal')}</th>
-                      <th scope="col">{t('work.status')}</th>
-                      <th scope="col">{t('work.total')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {proposals.items.map((proposal) => (
+              <Limited items={proposals.items} t={t}>
+                {(rows) => (
+                  <DataTable
+                    label={t('work.proposals')}
+                    columns={[t('work.proposal'), t('work.status'), t('work.total')]}
+                  >
+                    {rows.map((proposal) => (
                       <tr key={proposal.id}>
                         <th scope="row">
                           <Link href={`/admin/proposals/${proposal.id}`}>
@@ -326,9 +379,9 @@ export async function UserOverview({
                         </td>
                       </tr>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </DataTable>
+                )}
+              </Limited>
               <More list={proposals} t={t} />
             </div>
           ) : null}
@@ -336,19 +389,13 @@ export async function UserOverview({
           {tickets.items.length > 0 ? (
             <div className={own.group}>
               <h3 className={own.subTitle}>{t('work.tickets')}</h3>
-              <div className={styles.tableWrap}>
-                <table
-                  className={`${styles.table} ${styles.tableCompact} ${styles.listTable}`}
-                  aria-label={t('work.tickets')}
-                >
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('work.request')}</th>
-                      <th scope="col">{t('work.status')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tickets.items.map((ticket) => (
+              <Limited items={tickets.items} t={t}>
+                {(rows) => (
+                  <DataTable
+                    label={t('work.tickets')}
+                    columns={[t('work.request'), t('work.status')]}
+                  >
+                    {rows.map((ticket) => (
                       <tr key={ticket.id}>
                         <th scope="row">
                           <Link href={`/admin/support/${ticket.id}`}>
@@ -360,9 +407,9 @@ export async function UserOverview({
                         </td>
                       </tr>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </DataTable>
+                )}
+              </Limited>
               <More list={tickets} t={t} />
             </div>
           ) : null}
@@ -371,38 +418,28 @@ export async function UserOverview({
 
       {hasTools ? (
         <Section id="overview-tools" title={t('tools.title')}>
-          {menuPlan ? (
-            <p>
-              <strong>{t('tools.menuPlan')}:</strong> {subscriptionLine(menuPlan, t, locale)}
-            </p>
-          ) : null}
+          {menuPlan ? <p>{planLine('tools.menuPlan', menuPlan, t, locale)}</p> : null}
 
           {menus.items.length > 0 ? (
             <div className={own.group}>
               <h3 className={own.subTitle}>{t('tools.menus')}</h3>
-              <div className={styles.tableWrap}>
-                <table
-                  className={`${styles.table} ${styles.tableCompact} ${styles.listTable}`}
-                  aria-label={t('tools.menus')}
-                >
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('tools.business')}</th>
-                      <th scope="col">{t('tools.state')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {menus.items.map((menu) => (
+              <Limited items={menus.items} t={t}>
+                {(rows) => (
+                  <DataTable
+                    label={t('tools.menus')}
+                    columns={[t('tools.business'), t('tools.state')]}
+                  >
+                    {rows.map((menu) => (
                       <tr key={menu.id}>
                         <th scope="row">
-                          {menu.businessName}
+                          <Link
+                            href={{ pathname: '/admin/menus', query: { q: menu.slug } }}
+                            aria-label={t('tools.findMenu', { name: menu.businessName })}
+                          >
+                            {menu.businessName}
+                          </Link>
                           <span className={styles.sub}>
                             <External url={menu.url} />
-                          </span>
-                          <span className={styles.sub}>
-                            <Link href={{ pathname: '/admin/menus', query: { q: menu.slug } }}>
-                              {t('tools.findMenu')}
-                            </Link>
                           </span>
                         </th>
                         <td data-label={t('tools.state')} data-badge>
@@ -420,9 +457,9 @@ export async function UserOverview({
                         </td>
                       </tr>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </DataTable>
+                )}
+              </Limited>
               <More list={menus} t={t} />
             </div>
           ) : null}
@@ -430,18 +467,25 @@ export async function UserOverview({
           {meetingRooms.items.length > 0 ? (
             <div className={own.group}>
               <h3 className={own.subTitle}>{t('tools.rooms')}</h3>
-              <ul className={`${styles.files} ${styles.panel}`}>
-                {meetingRooms.items.map((room) => (
-                  <li key={room.id} className={styles.fileRow}>
-                    <span className={styles.fileName}>{room.title}</span>
-                    <span className={styles.muted}>
-                      {room.lastUsedAt
-                        ? t('tools.lastUsed', { date: formatDate(room.lastUsedAt, locale) })
-                        : t('tools.neverUsed')}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <Limited items={meetingRooms.items} t={t}>
+                {(rows) => (
+                  <DataTable
+                    label={t('tools.rooms')}
+                    columns={[t('tools.room'), t('tools.lastUsed')]}
+                  >
+                    {rows.map((room) => (
+                      <tr key={room.id}>
+                        <th scope="row">{room.title}</th>
+                        <td data-label={t('tools.lastUsed')}>
+                          {room.lastUsedAt
+                            ? formatDate(room.lastUsedAt, locale)
+                            : t('tools.neverUsed')}
+                        </td>
+                      </tr>
+                    ))}
+                  </DataTable>
+                )}
+              </Limited>
               <More list={meetingRooms} t={t} />
             </div>
           ) : null}
@@ -449,19 +493,30 @@ export async function UserOverview({
           {bookingPages.items.length > 0 ? (
             <div className={own.group}>
               <h3 className={own.subTitle}>{t('tools.bookings')}</h3>
-              <ul className={`${styles.files} ${styles.panel}`}>
-                {bookingPages.items.map((page) => (
-                  <li key={page.id} className={styles.fileRow}>
-                    <div className={styles.fileInfo}>
-                      <span className={styles.fileName}>{page.title}</span>
-                      <External url={page.url} />
-                    </div>
-                    <Badge tone={page.enabled ? 'success' : 'neutral'}>
-                      {page.enabled ? t('tools.enabled') : t('tools.disabled')}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
+              <Limited items={bookingPages.items} t={t}>
+                {(rows) => (
+                  <DataTable
+                    label={t('tools.bookings')}
+                    columns={[t('tools.bookingPage'), t('tools.state')]}
+                  >
+                    {rows.map((page) => (
+                      <tr key={page.id}>
+                        <th scope="row">
+                          {page.title}
+                          <span className={styles.sub}>
+                            <External url={page.url} />
+                          </span>
+                        </th>
+                        <td data-label={t('tools.state')} data-badge>
+                          <Badge tone={page.enabled ? 'success' : 'neutral'}>
+                            {page.enabled ? t('tools.enabled') : t('tools.disabled')}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </DataTable>
+                )}
+              </Limited>
               <More list={bookingPages} t={t} />
             </div>
           ) : null}
@@ -470,19 +525,23 @@ export async function UserOverview({
 
       {activity.length > 0 ? (
         <Section id="overview-activity" title={t('activity.title')}>
-          <div className={styles.panel}>
-            <ActivityList
-              locale={locale}
-              entries={activity.map((entry) => ({
-                id: entry.id,
-                action: entry.action,
-                actor: { id: null, name: entry.actorName },
-                target: { type: entry.targetType, id: null, label: entry.targetLabel },
-                details: null,
-                createdAt: entry.createdAt,
-              }))}
-            />
-          </div>
+          <Limited items={activity} t={t}>
+            {(rows) => (
+              <div className={styles.panel}>
+                <ActivityList
+                  locale={locale}
+                  entries={rows.map((entry) => ({
+                    id: entry.id,
+                    action: entry.action,
+                    actor: { id: null, name: entry.actorName },
+                    target: { type: entry.targetType, id: null, label: entry.targetLabel },
+                    details: null,
+                    createdAt: entry.createdAt,
+                  }))}
+                />
+              </div>
+            )}
+          </Limited>
         </Section>
       ) : null}
     </div>

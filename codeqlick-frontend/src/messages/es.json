@@ -1633,7 +1633,6 @@
           "members": "{count, plural, one {# miembro} other {# miembros}}",
           "storage": "{size} guardados",
           "noSubscription": "Sin suscripción",
-          "subscriptionStatus": "{status, select, active {Activa} trialing {En prueba} past_due {Cobro fallido} canceled {Cancelada} unpaid {Impagada} incomplete {Sin completar} incomplete_expired {No llegó a completarse} paused {En pausa} other {{status}}}",
           "renews": "se renueva el {date}",
           "ends": "termina el {date}",
           "perMonth": "{amount} al mes",
@@ -1642,10 +1641,11 @@
           "project": "Proyecto",
           "published": "Última publicación",
           "status": "Estado",
-          "neverPublished": "Sin publicar aún",
           "suspended": "Suspendido",
-          "active": "En línea",
-          "inCloud": "Buscar en Admin → Consola"
+          "subscription": "Suscripción {status, select, active {activa} trialing {en prueba} past_due {con el cobro fallido} canceled {cancelada} unpaid {impagada} incomplete {sin completar} incomplete_expired {que no llegó a completarse} paused {en pausa} other {({status})}}",
+          "online": "En línea",
+          "notPublished": "Sin publicar",
+          "findInCloud": "Buscar {name} en Admin → Consola"
         },
         "work": {
           "title": "Trabajo para el cliente",
@@ -1672,7 +1672,7 @@
         },
         "tools": {
           "title": "Menús, reuniones y páginas de citas",
-          "menuPlan": "Plan de Menu",
+          "menuPlan": "Plan de Menu {status, select, active {activo} trialing {en prueba} past_due {con el cobro fallido} canceled {cancelado} unpaid {impagado} incomplete {sin completar} incomplete_expired {que no llegó a completarse} paused {en pausa} other {({status})}}",
           "menus": "Menús",
           "rooms": "Salas de reunión",
           "bookings": "Páginas de citas",
@@ -1681,17 +1681,18 @@
           "published": "Publicado",
           "paused": "Sin publicar",
           "suspended": "Suspendido",
-          "lastUsed": "Último uso el {date}",
           "neverUsed": "Sin usar",
           "enabled": "Abierta",
           "disabled": "Cerrada",
-          "address": "Dirección",
-          "findMenu": "Buscar en Admin → Menús",
-          "title2": "Título"
+          "findMenu": "Buscar {name} en Admin → Menús",
+          "room": "Sala",
+          "bookingPage": "Página de citas",
+          "lastUsed": "Último uso"
         },
         "activity": {
           "title": "Actividad"
-        }
+        },
+        "showMore": "Ver {count} más"
       }
     },
     "activity": {

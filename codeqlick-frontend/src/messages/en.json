@@ -1633,7 +1633,6 @@
           "members": "{count, plural, one {# member} other {# members}}",
           "storage": "{size} stored",
           "noSubscription": "No subscription",
-          "subscriptionStatus": "{status, select, active {Active} trialing {Trial} past_due {Payment failed} canceled {Cancelled} unpaid {Unpaid} incomplete {Not completed} incomplete_expired {Never completed} paused {Paused} other {{status}}}",
           "renews": "renews on {date}",
           "ends": "ends on {date}",
           "perMonth": "{amount} a month",
@@ -1642,10 +1641,11 @@
           "project": "Project",
           "published": "Last published",
           "status": "Status",
-          "neverPublished": "Not published yet",
           "suspended": "Suspended",
-          "active": "Online",
-          "inCloud": "Find in Admin → Console"
+          "subscription": "Subscription: {status, select, active {active} trialing {on trial} past_due {payment failed} canceled {cancelled} unpaid {unpaid} incomplete {not completed} incomplete_expired {never completed} paused {paused} other {{status}}}",
+          "online": "Online",
+          "notPublished": "Not published",
+          "findInCloud": "Find {name} in Admin → Console"
         },
         "work": {
           "title": "Client work",
@@ -1672,7 +1672,7 @@
         },
         "tools": {
           "title": "Menus, meetings and booking pages",
-          "menuPlan": "Menu plan",
+          "menuPlan": "Menu plan: {status, select, active {active} trialing {on trial} past_due {payment failed} canceled {cancelled} unpaid {unpaid} incomplete {not completed} incomplete_expired {never completed} paused {paused} other {{status}}}",
           "menus": "Menus",
           "rooms": "Meeting rooms",
           "bookings": "Booking pages",
@@ -1681,17 +1681,18 @@
           "published": "Published",
           "paused": "Not published",
           "suspended": "Suspended",
-          "lastUsed": "Last used {date}",
           "neverUsed": "Never used",
           "enabled": "Open",
           "disabled": "Closed",
-          "address": "Address",
-          "findMenu": "Find in Admin → Menus",
-          "title2": "Title"
+          "findMenu": "Find {name} in Admin → Menus",
+          "room": "Room",
+          "bookingPage": "Booking page",
+          "lastUsed": "Last used"
         },
         "activity": {
           "title": "Activity"
-        }
+        },
+        "showMore": "Show {count} more"
       }
     },
     "activity": {

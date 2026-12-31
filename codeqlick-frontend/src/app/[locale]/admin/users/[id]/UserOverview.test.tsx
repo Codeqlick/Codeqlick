@@ -34,6 +34,7 @@ vi.mock('@/i18n/navigation', () => ({
     href: string | { pathname: string; query?: object };
     children: ReactNode;
     'aria-current'?: 'page';
+    'aria-label'?: string;
   }) => (
     <a
       href={
@@ -42,6 +43,7 @@ vi.mock('@/i18n/navigation', () => ({
           : `${href.pathname}?${new URLSearchParams(href.query as Record<string, string>)}`
       }
       aria-current={rest['aria-current']}
+      aria-label={rest['aria-label']}
     >
       {children}
     </a>
@@ -82,12 +84,12 @@ vi.mock('../actions', () => {
 import EditUserPage from './page';
 import { UserOverview } from './UserOverview';
 
-/** Resolves the async components of a tree (React's static renderer can't wait for them). */
+/** Runs the components of a tree, async ones included (React's static renderer can't wait for them). */
 async function settle(node: ReactNode): Promise<ReactNode> {
   if (Array.isArray(node)) return Promise.all(node.map(settle));
   if (!isValidElement(node)) return node;
   const element = node as ReactElement<{ children?: ReactNode }>;
-  if (typeof element.type === 'function' && element.type.constructor.name === 'AsyncFunction') {
+  if (typeof element.type === 'function') {
     const resolved = await (element.type as (props: unknown) => Promise<ReactNode>)(element.props);
     return settle(resolved);
   }
@@ -324,7 +326,7 @@ describe("a user's overview", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(out).toContain('Acme team');
     expect(out).toContain('PRO plan');
-    expect(out).toContain('Active · renews on');
+    expect(out).toContain('Subscription: active · renews on');
     expect(out).toContain('a month');
     expect(out).toContain('3 members');
     expect(out).toContain('Showing the latest 20 of 37.');
@@ -333,17 +335,47 @@ describe("a user's overview", () => {
     expect(out).toContain('href="/admin/cloud?q=Site+0"');
     expect(out).toContain('href="https://site-0.example.com/"');
     expect(out).toContain('Suspended');
-    expect(out).toContain('Not published yet');
     expect(out).toContain('href="/admin/projects/p1"');
     expect(out).toContain('href="/admin/proposals/pr1"');
     expect(out).toContain('href="/admin/support/k1"');
-    expect(out).toContain('Menu plan:</strong> Active · ends on');
+    expect(out).toContain('Menu plan: active · ends on');
     expect(out).toContain('Never used');
     expect(out).toContain('Closed');
     expect(out).toContain('Citas, Menu');
     expect(out).toContain('rel="noopener noreferrer"');
     // Apps and machines are not on the page.
     expect(out).not.toMatch(/machine/i);
+  });
+
+  it('tells suspended, online and not published projects apart, and names the link', async () => {
+    const out = await overview(full());
+    const rows = out.split('<tr>').filter((row) => row.includes('Site '));
+    const row = (name: string) =>
+      rows.find((candidate) => candidate.includes(`>${name}</a>`)) ?? '';
+    expect(row('Site 0')).toContain('Suspended');
+    expect(row('Site 1')).toContain('Not published');
+    expect(row('Site 1')).not.toContain('Online');
+    expect(row('Site 2')).toContain('Online');
+    expect(out).toContain('aria-label="Find Site 0 in Admin → Console"');
+    expect(out).toContain('aria-label="Find Bar Ana in Admin → Menus"');
+    expect(out).not.toContain('>Find in Admin');
+  });
+
+  it('shows the first 5 rows of a list and the rest in a native disclosure', async () => {
+    const out = await overview(full());
+    expect(out).toContain('<summary>Show 15 more</summary>');
+    const [shown, rest = ''] = out.split('<summary>Show 15 more</summary>');
+    expect(shown).toContain('Site 4');
+    expect(shown).not.toContain('Site 5<');
+    expect(rest).toContain('Site 5');
+    expect(rest).toContain('Site 19');
+    expect(out).toContain('Showing the latest 20 of 37.');
+    const few = full();
+    few.teams.items[0]!.projects = {
+      total: 5,
+      items: few.teams.items[0]!.projects.items.slice(0, 5),
+    };
+    expect(await overview(few)).not.toContain('<summary>');
   });
 
   it('leaves out empty sections, except the account and the teams, which say so', async () => {
@@ -403,7 +435,8 @@ describe("a user's overview", () => {
     expect(out).toContain('3 miembros');
     expect(out).toContain('Se muestran los últimos 20 de 37.');
     expect(out).toContain('1200,00');
-    expect(out).toContain('se renueva el');
+    expect(out).toContain('Suscripción activa · se renueva el');
+    expect(out).toContain('Plan de Menu activo · termina el');
   });
 });
 
