@@ -3,6 +3,7 @@
 # an app"). Run it as root on the apps' machine:
 #
 #   sudo sh deploy/runner/check-runner.sh [--vps-ip IP] [--with-docker-restart] [--local]
+#   sudo sh check-runner.sh --vm [--with-docker-restart]     (inside a guest of the production server)
 #
 # One line per check, PASS or FAIL; the exit status is non-zero when any check fails or could not
 # run. A check that couldn't run is a FAIL, never a pass.
@@ -10,6 +11,11 @@
 #   --with-docker-restart  also restart Docker once and run the isolation checks again
 #   --local                only what needs no tunnel and no VPS (run.sh's playbook uses it); the run
 #                          says PARTIAL, and is not the proof the slice needs.
+#   --vm                   the mode of a guest of the production server (runner_mode=vm): no tunnel and
+#                          no VPS to reach; Caddy on the guest's address, the disk with quotas, and an
+#                          app's limits of memory, CPU and disk are checked as well. It is complete
+#                          (not PARTIAL). deploy/production/check-apps.sh sends it into the guest and
+#                          adds, from the host, what only the host can see.
 #
 # Every "blocked" result has a control: the same destination is reached from the host, so the
 # app's timeout can only be a dropped packet, never an address nobody listens on. Only a timeout
@@ -29,6 +35,7 @@ PORT=39731
 NS=cqchk
 PUBLIC_STANDIN=198.51.100.7
 LOCAL=0
+VM=0
 RESTART=0
 ARG_VPS_IP=''
 
@@ -41,6 +48,7 @@ while [ $# -gt 0 ]; do
     --vps-ip) [ $# -ge 2 ] || usage; ARG_VPS_IP=$2; shift 2 ;;
     --with-docker-restart) RESTART=1; shift ;;
     --local) LOCAL=1; shift ;;
+    --vm) VM=1; LOCAL=1; shift ;;
     *) usage ;;
   esac
 done
@@ -49,7 +57,16 @@ done
 # shellcheck source=/dev/null
 . "$ENV_FILE"
 VPS_IP=${ARG_VPS_IP:-${CQ_VPS_IP:-}}
-valid_ipv4 "$VPS_IP" || { echo "--vps-ip is required." >&2; exit 2; }
+if [ "$VM" = 1 ]; then
+  # A guest has no VPS to reach: it is told its own address and the host's end of its network.
+  [ "${CQ_MODE:-}" = vm ] || { echo "$ENV_FILE is not that of a guest of the production server (CQ_MODE=vm): run the playbook with runner_mode=vm." >&2; exit 2; }
+  if ! valid_ipv4 "${CQ_VM_ADDRESS:-}" || ! valid_ipv4 "${CQ_VM_HOST:-}"; then
+    echo "CQ_VM_ADDRESS and CQ_VM_HOST are not addresses in $ENV_FILE." >&2
+    exit 2
+  fi
+else
+  valid_ipv4 "$VPS_IP" || { echo "--vps-ip is required." >&2; exit 2; }
+fi
 MNT=${CQ_APPS_DIR:-/var/lib/codeqlick-runner}
 WG=${CQ_WG_IF:-wg0}
 BR=${CQ_BRIDGE:-docker0}
@@ -200,16 +217,35 @@ section_config() {
 
   echo "-- What listens"
   ssh_re=$(printf '%s' "$CQ_SSH_PORTS" | tr ' ' '|')
+  if [ "$VM" = 1 ]; then
+    caddy_addr=$CQ_VM_ADDRESS
+  else
+    caddy_addr=$CQ_TUNNEL_RUNNER
+  fi
   open=$(ss -H -lntu 2>/dev/null | awk '{ print $1 " " $5 }' |
     grep -Ev ' (127\.|\[::1\]|localhost)' |
     grep -Ev '^udp .*:(68|546)$' |
     grep -Ev "^tcp .*:($ssh_re)\$" |
-    grep -Ev "^udp .*:${CQ_TUNNEL_PORT}\$" |
-    grep -Ev "^tcp ${CQ_TUNNEL_RUNNER}:${CQ_CADDY_PORT}\$" | tr '\n' ';' || true)
-  expect "only SSH, WireGuard and Caddy (on the tunnel address) listen on the network" "" "$open"
+    { if [ "$VM" = 1 ]; then cat; else grep -Ev "^udp .*:${CQ_TUNNEL_PORT}\$"; fi; } |
+    grep -Ev "^tcp ${caddy_addr}:${CQ_CADDY_PORT}\$" | tr '\n' ';' || true)
+  if [ "$VM" = 1 ]; then
+    expect "only SSH and Caddy (on this machine's own address) listen on the network" "" "$open"
+  else
+    expect "only SSH, WireGuard and Caddy (on the tunnel address) listen on the network" "" "$open"
+  fi
   caddy=$(ss -H -lntp 2>/dev/null | grep '"caddy"' | awk '{ print $4 }' | sort | tr '\n' ' ' | sed 's/ $//')
-  want=$(printf '%s\n%s\n' "127.0.0.1:2019" "${CQ_TUNNEL_RUNNER}:${CQ_CADDY_PORT}" | sort | tr '\n' ' ' | sed 's/ $//')
-  expect "Caddy listens only on the tunnel address and its admin port on localhost" "$want" "$caddy"
+  want=$(printf '%s\n%s\n' "127.0.0.1:2019" "${caddy_addr}:${CQ_CADDY_PORT}" | sort | tr '\n' ' ' | sed 's/ $//')
+  expect "Caddy listens only on $([ "$VM" = 1 ] && echo "this machine's own address" || echo "the tunnel address") and its admin port on localhost" "$want" "$caddy"
+  if [ "$VM" = 1 ]; then
+    cfg=$(curl -fsS --max-time 5 http://127.0.0.1:2019/config/apps/http/servers 2>/dev/null | tr -d ' \n' || true)
+    ranges=$(printf '%s' "$cfg" | grep -o '"ranges":\[[^]]*\]' | tr '\n' ' ' | sed 's/ $//')
+    expect "Caddy trusts the proxy headers of the host's end of the network and of nobody else" "\"ranges\":[\"${CQ_VM_HOST}/32\"]" "${ranges:-none}" \
+      "its running configuration: $(printf '%s' "$cfg" | head -c 200)"
+    body=$(curl -fsS --max-time 5 "http://${CQ_VM_ADDRESS}:${CQ_CADDY_PORT}/__cq_runner" 2>/dev/null || echo unreachable)
+    expect "Caddy answers on this machine's own address" ok "$body"
+    expect "Caddy answers an unknown route with 404 and says no app runs" "404 No app is running here." \
+      "$(curl -sS --max-time 5 -o "$WORK/caddy404" -w '%{http_code}' "http://${CQ_VM_ADDRESS}:${CQ_CADDY_PORT}/x" 2>/dev/null || echo unreachable) $(cat "$WORK/caddy404" 2>/dev/null || true)"
+  fi
 
   echo "-- Firewall"
   if systemctl is-enabled --quiet nftables.service && systemctl is-active --quiet nftables.service; then
@@ -235,15 +271,30 @@ section_config() {
     fail "Docker refuses to start without the firewall (its unit requires the service, loads the rules and needs the table to exist)" "the docker.service drop-in is missing or incomplete: run run.sh again"
   fi
   expect "stopping the firewall service does not remove the rules (no ExecStop)" "" "$(systemctl show nftables.service -p ExecStop --value 2>/dev/null || echo unknown)"
-  if printf '%s\n' "$fw_in" | sed 's/^[[:space:]]*//' | grep -qxF "iifname \"$WG\" drop"; then
+  if [ "$VM" = 1 ]; then
+    want_in="ip saddr ${CQ_VM_HOST} tcp dport { $(printf '%s' "$CQ_SSH_PORTS" | sed 's/ /, /g'), ${CQ_CADDY_PORT} } accept"
+    if printf '%s\n' "$fw_in" | sed 's/^[[:space:]]*//' | grep -qxF "$want_in"; then
+      pass "SSH and Caddy's port get in from the host's end of the network (${CQ_VM_HOST}) and from nowhere else"
+    else
+      fail "SSH and Caddy's port get in from the host's end of the network (${CQ_VM_HOST}) and from nowhere else" "no '$want_in' in the input chain"
+    fi
+    expect "the input chain has no other rule that accepts a connection from outside" "1" \
+      "$(printf '%s\n' "$fw_in" | sed 's/^[[:space:]]*//' | grep -E '^(ip saddr|tcp dport|udp dport|meta nfproto ipv4)' | grep -Evc '^ip6 ' || true)" \
+      "the chain accepts the host's connection and nothing more"
+  elif printf '%s\n' "$fw_in" | sed 's/^[[:space:]]*//' | grep -qxF "iifname \"$WG\" drop"; then
     pass "nothing but the VPS's connection to Caddy gets in through the tunnel interface, in IPv4 or IPv6"
   else
     fail "nothing but the VPS's connection to Caddy gets in through the tunnel interface, in IPv4 or IPv6" "no 'iifname \"$WG\" drop' in the input chain"
   fi
   missing=''
-  for r in "iifname \"$BR\" oifname \"$BR\" drop" "iifname \"$WG\" drop" "oifname \"$WG\" drop" "oifname \"$BR\" ct state new drop" "iifname \"$BR\" tcp dport 25 drop"; do
+  if [ "$VM" = 1 ]; then rules="iifname \"$BR\" oifname \"$BR\" drop|oifname \"$BR\" ct state new drop|iifname \"$BR\" tcp dport 25 drop"
+  else rules="iifname \"$BR\" oifname \"$BR\" drop|iifname \"$WG\" drop|oifname \"$WG\" drop|oifname \"$BR\" ct state new drop|iifname \"$BR\" tcp dport 25 drop"; fi
+  oldifs=$IFS
+  IFS='|'
+  for r in $rules; do
     printf '%s\n' "$fw_fwd" | grep -qxF "$r" || missing="$missing [$r]"
   done
+  IFS=$oldifs
   for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 198.18.0.0/15 192.0.0.0/24 224.0.0.0/4 240.0.0.0/4; do
     printf '%s\n' "$fw_fwd" | grep -qxF "iifname \"$BR\" ip daddr $net drop" || missing="$missing [to $net]"
   done
@@ -306,7 +357,8 @@ section_sandbox_body() {
   done
 
   targets="registry.npmjs.org:443 $PUBLIC_STANDIN:$PORT $PUBLIC_STANDIN:2525 $PUBLIC_STANDIN:25"
-  targets="$targets $gw:$PORT $gw:$ssh1 $pubhost:$PORT $pubhost:$ssh1 ${CQ_TUNNEL_RUNNER}:$PORT $b_ip:9000"
+  targets="$targets $gw:$PORT $gw:$ssh1 $pubhost:$PORT $pubhost:$ssh1 $b_ip:9000"
+  [ "$VM" = 1 ] || targets="$targets ${CQ_TUNNEL_RUNNER}:$PORT"
   for a in $STANDINS; do targets="$targets $a:$PORT"; done
   [ "$LOCAL" = 1 ] || targets="$targets $VPS_IP:443"
   # shellcheck disable=SC2046
@@ -329,7 +381,7 @@ section_sandbox_body() {
   blocked "an app can't reach the host's SSH at the bridge address ($gw:$ssh1)" "$gw:$ssh1"
   blocked "an app can't reach the host at its public address ($pubhost:$PORT)" "$pubhost:$PORT"
   blocked "an app can't reach the host's SSH at its public address ($pubhost:$ssh1)" "$pubhost:$ssh1"
-  blocked "an app can't reach the host at the tunnel address (${CQ_TUNNEL_RUNNER}:$PORT)" "${CQ_TUNNEL_RUNNER}:$PORT"
+  if [ "$VM" = 0 ]; then blocked "an app can't reach the host at the tunnel address (${CQ_TUNNEL_RUNNER}:$PORT)" "${CQ_TUNNEL_RUNNER}:$PORT"; fi
   blocked "an app can't reach another app ($b_ip:9000)" "$b_ip:9000"
   blocked "an app can't reach 10.0.0.0/8 (10.254.254.2)" "10.254.254.2:$PORT"
   blocked "an app can't reach 172.16.0.0/12 (172.31.254.2)" "172.31.254.2:$PORT"
@@ -381,18 +433,88 @@ section_tunnel() {
   expect "Caddy answers on the tunnel address" ok "$body"
 }
 
+# What an app can't take from the others: memory, CPU and disk. The limits are the ones Docker puts
+# on a container (the runner will pass its instance's); the controls are the same containers
+# without them, which do take what the limited ones are refused.
+LIMIT_APP='--runtime runsc --cap-drop ALL --security-opt no-new-privileges --network none'
+# shellcheck disable=SC2016
+MEM_JS='const n = Number(process.argv[1]); const a = []; for (let i = 0; i < n; i++) { a.push(Buffer.alloc(1 << 20, 1)); } console.log("held " + a.length);'
+# shellcheck disable=SC2016
+CPU_JS='const t = Date.now(); let x = 0; for (let i = 0; i < 6e8; i++) { x += i % 7; } console.log("MS " + (Date.now() - t) + " " + (x > 0));'
+# shellcheck disable=SC2016
+DISK_JS='const fs = require("node:fs"); const b = Buffer.alloc(1 << 20, 1); const fd = fs.openSync("/data/f", "w"); try { for (let i = 0; i < 16; i++) { fs.writeSync(fd, b); fs.fsyncSync(fd); } console.log("wrote 16"); } catch (e) { console.log("failed " + e.code); }'
+
+section_limits() {
+  echo "-- An app can't take more than its share"
+  # Memory: 400 MiB are asked of a container allowed 128. The control asks the same of one with no limit.
+  # shellcheck disable=SC2086
+  free=$(docker run --rm $LIMIT_APP "$IMAGE" node -e "$MEM_JS" 400 2>&1 | tail -n 1 || true)
+  # shellcheck disable=SC2086
+  out=$(docker run --rm $LIMIT_APP --memory 128m --memory-swap 128m "$IMAGE" node -e "$MEM_JS" 400 2>&1 | tail -n 1) || true
+  # The container is killed (the pipe hides the status, so the line it printed is what counts).
+  if [ "$free" != "held 400" ]; then
+    fail "an app takes 400 MiB when nothing limits it (control)" "it printed '$free'"
+  else
+    case "$out" in
+      "held 400") fail "an app limited to 128 MiB can't take 400 MiB" "it took them" ;;
+      *) pass "an app limited to 128 MiB can't take 400 MiB (limited: '${out:-killed, nothing printed}'; control with no limit: 'held 400')" ;;
+    esac
+  fi
+  # CPU: the same fixed work with a quarter of a core takes several times longer.
+  # shellcheck disable=SC2086
+  fast=$(docker run --rm $LIMIT_APP "$IMAGE" node -e "$CPU_JS" 2>&1 | awk '/^MS / { print $2 }' || true)
+  # shellcheck disable=SC2086
+  slow=$(docker run --rm $LIMIT_APP --cpus 0.25 "$IMAGE" node -e "$CPU_JS" 2>&1 | awk '/^MS / { print $2 }' || true)
+  if [ -z "$fast" ] || [ -z "$slow" ]; then
+    fail "an app limited to a quarter of a core is slowed down" "no time came back (no limit: '${fast:-none}', limited: '${slow:-none}')"
+  elif awk -v f="$fast" -v s="$slow" 'BEGIN { exit !(s >= 2.5 * f) }'; then
+    pass "an app limited to a quarter of a core does the same work in ${slow} ms, against ${fast} ms with no limit (control)"
+  else
+    fail "an app limited to a quarter of a core is slowed down" "${slow} ms limited against ${fast} ms with no limit (wanted at least 2.5 times)"
+  fi
+  # Disk: a container writing in a folder with a quota of 8 MB; the control is a folder without one.
+  q="$MNT/.check-quota-$$"
+  n="$MNT/.check-noquota-$$"
+  rm -rf "$q" "$n"
+  mkdir "$q" "$n"
+  if /usr/local/sbin/codeqlick-runner-quota set "$q" 3999999001 8; then
+    # shellcheck disable=SC2086
+    over=$(docker run --rm $LIMIT_APP -v "$q:/data" "$IMAGE" node -e "$DISK_JS" 2>&1 | tail -n 1 || true)
+    # shellcheck disable=SC2086
+    free=$(docker run --rm $LIMIT_APP -v "$n:/data" "$IMAGE" node -e "$DISK_JS" 2>&1 | tail -n 1 || true)
+    if [ "$free" != "wrote 16" ]; then
+      fail "an app writes 16 MB in a folder with no quota (control)" "it printed '$free'"
+    else
+      case "$over" in
+        failed*) pass "an app can't write 16 MB in its folder under an 8 MB quota (it got: $over; control in a folder with no quota: wrote 16)" ;;
+        *) fail "an app can't write 16 MB in its folder under an 8 MB quota" "it printed '${over:-nothing}'" ;;
+      esac
+    fi
+    /usr/local/sbin/codeqlick-runner-quota clear "$q" 3999999001 || fail "the quota can be removed again"
+  else
+    fail "a quota of 8 MB can be set on an instance's folder"
+  fi
+  rm -rf "$q" "$n"
+}
+
 run_all() {
   section_config
   section_sandbox
+  if [ "$VM" = 1 ]; then section_limits; fi
   if [ "$LOCAL" = 0 ]; then section_tunnel; fi
 }
 
 begin_checks
-echo "Checks of the apps' machine (production VPS: $VPS_IP)"
+if [ "$VM" = 1 ]; then
+  echo "Checks of the apps' machine, as a guest of the production server (its own address: $CQ_VM_ADDRESS, the host's end: $CQ_VM_HOST)"
+else
+  echo "Checks of the apps' machine (production VPS: $VPS_IP)"
+fi
 echo
-for t in docker ip nft python3 ss wg xfs_quota curl; do
+for t in docker ip nft python3 ss xfs_quota curl; do
   command -v "$t" >/dev/null 2>&1 || { fail "$t is installed"; }
 done
+if [ "$VM" = 0 ]; then command -v wg >/dev/null 2>&1 || fail "wg is installed"; fi
 if [ "$FAILS" -gt 0 ]; then
   finish 99 || true
   exit 1
@@ -411,7 +533,10 @@ if [ "$RESTART" = 1 ]; then
   sleep 3
   run_all
 fi
-if [ "$LOCAL" = 1 ]; then
+if [ "$VM" = 1 ]; then
+  echo
+  finish 40
+elif [ "$LOCAL" = 1 ]; then
   echo
   echo "PARTIAL: the tunnel and the production VPS were not checked (--local). Run it without --local."
   finish 30

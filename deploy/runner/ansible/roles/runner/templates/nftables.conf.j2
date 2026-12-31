@@ -19,8 +19,9 @@ table inet codeqlick {
 		iifname "{{ runner_bridge }}" drop
 		iifname "br-*" drop
 {% if runner_mode == 'vm' %}
-		# A guest of the production server: SSH from the host's end of its network, nothing else.
-		ip saddr {{ runner_vm_host }} tcp dport { {{ runner_ssh_ports | join(', ') }} } accept
+		# A guest of the production server: SSH and Caddy's port from the host's end of its network,
+		# nothing else.
+		ip saddr {{ runner_vm_host }} tcp dport { {{ runner_ssh_ports | join(', ') }}, {{ runner_caddy_port }} } accept
 {% else %}
 		# The production VPS may open connections to Caddy through the tunnel, nothing else may.
 		meta nfproto ipv4 iifname "{{ runner_wg_if }}" ip saddr {{ runner_tunnel_vps }} ip daddr {{ runner_tunnel_runner }} tcp dport {{ runner_caddy_port }} ct state new accept

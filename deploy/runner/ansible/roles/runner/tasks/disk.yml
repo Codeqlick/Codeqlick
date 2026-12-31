@@ -15,7 +15,8 @@
   ansible.builtin.set_fact:
     runner_img_gb: >-
       {{ (runner_disk_gb | string) if (runner_disk_gb | string | length > 0)
-      else ((runner_df.stdout_lines[-1] | regex_replace('[^0-9]', '') | int) * 6 // 10) }}
+      else (runner_vm_disk_gb if runner_mode == 'vm'
+      else ((runner_df.stdout_lines[-1] | regex_replace('[^0-9]', '') | int) * 6 // 10)) }}
     runner_free_gb: "{{ runner_df.stdout_lines[-1] | regex_replace('[^0-9]', '') | int }}"
   when: not runner_img.stat.exists
 - name: The image fits, and the system keeps 5 GB

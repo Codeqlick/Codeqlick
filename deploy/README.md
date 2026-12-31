@@ -1069,7 +1069,7 @@ All the commands run on this server, from the checkout, as root.
    unit `codeqlick-apps-vm@owner`, the bridge `cq-apps0`, the nftables tables `inet codeqlick_apps`
    and `bridge codeqlick_apps_l2` and the chain `CQ-APPS-FWD` in `DOCKER-USER`, starts the machine
    and, once it answers, runs the apps' machine's playbook inside it (the same Docker and gVisor,
-   no tunnel): about ten minutes. Docker is neither configured nor restarted, and UFW and the
+   Caddy on the guest's own address, the disk of the apps with quotas, no tunnel): about ten minutes. Docker is neither configured nor restarted, and UFW and the
    other rules are not touched. Run it inside `tmux` (or `screen`): a dropped connection during the
    installation of the packages can leave `dpkg` half configured.
 
@@ -1089,6 +1089,11 @@ All the commands run on this server, from the checkout, as root.
    server-rendered Node page takes in the guest against plain Docker here. It makes for a minute a
    network namespace, one container on a Docker network of its own and two listeners, and removes
    them; it never starts, stops or reconfigures Docker or touches anything of another project.
+   Then, from inside an app (a container under gVisor in the guest), the same targets again with the
+   same controls, and the apps' machine's own check (`deploy/runner/check-runner.sh --vm`), which the
+   check sends into the guest and runs there: Docker and gVisor, what listens, the guest's firewall,
+   Caddy, the disk with quotas, what an app reaches inside the guest, and that an app can't take more
+   memory, CPU or disk than its share. That part takes a few minutes and prints nothing until it ends.
    It also tries the bridge's layer 2 with bounded bursts of frames from the guest's card (a few
    hundred, not a flood) and counts the bridge's address table and this server's neighbour table
    before and after. `--with-restart` and `--with-table-delete` also check again after restarting the machine and
@@ -1124,6 +1129,51 @@ All the commands run on this server, from the checkout, as root.
    ```sh
    cd /srv/codeqlick && sudo sh deploy/production/run.sh --tags apps -e apps_state=absent
    ```
+
+**Bringing the running machine up to date** (the update that adds Caddy and the disk with quotas to
+the guest; the same steps for any later change of the role). The machine keeps its disk, its keys
+and what it holds: nothing is recreated and it is not restarted, and the same command brings it up
+from running, or from stopped and disabled (what `systemctl disable --now` leaves).
+
+1. Have the merged version in `/srv/codeqlick` (the Deploy workflow does it; otherwise
+   `cd /srv/codeqlick && git pull --ff-only` as the user that owns the checkout).
+2. Look first. Quiet for the first 10 to 60 seconds (it prepares Ansible), then one line per task.
+   It changes nothing and does not start the machine, so it stops before the guest.
+   ```sh
+   cd /srv/codeqlick && sudo sh deploy/production/run.sh --tags apps -e apps_state=present --check --diff 2>&1 | tee /tmp/apps-update-check.log
+   ```
+3. Run it, in `tmux`, with the output kept in a file. Which steps are quiet, and for how long:
+   - the first seconds, while it prepares Ansible and refreshes the package lists (up to a minute);
+   - **a stopped machine**: the task that starts it prints nothing, then "The machine answers on
+     SSH" waits for the guest to boot, one to three minutes, and may print `FAILED - RETRYING`
+     lines: they are waiting, not errors;
+   - **the task "Docker, gVisor, Caddy and the disk with quotas in the machine"** shows nothing until
+     it ends: about three to six minutes (it downloads Caddy, makes the 20 GB image inside the
+     guest's 36 GiB disk and formats it; it takes no space on this server's disk until it is used).
+   To see it work, open a second terminal and run the second command below: it follows the guest's
+   own playbook line by line.
+   ```sh
+   cd /srv/codeqlick && tmux new -s apps
+   sudo sh deploy/production/run.sh --tags apps -e apps_state=present 2>&1 | tee /tmp/apps-update.log
+   sudo tail -f /var/lib/codeqlick-apps/owner-guest.log      # in a second terminal
+   sudo journalctl -fu codeqlick-apps-vm@owner               # the machine itself, in a third
+   ```
+   What you will see at the end: a last line `production : ok=… changed=N … failed=0` (N is a few
+   tens; with a stopped machine it includes the machine being enabled and started), and then the
+   guest's last three lines. The machine ends running and enabled (`systemctl is-active
+   codeqlick-apps-vm@owner`, `systemctl is-enabled codeqlick-apps-vm@owner`).
+4. Run step 3's first command again: it must end with `changed=0` (a minute or two, quiet only in the
+   task of the guest's playbook, which is then short).
+5. Check it. The first lines come quickly; the last part ("Inside the guest: the apps' machine's own
+   check") is silent for **four to eight minutes**, then prints its lines at once. The totals now
+   include it, so they are higher than before (257 passed without it).
+   ```sh
+   cd /srv/codeqlick && sudo sh deploy/production/check-apps.sh --with-restart --with-table-delete 2>&1 | tee /tmp/apps-check.log
+   grep -A 1 '^FAIL' /tmp/apps-check.log; tail -n 3 /tmp/apps-check.log
+   ```
+   If a line about an app's limits of memory, CPU or disk fails, nothing running is affected (no app
+   runs yet): send the line. What these lines show that the earlier checks could not is under
+   gVisor, which is the thing being measured.
 
 To stop it without removing it: `sudo systemctl disable --now codeqlick-apps-vm@owner` (it asks the
 guest to power off and waits up to 90 seconds before ending QEMU). After the guard has stopped it,

@@ -15,6 +15,16 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../.." && pwd)
 LOGS=${TEST_LOGS:-/tmp/cq-apps-test}
 run() { sh "$SRC/deploy/production/run.sh" --tags apps "$@"; }
+# A checkout of the version this one replaces (the workflow makes it): the machine is first made by
+# that version, then brought up to date by this one, as the real server's will be.
+BASE=${APPS_TEST_BASE:-}
+run_base() { sh "$BASE/deploy/production/run.sh" --tags apps "$@"; }
+guest_ssh() { ssh -F /dev/null -i /etc/codeqlick-apps/owner.key -o BatchMode=yes -o UserKnownHostsFile=/etc/codeqlick-apps/owner.known_hosts -o ConnectTimeout=10 root@198.18.0.2 "$@"; }
+wait_ssh() { # SECONDS
+  w=0
+  until guest_ssh true >/dev/null 2>&1 || [ "$w" -ge "$1" ]; do w=$((w + 5)); sleep 5; done
+  guest_ssh true >/dev/null 2>&1
+}
 BUSYBOX=busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
 
 [ "$(id -u)" -eq 0 ] || { echo "Run it as root." >&2; exit 1; }
@@ -37,7 +47,7 @@ same() { cmp -s "$1" "$2" || { diff "$1" "$2" | head -n 60 >&2 || true; fail "$3
 # in every other way. The refusals' thresholds are the production ones except the disk's.
 MEMORY_MIB=${APPS_TEST_MEMORY_MIB:-4096}
 cat >"$LOGS/vars.json" <<JSON
-{"apps_machines": [{"name": "owner", "index": 0, "memory_mib": $MEMORY_MIB, "cpus": 2, "disk_gb": 20}],
+{"apps_machines": [{"name": "owner", "index": 0, "memory_mib": $MEMORY_MIB, "cpus": 2, "disk_gb": 30, "apps_gb": 10}],
  "apps_min_disk_left_gb": 5}
 JSON
 
@@ -182,11 +192,66 @@ grep -q 'Refused' "$LOGS/last.log" || fail "the /dev/kvm refusal didn't say so"
 nothing_changed "the refusals"
 
 say "Install (a first boot, then Docker and gVisor inside: about ten minutes)"
-run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/install.log" 2>&1 || { tail -n 80 "$LOGS/install.log"; fail "the install failed"; }
-grep -Eq 'failed=0' "$LOGS/install.log" || fail "the install reported a failure"
+DISK=/var/lib/codeqlick-apps/vm/owner/disk.qcow2
+if [ -n "$BASE" ] && [ -d "$BASE/deploy/production" ]; then
+  echo "The machine is made by the previous version first, then brought up to date by this one."
+  [ -e "$BASE/.env" ] || : >"$BASE/.env"
+  run_base -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/install-base.log" 2>&1 || { tail -n 80 "$LOGS/install-base.log"; fail "the previous version's install failed"; }
+  systemctl is-active --quiet codeqlick-apps-vm@owner || fail "the previous version's machine is not running"
+  # Once the previous version has them too, the update has nothing new to bring: still run, said plainly.
+  if guest_ssh 'systemctl is-active caddy' >/dev/null 2>&1 || guest_ssh 'mountpoint -q /var/lib/codeqlick-runner' >/dev/null 2>&1; then
+    echo "note: the previous version's machine already has Caddy or the apps' disk, so this update brings nothing new to it"
+  fi
+  guest_ssh 'echo kept >/root/upgrade-marker'
+  # The machine as the previous version left it, kept to start the second upgrade from a stopped one.
+  systemctl stop codeqlick-apps-vm@owner
+  cp --sparse=always "$DISK" "$LOGS/base-disk.qcow2"
+  systemctl start codeqlick-apps-vm@owner
+  wait_ssh 300 || fail "the machine did not answer after its copy was made"
+  inode_before=$(stat -c %i "$DISK")
+  boot_before=$(guest_ssh 'cat /proc/sys/kernel/random/boot_id')
+
+  say "Brought up to date while it runs: Caddy and the disk with quotas come, nothing is recreated"
+  run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/upgrade-running.log" 2>&1 || { tail -n 80 "$LOGS/upgrade-running.log"; fail "the update of the running machine failed"; }
+  grep -Eq 'failed=0' "$LOGS/upgrade-running.log" || fail "the update of the running machine reported a failure"
+  [ "$(stat -c %i "$DISK")" = "$inode_before" ] || fail "the machine's disk was replaced"
+  [ "$(guest_ssh 'cat /root/upgrade-marker')" = kept ] || fail "what the machine kept on its disk is gone"
+  [ "$(guest_ssh 'cat /proc/sys/kernel/random/boot_id')" = "$boot_before" ] || fail "the machine was restarted by the update"
+  [ "$(guest_ssh 'systemctl is-active caddy')" = active ] || fail "Caddy does not run in the machine after the update"
+  guest_ssh 'findmnt -no OPTIONS /var/lib/codeqlick-runner' | grep -q prjquota || fail "the apps' disk is not mounted with project quotas after the update"
+  systemctl is-active --quiet codeqlick-apps-vm@owner || fail "the machine is not running after the update"
+  systemctl is-enabled --quiet codeqlick-apps-vm@owner || fail "the machine does not start at boot after the update"
+  run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/upgrade-running2.log" 2>&1 || { tail -n 60 "$LOGS/upgrade-running2.log"; fail "the second run after the update failed"; }
+  grep -Eq 'ok=[0-9]+ +changed=0 +unreachable=0 +failed=0' "$LOGS/upgrade-running2.log" || { grep -E 'changed:|^TASK' "$LOGS/upgrade-running2.log" | grep -B1 'changed:' | head -n 40; fail "the second run after the update changed something"; }
+  echo "ok: a running machine is brought up to date without being recreated or restarted, and a second run changes nothing"
+
+  say "Brought up to date while it is stopped and disabled (what the owner did before running the update)"
+  systemctl disable --now codeqlick-apps-vm@owner
+  cp --sparse=always "$LOGS/base-disk.qcow2" "$DISK"
+  [ "$(stat -c %i "$DISK")" = "$inode_before" ] || fail "the disk's file changed when the old state was put back"
+  [ "$(systemctl is-active codeqlick-apps-vm@owner || true)" != active ] || fail "the machine is still running"
+  [ "$(systemctl is-enabled codeqlick-apps-vm@owner 2>/dev/null || true)" = disabled ] || fail "the machine is not disabled"
+  run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/upgrade-stopped.log" 2>&1 || { tail -n 80 "$LOGS/upgrade-stopped.log"; fail "the update of the stopped machine failed"; }
+  grep -Eq 'failed=0' "$LOGS/upgrade-stopped.log" || fail "the update of the stopped machine reported a failure"
+  [ "$(stat -c %i "$DISK")" = "$inode_before" ] || fail "the machine's disk was replaced"
+  systemctl is-active --quiet codeqlick-apps-vm@owner || fail "the machine is not running after the update"
+  systemctl is-enabled --quiet codeqlick-apps-vm@owner || fail "the machine is not enabled after the update"
+  [ "$(guest_ssh 'cat /root/upgrade-marker')" = kept ] || fail "what the machine kept on its disk is gone"
+  [ "$(guest_ssh 'systemctl is-active caddy')" = active ] || fail "Caddy does not run in the machine after the update of the stopped one"
+  guest_ssh 'findmnt -no OPTIONS /var/lib/codeqlick-runner' | grep -q prjquota || fail "the apps' disk is not mounted with project quotas after the update of the stopped one"
+  run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/upgrade-stopped2.log" 2>&1 || { tail -n 60 "$LOGS/upgrade-stopped2.log"; fail "the second run after the update of the stopped machine failed"; }
+  grep -Eq 'ok=[0-9]+ +changed=0 +unreachable=0 +failed=0' "$LOGS/upgrade-stopped2.log" || { grep -E 'changed:|^TASK' "$LOGS/upgrade-stopped2.log" | grep -B1 'changed:' | head -n 40; fail "the second run after the update of the stopped machine changed something"; }
+  rm -f "$LOGS/base-disk.qcow2"
+  echo "ok: a stopped and disabled machine ends enabled, started and up to date, its disk the same, and a second run changes nothing"
+else
+  echo "No previous version to start from: the machine is made by this version."
+  run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/install.log" 2>&1 || { tail -n 80 "$LOGS/install.log"; fail "the install failed"; }
+  grep -Eq 'failed=0' "$LOGS/install.log" || fail "the install reported a failure"
+  tail -n 12 "$LOGS/install.log"
+fi
 systemctl is-active --quiet codeqlick-apps-vm@owner || fail "the machine is not running"
 systemctl is-enabled --quiet codeqlick-apps-vm@owner || fail "the machine does not start at boot"
-tail -n 12 "$LOGS/install.log"
+[ "$(guest_ssh 'systemctl is-active caddy')" = active ] || fail "Caddy does not run in the machine"
 
 say "A second run changes nothing"
 run -e apps_state=present -e "@$LOGS/vars.json" >"$LOGS/second.log" 2>&1 || { tail -n 60 "$LOGS/second.log"; fail "the second run failed"; }
@@ -232,7 +297,6 @@ other_now=$(docker inspect -f '{{.Id}} {{.State.StartedAt}}' cq-other-project)
 python3 -c 'import socket; s = socket.create_connection(("127.0.0.1", 18080), 3); s.close()' || fail "the other project's container stopped answering"
 
 say "The load test can be stopped, and leaves nothing running in the guest"
-guest_ssh() { ssh -F /dev/null -i /etc/codeqlick-apps/owner.key -o BatchMode=yes -o UserKnownHostsFile=/etc/codeqlick-apps/owner.known_hosts -o ConnectTimeout=10 root@198.18.0.2 "$@"; }
 # A disk limit of 0 ms is always exceeded: the load must be ended at once, in the guest as well.
 abort_rc=0
 CQ_LOAD_MAX_DISK_MS=0 sh "$SRC/deploy/production/check-apps.sh" --quick --with-load >"$LOGS/abort.log" 2>&1 || abort_rc=$?

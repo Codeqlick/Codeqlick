@@ -4,12 +4,12 @@
 	auto_https off
 	admin 127.0.0.1:2019
 	servers {
-		trusted_proxies static {{ runner_tunnel_vps }}/32
+		trusted_proxies static {{ runner_vm_host if runner_mode == 'vm' else runner_tunnel_vps }}/32
 	}
 }
 
-http://{{ runner_tunnel_runner }}:{{ runner_caddy_port }} {
-	bind {{ runner_tunnel_runner }}
+http://{{ runner_vm_address if runner_mode == 'vm' else runner_tunnel_runner }}:{{ runner_caddy_port }} {
+	bind {{ runner_vm_address if runner_mode == 'vm' else runner_tunnel_runner }}
 	respond /__cq_runner "ok" 200
 	respond "No app is running here." 404
 }
