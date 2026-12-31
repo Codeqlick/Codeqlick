@@ -486,6 +486,12 @@ if want G; then
   [ "$(stat -c '%a %U:%G' /etc/nginx/sites-available/cloud-hosting.conf)" = "644 root:root" ] || fail "G: the mode wasn't normalised once fixed"
 fi
 
+# What a killed run had started can outlive it for a moment and still hold the lock, and the next run
+# then rightly refuses to start: wait for it to be gone.
+killed_run_gone() {
+  flock -w 60 /run/codeqlick-production.lock true || fail "a process of the killed run still holds the lock after a minute"
+}
+
 # --- H. a run killed after its first write -------------------------------------------------------------
 if want H; then
   say "H. killed before the reload, files valid: the next run completes it, and reloads"
@@ -496,6 +502,7 @@ if want H; then
   sleep 1
   role_fails h-killed
   rm -f /tmp/cq-kill-marker
+  killed_run_gone
   grep -q '# a change' /etc/nginx/sites-available/cloud-hosting.conf || fail "H: nothing was written before the kill: nothing to prove"
   : >/tmp/cq-nginx-calls
   role h-next
@@ -516,6 +523,7 @@ if want H2; then
   sleep 1
   role_fails h2-killed
   rm -f /tmp/cq-kill-marker
+  killed_run_gone
   if nginx -t -q 2>/dev/null; then fail "H2: the kill left nothing invalid on disk: nothing to prove"; fi
   role_fails h2-next
   grep -q 'nginx -t. passes' "$LOGS/h2-next.log" || fail "H2: the failure doesn't say that nginx -t passes (or says it wrongly)"
@@ -616,6 +624,7 @@ kill_at_reload() { # kill_at_reload <log name>
   sleep 1
   role_fails "$1"
   rm -f /tmp/cq-kill-marker
+  killed_run_gone
 }
 
 # --- M. killed, then certbot certifies the site the killed run made, then another run -----------------
@@ -953,6 +962,7 @@ drop('$HOSTING', '', 'www'); put('$HOSTING', '', '$IP'); put('$HOSTING', '*', '$
   sleep 1
   role_fails v2-killed
   rm -f /tmp/cq-kill-marker
+  killed_run_gone
   if nginx -t -q 2>/dev/null; then fail "V2: the kill left nothing invalid on disk: nothing to prove"; fi
   cp "$LOGS/template.keep" "$ROOT/deploy/nginx/cloud-hosting.conf.template"
   role v2-recovered
