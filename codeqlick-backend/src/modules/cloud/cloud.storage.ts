@@ -108,6 +108,14 @@ export function bundlePath(raw: string): string {
 
 /** Host labels: `<slug>` for production and `<slug>--<shortId>` for each deployment (and `<slug>--b-<branch>`, see `branchLabel`). */
 export const productionLabel = (slug: string) => slug;
+
+/** The domain projects are served from when `CLOUD_HOSTING_DOMAIN` isn't set. */
+export const DEFAULT_CLOUD_DOMAIN = 'codeqlick.app';
+
+/** A project's public address, `https://<slug>.<domain>`. */
+export function projectAddress(slug: string, domain: string = DEFAULT_CLOUD_DOMAIN): string {
+  return `https://${productionLabel(slug)}.${domain}`;
+}
 export const deploymentLabel = (slug: string, shortId: string) => `${slug}--${shortId}`;
 
 /**

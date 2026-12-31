@@ -874,8 +874,16 @@ export class CloudRepository {
   }
 
   async teamStorage(teamIds: string[]): Promise<Map<string, number>> {
-    const result = new Map<string, number>();
-    for (const id of teamIds) result.set(id, await this.storageBytes(id));
+    const result = new Map<string, number>(teamIds.map((id) => [id, 0]));
+    if (teamIds.length === 0) return result;
+    // One query for all the teams: the sum of their projects' deployments (as storageBytes does).
+    const rows = await this.prisma.$queryRaw<Array<{ team_id: string; bytes: bigint | null }>>`
+      SELECT p.team_id, SUM(d.size_bytes)::bigint AS bytes
+      FROM cloud_deployments d
+      JOIN cloud_projects p ON p.id = d.project_id
+      WHERE p.team_id = ANY(${teamIds}::uuid[])
+      GROUP BY p.team_id`;
+    for (const row of rows) result.set(row.team_id, Number(row.bytes ?? 0n));
     return result;
   }
 }

@@ -28,6 +28,14 @@ export type SignupResult =
 
 type Tx = Prisma.TransactionClient;
 
+/**
+ * The sessions that count as open sign-ins: not revoked and not expired. A rotation revokes the
+ * session it replaces, so each family has one.
+ */
+export function liveSessionsWhere(userId: string, now: Date): Prisma.SessionWhereInput {
+  return { userId, revokedAt: null, expiresAt: { gt: now } };
+}
+
 /** Whether someone other than `ownId` holds the username, in any capitals. */
 async function usernameHeldByOther(
   tx: Tx | PrismaService,
@@ -334,7 +342,7 @@ export class AuthRepository {
   /** The user's live sessions: one row per family (the latest rotation), newest first. */
   listActiveSessions(userId: string, now: Date): Promise<Session[]> {
     return this.prisma.session.findMany({
-      where: { userId, revokedAt: null, expiresAt: { gt: now } },
+      where: liveSessionsWhere(userId, now),
       orderBy: { createdAt: 'desc' },
     });
   }
