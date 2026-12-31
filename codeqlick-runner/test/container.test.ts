@@ -83,7 +83,7 @@ describe(
           launched.id,
           'sh',
           '-c',
-          `for p in ${paths}; do touch $p 2>&1; done; touch /tmp/x && echo tmp-ok`,
+          `for p in ${paths}; do touch $p 2>&1; done; touch /tmp/by-${user} && echo tmp-ok`,
         );
         const refused = paths.split(' ').length;
         assert.equal(out.match(/Read-only file system/g)?.length, refused, `user ${user}: ${out}`);

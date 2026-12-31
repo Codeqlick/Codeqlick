@@ -393,8 +393,14 @@ describe(
         assert.equal(after?.id, before.id);
         assert.equal((await inspect(before.id)).State.StartedAt, started);
         await becomesServed(m, omega, 'hello from omega', 30_000);
+        // The API hears it with the next report, not at once.
+        await until(
+          'the app to be reported as running',
+          async () => m.api.last(omega.id)?.state === 'running',
+          60_000,
+        );
         assert.equal(m.api.last(omega.id)?.restarts ?? 0, 0);
-        assert.equal(m.api.last(omega.id)?.state, 'running');
+        assert.equal((await running(omega.id))?.id, before.id);
         // And the runner is still watching it: a kill is seen and answered.
         await docker('kill', before.id);
         await until(
