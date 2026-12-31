@@ -15,6 +15,12 @@ apps_machines:
     cpus: 2
     disk_gb: 36
 
+# The apps' own disk inside a machine, in GB (an XFS image with project quotas, architecture 8.5, "Disk of
+# an app"); a machine may say `apps_gb` of its own. It must fit in the machine's disk with 5 GB to spare.
+apps_default_apps_gb: 20
+# Most of the guest's own run (its Ansible output) that is kept; the real one is under 1 MB.
+apps_guest_log_max_bytes: 20000000
+
 # What the installation refuses below (architecture 8.5, "The installation refuses").
 apps_min_mem_available_mib: 9216
 apps_min_disk_left_gb: 50

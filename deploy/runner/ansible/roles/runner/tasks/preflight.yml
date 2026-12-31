@@ -21,6 +21,8 @@
       - runner_mode in ['machine', 'vm']
       - runner_mode == 'vm' or runner_vps_ip is match(runner_ipv4_re)
       - runner_mode != 'vm' or runner_vm_host is match(runner_ipv4_re)
+      - runner_mode != 'vm' or runner_vm_address is match(runner_ipv4_re)
+      - runner_mode != 'vm' or runner_vm_address != runner_vm_host
       - runner_tunnel_vps is match(runner_ipv4_re)
       - runner_tunnel_runner is match(runner_ipv4_re)
       - runner_vps_public_key == '' or runner_vps_public_key is match(runner_wgkey_re)

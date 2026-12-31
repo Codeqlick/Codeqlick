@@ -12,26 +12,42 @@
   retries: "{{ (apps_boot_timeout | int) // 60 }}"
   delay: 1
   until: apps_ssh_up is succeeded
+# What the machine says is not trusted: of its answer at most 20000 bytes are read, and a longer one
+# ends the connection, which fails the task.
 - name: Its first boot has finished
-  ansible.builtin.command: >-
-    timeout 300 ssh -F /dev/null -i {{ apps_etc }}/{{ vm.name }}.key -o BatchMode=yes -o StrictHostKeyChecking=accept-new
-    -o UserKnownHostsFile={{ apps_etc }}/{{ vm.name }}.known_hosts -o ConnectTimeout=10
-    -o ServerAliveInterval=5 -o ServerAliveCountMax=3
-    root@{{ vm.guest_ip }} cloud-init status --wait
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      timeout 300 ssh -F /dev/null -i {{ apps_etc }}/{{ vm.name }}.key -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
+        -o UserKnownHostsFile={{ apps_etc }}/{{ vm.name }}.known_hosts -o ConnectTimeout=10 \
+        -o ServerAliveInterval=5 -o ServerAliveCountMax=3 \
+        root@{{ vm.guest_ip }} cloud-init status --wait 2>&1 | head -c 20000
+    executable: /bin/bash
   register: apps_cloud_init
   changed_when: false
   retries: 30
   delay: 10
   until: apps_cloud_init.rc in [0, 2]
   failed_when: apps_cloud_init.rc not in [0, 2]
-- name: Docker and gVisor in the machine (the apps' machine's playbook, no tunnel; it can take ten minutes)
-  ansible.builtin.command:
-    cmd: >-
-      {{ apps_ansible_playbook }} -i {{ apps_etc }}/{{ vm.name }}.inventory.yml site.yml
-      -e runner_mode=vm -e runner_vm_host={{ vm.host_ip }}
+# Its output is also written, as it comes, to a log only root reads, so a second terminal can follow
+# it with `tail -f` while this task (which shows nothing until it ends) is quiet. The guest's output
+# is not trusted: at most apps_guest_log_max_bytes of it reach the log and this task's result, and a
+# longer one ends the run (the pipe breaks, and with pipefail the task fails) instead of filling the disk.
+# stdbuf: head would otherwise hold the lines back in blocks, and the log would not follow the run.
+- name: Docker, gVisor, Caddy and the disk with quotas in the machine (no tunnel; ten minutes the first time, a few later)
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      umask 077
+      {{ apps_ansible_playbook }} -i {{ apps_etc }}/{{ vm.name }}.inventory.yml site.yml \
+        -e runner_mode=vm -e runner_vm_host={{ vm.host_ip }} -e runner_vm_address={{ vm.guest_ip }} \
+        -e runner_caddy_port={{ apps_caddy_port }} -e runner_disk_gb={{ vm.apps_gb | default(apps_default_apps_gb) }} \
+        2>&1 | stdbuf -oL head -c {{ apps_guest_log_max_bytes }} | tee {{ apps_lib }}/{{ vm.name }}-guest.log
+    executable: /bin/bash
     chdir: "{{ apps_root }}/deploy/runner/ansible"
   environment:
     LC_ALL: C.UTF-8
+    PYTHONUNBUFFERED: "1"
   register: apps_guest_run
   changed_when: apps_guest_run.stdout is search('changed=[1-9]')
 - name: What the guest's run ended with

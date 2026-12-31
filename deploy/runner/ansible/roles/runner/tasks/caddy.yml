@@ -40,9 +40,9 @@
     mode: "0644"
     backup: true
     validate: /usr/bin/caddy validate --config %s --adapter caddyfile
-- name: Caddy starts after the tunnel and restarts with it
+- name: Caddy starts after the tunnel (in a guest, after the network) and restarts with it
   ansible.builtin.copy:
-    src: caddy-after-tunnel.conf
+    src: "{{ 'caddy-after-network.conf' if runner_mode == 'vm' else 'caddy-after-tunnel.conf' }}"
     dest: /etc/systemd/system/caddy.service.d/codeqlick.conf
     owner: root
     group: root

@@ -84,7 +84,8 @@
           set -o pipefail
           command -v nginx >/dev/null 2>&1 || { echo 'no Nginx'; exit 0; }
           out=$(nginx -T 2>&1) || { echo 'nginx -T failed'; exit 1; }
-          printf '%s\n' "$out" | LC_ALL=C grep -m1 -E '^[[:space:]]*worker_connections' || echo 'worker_connections not set'
+          # A here-string, not a pipe: grep -m1 closes its input early and the writer would die of SIGPIPE.
+          LC_ALL=C grep -m1 -E '^[[:space:]]*worker_connections' <<<"$out" || echo 'worker_connections not set'
         executable: /bin/bash
       register: apps_worker_connections
       changed_when: false

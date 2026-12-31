@@ -24,6 +24,24 @@
   check_mode: false
   failed_when: "'gvisor' not in runner_vm_gvisor.stdout"
   when: runner_mode == 'vm' and not ansible_check_mode
+- name: Caddy answers on the guest's own address
+  ansible.builtin.uri:
+    url: "http://{{ runner_vm_address }}:{{ runner_caddy_port }}/__cq_runner"
+    return_content: true
+  register: runner_vm_caddy
+  until: runner_vm_caddy.content | default('') == 'ok'
+  retries: 10
+  delay: 1
+  changed_when: false
+  check_mode: false
+  when: runner_mode == 'vm' and not ansible_check_mode
+- name: The apps' disk is mounted with project quotas
+  ansible.builtin.command: findmnt -no OPTIONS {{ runner_apps_dir }}
+  register: runner_vm_mount
+  changed_when: false
+  check_mode: false
+  failed_when: "'prjquota' not in runner_vm_mount.stdout"
+  when: runner_mode == 'vm' and not ansible_check_mode
 - name: This machine's WireGuard public key (the private one never leaves it)
   ansible.builtin.debug:
     msg:

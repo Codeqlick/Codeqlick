@@ -11,6 +11,7 @@ on:
       - 'deploy/production/**'
       - 'deploy/runner/ansible/**'
       - 'deploy/runner/check-lib.sh'
+      - 'deploy/runner/check-runner.sh'
       - 'deploy/ansible-install.sh'
       - '.github/workflows/apps.yml'
   push:
@@ -19,6 +20,7 @@ on:
       - 'deploy/production/**'
       - 'deploy/runner/ansible/**'
       - 'deploy/runner/check-lib.sh'
+      - 'deploy/runner/check-runner.sh'
       - 'deploy/ansible-install.sh'
       - '.github/workflows/apps.yml'
 
@@ -33,7 +35,7 @@ jobs:
   machine:
     name: A virtual machine on a real host
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -53,8 +55,24 @@ jobs:
           free -m
           df -h /
 
-      - name: Install, check, break a rule, remove, compare
-        run: sudo env TEST_LOGS=/tmp/cq-apps-test sh deploy/production/test/apps.sh
+      # The machine is first made by the version this one replaces, then brought up to date by this
+      # one (running, then stopped and disabled), as the real server's will be. Without a previous
+      # version (a first commit of a branch, a failed fetch) the test says so and installs this one.
+      - name: The version this one replaces
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -n "${BASE_SHA}" ] && [ "${BASE_SHA#0000000}" = "${BASE_SHA}" ] && git fetch --depth=1 origin "${BASE_SHA}"; then
+            git worktree add --detach /tmp/cq-apps-base "${BASE_SHA}"
+            echo "APPS_TEST_BASE=/tmp/cq-apps-base" >> "$GITHUB_ENV"
+            git -C /tmp/cq-apps-base log -1 --format='previous version: %h %s'
+          else
+            echo "No previous version to start from."
+          fi
+
+      - name: Install (from the previous version), update, check, break a rule, remove, compare
+        run: sudo env TEST_LOGS=/tmp/cq-apps-test APPS_TEST_BASE="${APPS_TEST_BASE:-}" sh deploy/production/test/apps.sh
 
       - name: What the machine looks like (when something failed)
         if: failure()

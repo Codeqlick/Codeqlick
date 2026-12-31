@@ -14,6 +14,8 @@
 #                       seconds while a listener on the host is timed: stops by itself, and stops
 #                       at once when the host's free memory falls below 2 GiB, its load is high or its disk is slow
 #   --quick             skip the speed comparison of the Node page
+#   --skip-guest-config skip the guest's own check of its configuration (some minutes), for a run
+#                       that only looks for a deliberate break of the host's rules
 #
 # Every "blocked" result has a control: the same destination is reached from the host, so a timeout
 # from the guest can only be a dropped packet, never an address nobody listens on; and the rule
@@ -43,8 +45,9 @@ RESTART=0
 TABLEDEL=0
 LOAD=0
 QUICK=0
+SKIPGUEST=0
 usage() {
-  sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 while [ $# -gt 0 ]; do
@@ -54,6 +57,7 @@ while [ $# -gt 0 ]; do
     --with-table-delete) TABLEDEL=1; shift ;;
     --with-load) LOAD=1; shift ;;
     --quick) QUICK=1; shift ;;
+    --skip-guest-config) SKIPGUEST=1; shift ;;
     *) usage ;;
   esac
 done
@@ -92,12 +96,49 @@ begin_checks
 gssh_reset() { ssh -F /dev/null -o ControlPath="$WORK/cm-%C" -O exit "root@$GUEST_IP" >/dev/null 2>&1 || true; }
 
 # The guest is not trusted: no ssh configuration of the host's is read, nothing runs longer than
-# two minutes, and a silent connection ends by itself.
-gssh() {
-  # shellcheck disable=SC2153 # GUEST_IP comes from the machine's settings file sourced above
-  timeout 120 ssh -F /dev/null -i "$KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN" \
-    -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o LogLevel=ERROR \
-    -o ControlMaster=auto -o ControlPath="$WORK/cm-%C" -o ControlPersist=120 "root@$GUEST_IP" "$@"
+# two minutes (gssh_for gives another limit), a silent connection ends by itself, and no command
+# gives back more than GUEST_OUT_CAP bytes on its output, nor on its errors (a guest that tried to
+# fill the host's memory or disk with what it says gets its connection cut at the cap).
+GUEST_OUT_CAP=1000000
+gssh() { gssh_for 120 "$@"; }
+# gssh_for SECONDS COMMAND...: the same, with another limit (the check inside the guest takes minutes).
+# The status is the command's (not zero when the cap cut it). Two pipes, one per stream: 3 carries the
+# errors to the second cap, 4 the capped output past it, so a caller's 2>&1 or 2>/dev/null still works.
+# Never send both to one FILE: Ubuntu 26.04's head splices its pipe into the file, and two of them on
+# the same one can wait for each other for ever. To a pipe, a variable or two files it is fine.
+gssh_for() {
+  limit=$1
+  shift
+  rcf=$(mktemp "$WORK/rc.XXXXXX")
+  {
+    {
+      {
+        grc=0
+        # shellcheck disable=SC2153 # GUEST_IP comes from the machine's settings file sourced above
+        timeout "$limit" ssh -F /dev/null -i "$KEY" -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN" \
+          -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o LogLevel=ERROR \
+          -o ControlMaster=auto -o ControlPath="$WORK/cm-%C" -o ControlPersist=120 "root@$GUEST_IP" "$@" 2>&3 3>&- 4>&- || grc=$?
+        echo "$grc" >"$rcf"
+        # Out of time: the shared connection still holds both pipes for a command that goes on in
+        # the guest, and the caps would wait for it. Ending it closes them; the next call opens another.
+        [ "$grc" != 124 ] || gssh_reset
+      } | head -c "$GUEST_OUT_CAP" >&4
+    } 3>&1 | head -c "$GUEST_OUT_CAP" >&2
+  } 4>&1
+  grc=$(cat "$rcf" 2>/dev/null || true)
+  rm -f "$rcf"
+  return "${grc:-1}"
+}
+
+# The server's public address: the one its way out to the internet has, or CQ_CHECK_PUB when that is
+# set (the CI test, whose runner has a private one, gives the machine a public-looking address of its
+# own on a dummy interface, so that what an app sends there is not dropped as a private range).
+public_address() {
+  if [ -n "${CQ_CHECK_PUB:-}" ]; then
+    printf '%s\n' "$CQ_CHECK_PUB"
+  else
+    ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p'
+  fi
 }
 
 # What the guest said, safe to print: printable characters only, and not too much of it.
@@ -120,6 +161,7 @@ target_down() {
 }
 
 cleanup() {
+  [ -z "${DISK_DIR:-}" ] || rm -rf "$DISK_DIR"
   stop_listeners
   if [ -n "${STRESS_PID:-}" ]; then
     kill "$STRESS_PID" 2>/dev/null || true
@@ -244,6 +286,18 @@ except ConnectionRefusedError:
 except OSError as e:
     print("error:%s" % (e.errno,))
 PY
+
+# What an app (a container under gVisor in the guest) runs to try one TCP connection: the answer is
+# "TARGET open|refused|timeout|error:<code>". It takes the target in the variable T.
+cat >"$WORK/appprobe.js" <<'JS'
+const net = require("node:net");
+const t = process.env.T;
+const i = t.lastIndexOf(":");
+const s = net.connect({ host: t.slice(0, i), port: Number(t.slice(i + 1)) });
+const timer = setTimeout(() => { s.destroy(); console.log(t + " timeout"); }, 4000);
+s.on("connect", () => { clearTimeout(timer); s.destroy(); console.log(t + " open"); });
+s.on("error", (e) => { clearTimeout(timer); console.log(t + " " + (e.code === "ECONNREFUSED" ? "refused" : "error:" + e.code)); });
+JS
 
 # What runs in the guest to try the layer 2 of the host's bridge: bounded bursts of frames from its
 # card. Arguments: the bridge's MAC, the guest's own MAC and address, the host's address, a count.
@@ -420,7 +474,7 @@ cat >"$WORK/disklat.py" <<'PY'
 import os, sys, time
 path = sys.argv[1]
 worst = 0.0
-fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
 try:
     for _ in range(20):
         t0 = time.perf_counter()
@@ -518,12 +572,44 @@ host_ctrl() { # ADDRESS PORT -> open|refused|timeout|error
 # it are its own). SPEC is ADDRESS:PORT or ADDRESS:PORT/SOURCE. Prints open, refused, timeout,
 # error:<errno> or none (the probe did not run).
 probe_guest() {
-  if out=$(gssh python3 -I - "$1" <"$WORK/probe.py" 2>/dev/null); then
+  if [ "${APP_MODE:-0}" = 1 ]; then
+    # From an app: a container under gVisor on the guest's default bridge, as the runner will start them.
+    if out=$(gssh_for 90 "docker run --rm -i --runtime runsc --network bridge --cap-drop ALL --security-opt no-new-privileges -e T=$1 $NODE_IMAGE node -" <"$WORK/appprobe.js" 2>/dev/null); then
+      r=$(printf '%s\n' "$out" | awk -v t="$1" '$1 == t { print $2 }' | gtext 40)
+      printf '%s\n' "${r:-none}"
+    else
+      echo none
+    fi
+  elif out=$(gssh python3 -I - "$1" <"$WORK/probe.py" 2>/dev/null); then
     r=$(printf '%s\n' "$out" | awk -v t="$1" '$1 == t { print $2 }' | gtext 40)
     printf '%s\n' "${r:-none}"
   else
     echo none
   fi
+}
+
+# From an app the first rule that drops is the guest's own (its forward chain), which the host never
+# sees. guest_counter RULE: packets the guest's rule "app-RULE" counted so far (0 when it isn't there).
+guest_counter() {
+  n=$(gssh nft list table inet codeqlick 2>/dev/null | head -c 30000 | awk -v n="comment \"app-$1\"" '
+    index($0, n) { for (i = 1; i < NF; i++) if ($i == "packets") { print $(i + 1); found = 1; exit } }
+    END { if (!found) print 0 }')
+  case "$n" in '' | *[!0-9]*) n=0 ;; esac
+  printf '%s\n' "$n"
+}
+
+# range_of ADDRESS: the name of the guest's rule for the private or reserved range an address is in.
+range_of() {
+  case "$1" in
+    10.*) echo to-10.0.0.0/8 ;;
+    172.1[6-9].* | 172.2[0-9].* | 172.3[01].*) echo to-172.16.0.0/12 ;;
+    192.168.*) echo to-192.168.0.0/16 ;;
+    100.6[4-9].* | 100.[7-9][0-9].* | 100.1[01][0-9].* | 100.12[0-7].*) echo to-100.64.0.0/10 ;;
+    169.254.*) echo to-169.254.0.0/16 ;;
+    198.18.* | 198.19.*) echo to-198.18.0.0/15 ;;
+    192.0.0.*) echo to-192.0.0.0/24 ;;
+    *) echo none ;;
+  esac
 }
 
 # rose BEFORE AFTER: the number of packets a counter gained.
@@ -631,6 +717,32 @@ blocked_container() {
     pass "$1 (guest: timeout; control from the host: open; dropped by Docker's own rule for the container's address, which counted $(rose "$dbefore" "$dnow"); ours is behind it)"
   else
     fail "$1" "timed out, but neither our rule 'fwd-blocked' nor Docker's rule for $2 counted anything: something else dropped it"
+  fi
+}
+
+# blocked_app NAME TARGET GUEST-RULE HOST-RULE: from an app TARGET timed out, from the host it
+# answers, and one of the two rules counted packets while that one probe ran: the guest's own
+# forward rule (it drops first) or the host's. The line says which; a timeout that neither rule
+# explains fails. HOST-RULE may be - when the host's cannot be reached by the packet.
+blocked_app() {
+  gb=$(guest_counter "$3")
+  hb=0
+  [ "$4" = - ] || hb=$(counter "$4")
+  c=$(probe_guest "$2")
+  ga=$(guest_counter "$3")
+  ha=0
+  [ "$4" = - ] || ha=$(counter "$4")
+  h=$(host_ctrl "${2%:*}" "${2##*:}")
+  if [ "$h" != open ]; then
+    fail "$1" "control failed: from the host, $2 gave '$h' (wanted open), so a timeout from the app would prove nothing"
+  elif [ "$c" != timeout ]; then
+    fail "$1" "from the app, $2 gave '$c' (wanted timeout: dropped, not answered)"
+  elif [ "$ga" -gt "$gb" ]; then
+    pass "$1 (app: timeout; control from the host: open; dropped by the guest's own rule 'app-$3', which counted $(rose "$gb" "$ga"))"
+  elif [ "$ha" -gt "$hb" ]; then
+    pass "$1 (app: timeout; control from the host: open; dropped by the host's rule '$4', which counted $(rose "$hb" "$ha"))"
+  else
+    fail "$1" "timed out, but neither the guest's rule 'app-$3' nor the host's '$4' counted anything: something else dropped it"
   fi
 }
 
@@ -892,6 +1004,9 @@ section_guest() {
     *) fail "containers run under gVisor" "/proc/version says: $v" ;;
   esac
   if gssh "nft list table inet codeqlick >/dev/null" 2>/dev/null; then pass "the guest has its own firewall table (inet codeqlick)"; else fail "the guest has its own firewall table (inet codeqlick)"; fi
+  # Caddy answers the host on the guest's own address, as the server's Nginx will ask it; what comes back is cut at 100 bytes.
+  caddy=$(curl -fsS --max-time 5 "http://$GUEST_IP:${CADDY_PORT:-8080}/__cq_runner" 2>/dev/null | head -c 100 | gtext 100 || true)
+  expect "Caddy answers the host at http://$GUEST_IP:${CADDY_PORT:-8080}/__cq_runner" ok "$caddy"
   fm=$(gssh "free -m | awk '/^Mem:/ { print \$2 \" \" \$7 }'" 2>/dev/null || echo "0 0")
   total=${fm% *}
   avail=${fm#* }
@@ -951,18 +1066,17 @@ layer2_checks() {
 }
 
 # ---------------------------------------------------------------- the network, from the guest's root
-section_network() {
-  echo "-- The network, from the guest's root ($1)"
-  if [ "${GUEST_UP:-0}" != 1 ]; then
-    fail "the network checks" "the guest does not answer, so they cannot run"
-    return 0
-  fi
+# fixtures_up: what the network checks aim at, made on this host for the time of the check: stand-in
+# listeners in a network namespace (every private range, a public address with port 25), one on the
+# host, a container on a Docker network of its own, and the host's own addresses (CIP, GWS, WAN_IF,
+# PUB, BRIDGE_MAC). Returns 1, after saying why, when one cannot be made.
+fixtures_up() {
   # Stand-ins: real listeners the firewall must stop the guest from reaching, which the host reaches.
   stop_listeners
   standins_up
   listen_bg ns "$NS" "10.254.254.2:$PORT" "172.31.254.2:$PORT" "192.168.254.2:$PORT" "100.64.254.2:$PORT" \
-    "169.254.254.2:$PORT" "198.18.254.2:$PORT" "192.0.0.9:$PORT" "$PUBLIC_STANDIN:25" || { fail "stand-in listeners" "could not start them"; return 0; }
-  listen_bg host - "0.0.0.0:$PORT" "127.0.0.1:$LOOP_PORT" || { fail "stand-in listener on the host" "could not start it"; return 0; }
+    "169.254.254.2:$PORT" "198.18.254.2:$PORT" "192.0.0.9:$PORT" "$PUBLIC_STANDIN:25" || { fail "stand-in listeners" "could not start them"; return 1; }
+  listen_bg host - "0.0.0.0:$PORT" "127.0.0.1:$LOOP_PORT" || { fail "stand-in listener on the host" "could not start it"; return 1; }
   # A container on a Docker network of its own (another one than any project's).
   target_down
   if ! docker network create --driver bridge "$NET" >/dev/null 2>&1; then
@@ -980,11 +1094,20 @@ section_network() {
   # Every address of this server that is on a bridge of Docker's, and the public one.
   GWS=$(ip -4 -o addr show 2>/dev/null | awk '$2 == "docker0" || $2 ~ /^br-/ { sub("/.*", "", $4); print $4 }' | sort -u | tr '\n' ' ')
   WAN_IF=$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p')
-  PUB=$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p')
-  if [ -z "$PUB" ] || [ -z "$WAN_IF" ]; then fail "the server's public address" "no way out found"; return 0; fi
+  PUB=$(public_address)
+  if [ -z "$PUB" ] || [ -z "$WAN_IF" ]; then fail "the server's public address" "no way out found"; return 1; fi
 
   BRIDGE_MAC=$(cat "/sys/class/net/$BRIDGE/address" 2>/dev/null || true)
-  if [ -z "$BRIDGE_MAC" ]; then fail "the bridge's address" "cannot be read"; return 0; fi
+  if [ -z "$BRIDGE_MAC" ]; then fail "the bridge's address" "cannot be read"; return 1; fi
+}
+
+section_network() {
+  echo "-- The network, from the guest's root ($1)"
+  if [ "${GUEST_UP:-0}" != 1 ]; then
+    fail "the network checks" "the guest does not answer, so they cannot run"
+    return 0
+  fi
+  fixtures_up || return 0
   # One target at a time: each has its own control and its own counter, read just before and just after.
   for a in $STANDINS; do blocked "private range, $a: dropped" "$a:$PORT" fwd-blocked; done
   blocked "port 25 (spam): dropped, at an address that answers" "$PUBLIC_STANDIN:25" fwd-port25
@@ -1051,6 +1174,85 @@ PY
   target_down
 }
 
+# ---------------------------------------------------------------- an app, and the guest's own check
+# From inside an app (a container under gVisor in the guest) the same targets, each with its control
+# from the host and the counter of the rule that should drop it: what an app reaches and what it does not.
+# Not here: the host's Docker gateways (the guest holds the same addresses on its own docker0, so what
+# an app gets there is the guest's answer, tried by the guest's own check), forged sources (an app
+# cannot choose its source: the guest's root, tried above, can) and the layer 2.
+section_apps_network() {
+  echo "-- An app reaches the internet and the server's public services, and nothing else ($1)"
+  if [ "${GUEST_UP:-0}" != 1 ]; then
+    fail "the checks from an app" "the guest does not answer, so they cannot run"
+    return 0
+  fi
+  fixtures_up || { stop_listeners; standins_down; target_down; return 0; }
+  APP_MODE=1
+  for a in $STANDINS; do blocked_app "an app: private range, $a: dropped" "$a:$PORT" "$(range_of "$a")" fwd-blocked; done
+  blocked_app "an app: port 25 (spam): dropped, at an address that answers" "$PUBLIC_STANDIN:25" port25 fwd-port25
+  blocked_app "an app: the host's end of the bridge ($HOST_IP): dropped" "$HOST_IP:$PORT" "$(range_of "$HOST_IP")" in-other
+  blocked_app "an app: the host's SSH at the bridge's address: dropped" "$HOST_IP:22" "$(range_of "$HOST_IP")" in-other
+  case "$(range_of "$PUB")" in
+    none) blocked "an app: the server's public address, a port that is not 443 or 5432: dropped" "$PUB:$PORT" in-other ;;
+    *) fail "an app: the server's public address, a port that is not 443 or 5432: dropped" "the address $PUB is in a private range, which the guest drops first: give the check a public one (CQ_CHECK_PUB) so that the host's rule is the one tried" ;;
+  esac
+  if [ -n "$CIP" ]; then blocked_app "an app: a container of another project on another Docker network ($CIP): dropped" "$CIP:9000" "$(range_of "$CIP")" fwd-blocked; fi
+  reached "an app reaches the internet (1.1.1.1:443)" "1.1.1.1:443"
+  [ "$(range_of "$PUB")" = none ] || echo "      (the address $PUB is in a private range, which an app cannot reach: the next two lines fail for that reason)"
+  reached "an app reaches the server's public address, port 443 (the API, the buckets, the sites)" "$PUB:443"
+  arrives "an app reaches the server's public address, port 5432 (the databases)" "$PUB:5432"
+  APP_MODE=0
+  stop_listeners
+  standins_down
+  target_down
+}
+
+# The apps' machine's own check (deploy/runner/check-runner.sh --vm) is sent into the guest and run there as
+# root: Docker and gVisor, what listens, its firewall, Caddy on the guest's address, the disk with quotas,
+# an app's limits of memory, CPU and disk, and what an app reaches inside the guest (the guest itself,
+# another app, the private ranges, port 25), each with its control. It takes minutes, and shows nothing
+# until it has ended.
+section_runner_vm() {
+  echo "-- Inside the guest: the apps' machine's own check (a few minutes; nothing is printed until it ends)"
+  if [ "${GUEST_UP:-0}" != 1 ]; then
+    fail "the check inside the guest" "the guest does not answer"
+    return 0
+  fi
+  rc=0
+  tar -C "$HERE/../runner" -cf - check-runner.sh check-lib.sh |
+    gssh_for 1200 "d=\$(mktemp -d /var/tmp/cqchk-runner.XXXXXX) && trap 'rm -rf \"\$d\"' EXIT && tar -C \"\$d\" -xf - && CQ_CHECK_IMAGE=$NODE_IMAGE sh \"\$d/check-runner.sh\" --vm" \
+      >"$WORK/runner-vm.raw" 2>"$WORK/runner-vm.err" || rc=$?
+  # What came is bounded (GUEST_OUT_CAP each, by gssh_for); more than that is a failure in itself.
+  rawsz=$(wc -c <"$WORK/runner-vm.raw")
+  errsz=$(wc -c <"$WORK/runner-vm.err")
+  [ "$errsz" -le "$rawsz" ] || rawsz=$errsz
+  cat "$WORK/runner-vm.raw" "$WORK/runner-vm.err" | tr -cd '[:print:]\n' >"$WORK/runner-vm.out"
+  rm -f "$WORK/runner-vm.raw" "$WORK/runner-vm.err"
+  p=$(grep -c '^PASS  ' "$WORK/runner-vm.out" || true)
+  f=$(grep -c '^FAIL' "$WORK/runner-vm.out" || true)
+  # Its lines are shown, prefixed, but are not the host's own results: a guest that were hostile
+  # could print any PASS. This part proves the machine's configuration; the isolation from a
+  # hostile guest is proven by the host's checks above, which do not take the guest's word.
+  sed 's/^/guest| /' "$WORK/runner-vm.out" | head -c 100000
+  if [ "$rawsz" -ge "$GUEST_OUT_CAP" ]; then
+    fail "the check inside the guest" "it printed $GUEST_OUT_CAP bytes or more (the cap), which a check of this size never does"
+  elif [ "$rc" != 0 ] && [ "$f" = 0 ]; then
+    fail "the check inside the guest" "it ended with status $rc and printed no FAIL line: it did not finish"
+  elif [ "$rc" = 0 ] && [ "$p" -lt 35 ]; then
+    fail "the check inside the guest" "it ended well but only $p lines passed (at least 35 were expected)"
+  elif [ "$f" = 0 ]; then
+    pass "the guest reports $p passed, 0 failed (its own configuration: a hostile guest could print anything, so this is not proof of isolation)"
+  fi
+  # Each of its failures counts as a failure here.
+  if [ "$f" -gt 0 ]; then
+    grep '^FAIL' "$WORK/runner-vm.out" | head -n 50 >"$WORK/guest-fails"
+    while IFS= read -r line; do fail "inside the guest: ${line#FAIL  }"; done <"$WORK/guest-fails"
+    rm -f "$WORK/guest-fails"
+  fi
+}
+
+skipped_guest() { echo "SKIP  the check inside the guest was not run (--skip-guest-config)"; }
+
 # ---------------------------------------------------------------- the time of a page
 section_speed() {
   echo "-- Speed: a small server-rendered Node page, gVisor in the guest against plain Docker on the host"
@@ -1086,7 +1288,9 @@ port_taken() {
   return 1
 }
 
-disk_ms() { python3 -I - "${CQ_CHECK_DISK_FILE:-/var/tmp/.cqchk-disk}" <"$WORK/disklat.py" 2>/dev/null || echo 99999; }
+# The file the host's disk is timed with is in a folder only root enters, made for the run (a fixed
+# name in /var/tmp could be a link someone else planted), and written without following links.
+disk_ms() { python3 -I - "$DISK_DIR/probe" <"$WORK/disklat.py" 2>/dev/null || echo 99999; }
 
 # The load's name is never written whole in the commands sent to the guest: `pkill -f` and `pgrep -f`
 # match the command line of the shell that runs them, and would end or count that shell itself.
@@ -1108,7 +1312,7 @@ section_load() {
   max_disk_ms=${CQ_LOAD_MAX_DISK_MS:-1000}
   if [ "$avail" -lt 2048 ]; then fail "the load test" "not run: the host has $avail MiB of memory available, below the 2048 it needs as a safety margin"; return 0; fi
   if [ "$(load_x10)" -gt "$((ncpu * 5))" ]; then fail "the load test" "not run: the host's load ($(cut -d' ' -f1 /proc/loadavg)) is already above half its $ncpu cores"; return 0; fi
-  PUB=$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p')
+  PUB=$(public_address)
   port=''
   for p in 5432 443; do
     if port_taken "$p"; then :; elif [ -z "$port" ]; then port=$p; fi
@@ -1130,6 +1334,7 @@ section_load() {
   fi
   listen_bg lat - "127.0.0.1:$LOAD_PORT" || { fail "the load test" "could not start its listener"; return 0; }
   base=$(latency)
+  DISK_DIR=$(mktemp -d /var/tmp/.cqchk-disk.XXXXXX)
   disk0=$(disk_ms)
   guest_mem=$(gssh "free -m | awk '/^Mem:/ { print \$7 }'" 2>/dev/null || echo 0)
   use=$((guest_mem - 400))
@@ -1138,7 +1343,7 @@ section_load() {
   qcg=/sys/fs/cgroup$(systemctl show "$UNIT" -p ControlGroup --value 2>/dev/null || true)
   cpu0=$(awk '/^usage_usec/ { print $2 }' "$qcg/cpu.stat" 2>/dev/null || echo 0)
   t_start=$(date +%s)
-  gssh "timeout 50 python3 -I - 30 $use $conns $target cqchk-stress" <"$WORK/stress.py" >"$WORK/stress.out" 2>&1 &
+  gssh "timeout 50 python3 -I - 30 $use $conns $target cqchk-stress" <"$WORK/stress.py" >"$WORK/stress.out" 2>"$WORK/stress.err" &
   STRESS_PID=$!
   sleep 6
   worst=0
@@ -1250,7 +1455,10 @@ listen_bg early - "127.0.0.1:$LOOP_PORT" || { echo "Could not start a listener o
 section_host
 stop_listeners
 section_guest
+[ -z "${CQ_CHECK_PUB:-}" ] || echo "Public address used: $CQ_CHECK_PUB (CQ_CHECK_PUB, instead of this server's own)"
 section_network "now"
+section_apps_network "now"
+if [ "$SKIPGUEST" = 1 ]; then skipped_guest; else section_runner_vm; fi
 [ "$QUICK" = 1 ] || section_speed
 [ "$LOAD" = 0 ] || section_load
 
@@ -1264,6 +1472,8 @@ if [ "$RESTART" = 1 ]; then
   section_host
   stop_listeners
   section_network "after the restart"
+  section_apps_network "after the restart"
+  if [ "$SKIPGUEST" = 1 ]; then skipped_guest; else section_runner_vm; fi
 fi
 if [ "$TABLEDEL" = 1 ]; then
   echo "-- Deleting our table and our chain"

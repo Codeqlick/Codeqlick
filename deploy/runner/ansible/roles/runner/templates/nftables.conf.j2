@@ -9,6 +9,9 @@
 # One table of ours, replaced in one atomic step; no other table is touched. Its chains hook in
 # before Docker's own rules (priority -10; Docker's are at 0), so no rule Docker adds, in whatever
 # order, can open what is closed here: a packet dropped here is dropped.
+{# In a guest of the production server every rule that drops an app's packet has a counter and a name, which the check reads to see which layer dropped it. The machine of its own is unchanged. #}
+{% macro cnt() %}{% if runner_mode == 'vm' %} counter{% endif %}{% endmacro %}
+{% macro tag(name) %}{% if runner_mode == 'vm' %} comment "app-{{ name }}"{% endif %}{% endmacro %}
 table inet codeqlick
 delete table inet codeqlick
 table inet codeqlick {
@@ -16,11 +19,12 @@ table inet codeqlick {
 		type filter hook input priority -10; policy drop;
 		iifname "lo" accept
 		ct state established,related accept
-		iifname "{{ runner_bridge }}" drop
-		iifname "br-*" drop
+		iifname "{{ runner_bridge }}"{{ cnt() }} drop{{ tag('in-bridge') }}
+		iifname "br-*"{{ cnt() }} drop{{ tag('in-br') }}
 {% if runner_mode == 'vm' %}
-		# A guest of the production server: SSH from the host's end of its network, nothing else.
-		ip saddr {{ runner_vm_host }} tcp dport { {{ runner_ssh_ports | join(', ') }} } accept
+		# A guest of the production server: SSH and Caddy's port from the host's end of its network,
+		# nothing else.
+		ip saddr {{ runner_vm_host }} tcp dport { {{ runner_ssh_ports | join(', ') }}, {{ runner_caddy_port }} } accept
 {% else %}
 		# The production VPS may open connections to Caddy through the tunnel, nothing else may.
 		meta nfproto ipv4 iifname "{{ runner_wg_if }}" ip saddr {{ runner_tunnel_vps }} ip daddr {{ runner_tunnel_runner }} tcp dport {{ runner_caddy_port }} ct state new accept
@@ -36,15 +40,15 @@ table inet codeqlick {
 
 	chain forward {
 		type filter hook forward priority -10; policy accept;
-		iifname "{{ runner_bridge }}" oifname "{{ runner_bridge }}" drop
+		iifname "{{ runner_bridge }}" oifname "{{ runner_bridge }}"{{ cnt() }} drop{{ tag('icc') }}
 {% if runner_mode != 'vm' %}
 		iifname "{{ runner_wg_if }}" drop
 		oifname "{{ runner_wg_if }}" drop
 {% endif %}
-		oifname "{{ runner_bridge }}" ct state new drop
-		iifname "{{ runner_bridge }}" tcp dport 25 drop
+		oifname "{{ runner_bridge }}" ct state new{{ cnt() }} drop{{ tag('into') }}
+		iifname "{{ runner_bridge }}" tcp dport 25{{ cnt() }} drop{{ tag('port25') }}
 {% for range in runner_blocked_ranges %}
-		iifname "{{ runner_bridge }}" ip daddr {{ range }} drop
+		iifname "{{ runner_bridge }}" ip daddr {{ range }}{{ cnt() }} drop{{ tag('to-' ~ range) }}
 {% endfor %}
 	}
 }
