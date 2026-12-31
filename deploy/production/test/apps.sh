@@ -94,6 +94,16 @@ docker run -d --restart unless-stopped --name cq-other-project -p 127.0.0.1:1808
 sleep 2
 other_before=$(docker inspect -f '{{.Id}} {{.State.StartedAt}}' cq-other-project)
 python3 -c 'import socket; s = socket.create_connection(("127.0.0.1", 18080), 3); s.close()'
+# Docker writes its own firewall tables again, in its own order, every time it starts, so the
+# state compared at the end (after a scenario that restarts it) is the one after a start of it.
+systemctl restart docker
+i=0
+until docker info >/dev/null 2>&1 || [ "$i" -ge 60 ]; do i=$((i + 1)); sleep 1; done
+i=0
+until [ "$(docker inspect -f '{{.State.Running}}' cq-other-project 2>/dev/null || true)" = true ] || [ "$i" -ge 30 ]; do i=$((i + 1)); sleep 1; done
+sleep 5
+other_before=$(docker inspect -f '{{.Id}} {{.State.StartedAt}}' cq-other-project)
+python3 -c 'import socket; s = socket.create_connection(("127.0.0.1", 18080), 3); s.close()'
 
 # What the server has at its public address: Nginx on 443. Here it is a stand-in that accepts and
 # closes, unless something already listens there. Port 5432 stays free: the check's load test
