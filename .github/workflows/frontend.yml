@@ -16,6 +16,7 @@ on:
       - 'codeqlick-backend/src/**'
       - 'codeqlick-docs/**'
       - 'codeqlick-builder/**'
+      - 'codeqlick-runner/**'
       - 'codeqlick-cli/**'
       - 'deploy/cloud/pages/**'
       - 'docker-compose.prod.yml'

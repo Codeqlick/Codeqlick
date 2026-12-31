@@ -118,7 +118,7 @@ describe(
         ],
         // Three processes under a shell: only a signal to the group reaches the two that are not
         // the shell's child.
-        startCommand: 'node server.js & node sidecar.js & wait',
+        startCommand: "trap 'wait' TERM; node server.js & node sidecar.js & wait",
       });
       await ready(launched);
       const state = await report(launched);
@@ -131,7 +131,11 @@ describe(
       assert.match(logs, /SIGTERM sidecar/);
       assert.match(logs, /SIGTERM main/);
       assert.ok(took < 10_000, `stopping took ${took} ms, it waited for SIGKILL`);
-      assert.equal((await inspect(launched.id)).State.ExitCode === 137, false);
+      assert.notEqual(
+        (await inspect(launched.id)).State.ExitCode,
+        137,
+        'it was killed, not stopped',
+      );
     });
 
     it('limits processes: it cannot start more than the limit', async () => {

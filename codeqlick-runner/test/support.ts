@@ -116,8 +116,8 @@ export function app(name: string, artifact: Artifact, over: Partial<AppSpec> = {
     id: randomUUID(),
     host: `${name}.apps.test`,
     artifact,
-    env: { APP_NAME: name, ...over.env },
     ...over,
+    env: { APP_NAME: name, ...over.env },
   };
 }
 
@@ -498,12 +498,18 @@ export async function reachState(m: Machine, id: string, state: string, timeout 
 }
 
 export async function becomesServed(m: Machine, spec: AppSpec, body: string, timeout = 90_000) {
+  let last = '';
   await until(
-    `${spec.host} to serve "${body}"`,
+    `${spec.host} to serve "${body}" (last: ${last})`,
     async () => {
-      const reply = await m.caddy.get(spec.host);
+      const reply = await m.caddy
+        .get(spec.host)
+        .catch((error: unknown) => ({ status: 0, body: String(error) }));
+      last = `${reply.status} ${reply.body.slice(0, 80)}`;
       return reply.status === 200 && reply.body === body;
     },
     timeout,
-  );
+  ).catch((error: unknown) => {
+    throw new Error(`${String(error)} [last reply: ${last}]`);
+  });
 }

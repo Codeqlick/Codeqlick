@@ -78,7 +78,7 @@ export function containerSpec(
       IpcMode: 'private',
       LogConfig: {
         Type: 'local',
-        Config: { 'max-size': `${TIMING.logKeepBytes / MB}m`, 'max-file': '1' },
+        Config: { 'max-size': `${TIMING.logKeepBytes / MB}m`, 'max-file': '1', compress: 'false' },
       },
     },
   };

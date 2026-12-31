@@ -11,7 +11,7 @@ import { VERSION } from './version.ts';
 import { Work } from './work.ts';
 
 /**
- * The runner of Codeqlick Cloud (architecture 8.5, slice 2): starts, checks, routes and stops the
+ * The runner of Codeqlick (architecture 8.5, slice 2): starts, checks, routes and stops the
  * apps of this machine from the list the API gives it. It opens no port. Stopping it, or updating
  * it, leaves the apps running.
  */

@@ -18,6 +18,7 @@ export class SyncLoop {
   private blockedUntil = 0;
   private lastSaved = '';
   private running = false;
+  private lastWarned = 0;
 
   private readonly settings: Settings;
   private readonly api: Api;
@@ -46,8 +47,14 @@ export class SyncLoop {
 
   /** One round. Never throws. */
   async tick(): Promise<void> {
-    for (const name of this.settings.testOnly)
-      console.error(`UNSAFE TEST-ONLY SETTING ${name}: the apps are not isolated as in production`);
+    // Loud, and not on every sync: once a minute.
+    if (this.settings.testOnly.length > 0 && Date.now() - this.lastWarned >= 60_000) {
+      this.lastWarned = Date.now();
+      for (const name of this.settings.testOnly)
+        console.error(
+          `UNSAFE TEST-ONLY SETTING ${name}: the apps are not isolated as in production`,
+        );
+    }
     try {
       await this.supervisor.retry();
       const report = await this.report();
@@ -72,7 +79,7 @@ export class SyncLoop {
         }
       }
       // Caddy must hold what it should, also when it restarted.
-      await this.supervisor.router.reconcile();
+      await this.supervisor.reconcileRoutes();
     } catch (error) {
       console.error(`tick failed: ${describeError(error)}`);
     }

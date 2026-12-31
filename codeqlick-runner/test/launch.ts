@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +21,7 @@ async function appFolder(): Promise<string> {
   if (!artifactDir) {
     artifactDir = await mkdtemp(join(tmpdir(), 'cq-it-app-'));
     folders.push(artifactDir);
+    await chmod(artifactDir, 0o755);
     const { gz } = await appArtifact();
     await unpackTarGz(
       (async function* () {

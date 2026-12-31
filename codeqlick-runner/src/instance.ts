@@ -308,6 +308,10 @@ export class Instance {
 
   private setState(state: InstanceState): void {
     if (this.stopped) return;
+    if (state !== this.state)
+      this.ports.log(
+        `instance ${this.definition.id}: ${state}${this.error ? ` (${this.error})` : ''}`,
+      );
     this.state = state;
   }
 }

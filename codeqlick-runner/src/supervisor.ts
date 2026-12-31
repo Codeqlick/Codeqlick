@@ -213,6 +213,12 @@ export class Supervisor implements Ports {
       });
   }
 
+  /** At every sync: Caddy holds what it should. Nothing is touched before a valid list is held. */
+  async reconcileRoutes(): Promise<void> {
+    if (this.wanted === null || !this.adopted) return;
+    await this.router.reconcile();
+  }
+
   /** The list is held but Docker did not answer when it came: try again. */
   async retry(): Promise<void> {
     if (this.wanted && !this.adopted) await this.hold(this.wanted);
@@ -299,7 +305,10 @@ export class Supervisor implements Ports {
   private async refreshRoutes(): Promise<void> {
     for (const [host, entry] of [...this.routes]) {
       const info = await this.docker.inspect(entry.containerId);
-      if (!info || !info.State.Running || addressOf(info) !== entry.ip) this.routes.delete(host);
+      if (!info || !info.State.Running || addressOf(info) !== entry.ip) {
+        this.log(`route out: ${host} (its container is gone, was ${entry.ip})`);
+        this.routes.delete(host);
+      }
     }
   }
 
@@ -331,6 +340,7 @@ export class Supervisor implements Ports {
         const info = await this.docker.inspect(id);
         if (!info) throw new Error('the container disappeared after it started');
         const ip = addressOf(info);
+        this.log(`container of ${definition.id} started at ${ip}`);
         // Docker may have given a freed address that a route still has: it goes out at once.
         for (const [host, entry] of [...this.routes]) {
           if (entry.ip === ip && entry.id !== definition.id) {
@@ -371,6 +381,7 @@ export class Supervisor implements Ports {
     signal: AbortSignal,
   ): Promise<void> {
     signal.throwIfAborted();
+    this.log(`route in: ${definition.host} -> ${container.ip}`);
     this.routes.set(definition.host, {
       id: definition.id,
       ip: container.ip,
@@ -387,6 +398,7 @@ export class Supervisor implements Ports {
   async routeOut(definition: Definition): Promise<void> {
     const entry = this.routes.get(definition.host);
     if (!entry || entry.id !== definition.id) return;
+    this.log(`route out: ${definition.host} (was ${entry.ip})`);
     this.routes.delete(definition.host);
     await this.router.apply(true);
   }

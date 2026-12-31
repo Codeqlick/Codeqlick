@@ -54,7 +54,7 @@ describe('the container', () => {
     ]);
     assert.deepEqual(host.LogConfig, {
       Type: 'local',
-      Config: { 'max-size': '20m', 'max-file': '1' },
+      Config: { 'max-size': '20m', 'max-file': '1', compress: 'false' },
     });
   });
 

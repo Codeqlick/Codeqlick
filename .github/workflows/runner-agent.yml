@@ -1,0 +1,149 @@
+name: Runner agent
+
+# The program of the apps' machine (codeqlick-runner, architecture 8.5, slice 2). Unit job: format,
+# types and tests. Integration job: real Docker 29.10.2 with gVisor 20261221.0 and Caddy 2.11.9, the
+# versions of the playbook (deploy/runner/ansible/roles/runner/vars/main.yml), and a stand-in API.
+# It proves each container option under gVisor, the routes, the restarts and the races. Neither is
+# in the Deploy workflow's list: the runner is not part of the website's release.
+on:
+  pull_request:
+    paths:
+      - 'codeqlick-runner/**'
+      - 'deploy/runner/ansible/roles/runner/files/daemon.json'
+      - '.github/workflows/runner-agent.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'codeqlick-runner/**'
+      - 'deploy/runner/ansible/roles/runner/files/daemon.json'
+      - '.github/workflows/runner-agent.yml'
+
+concurrency:
+  group: runner-agent-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Format, typecheck, unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: codeqlick-runner
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: codeqlick-runner/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+
+  integration:
+    name: Real Docker, gVisor and Caddy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      DOCKER_VERSION: 29.10.2
+      CONTAINERD_VERSION: 2.4.3
+      DOCKER_GPG_SHA256: 1500c1f56fa9e26b9b8f42452a553675796ade0807cdce11975eb98170b3a570
+      GVISOR_RELEASE: '20261221.0'
+      GVISOR_SHA512: d0c91b4fc45192c864f18097fbe455f475c7841c361fa1509686769693525e5eb4f3d30e1ddebc2fa3bd49aca3b9ef954c2459c108c12a290df95ba237db116f
+      CADDY_VERSION: 2.11.9
+      CADDY_SHA256: bbea4aeaadc86b233c168cc33bad9daa1cbce756dc08949b783b45398f8e65cb
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: codeqlick-runner/package-lock.json
+
+      - name: Docker at the pinned version (the image's own is replaced, as the playbook does)
+        run: |
+          set -euo pipefail
+          sudo systemctl stop docker.socket docker.service containerd.service || true
+          sudo apt-mark unhold docker-ce docker-ce-cli containerd.io || true
+          sudo apt-get purge -yq docker-ce docker-ce-cli docker-ce-rootless-extras docker-buildx-plugin docker-compose-plugin containerd.io || true
+          sudo rm -rf /var/lib/docker /var/lib/containerd /etc/docker /etc/containerd /etc/apt/sources.list.d/docker.list /etc/apt/sources.list.d/docker.sources /etc/apt/keyrings/docker.asc /etc/apt/keyrings/docker.gpg /etc/apt/trusted.gpg.d/docker.gpg
+          sudo install -m 0755 -d /etc/apt/keyrings
+          sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+          echo "$DOCKER_GPG_SHA256  /etc/apt/keyrings/docker.asc" | sha256sum -c -
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends \
+            "docker-ce=5:${DOCKER_VERSION}-1~ubuntu.24.04~noble" \
+            "docker-ce-cli=5:${DOCKER_VERSION}-1~ubuntu.24.04~noble" \
+            "containerd.io=${CONTAINERD_VERSION}-1~ubuntu.24.04~noble"
+
+      - name: gVisor, verified against its SHA-512, and the playbook's own daemon.json
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/gvisor.tar.zst" "https://storage.googleapis.com/gvisor/releases/release/${GVISOR_RELEASE}/x86_64/gvisor.tar.zstd"
+          echo "$GVISOR_SHA512  $RUNNER_TEMP/gvisor.tar.zst" | sha512sum -c -
+          sudo tar --zstd -xf "$RUNNER_TEMP/gvisor.tar.zst" -C /usr/local/bin
+          runsc --version | head -n 1
+          sudo install -d -m 0755 /etc/docker
+          sudo install -m 0644 deploy/runner/ansible/roles/runner/files/daemon.json /etc/docker/daemon.json
+          sudo systemctl restart docker
+          sudo chmod 666 /var/run/docker.sock
+          docker version --format '{{.Server.Version}}' | grep -x "$DOCKER_VERSION"
+          docker info --format '{{json .Runtimes}}' | grep -q runsc
+          docker info --format 'cgroup driver {{.CgroupDriver}}, version {{.CgroupVersion}}'
+
+      - name: The apps' slice, as the playbook installs it
+        run: |
+          set -euo pipefail
+          printf '[Unit]\nDescription=Slice of the apps\n\n[Slice]\nMemoryMax=4G\nMemorySwapMax=0\n' | sudo tee /etc/systemd/system/codeqlick-apps.slice > /dev/null
+          sudo systemctl daemon-reload
+          sudo systemctl start codeqlick-apps.slice
+          cat /sys/fs/cgroup/codeqlick-apps.slice/memory.max /sys/fs/cgroup/codeqlick-apps.slice/memory.swap.max
+
+      - name: Caddy, verified against its SHA-256
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/caddy.deb" "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_linux_amd64.deb"
+          echo "$CADDY_SHA256  $RUNNER_TEMP/caddy.deb" | sha256sum -c -
+          dpkg-deb -x "$RUNNER_TEMP/caddy.deb" "$RUNNER_TEMP/caddy"
+          sudo install -m 0755 "$RUNNER_TEMP/caddy/usr/bin/caddy" /usr/local/bin/caddy
+          caddy version
+
+      - name: Install
+        working-directory: codeqlick-runner
+        run: npm ci
+
+      - name: Each container option under gVisor, and the processes measured
+        working-directory: codeqlick-runner
+        env:
+          CQ_IT: '1'
+          CQ_IT_RUNTIME: runsc
+          CQ_IT_CADDY: /usr/local/bin/caddy
+        run: node --test --test-concurrency=1 --test-timeout=300000 test/container.test.ts test/pids.test.ts
+
+      - name: The runner as a program (routes, restarts, races)
+        working-directory: codeqlick-runner
+        env:
+          CQ_IT: '1'
+          CQ_IT_RUNTIME: runsc
+          CQ_IT_CADDY: /usr/local/bin/caddy
+        run: node --test --test-concurrency=1 --test-timeout=600000 test/runner.test.ts
+
+      - name: What Docker and gVisor said, when it failed
+        if: failure()
+        run: |
+          sudo journalctl --no-pager -n 80 -u docker || true
+          docker ps -a || true
+          sudo ls /sys/fs/cgroup/codeqlick-apps.slice || true
