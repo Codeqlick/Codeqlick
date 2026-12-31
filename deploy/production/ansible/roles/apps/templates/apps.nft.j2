@@ -65,6 +65,12 @@ table inet codeqlick_apps {
 	limit down_{{ vm.name }} {
 		rate over {{ apps_mbytes_per_second }} mbytes/second burst {{ apps_mbytes_per_second }} mbytes
 	}
+	# What may be forwarded to the guest (a flood from a server of its own), a little below the shared
+	# bucket above, so that the replies of the API, SSH and Caddy's requests, which share that bucket, are
+	# never starved by what a guest downloads.
+	limit fwddown_{{ vm.name }} {
+		rate over {{ apps_forward_mbytes_per_second }} mbytes/second burst {{ apps_forward_mbytes_per_second }} mbytes
+	}
 {% endfor %}
 
 	chain input {
@@ -103,6 +109,7 @@ table inet codeqlick_apps {
 {% for vm in apps_vms %}
 		# Into {{ vm.name }}: only the replies to what it opened. No container, build or other machine reaches it.
 		oifname "{{ vm.bridge }}" ct state invalid counter drop comment "{{ vm.name }}-fwd-invalid-into"
+		oifname "{{ vm.bridge }}" limit name "fwddown_{{ vm.name }}" counter drop comment "{{ vm.name }}-fwd-limit-forwarded"
 		oifname "{{ vm.bridge }}" limit name "down_{{ vm.name }}" counter drop comment "{{ vm.name }}-fwd-limit-down"
 		oifname "{{ vm.bridge }}" ct state established,related accept
 		oifname "{{ vm.bridge }}" counter drop comment "{{ vm.name }}-fwd-into"

@@ -30,6 +30,11 @@
       - runner_server_new_per_second | int > 0
       - runner_total_new_per_second | int > 0
       - runner_out_mbytes_per_second | int > 0
+      - runner_app_max_connections | int > 0
+      - runner_app_max_connections | int < runner_total_max_connections | int
+      - runner_app_server_max_connections | int > 0
+      - runner_app_server_max_connections | int < runner_server_max_connections | int
+      - runner_app_new_per_second | int > 0
       - runner_tunnel_vps is match(runner_ipv4_re)
       - runner_tunnel_runner is match(runner_ipv4_re)
       - runner_vps_public_key == '' or runner_vps_public_key is match(runner_wgkey_re)

@@ -303,10 +303,14 @@ section_config() {
     printf '%s\n' "$fw_fwd" | grep -qxF "iifname \"$BR\" ip daddr $net drop" || missing="$missing [to $net]"
   done
   if [ "$VM" = 1 ]; then
-    expect "the forwarding chain has these 17 rules and no other" 17 "$(printf '%s\n' "$fw_fwd" | grep -Ec ' drop$|accept$')"
+    expect "the forwarding chain has these 21 rules and no other" 21 "$(printf '%s\n' "$fw_fwd" | grep -Ec ' drop$|accept$')"
     # What all the apps together may take, a little below the host's caps for the machine (architecture 8.5, slice 2).
     lim=''
     for r in \
+      "iifname \"$BR\" oifname != \"$BR\" ip daddr ${CQ_SERVER_ADDRESS} ct state new add @app_srv_conns { ip saddr ct count over ${CQ_APP_SERVER_MAX_CONNECTIONS} } drop" \
+      "iifname \"$BR\" oifname != \"$BR\" ip daddr ${CQ_SERVER_ADDRESS} ct state new meter app_srv_new size 65535 { ip saddr timeout 5m limit rate over ${CQ_APP_NEW_PER_SECOND}/second burst $((CQ_APP_NEW_PER_SECOND * 2)) packets } drop" \
+      "iifname \"$BR\" oifname != \"$BR\" ct state new add @app_conns { ip saddr ct count over ${CQ_APP_MAX_CONNECTIONS} } drop" \
+      "iifname \"$BR\" oifname != \"$BR\" ct state new meter app_new size 65535 { ip saddr timeout 5m limit rate over ${CQ_APP_NEW_PER_SECOND}/second burst $((CQ_APP_NEW_PER_SECOND * 2)) packets } drop" \
       "iifname \"$BR\" oifname != \"$BR\" ip daddr ${CQ_SERVER_ADDRESS} ct state new add @srv_conns { ip daddr ct count over ${CQ_SERVER_MAX_CONNECTIONS} } drop" \
       "iifname \"$BR\" oifname != \"$BR\" ip daddr ${CQ_SERVER_ADDRESS} ct state new limit rate over ${CQ_SERVER_NEW_PER_SECOND}/second burst $((CQ_SERVER_NEW_PER_SECOND * 2)) packets drop" \
       "iifname \"$BR\" oifname != \"$BR\" ct state new add @all_conns { iifname ct count over ${CQ_TOTAL_MAX_CONNECTIONS} } drop" \
@@ -314,7 +318,15 @@ section_config() {
       "iifname \"$BR\" oifname != \"$BR\" limit rate over ${CQ_OUT_MBYTES_PER_SECOND} mbytes/second drop"; do
       printf '%s\n' "$fw_fwd" | grep -qxF "$r" || lim="$lim [$r]"
     done
-    expect "the apps' limits are all there (connections and new ones a second to the server's address and in all, and the bandwidth)" "" "$lim"
+    expect "the apps' limits are all there (per app and shared: connections and new ones a second to the server's address and in all, and the bandwidth)" "" "$lim"
+    # Each app's own limit is evaluated before the shared one, so one app's excess never reaches what the others share.
+    o_app=$(printf '%s\n' "$fw_fwd" | grep -n '@app_conns' | head -n 1 | cut -d: -f1)
+    o_all=$(printf '%s\n' "$fw_fwd" | grep -n '@all_conns' | head -n 1 | cut -d: -f1)
+    if [ -n "$o_app" ] && [ -n "$o_all" ] && [ "$o_app" -lt "$o_all" ]; then
+      pass "each app's own limits come before the limits all the apps share"
+    else
+      fail "each app's own limits come before the limits all the apps share" "per app at '${o_app:-none}', shared at '${o_all:-none}'"
+    fi
   fi
   expect "the forwarding rules (bridge to bridge, tunnel, new connections into the bridge, port 25, private and reserved ranges) are all there" "" "$missing"
 
@@ -577,6 +589,10 @@ section_agent() {
   else
     fail "the runner's service is enabled and running" "$(systemctl is-active codeqlick-runner.service 2>&1 | head -n 1)"
   fi
+  expect "the unit has no private-device, clock, hostname or kernel-log access" "yes yes yes yes" \
+    "$(unit_prop PrivateDevices) $(unit_prop ProtectClock) $(unit_prop ProtectHostname) $(unit_prop ProtectKernelLogs)"
+  expect "the unit's files are private to root by default (UMask 0077)" "0077" "$(unit_prop UMask)"
+  expect "the unit is started again however often it stops" "0" "$(unit_prop StartLimitIntervalUSec | sed 's/^infinity$/0/;s/^0$/0/')"
   expect "the unit's file system is read-only except the apps' disk and the runner's state" "strict" "$(unit_prop ProtectSystem)"
   expect "the unit's writable folders are those two" "$MNT /var/lib/codeqlick-runner-state" "$(unit_prop ReadWritePaths | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')"
   expect "the unit hides /home" yes "$(unit_prop ProtectHome)"
@@ -612,6 +628,13 @@ section_agent() {
   expect "the only proxy the runner trusts is the host's end of the network" "RUNNER_TRUSTED_PROXY=${CQ_VM_HOST}" "$(grep '^RUNNER_TRUSTED_PROXY=' "$svcenv" 2>/dev/null || echo none)"
   expect "the runner calls the API over https" "RUNNER_API_URL=${CQ_API_URL}" "$(grep '^RUNNER_API_URL=' "$svcenv" 2>/dev/null || echo none)"
   case "$CQ_API_URL" in https://*) pass "the API's address is https" ;; *) fail "the API's address is https" "$CQ_API_URL" ;; esac
+  # A run pointed at another API would pass every line above: only Codeqlick's own is allowed, unless the run
+  # says it is a test with a stand-in (the same switch that allows its certificate authority).
+  if [ "${CQ_CHECK_ALLOW_API_CA:-0}" = 1 ]; then
+    pass "the API is not Codeqlick's own (allowed by this run: a stand-in API in tests)"
+  else
+    expect "the API is Codeqlick's own" "https://api.codeqlick.com/v1" "$CQ_API_URL"
+  fi
   if [ "${CQ_CHECK_ALLOW_API_CA:-0}" = 1 ]; then
     pass "a certificate authority besides the system's is trusted (allowed by this run: a stand-in API in tests)"
   else
@@ -631,17 +654,23 @@ section_agent() {
   # A fresh runner has not been added in Admin -> Cloud yet: the API refuses it (401) once a minute, and that is
   # the normal state until the owner gives the panel its address and fingerprint. Anything else is a fault.
   since=$(unit_prop ActiveEnterTimestamp)
+  started=$(date -d "$since" +%s 2>/dev/null || echo 0)
+  # What a list saved earlier proves is only that the API once accepted the runner: it is believed only when the
+  # service has been up longer than a whole round (the first sync after 5 seconds, then every 30, and 5 more
+  # for the answer) and has logged no failure, refusal or invalid list since it started.
+  settle=35
   i=0
   state=''
+  line=''
   while [ "$i" -lt 80 ]; do
     now=$(date +%s)
-    line=$(journalctl -u codeqlick-runner.service --no-pager -o short-unix --since "$since" 2>/dev/null | grep -E 'does not accept the runner|sync failed|the API answered|the saved list is not valid|cannot be kept|tick failed' | tail -n 1 || true)
+    line=$(journalctl -u codeqlick-runner.service --no-pager -o short-unix --since "$since" 2>/dev/null | grep -E 'does not accept the runner|sync failed|the API answered|invalid list:|the saved list is not valid|cannot be kept|tick failed' | tail -n 1 || true)
     ts=${line%%.*}
     case "$ts" in '' | *[!0-9]*) ts=0 ;; esac
     if [ "$ts" -gt 0 ] && [ $((now - ts)) -le 90 ]; then
       state=problem
       break
-    elif [ -f "$CQ_STATE_DIR/list.json" ]; then
+    elif [ -f "$CQ_STATE_DIR/list.json" ] && [ "$started" -gt 0 ] && [ $((now - started)) -gt "$settle" ] && [ "$ts" -eq 0 ]; then
       state=accepted
       break
     fi
@@ -650,11 +679,15 @@ section_agent() {
   done
   case "$state:$line" in
     problem:*"does not accept the runner (401)"*)
-      pass "the API does not accept this runner yet (401): normal until the owner adds this machine, with its address and the token's fingerprint, in Admin -> Cloud -> Apps' machines; the runner waits, asks again once a minute and starts nothing" ;;
+      if [ -f "$CQ_STATE_DIR/list.json" ]; then
+        fail "the API accepted this runner before, and now refuses it (401)" "the machine was accepted earlier: the token is a new one, or the machine is no longer trusted in Admin -> Cloud -> Apps' machines (its address or the token's fingerprint changed)"
+      else
+        pass "the API does not accept this runner yet (401): normal until the owner adds this machine, with its address and the token's fingerprint, in Admin -> Cloud -> Apps' machines; the runner waits, asks again once a minute and starts nothing"
+      fi ;;
     problem:*)
       fail "the runner talks to the API without a refusal or a failure" "$(printf '%s' "$line" | cut -d' ' -f4- | gtext_line)" ;;
     accepted:*)
-      pass "the API accepts the runner (it holds a list from the API: the saved list exists)" ;;
+      pass "the API accepts the runner (it holds a list from the API, and the runner has run over a whole round of syncs with no failure)" ;;
     *) fail "the runner has talked to the API" "after 80 seconds it neither logged a refusal nor saved a list" ;;
   esac
   expect "the saved list, if there is one, is root's and mode 600 (it holds the apps' variables)" "" \

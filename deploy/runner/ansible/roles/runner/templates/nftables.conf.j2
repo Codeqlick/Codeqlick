@@ -27,6 +27,16 @@ table inet codeqlick {
 		type ifname
 		flags dynamic
 	}
+	# And what one app may use of that, by its address in the bridge, so that one app cannot use up what
+	# all of them share.
+	set app_conns {
+		type ipv4_addr
+		flags dynamic
+	}
+	set app_srv_conns {
+		type ipv4_addr
+		flags dynamic
+	}
 {% endif %}
 	chain input {
 		type filter hook input priority -10; policy drop;
@@ -64,6 +74,10 @@ table inet codeqlick {
 		iifname "{{ runner_bridge }}" ip daddr {{ range }}{{ cnt() }} drop{{ tag('to-' ~ range) }}
 {% endfor %}
 {% if runner_mode == 'vm' %}
+		iifname "{{ runner_bridge }}" oifname != "{{ runner_bridge }}" ip daddr {{ runner_server_address }} ct state new add @app_srv_conns { ip saddr ct count over {{ runner_app_server_max_connections }} }{{ cnt() }} drop{{ tag('one-srv-conns') }}
+		iifname "{{ runner_bridge }}" oifname != "{{ runner_bridge }}" ip daddr {{ runner_server_address }} ct state new meter app_srv_new { ip saddr timeout 5m limit rate over {{ runner_app_new_per_second }}/second burst {{ runner_app_new_per_second * 2 }} packets }{{ cnt() }} drop{{ tag('one-srv-new') }}
+		iifname "{{ runner_bridge }}" oifname != "{{ runner_bridge }}" ct state new add @app_conns { ip saddr ct count over {{ runner_app_max_connections }} }{{ cnt() }} drop{{ tag('one-conns') }}
+		iifname "{{ runner_bridge }}" oifname != "{{ runner_bridge }}" ct state new meter app_new { ip saddr timeout 5m limit rate over {{ runner_app_new_per_second }}/second burst {{ runner_app_new_per_second * 2 }} packets }{{ cnt() }} drop{{ tag('one-new') }}
 		iifname "{{ runner_bridge }}" oifname != "{{ runner_bridge }}" ip daddr {{ runner_server_address }} ct state new add @srv_conns { ip daddr ct count over {{ runner_server_max_connections }} }{{ cnt() }} drop{{ tag('srv-conns') }}
 		iifname "{{ runner_bridge }}" oifname != "{{ runner_bridge }}" ip daddr {{ runner_server_address }} ct state new limit rate over {{ runner_server_new_per_second }}/second burst {{ runner_server_new_per_second * 2 }} packets{{ cnt() }} drop{{ tag('srv-new') }}
 		iifname "{{ runner_bridge }}" oifname != "{{ runner_bridge }}" ct state new add @all_conns { iifname ct count over {{ runner_total_max_connections }} }{{ cnt() }} drop{{ tag('conns') }}

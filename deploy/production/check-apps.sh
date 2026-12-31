@@ -838,6 +838,23 @@ section_host() {
   esac
   first=$(iptables -w -S DOCKER-USER 2>/dev/null | sed -n 2p)
   expect "DOCKER-USER jumps first to $CHAIN" "-A DOCKER-USER -j $CHAIN" "$first"
+  # A download flood from a server of the guest's own must not starve the API's replies, SSH and Caddy's
+  # requests, which share the bucket "down": what is forwarded is limited lower, and first.
+  fwd_chain=$(nft list chain inet "$TABLE" forward 2>/dev/null || true)
+  l_fwd=$(printf '%s\n' "$fwd_chain" | grep -n "comment \"$NAME-fwd-limit-forwarded\"" | head -n 1 | cut -d: -f1)
+  l_down=$(printf '%s\n' "$fwd_chain" | grep -n "comment \"$NAME-fwd-limit-down\"" | head -n 1 | cut -d: -f1)
+  if [ -n "$l_fwd" ] && [ -n "$l_down" ] && [ "$l_fwd" -lt "$l_down" ]; then
+    pass "what is forwarded to the guest is limited before the shared bucket (rule 'fwd-limit-forwarded' comes first)"
+  else
+    fail "what is forwarded to the guest is limited before the shared bucket" "'fwd-limit-forwarded' at line '${l_fwd:-none}', 'fwd-limit-down' at '${l_down:-none}'"
+  fi
+  r_fwd=$(nft list limit inet "$TABLE" "fwddown_$NAME" 2>/dev/null | sed -n 's/.*rate over \([0-9]*\) mbytes\/second.*/\1/p' | head -n 1)
+  r_down=$(nft list limit inet "$TABLE" "down_$NAME" 2>/dev/null | sed -n 's/.*rate over \([0-9]*\) mbytes\/second.*/\1/p' | head -n 1)
+  if [ -n "$r_fwd" ] && [ -n "$r_down" ] && [ "$r_fwd" -lt "$r_down" ]; then
+    pass "the forwarded limit ($r_fwd MB/s) is below the shared one ($r_down MB/s)"
+  else
+    fail "the forwarded limit is below the shared one" "forwarded '${r_fwd:-none}', shared '${r_down:-none}'"
+  fi
   expect "the bridge has no IPv6" 1 "$(cat "/proc/sys/net/ipv6/conf/$BRIDGE/disable_ipv6" 2>/dev/null || echo unknown)"
   expect "the bridge accepts no router advertisements" 0 "$(cat "/proc/sys/net/ipv6/conf/$BRIDGE/accept_ra" 2>/dev/null || echo unknown)"
   expect "the bridge accepts no ICMP redirects" 0 "$(cat "/proc/sys/net/ipv4/conf/$BRIDGE/accept_redirects" 2>/dev/null || echo unknown)"

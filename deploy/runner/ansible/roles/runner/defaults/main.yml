@@ -53,3 +53,8 @@ runner_token_file: "{{ runner_conf_dir }}/token"
 runner_service_env: "{{ runner_conf_dir }}/service.env"
 runner_state_dir: /var/lib/codeqlick-runner-state
 runner_apps_memory_max: 4G
+# What one app of them may use of that, by its address in the bridge (so that one app cannot use up what
+# they share): connections and new ones a second in all, and to the server's address.
+runner_app_max_connections: 1000
+runner_app_new_per_second: 50
+runner_app_server_max_connections: 40

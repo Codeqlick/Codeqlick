@@ -291,6 +291,8 @@ nft list chain inet codeqlick_apps forward | grep -q 'limit name "up_owner"' || 
 nft list chain inet codeqlick_apps forward | grep -q 'limit name "down_owner"' || fail "no bandwidth limit on what is forwarded to the guest"
 nft list chain inet codeqlick_apps input | grep -q 'ct count over 100' || fail "no cap on the guest's open connections to the server's port 443"
 nft list limits table inet codeqlick_apps | grep -q 'rate over 25 mbytes/second' || fail "the limits are not the ones configured"
+nft list limits table inet codeqlick_apps | grep -q 'rate over 20 mbytes/second' || fail "no lower limit for what is forwarded to the guest"
+[ "$(nft list chain inet codeqlick_apps forward | grep -n 'fwd-limit-forwarded\|fwd-limit-down' | cut -d: -f2 | sed 's/.*comment "owner-//; s/".*//' | tr '\n' ' ')" = "fwd-limit-forwarded fwd-limit-down " ] || fail "what is forwarded to the guest is not limited before the shared bucket"
 nft list chain bridge codeqlick_apps_l2 prerouting | grep -q 'arp saddr ip' || fail "no rule checks the ARP sender's address"
 [ "$(stat -c '%U:%G %a' /var/lib/codeqlick-apps/vm/owner)" = "root:root 711" ] || fail "the machine's folder is not root's"
 # What code that escaped QEMU (it runs as the machine's user) could do in that folder: nothing.
@@ -359,7 +361,7 @@ handle=$(guest_ssh "nft -a list chain inet codeqlick forward" | sed -n 's/.*app-
 [ -n "$handle" ] || fail "the guest's rule for port 25 was not found"
 guest_ssh "nft delete rule inet codeqlick forward handle $handle"
 if sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/broken4.log" 2>&1; then cat "$LOGS/broken4.log"; fail "the check passed with a forward rule of the guest deleted"; fi
-grep -q '^FAIL  inside the guest: the forwarding chain has these 17 rules' "$LOGS/broken4.log" || { cat "$LOGS/broken4.log"; fail "the check failed, but not on the guest's missing rule"; }
+grep -q '^FAIL  inside the guest: the forwarding chain has these 21 rules' "$LOGS/broken4.log" || { cat "$LOGS/broken4.log"; fail "the check failed, but not on the guest's missing rule"; }
 guest_ssh 'nft --file /etc/nftables.conf'
 echo "ok: a rule deleted in the guest is caught (and put back)"
 
