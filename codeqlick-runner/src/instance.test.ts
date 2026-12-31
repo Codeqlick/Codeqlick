@@ -426,6 +426,25 @@ describe('an instance', () => {
     await instance.stop();
   });
 
+  it('says why it prepares again, on one line', async () => {
+    const logs: string[] = [];
+    let failures = 1;
+    const { ports } = fakePorts({
+      prepare: async () => {
+        if (failures-- > 0) throw new Error('the API answered 503\nto the artifact');
+      },
+      log: (message) => void logs.push(message),
+    });
+    const instance = new Instance(definition(), ports);
+    instance.start();
+    await until(() => instance.state === 'running');
+    assert.ok(
+      logs.some((line) => /again in 1 s \(the API answered 503 to the artifact\)/.test(line)),
+      logs.join('|'),
+    );
+    await instance.stop();
+  });
+
   it('works with a different definition each time, never mixing them', () => {
     const other: Definition = definition({ id: '2b2b2b2b-2222-4222-8222-22222222bbbb' });
     assert.notEqual(new Instance(definition(), fakePorts().ports).definition.id, other.id);

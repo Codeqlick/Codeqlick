@@ -83,7 +83,8 @@ export class Supervisor implements Ports {
   private runtimes: { at: number; names: Set<string> } | null = null;
   private adoptError: string | null = null;
   /** Containers that must go and could not yet: each tick tries again, on its own. */
-  private readonly undeleted = new Set<string>();
+  /** Container id to the app id on its label: what is being stopped and not gone yet. */
+  private readonly undeleted = new Map<string, string>();
   private reaping = false;
   private lastKeys = '';
   private sliceError: string | null = null;
@@ -168,8 +169,12 @@ export class Supervisor implements Ports {
         this.converge();
       });
     }
+    const leaving = new Set(this.undeleted.values());
     for (const definition of list) {
       if (this.instances.has(definition.id) || this.stopping.has(definition.id)) continue;
+      // A container of this app is still being stopped (its 30 seconds): a new one would find the
+      // name taken and delete it at once. This runs again when it is gone.
+      if (leaving.has(definition.id)) continue;
       const instance = new Instance(definition, this);
       this.instances.set(definition.id, instance);
       instance.start();
@@ -237,7 +242,12 @@ export class Supervisor implements Ports {
       instance.start();
     }
     // Folders of instances that are not in the list (only now that a valid list is held).
-    await this.work.sweep(new Set(byId.keys())).catch((error: unknown) => {
+    // Folders that stopping containers still use stay until they are gone.
+    const used = new Set([
+      ...byId.keys(),
+      ...drop.map((info) => info.Config.Labels?.[LABEL_ID] ?? ''),
+    ]);
+    await this.work.sweep(used).catch((error: unknown) => {
       this.log(`the folders of removed apps could not be swept: ${describeError(error)}`);
     });
     // At the start only the routes that break the address rule go out.
@@ -250,7 +260,7 @@ export class Supervisor implements Ports {
         this.log(`address rule at start: ${describeError(error)}`);
       });
     // Their routes are out and confirmed: now they are stopped (SIGTERM, 30 seconds, SIGKILL).
-    for (const info of drop) this.undeleted.add(info.Id);
+    for (const info of drop) this.undeleted.set(info.Id, info.Config.Labels?.[LABEL_ID] ?? '');
     void this.reapPending();
   }
 
@@ -259,20 +269,28 @@ export class Supervisor implements Ports {
     if (this.reaping || !this.adopted) return;
     this.reaping = true;
     try {
-      for (const id of [...this.undeleted]) {
-        try {
-          await this.docker.stop(id, TIMING.stopGraceSeconds);
-          await this.docker.remove(id);
-          this.undeleted.delete(id);
-        } catch (error) {
-          this.log(
-            `container ${id.slice(0, 12)} could not be removed yet: ${describeError(error)}`,
-          );
-        }
-      }
+      // Together: each has its own 30 seconds.
+      await Promise.all(
+        [...this.undeleted].map(async ([id, appId]) => {
+          try {
+            await this.docker.stop(id, TIMING.stopGraceSeconds);
+            await this.docker.remove(id);
+            this.undeleted.delete(id);
+            // Its folder was kept for it; an app that is not in the list any more loses it now.
+            if (!(this.wanted ?? []).some((definition) => definition.id === appId))
+              await this.work.remove(appId).catch(() => undefined);
+          } catch (error) {
+            this.log(
+              `container ${id.slice(0, 12)} could not be removed yet: ${describeError(error)}`,
+            );
+          }
+        }),
+      );
     } finally {
       this.reaping = false;
     }
+    // The apps that waited for a container to go can start now.
+    this.converge();
   }
 
   /** At every sync: Caddy holds what it should. Nothing is touched before a valid list is held. */
@@ -427,22 +445,25 @@ export class Supervisor implements Ports {
     );
     try {
       signal.throwIfAborted();
+      // Taken before the start, which may last longer than the quarantine: a route that went out
+      // within it of this moment, or since, may still have requests dialling this address.
+      const before = Date.now();
       await this.docker.start(id);
       const info = await this.docker.inspect(id);
       if (!info) throw new Error('the container disappeared after it started');
       const ip = addressOf(info);
       if (ip === '') throw new Error('Docker gave the container no IPv4 address');
       this.log(`container of ${definition.id} started at ${ip}`);
-      // Docker may have given a freed address that a route still has: it goes out at once.
-      for (const [host, entry] of [...this.routes]) {
-        if (entry.ip === ip && entry.id !== definition.id) {
-          this.routes.delete(host);
-          await this.router.apply(true);
-        }
-      }
-      if (this.router.removedRecently(ip)) {
+      const others = [...this.routes].filter(
+        ([, entry]) => entry.ip === ip && entry.id !== definition.id,
+      );
+      if (others.length > 0 || this.router.removedSince(ip, before - TIMING.addressQuarantineMs)) {
         this.log(`the address ${ip} was routed a moment ago: the container is deleted`);
+        // The new app must not be live at that address a moment longer than it takes: the
+        // container goes first, the other route (with Caddy as slow as it may be) after it.
         await this.docker.remove(id);
+        for (const [host] of others) this.routes.delete(host);
+        if (others.length > 0) await this.router.apply(true);
         return null;
       }
       return { containerId: id, ip, startedAt: startedAtMs(info) };
@@ -467,6 +488,7 @@ export class Supervisor implements Ports {
           exitCode: info.State.ExitCode,
         };
       },
+      expected: { ip: container.ip, startedAt: container.startedAt },
       probe: (ip) => probeHealth(ip, definition.host, definition.healthPath),
     });
   }
@@ -512,6 +534,9 @@ export class Supervisor implements Ports {
         const info = await this.docker.inspect(container.containerId);
         if (info === null) return { exitCode: null };
         if (!info.State.Running) return { exitCode: info.State.ExitCode };
+        // Another address or start time: not the container that was checked and routed.
+        if (addressOf(info) !== container.ip || startedAtMs(info) !== container.startedAt)
+          return { exitCode: null };
       } catch {
         // While Docker does not answer, nothing is concluded about the container.
       }

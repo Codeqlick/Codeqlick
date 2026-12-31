@@ -83,10 +83,15 @@ export class Router {
     }
   }
 
-  /** Did a route to this address go out of Caddy less than the quarantine ago? */
-  removedRecently(ip: string): boolean {
+  /** Did a route to this address go out of Caddy after `since`? */
+  removedSince(ip: string, since: number): boolean {
     const at = this.removedAt.get(ip);
-    return at !== undefined && this.deps.now() - at < TIMING.addressQuarantineMs;
+    return at !== undefined && at > since;
+  }
+
+  /** Did a route to this address go out less than the quarantine ago? */
+  removedRecently(ip: string): boolean {
+    return this.removedSince(ip, this.deps.now() - TIMING.addressQuarantineMs);
   }
 
   private loadNow(): Promise<void> {

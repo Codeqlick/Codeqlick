@@ -91,6 +91,9 @@ export class SyncLoop {
               this.saveError = `the list cannot be kept on disk: ${describeError(error)}`;
               console.error(this.saveError);
             }
+          } else {
+            // What is held is what is on disk.
+            this.saveError = null;
           }
           await this.supervisor.hold(list);
         } catch (error) {

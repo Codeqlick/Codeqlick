@@ -34,6 +34,20 @@ function deps(statuses: Array<number | null>, views: Array<HealthView | null> = 
 }
 
 describe('the health check', () => {
+  it('a container back at another address or another start time is not the one that was started', async () => {
+    const at = '2026-12-31T00:00:00.000Z';
+    const expected = { ip: '172.17.0.2', startedAt: Date.parse(at) };
+    const { base } = deps([200], [running({ startedAt: at })]);
+    await waitHealthy({ ...base, expected });
+    for (const other of [
+      running({ startedAt: at, ip: '172.17.0.9' }),
+      running({ startedAt: '2026-12-31T00:05:00.000Z' }),
+    ]) {
+      const { base: again } = deps([200], [other]);
+      await assert.rejects(waitHealthy({ ...again, expected }), ContainerEnded);
+    }
+  });
+
   it('needs three answers between 200 and 399 in a row', async () => {
     const { base, probes } = deps([200, 302, 399]);
     await waitHealthy(base);

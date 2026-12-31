@@ -1,7 +1,7 @@
 import { backoffMs, CrashLog } from './backoff.ts';
 import type { Definition } from './list.ts';
 import { TIMING } from './limits.ts';
-import { describeError } from './text.ts';
+import { cleanLine, describeError } from './text.ts';
 
 /**
  * One app's life (architecture 8.5, "Starting an instance" and "Watching it"): prepare, start,
@@ -304,7 +304,7 @@ export class Instance {
     if (signal.aborted) return failures;
     const wait = backoffMs(failures);
     this.ports.log(
-      `instance ${definition.id}: ${this.state}, again in ${Math.round(wait / 1000)} s`,
+      `instance ${definition.id}: ${this.state}, again in ${Math.round(wait / 1000)} s${this.error ? ` (${cleanLine(this.error, 300)})` : ''}`,
     );
     await this.ports.sleep(wait, signal).catch(() => undefined);
     return failures + 1;

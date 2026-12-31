@@ -17,6 +17,8 @@ export interface HealthDeps {
   sleep: (ms: number, signal: AbortSignal) => Promise<void>;
   now: () => number;
   signal: AbortSignal;
+  /** The container as it was started: any other address or start time is another container. */
+  expected?: { ip: string; startedAt: number };
 }
 
 /**
@@ -25,6 +27,14 @@ export interface HealthDeps {
  * same container must still be running at the same address. A container that ends meanwhile is a
  * crash (`ContainerEnded`); one that is alive but never answers well is the app's fault.
  */
+/** Docker's view is of a container that is not the one we started (it came back elsewhere). */
+function differs(view: HealthView, expected: HealthDeps['expected']): boolean {
+  return (
+    expected !== undefined &&
+    (view.ip !== expected.ip || Date.parse(view.startedAt) !== expected.startedAt)
+  );
+}
+
 export async function waitHealthy(deps: HealthDeps): Promise<void> {
   const deadline = deps.now() + TIMING.healthWithinMs;
   let streak = 0;
@@ -34,6 +44,7 @@ export async function waitHealthy(deps: HealthDeps): Promise<void> {
     const view = await deps.inspect();
     if (view === null) throw new ContainerEnded({ exitCode: null });
     if (!view.running) throw new ContainerEnded({ exitCode: view.exitCode });
+    if (differs(view, deps.expected)) throw new ContainerEnded({ exitCode: null });
     first ??= view;
     const status = await deps.probe(view.ip);
     streak = status !== null && status >= 200 && status <= 399 ? streak + 1 : 0;
@@ -45,6 +56,7 @@ export async function waitHealthy(deps: HealthDeps): Promise<void> {
   const last = await deps.inspect();
   if (last === null) throw new ContainerEnded({ exitCode: null });
   if (!last.running) throw new ContainerEnded({ exitCode: last.exitCode });
+  if (differs(last, deps.expected)) throw new ContainerEnded({ exitCode: null });
   if (last.ip !== first.ip || last.startedAt !== first.startedAt)
     throw new Error('the container changed address or restarted while it was checked');
 }

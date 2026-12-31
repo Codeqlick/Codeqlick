@@ -251,10 +251,6 @@ async function validateLink(
   let hops = 0;
   while (pending.length > 0) {
     if (--budget.left < 0) throw new ArchiveRefused('the links need too much work to check');
-    if (++budget.sinceYield >= 20_000) {
-      budget.sinceYield = 0;
-      await yieldTurn();
-    }
     const part = pending.pop() as string;
     if (part === '' || part === '.') continue;
     if (part === '..') {
@@ -265,6 +261,12 @@ async function validateLink(
     }
     const key = current === '' ? part : `${current}/${part}`;
     budget.left -= key.length;
+    // A turn for the event loop after about half a million characters looked at, however few steps.
+    budget.sinceYield += key.length + 1;
+    if (budget.sinceYield >= 500_000) {
+      budget.sinceYield = 0;
+      await yieldTurn();
+    }
     const node = model.get(key);
     if (node?.kind === 'link') {
       if (++hops > MAX_HOPS) throw new ArchiveRefused(`the link ${path} loops or is too deep`);
