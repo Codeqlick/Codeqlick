@@ -2940,3 +2940,79 @@ model MenuReport {
   @@index([createdAt])
   @@map("menu_reports")
 }
+
+/// Which of the two apps' machines a runner is (architecture 8.5): the owner's own projects or users'.
+enum CloudRunnerMachine {
+  OWNER
+  USERS
+}
+
+enum CloudInstanceKind {
+  /// The small server of the API itself (architecture 8.5, slice 2); customers' apps come later.
+  TEST_APP
+}
+
+/// The last state the runner reported for an instance. Null on the row until it has reported.
+enum CloudInstanceState {
+  PREPARING
+  STARTING
+  RUNNING
+  CRASHED
+  FAILED
+  STOPPING
+}
+
+/// An apps' machine's runner (architecture 8.5, slice 2). Its token never reaches the API, only its
+/// SHA-256 does (the fingerprint, which the administrator pastes in Admin → Cloud).
+model CloudRunner {
+  id             String             @id @default(uuid()) @db.Uuid
+  name           String             @db.VarChar(60)
+  machine        CloudRunnerMachine @unique
+  /// The only address its token is accepted from (normalised).
+  address        String             @unique @db.VarChar(45)
+  /// Hex SHA-256 of the token; null while the machine isn't trusted.
+  tokenHash      String?            @unique @map("token_hash") @db.VarChar(64)
+  /// When the token was last made trusted (the silence is counted from here).
+  trustedAt      DateTime?          @map("trusted_at") @db.Timestamptz(3)
+  lastSeenAt     DateTime?          @map("last_seen_at") @db.Timestamptz(3)
+  version        String?            @db.VarChar(40)
+  memoryFreeMb   Int?               @map("memory_free_mb")
+  diskFreeMb     Int?               @map("disk_free_mb")
+  /// What the machine says is wrong (cut and cleaned; shown as text, never sent in an email).
+  error          String?            @db.VarChar(500)
+  /// How many instances it reported that are not in its list.
+  strayInstances Int                @default(0) @map("stray_instances")
+  /// The problem the team has been told about: `silent` or `instances`; null when none.
+  announced      String?            @db.VarChar(20)
+  /// When the team was last emailed about this machine (at least 30 minutes between two emails).
+  lastEmailAt    DateTime?          @map("last_email_at") @db.Timestamptz(3)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  instances CloudInstance[]
+
+  @@map("cloud_runners")
+}
+
+/// One app that a runner should keep running. Deleting the row is the order to stop it.
+model CloudInstance {
+  id              String              @id @default(uuid()) @db.Uuid
+  runnerId        String              @map("runner_id") @db.Uuid
+  kind            CloudInstanceKind
+  /// The last state reported, with its date.
+  state           CloudInstanceState?
+  restarts        Int?
+  startedAt       DateTime?           @map("started_at") @db.Timestamptz(3)
+  memoryBytes     BigInt?             @map("memory_bytes")
+  exitCode        Int?                @map("exit_code")
+  error           String?             @db.VarChar(500)
+  output          String?             @db.VarChar(4000)
+  reportedAt      DateTime?           @map("reported_at") @db.Timestamptz(3)
+  /// Since when it has not been running (its creation, or the report that said so); null while running.
+  notRunningSince DateTime?           @map("not_running_since") @db.Timestamptz(3)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  runner CloudRunner @relation(fields: [runnerId], references: [id], onDelete: Restrict)
+
+  @@index([runnerId])
+  @@map("cloud_instances")
+}
