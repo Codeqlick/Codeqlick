@@ -14,6 +14,7 @@ updates:
       - /codeqlick-docs
       - /codeqlick-cli
       - /codeqlick-builder
+      - /codeqlick-runner
     schedule:
       interval: weekly
       day: monday

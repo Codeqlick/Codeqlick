@@ -109,12 +109,15 @@ function readable(): string[] {
     'codeqlick-backend/src',
     'codeqlick-docs/src',
     'codeqlick-builder/src',
+    'codeqlick-runner/src',
     'codeqlick-cli/src',
     'deploy/cloud/pages',
   ];
   const files = [
     'codeqlick-docs/README.md',
     'codeqlick-builder/package.json',
+    'codeqlick-runner/package.json',
+    'codeqlick-runner/README.md',
     'codeqlick-cli/README.md',
     'codeqlick-cli/package.json',
   ];
