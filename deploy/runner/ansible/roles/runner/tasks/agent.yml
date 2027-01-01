@@ -246,10 +246,11 @@
   ansible.builtin.systemd_service:
     name: "{{ item.name }}"
     daemon_reload: true
-    enabled: "{{ item.enabled }}"
+    enabled: "{{ item.enabled | default(omit) }}"
     state: started
   loop:
-    - { name: codeqlick-apps.slice, enabled: false }
+    # Nothing to enable in the slice (the runner's unit wants it): asking would count as a change each time.
+    - { name: codeqlick-apps.slice }
     - { name: codeqlick-runner.service, enabled: true }
   loop_control:
     label: "{{ item.name }}"

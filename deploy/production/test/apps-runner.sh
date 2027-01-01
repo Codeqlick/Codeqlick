@@ -134,7 +134,7 @@ say "A second run changes nothing, and does not restart the runner or the app"
 pid0=$(runner_pid)
 # shellcheck disable=SC2086
 run -e apps_state=present -e "@$LOGS/vars.json" $EXTRA >"$LOGS/second.log" 2>&1 || { tail -n 60 "$LOGS/second.log"; fail "the second run failed"; }
-grep -Eq 'ok=[0-9]+ +changed=0 +unreachable=0 +failed=0' "$LOGS/second.log" || { grep -E 'changed:|^TASK' "$LOGS/second.log" | grep -B1 'changed:' | head -n 40; fail "the second run changed something"; }
+grep -Eq 'ok=[0-9]+ +changed=0 +unreachable=0 +failed=0' "$LOGS/second.log" || { grep -E 'changed:|^TASK' "$LOGS/second.log" | grep -B1 'changed:' | head -n 40; grep -E 'changed: |^TASK' /var/lib/codeqlick-apps/owner-guest.log | grep -B1 'changed: ' | tr -cd '[:print:]\n' | cut -c1-200 | head -n 40; fail "the second run changed something"; }
 [ "$(runner_pid)" = "$pid0" ] || fail "the second run restarted the runner"
 [ "$(containers)" = "$cid " ] || fail "the second run touched the app"
 echo "ok: changed=0, the same runner and the same container"
