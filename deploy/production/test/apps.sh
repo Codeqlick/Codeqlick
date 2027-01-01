@@ -64,6 +64,17 @@ else
   export CQ_CHECK_PUB
   echo "The server's address ($real_src) is private: 203.0.113.10 on a dummy interface stands in for the public one."
 fi
+# The API the runner in the machine calls is a stand-in at this address, over HTTPS with a certificate
+# of its own (it trusts no token, so the runner stays "not trusted yet", a normal state), so that this
+# test depends on no server of ours. apps-runner.sh proves what a trusted runner does.
+PUBADDR=${CQ_CHECK_PUB:-$real_src}
+mkdir -p "$LOGS/standin"
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$LOGS/standin/key.pem" -out "$LOGS/standin/cert.pem" -days 2 -subj /CN=standin \
+  -addext "subjectAltName=IP:$PUBADDR" -addext basicConstraints=critical,CA:TRUE >/dev/null 2>&1
+chmod 600 "$LOGS/standin/key.pem"
+CQ_CHECK_ALLOW_API_CA=1
+export CQ_CHECK_ALLOW_API_CA
+PUBVAR="$PUBVAR, \"apps_runner_api_url\": \"https://$PUBADDR/v1\", \"apps_runner_api_ca_src\": \"$LOGS/standin/cert.pem\""
 cat >"$LOGS/vars.json" <<JSON
 {"apps_machines": [{"name": "owner", "index": 0, "memory_mib": $MEMORY_MIB, "cpus": 2, "disk_gb": 30, "apps_gb": 10}],
  "apps_min_disk_left_gb": 5$PUBVAR}
@@ -137,31 +148,10 @@ sleep 5
 other_before=$(docker inspect -f '{{.Id}} {{.State.StartedAt}}' cq-other-project)
 python3 -c 'import socket; s = socket.create_connection(("127.0.0.1", 18080), 3); s.close()'
 
-# What the server has at its public address: Nginx on 443. Here it is a stand-in that accepts and
-# closes, unless something already listens there. Port 5432 stays free: the check's load test
+# What the server has at its public address: Nginx on 443. Here it is the stand-in API (it accepts the
+# connection, which is all the checks of the network need of it). Port 5432 stays free: the check's load test
 # opens its own listener there to try the cap on connections.
-python3 -I -c '
-import selectors, socket, sys
-sel = selectors.DefaultSelector()
-for port in (443,):
-    s = socket.socket()
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    try:
-        s.bind(("0.0.0.0", port))
-    except OSError as e:
-        print("not bound: %s: %s" % (port, e), flush=True)
-        continue
-    s.listen(64)
-    sel.register(s, selectors.EVENT_READ)
-    print("listening: %s" % port, flush=True)
-while True:
-    for key, _ in sel.select(timeout=1):
-        try:
-            conn, _ = key.fileobj.accept()
-            conn.close()
-        except OSError:
-            pass
-' >"$LOGS/standin.log" 2>&1 &
+node "$HERE/standin-api.mjs" "$LOGS/standin/cert.pem" "$LOGS/standin/key.pem" 0.0.0.0 "$LOGS/standin" >"$LOGS/standin.log" 2>&1 &
 listeners=$!
 trap 'kill $listeners 2>/dev/null || true; ip link del cqpub0 2>/dev/null || true' EXIT
 sleep 1
@@ -301,6 +291,8 @@ nft list chain inet codeqlick_apps forward | grep -q 'limit name "up_owner"' || 
 nft list chain inet codeqlick_apps forward | grep -q 'limit name "down_owner"' || fail "no bandwidth limit on what is forwarded to the guest"
 nft list chain inet codeqlick_apps input | grep -q 'ct count over 100' || fail "no cap on the guest's open connections to the server's port 443"
 nft list limits table inet codeqlick_apps | grep -q 'rate over 25 mbytes/second' || fail "the limits are not the ones configured"
+nft list limits table inet codeqlick_apps | grep -q 'rate over 20 mbytes/second' || fail "no lower limit for what is forwarded to the guest"
+[ "$(nft list chain inet codeqlick_apps forward | grep -n 'fwd-limit-forwarded\|fwd-limit-down' | cut -d: -f2 | sed 's/.*comment "owner-//; s/".*//' | tr '\n' ' ')" = "fwd-limit-forwarded fwd-limit-down " ] || fail "what is forwarded to the guest is not limited before the shared bucket"
 nft list chain bridge codeqlick_apps_l2 prerouting | grep -q 'arp saddr ip' || fail "no rule checks the ARP sender's address"
 [ "$(stat -c '%U:%G %a' /var/lib/codeqlick-apps/vm/owner)" = "root:root 711" ] || fail "the machine's folder is not root's"
 # What code that escaped QEMU (it runs as the machine's user) could do in that folder: nothing.
@@ -369,7 +361,7 @@ handle=$(guest_ssh "nft -a list chain inet codeqlick forward" | sed -n 's/.*app-
 [ -n "$handle" ] || fail "the guest's rule for port 25 was not found"
 guest_ssh "nft delete rule inet codeqlick forward handle $handle"
 if sh "$SRC/deploy/production/check-apps.sh" --quick >"$LOGS/broken4.log" 2>&1; then cat "$LOGS/broken4.log"; fail "the check passed with a forward rule of the guest deleted"; fi
-grep -q '^FAIL  inside the guest: the forwarding chain has these 12 rules' "$LOGS/broken4.log" || { cat "$LOGS/broken4.log"; fail "the check failed, but not on the guest's missing rule"; }
+grep -q '^FAIL  inside the guest: the forwarding chain has these 21 rules' "$LOGS/broken4.log" || { cat "$LOGS/broken4.log"; fail "the check failed, but not on the guest's missing rule"; }
 guest_ssh 'nft --file /etc/nftables.conf'
 echo "ok: a rule deleted in the guest is caught (and put back)"
 

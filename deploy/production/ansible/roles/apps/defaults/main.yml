@@ -39,6 +39,8 @@ apps_max_server_connections: 100
 # ARP frames a second a machine may send (what it needs is a handful).
 apps_arp_per_second: 50
 apps_mbytes_per_second: 25
+# What may be forwarded to a guest: below the shared bucket, so a download flood leaves room for the rest.
+apps_forward_mbytes_per_second: 20
 # Where Caddy will listen on the guest's address (the host may open connections there).
 apps_caddy_port: 8080
 # Disk operations a second, applied only when the disk holding the images can be told apart.
@@ -46,3 +48,9 @@ apps_iops_read: 4000
 apps_iops_write: 2000
 # Seconds to wait for the guest's first boot to give an SSH answer.
 apps_boot_timeout: 900
+
+# The runner inside the machine (deploy/runner, architecture 8.5, slice 2). The API it calls, and a
+# certificate authority besides the system's (a file on this server) only for a stand-in API in CI;
+# both empty in production, where the runner's own defaults are right.
+apps_runner_api_url: ""
+apps_runner_api_ca_src: ""

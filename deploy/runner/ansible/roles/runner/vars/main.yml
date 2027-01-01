@@ -9,7 +9,13 @@ runner_gvisor_release: "20261221.0"
 runner_gvisor_sha512: d0c91b4fc45192c864f18097fbe455f475c7841c361fa1509686769693525e5eb4f3d30e1ddebc2fa3bd49aca3b9ef954c2459c108c12a290df95ba237db116f
 runner_caddy_version: 2.11.9
 runner_caddy_sha256: bbea4aeaadc86b233c168cc33bad9daa1cbce756dc08949b783b45398f8e65cb
-runner_node_image: node:24-bookworm-slim
+# The image an app of Node 24 runs in, pinned by digest; the same digest is written in the runner's own
+# code (codeqlick-runner/src/limits.ts), and in a guest the run stops if the two differ.
+runner_node_image: node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+# The Node that runs the runner itself: the official build, from nodejs.org, at this version and
+# SHA-256 (its SHASUMS256.txt), for the runner only. Not a package repository.
+runner_node_version: 24.24.0
+runner_node_sha256: e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17
 
 runner_ipv4_re: '^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$'
 runner_wgkey_re: '^[A-Za-z0-9+/]{43}=$'
@@ -26,3 +32,5 @@ runner_blocked_ranges:
   - 192.0.0.0/24
   - 224.0.0.0/4
   - 240.0.0.0/4
+# Where the runner's code is, in the checkout that runs this playbook (a guest gets its files from there).
+runner_agent_src: "{{ playbook_dir }}/../../../codeqlick-runner"

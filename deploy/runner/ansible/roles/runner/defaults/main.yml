@@ -27,3 +27,34 @@ runner_bridge: docker0
 runner_conf_dir: /etc/codeqlick-runner
 runner_apps_dir: /var/lib/codeqlick-runner
 runner_apps_image: /var/lib/codeqlick-runner.img
+
+# What the apps together may take, in a guest (architecture 8.5, slice 2, "Room for the runner"):
+# a little below the host's caps for the whole machine (100 connections and 200 new a second to the
+# server's address, 25 MB a second, 4000 connections and 200 new a second in all), so that no app can
+# cut the runner off and escape being stopped.
+runner_server_address: ""
+runner_server_max_connections: 80
+runner_server_new_per_second: 100
+runner_total_max_connections: 3500
+runner_total_new_per_second: 150
+runner_out_mbytes_per_second: 20
+
+# The runner, the program that starts and watches apps (codeqlick-runner/, architecture 8.5, slice 2),
+# installed only in a guest (`runner_mode=vm`). Its files come from the same checkout as this playbook.
+runner_api_url: https://api.codeqlick.com/v1
+# A certificate authority the runner trusts besides the system's, a file on the machine that runs the
+# playbook (for a stand-in API in tests; empty in production).
+runner_api_ca_src: ""
+# -e runner_new_token=true makes a new token (and so a new fingerprint to give to Admin -> Cloud).
+runner_new_token: false
+runner_program_dir: /opt/codeqlick-runner
+runner_node_dir: /opt/codeqlick-runner-node
+runner_token_file: "{{ runner_conf_dir }}/token"
+runner_service_env: "{{ runner_conf_dir }}/service.env"
+runner_state_dir: /var/lib/codeqlick-runner-state
+runner_apps_memory_max: 4G
+# What one app of them may use of that, by its address in the bridge (so that one app cannot use up what
+# they share): connections and new ones a second in all, and to the server's address.
+runner_app_max_connections: 1000
+runner_app_new_per_second: 50
+runner_app_server_max_connections: 40

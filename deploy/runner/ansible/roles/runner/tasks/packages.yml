@@ -13,6 +13,7 @@
       - python3-requests
       - wireguard-tools
       - xfsprogs
+      - xz-utils
       - zstd
     state: present
     update_cache: true

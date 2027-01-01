@@ -1,9 +1,15 @@
 ---
+# By digest, through Docker's own command (the pin has one).
+- name: Is the image of the apps here
+  ansible.builtin.command: docker image inspect --format '{{ '{{' }}.Id{{ '}}' }}' {{ runner_node_image }}
+  register: runner_image_have
+  changed_when: false
+  failed_when: false
+  check_mode: false
 - name: The image of the apps
-  community.docker.docker_image:
-    name: "{{ runner_node_image }}"
-    source: pull
-  when: not ansible_check_mode
+  ansible.builtin.command: docker pull --quiet {{ runner_node_image }}
+  when: runner_image_have.rc != 0 and not ansible_check_mode
+  changed_when: true
 # The checks are independent of this playbook on purpose: they run apps in sandboxes and probe the
 # network from them, whatever the playbook believes it did.
 - name: The local checks (isolation, firewall, quotas; no tunnel needed)
@@ -34,6 +40,45 @@
   delay: 1
   changed_when: false
   check_mode: false
+  when: runner_mode == 'vm' and not ansible_check_mode
+- name: The runner runs
+  ansible.builtin.systemd_service:
+    name: codeqlick-runner.service
+    state: started
+  register: runner_vm_runner
+  until: runner_vm_runner.status.ActiveState | default('') == 'active'
+  retries: 20
+  delay: 1
+  check_mode: false
+  when: runner_mode == 'vm' and not ansible_check_mode
+- name: The runner's process and its restarts, now
+  ansible.builtin.systemd_service:
+    name: codeqlick-runner.service
+  register: runner_vm_run_a
+  check_mode: false
+  when: runner_mode == 'vm' and not ansible_check_mode
+- name: A few seconds on (a program that stops at once and is started again would show here)
+  ansible.builtin.pause:
+    seconds: 6
+  when: runner_mode == 'vm' and not ansible_check_mode
+- name: The runner's process and its restarts, then
+  ansible.builtin.systemd_service:
+    name: codeqlick-runner.service
+  register: runner_vm_run_b
+  check_mode: false
+  when: runner_mode == 'vm' and not ansible_check_mode
+- name: The runner is the same process after those seconds (it is not in a crash loop)
+  ansible.builtin.assert:
+    that:
+      - runner_vm_run_a.status.MainPID == runner_vm_run_b.status.MainPID
+      - runner_vm_run_a.status.NRestarts == runner_vm_run_b.status.NRestarts
+      - runner_vm_run_b.status.MainPID | int > 0
+    fail_msg: >-
+      The runner restarted by itself in the seconds after it started (process {{ runner_vm_run_a.status.MainPID }}
+      then {{ runner_vm_run_b.status.MainPID }}, restarts {{ runner_vm_run_a.status.NRestarts }}
+      then {{ runner_vm_run_b.status.NRestarts }}): it is in a crash loop.
+      Look at it with: journalctl -u codeqlick-runner -n 50
+    quiet: true
   when: runner_mode == 'vm' and not ansible_check_mode
 - name: The apps' disk is mounted with project quotas
   ansible.builtin.command: findmnt -no OPTIONS {{ runner_apps_dir }}

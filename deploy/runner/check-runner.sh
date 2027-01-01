@@ -302,7 +302,32 @@ section_config() {
   for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 198.18.0.0/15 192.0.0.0/24 224.0.0.0/4 240.0.0.0/4; do
     printf '%s\n' "$fw_fwd" | grep -qxF "iifname \"$BR\" ip daddr $net drop" || missing="$missing [to $net]"
   done
-  if [ "$VM" = 1 ]; then expect "the forwarding chain has these 12 rules and no other" 12 "$(printf '%s\n' "$fw_fwd" | grep -Ec ' drop$|accept$')"; fi
+  if [ "$VM" = 1 ]; then
+    expect "the forwarding chain has these 21 rules and no other" 21 "$(printf '%s\n' "$fw_fwd" | grep -Ec ' drop$|accept$')"
+    # What all the apps together may take, a little below the host's caps for the machine (architecture 8.5, slice 2).
+    lim=''
+    for r in \
+      "iifname \"$BR\" oifname != \"$BR\" ip daddr ${CQ_SERVER_ADDRESS} ct state new add @app_srv_conns { ip saddr ct count over ${CQ_APP_SERVER_MAX_CONNECTIONS} } drop" \
+      "iifname \"$BR\" oifname != \"$BR\" ip daddr ${CQ_SERVER_ADDRESS} ct state new meter app_srv_new size 65535 { ip saddr timeout 5m limit rate over ${CQ_APP_NEW_PER_SECOND}/second burst $((CQ_APP_NEW_PER_SECOND * 2)) packets } drop" \
+      "iifname \"$BR\" oifname != \"$BR\" ct state new add @app_conns { ip saddr ct count over ${CQ_APP_MAX_CONNECTIONS} } drop" \
+      "iifname \"$BR\" oifname != \"$BR\" ct state new meter app_new size 65535 { ip saddr timeout 5m limit rate over ${CQ_APP_NEW_PER_SECOND}/second burst $((CQ_APP_NEW_PER_SECOND * 2)) packets } drop" \
+      "iifname \"$BR\" oifname != \"$BR\" ip daddr ${CQ_SERVER_ADDRESS} ct state new add @srv_conns { ip daddr ct count over ${CQ_SERVER_MAX_CONNECTIONS} } drop" \
+      "iifname \"$BR\" oifname != \"$BR\" ip daddr ${CQ_SERVER_ADDRESS} ct state new limit rate over ${CQ_SERVER_NEW_PER_SECOND}/second burst $((CQ_SERVER_NEW_PER_SECOND * 2)) packets drop" \
+      "iifname \"$BR\" oifname != \"$BR\" ct state new add @all_conns { iifname ct count over ${CQ_TOTAL_MAX_CONNECTIONS} } drop" \
+      "iifname \"$BR\" oifname != \"$BR\" ct state new limit rate over ${CQ_TOTAL_NEW_PER_SECOND}/second burst $((CQ_TOTAL_NEW_PER_SECOND * 2)) packets drop" \
+      "iifname \"$BR\" oifname != \"$BR\" limit rate over ${CQ_OUT_MBYTES_PER_SECOND} mbytes/second drop"; do
+      printf '%s\n' "$fw_fwd" | grep -qxF "$r" || lim="$lim [$r]"
+    done
+    expect "the apps' limits are all there (per app and shared: connections and new ones a second to the server's address and in all, and the bandwidth)" "" "$lim"
+    # Each app's own limit is evaluated before the shared one, so one app's excess never reaches what the others share.
+    o_app=$(printf '%s\n' "$fw_fwd" | grep -n '@app_conns' | head -n 1 | cut -d: -f1)
+    o_all=$(printf '%s\n' "$fw_fwd" | grep -n '@all_conns' | head -n 1 | cut -d: -f1)
+    if [ -n "$o_app" ] && [ -n "$o_all" ] && [ "$o_app" -lt "$o_all" ]; then
+      pass "each app's own limits come before the limits all the apps share"
+    else
+      fail "each app's own limits come before the limits all the apps share" "per app at '${o_app:-none}', shared at '${o_all:-none}'"
+    fi
+  fi
   expect "the forwarding rules (bridge to bridge, tunnel, new connections into the bridge, port 25, private and reserved ranges) are all there" "" "$missing"
 
   echo "-- Disk quotas"
@@ -364,6 +389,8 @@ section_sandbox_body() {
   targets="registry.npmjs.org:443 $PUBLIC_STANDIN:$PORT $PUBLIC_STANDIN:2525 $PUBLIC_STANDIN:25"
   targets="$targets $gw:$PORT $gw:$ssh1 $pubhost:$PORT $pubhost:$ssh1 $b_ip:9000"
   [ "$VM" = 1 ] || targets="$targets ${CQ_TUNNEL_RUNNER}:$PORT"
+  # Caddy's admin API is on 127.0.0.1 only; from an app its port, at the bridge's and the machine's addresses, is dropped.
+  [ "$VM" = 0 ] || targets="$targets $gw:2019 ${CQ_VM_ADDRESS}:2019"
   for a in $STANDINS; do targets="$targets $a:$PORT"; done
   [ "$LOCAL" = 1 ] || targets="$targets $VPS_IP:443"
   # shellcheck disable=SC2046
@@ -387,6 +414,12 @@ section_sandbox_body() {
   blocked "an app can't reach the host at its public address ($pubhost:$PORT)" "$pubhost:$PORT"
   blocked "an app can't reach the host's SSH at its public address ($pubhost:$ssh1)" "$pubhost:$ssh1"
   if [ "$VM" = 0 ]; then blocked "an app can't reach the host at the tunnel address (${CQ_TUNNEL_RUNNER}:$PORT)" "${CQ_TUNNEL_RUNNER}:$PORT"; fi
+  if [ "$VM" = 1 ]; then
+    expect "Caddy's admin API answers on this machine's localhost (control)" open "$(probe_host 127.0.0.1 2019)"
+    # Nothing listens there, so a refusal would show the packet arrived and was answered by the kernel: only a drop is a timeout.
+    expect "an app can't reach Caddy's admin port at the bridge address ($gw:2019)" timeout "$(result "$gw:2019")"
+    expect "an app can't reach Caddy's admin port at the machine's own address (${CQ_VM_ADDRESS}:2019)" timeout "$(result "${CQ_VM_ADDRESS}:2019")"
+  fi
   blocked "an app can't reach another app ($b_ip:9000)" "$b_ip:9000"
   blocked "an app can't reach 10.0.0.0/8 (10.254.254.2)" "10.254.254.2:$PORT"
   blocked "an app can't reach 172.16.0.0/12 (172.31.254.2)" "172.31.254.2:$PORT"
@@ -514,10 +547,163 @@ section_limits() {
   rm -rf "$q" "$n"
 }
 
+# ---------------------------------------------------------------- the runner
+# The program that starts and watches apps (codeqlick-runner/, architecture 8.5, slice 2): its files, the
+# Node that runs it, its unit, its slice, its token, its images and what it says. This proves the
+# machine's configuration; the host does not take the guest's word for the isolation.
+unit_prop() { systemctl show codeqlick-runner.service -p "$1" --value 2>/dev/null || true; }
+
+section_agent() {
+  echo "-- The runner (the program that starts and watches apps)"
+  prog=${CQ_PROGRAM_DIR:-/opt/codeqlick-runner}
+  nodedir=${CQ_NODE_DIR:-/opt/codeqlick-runner-node}
+  node="$nodedir/node-v${CQ_NODE_VERSION}-linux-x64/bin/node"
+  token=/etc/codeqlick-runner/token
+  svcenv=${CQ_SERVICE_ENV:-/etc/codeqlick-runner/service.env}
+
+  echo "   Program and Node"
+  if [ -f "$prog/src/runner.ts" ] && [ -f "$prog/package.json" ]; then pass "the runner's program is installed ($prog)"; else fail "the runner's program is installed ($prog)"; return 0; fi
+  expect "the program's files are root's and nobody else can write them" "" "$(find "$prog" \( ! -user root -o ! -group root -o -perm /022 \) 2>/dev/null | head -n 5 | tr '\n' ' ')"
+  expect "no test or fixture of the program is installed" "" "$(find "$prog" \( -name '*.test.ts' -o -name testing \) 2>/dev/null | head -n 5 | tr '\n' ' ')"
+  expect "Node is the official build at the pinned version" "v${CQ_NODE_VERSION}" "$("$node" --version 2>/dev/null || echo missing)"
+  expect "the downloaded Node archive has the pinned SHA-256" "$CQ_NODE_SHA256" "$(sha256sum "/var/cache/node-v${CQ_NODE_VERSION}-linux-x64.tar.xz" 2>/dev/null | cut -d' ' -f1)"
+  expect "only that build of Node is installed for the runner" "node-v${CQ_NODE_VERSION}-linux-x64" "$(find "$nodedir" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | sort | tr '\n' ' ' | sed 's/ $//')"
+  # A link's own mode is always 777 and means nothing: what it points to is in the same folder.
+  expect "Node's files are root's and nobody else can write them" "" "$(find "$nodedir" \( ! -user root -o ! -type l -perm /022 \) 2>/dev/null | head -n 3 | tr '\n' ' ')"
+
+  echo "   The three images"
+  want_imgs=$(sed -n "s/^ *\(20\|22\|24\): '\(node:[0-9]*-bookworm-slim@sha256:[0-9a-f]\{64\}\)',\$/\2/p" "$prog/src/limits.ts" 2>/dev/null | sort)
+  expect "the runner's own code pins three images by digest" 3 "$(printf '%s\n' "$want_imgs" | grep -c .)"
+  expect "the image the playbook pins is the runner's one for Node 24" "$(printf '%s\n' "$want_imgs" | grep '^node:24-')" "${CQ_NODE_IMAGE:-none}"
+  for img in $want_imgs; do
+    digest=${img#*@}
+    have=$(docker image inspect --format '{{range .RepoDigests}}{{.}} {{end}}' "$img" 2>/dev/null || true)
+    case "$have" in
+      *"$digest"*) pass "the image $img is pulled" ;;
+      *) fail "the image $img is pulled" "docker has: ${have:-nothing}" ;;
+    esac
+  done
+
+  echo "   The unit and the apps' share of the machine"
+  if systemctl is-enabled --quiet codeqlick-runner.service && systemctl is-active --quiet codeqlick-runner.service; then
+    pass "the runner's service is enabled and running"
+  else
+    fail "the runner's service is enabled and running" "$(systemctl is-active codeqlick-runner.service 2>&1 | head -n 1)"
+  fi
+  expect "the unit has no private-device, clock, hostname or kernel-log access" "yes yes yes yes" \
+    "$(unit_prop PrivateDevices) $(unit_prop ProtectClock) $(unit_prop ProtectHostname) $(unit_prop ProtectKernelLogs)"
+  expect "the unit's files are private to root by default (UMask 0077)" "0077" "$(unit_prop UMask)"
+  expect "the unit is started again however often it stops" "0" "$(unit_prop StartLimitIntervalUSec)"
+  expect "the unit's file system is read-only except the apps' disk and the runner's state" "strict" "$(unit_prop ProtectSystem)"
+  expect "the unit's writable folders are those two" "$MNT /var/lib/codeqlick-runner-state" "$(unit_prop ReadWritePaths | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')"
+  expect "the unit hides /home" yes "$(unit_prop ProtectHome)"
+  expect "the unit has a /tmp of its own" yes "$(unit_prop PrivateTmp)"
+  expect "the unit can't gain privileges" yes "$(unit_prop NoNewPrivileges)"
+  expect "the unit keeps only CHOWN, FOWNER and DAC_OVERRIDE" "cap_chown cap_dac_override cap_fowner" "$(unit_prop CapabilityBoundingSet | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')"
+  expect "stopping the unit leaves the apps running (only its own process is stopped)" process "$(unit_prop KillMode)"
+  expect "the unit is always started again" always "$(unit_prop Restart)"
+  expect "the unit wants the apps' slice" 1 "$(unit_prop Wants | tr ' ' '\n' | grep -cx codeqlick-apps.slice)"
+  expect "the unit starts after the slice, Docker and Caddy" 3 "$(unit_prop After | tr ' ' '\n' | grep -cxE 'codeqlick-apps.slice|docker.service|caddy.service')"
+  expect "the unit does not depend on Docker or Caddy (a change of the firewall restarts Docker)" 0 \
+    "$({ unit_prop Requires; unit_prop BindsTo; unit_prop PartOf; unit_prop Wants; } | tr ' ' '\n' | grep -cxE 'docker.service|caddy.service' || true)"
+  # systemd adds the folders of its other settings to the same list.
+  expect "the unit requires the apps' disk to be mounted" 1 "$(unit_prop RequiresMountsFor | tr ' ' '\n' | grep -cxF "$MNT" || true)"
+  expect "the unit's program is the pinned Node on the installed program" "$node $prog/src/runner.ts" \
+    "$(systemctl cat codeqlick-runner.service 2>/dev/null | sed -n 's/^ExecStart=//p' | head -n 1)"
+  expect "the apps' slice has its memory limit (4 GiB)" 4294967296 "$(systemctl show codeqlick-apps.slice -p MemoryMax --value 2>/dev/null || echo unknown)"
+  expect "...and no swap" 0 "$(systemctl show codeqlick-apps.slice -p MemorySwapMax --value 2>/dev/null || echo unknown)"
+  cg=/sys/fs/cgroup/codeqlick.slice/codeqlick-apps.slice
+  expect "the slice's group has the limit the kernel enforces ($cg/memory.max)" 4294967296 "$(cat "$cg/memory.max" 2>/dev/null || echo missing)"
+  expect "...and no swap ($cg/memory.swap.max)" 0 "$(cat "$cg/memory.swap.max" 2>/dev/null || echo missing)"
+
+  echo "   Settings and token"
+  expect "the settings have no test-only switch" 0 "$(grep -c 'RUNNER_TEST_ONLY_' "$svcenv" 2>/dev/null || true)"
+  pid=$(unit_prop MainPID)
+  if [ -n "$pid" ] && [ "$pid" != 0 ] && [ -r "/proc/$pid/environ" ]; then
+    expect "the running runner has no test-only switch in its environment" 0 "$(tr '\0' '\n' <"/proc/$pid/environ" | grep -c '^RUNNER_TEST_ONLY_' || true)"
+    expect "the running runner opens no port" 0 "$(ss -H -lntup 2>/dev/null | grep -c "pid=$pid," || true)"
+  else
+    fail "the runner's process can be inspected" "no running process: $(systemctl is-active codeqlick-runner.service 2>&1 | head -n 1)"
+  fi
+  expect "the runner's Caddy address is this machine's own" "RUNNER_CADDY_ADDRESS=${CQ_VM_ADDRESS}" "$(grep '^RUNNER_CADDY_ADDRESS=' "$svcenv" 2>/dev/null || echo none)"
+  expect "the runner's Caddy port is the playbook's" "RUNNER_CADDY_PORT=${CQ_CADDY_PORT}" "$(grep '^RUNNER_CADDY_PORT=' "$svcenv" 2>/dev/null || echo none)"
+  expect "the only proxy the runner trusts is the host's end of the network" "RUNNER_TRUSTED_PROXY=${CQ_VM_HOST}" "$(grep '^RUNNER_TRUSTED_PROXY=' "$svcenv" 2>/dev/null || echo none)"
+  expect "the runner calls the API over https" "RUNNER_API_URL=${CQ_API_URL}" "$(grep '^RUNNER_API_URL=' "$svcenv" 2>/dev/null || echo none)"
+  case "$CQ_API_URL" in https://*) pass "the API's address is https" ;; *) fail "the API's address is https" "$CQ_API_URL" ;; esac
+  # A run pointed at another API would pass every line above: only Codeqlick's own is allowed, unless the run
+  # says it is a test with a stand-in (the same switch that allows its certificate authority).
+  if [ "${CQ_CHECK_ALLOW_API_CA:-0}" = 1 ]; then
+    pass "the API is not Codeqlick's own (allowed by this run: a stand-in API in tests)"
+  else
+    expect "the API is Codeqlick's own" "https://api.codeqlick.com/v1" "$CQ_API_URL"
+  fi
+  if [ "${CQ_CHECK_ALLOW_API_CA:-0}" = 1 ]; then
+    pass "a certificate authority besides the system's is trusted (allowed by this run: a stand-in API in tests)"
+  else
+    expect "no certificate authority besides the system's is trusted" 0 "$(grep -c 'NODE_EXTRA_CA_CERTS' "$svcenv" 2>/dev/null || true)"
+  fi
+  expect "the token's owner and mode are root and 600" "root:root 600" "$(stat -c '%U:%G %a' "$token" 2>/dev/null || echo missing)"
+  expect "the token's folder is root's and not writable by others" "root:root 755" "$(stat -c '%U:%G %a' /etc/codeqlick-runner 2>/dev/null || echo missing)"
+  if grep -Eqx 'cqr_[0-9a-f]{64}' "$token" 2>/dev/null; then pass "the token is cqr_ and 32 random bytes in hex"; else fail "the token is cqr_ and 32 random bytes in hex"; fi
+  # The token is looked for by its own file as the pattern, so it is never printed or put in an argument.
+  expect "the token is in no other file of the settings" "$token" "$(grep -rlF -f "$token" /etc/codeqlick-runner 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
+  expect "the token is nowhere in the runner's log" 0 "$(journalctl -u codeqlick-runner.service --no-pager 2>/dev/null | grep -cF -f "$token" || true)"
+  if [ -n "${pid:-}" ] && [ "$pid" != 0 ]; then
+    expect "the token is not on the runner's command line" 0 "$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -cF -f "$token" || true)"
+  fi
+
+  echo "   What the runner says"
+  # A fresh runner has not been added in Admin -> Cloud yet: the API refuses it (401) once a minute, and that is
+  # the normal state until the owner gives the panel its address and fingerprint. Anything else is a fault.
+  # The runner logs one line when a round with the API goes well after a start or a failure, and one for every
+  # round that fails: whichever is newest, since this start, is its state. A failure gets time to end (an API
+  # being released, or a refusal that ended: it is asked again after a minute); a first refusal does not need it.
+  since=$(unit_prop ActiveEnterTimestamp)
+  run=$(unit_prop InvocationID)
+  started=$(date -d "$since" +%s 2>/dev/null || echo 0)
+  i=0
+  state=''
+  line=''
+  while [ "$i" -lt 100 ]; do
+    line=$(journalctl "_SYSTEMD_INVOCATION_ID=${run:-none}" --no-pager -o cat 2>/dev/null | grep -E 'the API accepts the runner|does not accept the runner|sync failed|invalid list:|the saved list is not valid|cannot be kept|tick failed' | tail -n 1 || true)
+    case "$line" in
+      'the API accepts the runner'*) state=accepted; break ;;
+      *'does not accept the runner (401)'*)
+        state=problem
+        if [ ! -f "$CQ_STATE_DIR/list.json" ]; then break; fi ;;
+      '')
+        # A log cleaned since then: with a list held, and no failure logged in longer than any round takes.
+        if [ -f "$CQ_STATE_DIR/list.json" ] && [ "$started" -gt 0 ] && [ $(($(date +%s) - started)) -gt 100 ]; then state=accepted; break; fi ;;
+      *) state=problem ;;
+    esac
+    i=$((i + 1))
+    sleep 1
+  done
+  case "$state:$line" in
+    problem:*"does not accept the runner (401)"*)
+      if [ -f "$CQ_STATE_DIR/list.json" ]; then
+        fail "the API accepted this runner before, and now refuses it (401)" "the token is a new one, or the machine is no longer trusted in Admin -> Cloud -> Apps' machines (its address or the token's fingerprint changed)"
+      else
+        pass "the API does not accept this runner yet (401): normal until the owner adds this machine, with its address and the token's fingerprint, in Admin -> Cloud -> Apps' machines; the runner waits, asks again once a minute and starts nothing"
+      fi ;;
+    problem:*)
+      fail "the runner talks to the API without a refusal or a failure" "$(printf '%s' "$line" | gtext_line)" ;;
+    accepted:*)
+      pass "the API accepts the runner (its last round with the API went well)" ;;
+    *) fail "the runner has talked to the API" "after 100 seconds it logged neither a round that went well nor a failure" ;;
+  esac
+  expect "the saved list, if there is one, is root's and mode 600 (it holds the apps' variables)" "" \
+    "$(if [ -f "$CQ_STATE_DIR/list.json" ]; then [ "$(stat -c '%U:%G %a' "$CQ_STATE_DIR/list.json")" = 'root:root 600' ] || echo wrong; fi)"
+  expect "the runner logs no test-only warning" 0 "$(journalctl -u codeqlick-runner.service --no-pager --since "$since" 2>/dev/null | grep -c 'UNSAFE TEST-ONLY' || true)"
+}
+
+# What a line of the runner's log is allowed to look like in a report: printable, and short.
+gtext_line() { tr -cd '[:print:]' | head -c 200; }
+
 run_all() {
   section_config
   section_sandbox
-  if [ "$VM" = 1 ]; then section_limits; fi
+  if [ "$VM" = 1 ]; then section_limits; section_agent; fi
   if [ "$LOCAL" = 0 ]; then section_tunnel; fi
 }
 

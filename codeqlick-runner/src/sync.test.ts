@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
 import { describe, it } from 'node:test';
-import type { Api } from './api.ts';
+import { type Api, Unauthorized } from './api.ts';
 import type { Definition } from './list.ts';
 import type { Settings } from './settings.ts';
 import type { Store } from './state.ts';
@@ -83,6 +83,65 @@ describe('the sync loop', () => {
     }
     assert.match(reports[2]?.error ?? '', /cannot be kept/);
     assert.equal(reports[3]?.error, null);
+  });
+
+  it('says once that the API accepts it, and again after each failure that ended', async () => {
+    const { loop: sync } = loop();
+    const inside = sync as unknown as {
+      api: { sync: () => Promise<Definition[]> };
+      supervisor: { reconcileRoutes: () => Promise<void> };
+      store: { writeList: () => Promise<void> };
+      blockedUntil: number;
+    };
+    const lines: string[] = [];
+    const { error, log } = console;
+    console.error = (line: string) => void lines.push(line);
+    console.log = (line: string) => void lines.push(line);
+    const round = async (): Promise<string> => {
+      lines.length = 0;
+      await sync.tick();
+      return lines.join('|');
+    };
+    const accepts = 'the API accepts the runner; its list is held';
+    const good = inside.api.sync;
+    try {
+      assert.equal(await round(), accepts);
+      assert.equal(await round(), '');
+      inside.api.sync = async () => {
+        throw new Unauthorized();
+      };
+      assert.match(await round(), /^the API does not accept the runner \(401\)/);
+      // Waiting for the next try is not being accepted.
+      assert.equal(await round(), '');
+      inside.api.sync = good;
+      inside.blockedUntil = 0;
+      assert.equal(await round(), accepts);
+      inside.api.sync = async () => {
+        throw new Error('connect ECONNREFUSED');
+      };
+      assert.match(await round(), /^sync failed/);
+      inside.api.sync = good;
+      assert.equal(await round(), accepts);
+      // The API answered, but the round did not end well: Caddy, then the disk.
+      const routes = inside.supervisor.reconcileRoutes;
+      inside.supervisor.reconcileRoutes = async () => {
+        throw new Error('Caddy is away');
+      };
+      assert.match(await round(), /^tick failed: [^|]*$/);
+      inside.supervisor.reconcileRoutes = routes;
+      assert.equal(await round(), accepts);
+      const write = inside.store.writeList;
+      inside.store.writeList = async () => {
+        throw new Error('no space left on device');
+      };
+      inside.api.sync = async () => [definition({ id: ID_B, host: 'b.example.com' })];
+      assert.match(await round(), /^the list cannot be kept on disk[^|]*$/);
+      inside.store.writeList = write;
+      assert.equal(await round(), accepts);
+    } finally {
+      console.error = error;
+      console.log = log;
+    }
   });
 
   it('leaves no listener on the signal after a pause', async () => {

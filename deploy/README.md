@@ -1184,6 +1184,63 @@ from running, or from stopped and disabled (what `systemctl disable --now` leave
    runs yet): send the line. What these lines show that the earlier checks could not is under
    gVisor, which is the thing being measured.
 
+**The runner in the machine** (architecture 8.5, slice 2: the program that starts and watches apps,
+`codeqlick-runner/`). The same command that brings the machine up to date installs it in the guest, from
+the same checkout: the program's files (root's, nobody else can write them), the official Node 24 build at
+a pinned version and SHA-256 (for the runner only), the three images of Node 20, 22 and 24 by the digests
+the runner's own code pins, the apps' memory slice (4 GiB, no swap), the runner's service, and the guest
+firewall's limits for apps (a little below the host's). The token is made inside the guest and never
+leaves it; the run prints only its fingerprint, which is not a secret.
+
+1. Look first (quiet for the first 10 to 60 seconds, then one line per task; it changes nothing). It shows
+   what would change on the server, not inside the machine: the part in the guest is run only by step 2.
+   ```sh
+   cd /srv/codeqlick && sudo sh deploy/production/run.sh --tags apps -e apps_state=present --check --diff 2>&1 | tee /tmp/apps-runner-check.log
+   ```
+2. Run it, in `tmux`, with the output in a file. The task "Docker, gVisor, Caddy and the disk with quotas
+   in the machine" now also downloads Node (about 40 MB, under a minute) and pulls three images (one to
+   three minutes in all) and is **quiet for five to ten minutes**; a second terminal can follow it with
+   `sudo tail -f /var/lib/codeqlick-apps/owner-guest.log | tr -cd '[:print:]\n'`. Nothing is
+   restarted that does not need it: the apps' machine keeps running, and later the runner is restarted
+   alone when its program or settings change (the apps it runs are Docker's containers and keep running).
+   ```sh
+   cd /srv/codeqlick && tmux new -A -s apps
+   sudo sh deploy/production/run.sh --tags apps -e apps_state=present 2>&1 | tee /tmp/apps-runner.log
+   ```
+   The last lines say, for you: **the machine's address as the API sees it** and **the runner's token
+   fingerprint** (64 hexadecimal characters). In the machine of this server the API sees the guest's own
+   address (a private one, `198.18.0.2` for `owner`), not the server's public one: calls to the server's
+   own address are not translated. Copy both.
+3. Run step 2's command again: it must end with `changed=0` (a minute or two). It changes nothing and
+   does not restart the runner.
+4. Check it (the part inside the guest is silent for four to eight minutes, then prints its lines
+   prefixed `guest| `):
+   ```sh
+   cd /srv/codeqlick && sudo sh deploy/production/check-apps.sh --quick 2>&1 | tee /tmp/apps-check.log
+   grep -A 1 '^FAIL' /tmp/apps-check.log; grep 'guest| ' /tmp/apps-check.log | grep 'this runner yet\|accepts the runner'; tail -n 3 /tmp/apps-check.log
+   ```
+   Right now the API does not know this machine, so the line you will see is `the API does not accept
+   this runner yet (401): normal until the owner adds this machine ...`. **That is a pass, not a failure:**
+   the runner waits, asks again once a minute and starts nothing.
+5. In the panel: Admin -> Cloud -> Máquinas de apps, add a machine with a name, `OWNER`, the address and
+   the fingerprint from step 2. The runner is accepted within a minute or so: wait two
+   minutes, run step 4 again and the line says "the API accepts the runner". Start the test app from Admin -> Cloud; on the server it answers with
+   `curl -s -H 'Host: test-app.internal' -H 'X-Forwarded-Proto: https' http://198.18.0.2:8080/`.
+6. A new token (if the old one could have been seen): `sudo sh deploy/production/run.sh --tags apps -e
+   apps_state=present -e runner_new_token=true`, copy the new fingerprint, and change it in the panel.
+   Until then the runner is refused (401) and what runs keeps running.
+
+To stop only the runner, either of these (what it runs keeps running):
+- In the panel, "Stop trusting it": its calls get a 401. Nothing is typed on any machine.
+- On the server (the production VPS), type this one command, which logs into the guest and stops the runner there:
+  `sudo ssh -i /etc/codeqlick-apps/owner.key -o UserKnownHostsFile=/etc/codeqlick-apps/owner.known_hosts
+  root@198.18.0.2 systemctl disable --now codeqlick-runner`.
+
+The next run of step 2 installs and starts the runner again. To stop everything, on the server: `sudo
+systemctl disable --now codeqlick-apps-vm@owner`. To go back to a machine without the runner there is
+nothing to undo on this server: stop the runner as above (or remove the machine, below, which removes the
+runner and its token with it); the runner never touches Nginx, Codeqlick's own sites or another project.
+
 To stop it without removing it: `sudo systemctl disable --now codeqlick-apps-vm@owner` (it asks the
 guest to power off and waits up to 90 seconds before ending QEMU). After the guard has stopped it,
 a run of step 2 starts it again.
