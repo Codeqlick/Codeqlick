@@ -14,7 +14,7 @@ import { AppConfigService } from '../../config/app-config.service.js';
 import type { CloudCtx } from './cloud-caller.js';
 import { CloudRepository } from './cloud.repository.js';
 import type { CreateDomainInput, UpdateDomainInput } from './cloud.schemas.js';
-import { CloudStorage } from './cloud.storage.js';
+import { CloudStorage, DEFAULT_CLOUD_DOMAIN } from './cloud.storage.js';
 import { CloudProjectsService } from './cloud-projects.service.js';
 import { nextSurfaceScan } from './cloud-surface.js';
 import { CloudSurfaceRepository } from './cloud-surface.repository.js';
@@ -133,7 +133,7 @@ export class CloudDomainsService implements OnApplicationBootstrap, OnApplicatio
     const { project, membership } = await this.projects.project(ctx, projectId);
     const name = input.name;
     const own = [
-      this.config.cloudHosting?.domain ?? 'codeqlick.app',
+      this.config.cloudHosting?.domain ?? DEFAULT_CLOUD_DOMAIN,
       'codeqlick.com',
       this.config.sitesPreviewDomain,
     ];
@@ -292,7 +292,7 @@ export class CloudDomainsService implements OnApplicationBootstrap, OnApplicatio
 
   view(row: CloudDomain, slug: string, surfaceLast: SurfaceScanSummary | null = null): DomainView {
     const subdomain = row.name.split('.').length > 2;
-    const hosting = this.config.cloudHosting?.domain ?? 'codeqlick.app';
+    const hosting = this.config.cloudHosting?.domain ?? DEFAULT_CLOUD_DOMAIN;
     const pointed = row.state === 'LIVE';
     return {
       id: row.id,

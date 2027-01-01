@@ -71,8 +71,14 @@ export const USAGE_INCLUDE = {
 
 export type UserWithUsage = Prisma.UserGetPayload<{ include: typeof USAGE_INCLUDE }>;
 
+/** What `appsOf` reads, so a narrower select can use it too. */
+export type AppUsage = {
+  signupApp: string | null;
+  _count: { meetingRooms: number; bookingPages: number; cloudMemberships: number; menus: number };
+};
+
 /** The apps the account signed up from or uses, in the order of WEBAPPS. */
-export function appsOf(user: UserWithUsage): Webapp[] {
+export function appsOf(user: AppUsage): Webapp[] {
   const uses: Record<Webapp, boolean> = {
     meetings: user._count.meetingRooms > 0,
     citas: user._count.bookingPages > 0,

@@ -44,7 +44,9 @@ import {
   BundleError,
   CloudStorage,
   deploymentLabel,
+  DEFAULT_CLOUD_DOMAIN,
   productionLabel,
+  projectAddress,
 } from './cloud.storage.js';
 import { nextProductionCheck } from './cloud-production-checks.js';
 import { rebuildView, type RebuildView } from './cloud-rebuild-schedule.js';
@@ -130,11 +132,11 @@ export class CloudProjectsService implements OnApplicationBootstrap, OnApplicati
   // ── Addresses ──────────────────────────────────────────────────────────────────────────────
 
   private domain(): string {
-    return this.config.cloudHosting?.domain ?? 'codeqlick.app';
+    return this.config.cloudHosting?.domain ?? DEFAULT_CLOUD_DOMAIN;
   }
 
   projectUrl(slug: string): string {
-    return `https://${productionLabel(slug)}.${this.domain()}`;
+    return projectAddress(slug, this.domain());
   }
 
   deploymentUrl(slug: string, shortId: string): string {

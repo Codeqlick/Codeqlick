@@ -158,6 +158,11 @@ export class CloudTeamsService {
     return membership;
   }
 
+  /** The storage in use of each team (bytes of its projects' deployments), in one query. */
+  teamStorage(teamIds: string[]): Promise<Map<string, number>> {
+    return this.repository.teamStorage(teamIds);
+  }
+
   /** Same as `access`, from a team's id (projects carry it). */
   async accessById(
     ctx: CloudCtx,

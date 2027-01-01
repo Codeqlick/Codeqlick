@@ -5,6 +5,7 @@ import type { Webapp } from '@/lib/webapps';
 import type {
   AccountKind,
   AdminUser,
+  AdminUserDetail,
   CreatedUser,
   Paginated,
   Role,
@@ -48,6 +49,18 @@ export function adminListUsers(
 export async function adminGetUser(id: string): Promise<AdminUser | null> {
   try {
     return await apiFetch<AdminUser>(`/admin/users/${encodeURIComponent(id)}`, {
+      auth: 'required',
+    });
+  } catch (error) {
+    if (isApiError(error) && error.status === 404) return null;
+    throw error;
+  }
+}
+
+/** What the person has on the platform (section 4.21), or null when there is no such user. */
+export async function adminGetUserDetail(id: string): Promise<AdminUserDetail | null> {
+  try {
+    return await apiFetch<AdminUserDetail>(`/admin/users/${encodeURIComponent(id)}/detail`, {
       auth: 'required',
     });
   } catch (error) {

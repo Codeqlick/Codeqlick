@@ -116,7 +116,8 @@ export async function ActivityList({
           ? t.rich(key, {
               label,
               target,
-              scope: String(entry.details?.scope ?? 'other'),
+              // Without details (the user's overview) the scope is unknown, never assumed.
+              scope: String(entry.details?.scope ?? 'unknown'),
               reason: String(entry.details?.reason ?? 'manual'),
               to: String(entry.details?.to ?? 'other'),
             })

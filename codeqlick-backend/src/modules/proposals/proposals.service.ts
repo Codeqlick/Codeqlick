@@ -16,6 +16,7 @@ import { ActivityService } from '../activity/activity.service.js';
 import { MailService, type MailMessage } from '../mail/mail.service.js';
 import { AuthService } from '../auth/auth.service.js';
 import { proposalAnsweredEmail, proposalSentEmail } from './proposal-emails.js';
+import { proposalExpired, proposalTotal } from './proposal-total.js';
 import {
   ProposalsRepository,
   type ItemData,
@@ -88,7 +89,7 @@ export function toView(row: ProposalRow, today = madridToday()): ProposalView {
     currency: row.currency,
     validUntil,
     status: row.status,
-    expired: row.status === 'SENT' && validUntil !== null && validUntil < today,
+    expired: proposalExpired(row.status, validUntil, today),
     sentAt: row.sentAt?.toISOString() ?? null,
     respondedAt: row.respondedAt?.toISOString() ?? null,
     acceptedName: row.acceptedName,
@@ -96,7 +97,7 @@ export function toView(row: ProposalRow, today = madridToday()): ProposalView {
     client: { id: row.client.id, name: row.client.name, email: row.client.email },
     project: row.project,
     items,
-    total: items.reduce((sum, item) => sum + item.amount, 0),
+    total: proposalTotal(row.items),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

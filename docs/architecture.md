@@ -2441,7 +2441,7 @@ type AdminUserDetail = {
     maintenance: MaintenanceStatus;
     createdAt: string;
   }>;
-  proposals: Listed<{ id: string; number: number; title: string; status: ProposalStatus; total: number; currency: string; createdAt: string }>;
+  proposals: Listed<{ id: string; number: number; title: string; status: ProposalStatus; total: number; currency: string; expired: boolean; createdAt: string }>;
   tickets: Listed<{ id: string; number: number; title: string; status: TicketStatus; createdAt: string }>;
   menuPlan: { status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; amountCents: number | null } | null;
   menus: Listed<{ id: string; slug: string; businessName: string; url: string; enabled: boolean; suspendedAt: string | null; createdAt: string }>;

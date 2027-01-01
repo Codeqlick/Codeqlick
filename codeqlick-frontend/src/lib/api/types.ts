@@ -499,6 +499,115 @@ export type AdminSearch = {
   }[];
 };
 
+/** A list the API cuts at 20, newest first, with how many there really are (section 4.21). */
+export type Listed<T> = { total: number; items: T[] };
+
+/** The state of a project's maintenance plan (the plan itself isn't in this answer). */
+export type MaintenanceStatus = 'NONE' | 'PENDING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED';
+
+/** A paid plan's subscription as the detail shows it; the amount is a month's, in euros. */
+export type DetailSubscription = {
+  status: string;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  amountCents: number | null;
+};
+
+/** `GET /admin/users/:id/detail`: everything a person has, for the admin's profile (section 4.21). */
+export type AdminUserDetail = {
+  account: {
+    createdAt: string;
+    registeredAt: string | null;
+    signupApp: string | null;
+    apps: string[];
+    twoFactor: boolean;
+    passkeys: number;
+    /** Open ones. */
+    sessions: number;
+    /** Null when no session is kept. */
+    lastActiveAt: string | null;
+    memberOf: { id: string; name: string } | null;
+  };
+  teams: Listed<{
+    id: string;
+    slug: string;
+    name: string;
+    role: 'OWNER' | 'ADMIN' | 'MEMBER';
+    plan: 'FREE' | 'PRO';
+    subscription: DetailSubscription | null;
+    members: number;
+    storageBytes: number;
+    projects: Listed<{
+      id: string;
+      slug: string;
+      name: string;
+      url: string;
+      suspendedAt: string | null;
+      lastDeployedAt: string | null;
+    }>;
+  }>;
+  projects: Listed<{
+    id: string;
+    name: string;
+    phase: ProjectPhase;
+    progress: number;
+    siteUrl: string | null;
+    maintenance: MaintenanceStatus;
+    createdAt: string;
+  }>;
+  proposals: Listed<{
+    id: string;
+    number: number;
+    title: string;
+    status: ProposalStatus;
+    /** A sent proposal past its valid-until date. */
+    expired: boolean;
+    total: number;
+    currency: string;
+    createdAt: string;
+  }>;
+  tickets: Listed<{
+    id: string;
+    number: number;
+    title: string;
+    status: TicketStatus;
+    createdAt: string;
+  }>;
+  menuPlan: DetailSubscription | null;
+  menus: Listed<{
+    id: string;
+    slug: string;
+    businessName: string;
+    url: string;
+    enabled: boolean;
+    suspendedAt: string | null;
+    createdAt: string;
+  }>;
+  meetingRooms: Listed<{
+    id: string;
+    title: string;
+    lastUsedAt: string | null;
+    createdAt: string;
+  }>;
+  bookingPages: Listed<{
+    id: string;
+    title: string;
+    slug: string;
+    url: string;
+    enabled: boolean;
+    createdAt: string;
+  }>;
+  /** The last 10. */
+  activity: {
+    id: string;
+    action: string;
+    actorName: string;
+    targetType: string;
+    targetLabel: string | null;
+    createdAt: string;
+  }[];
+};
+
 /** The optional emails a person can switch (architecture 4.3, "Email settings", decision 152). */
 export type EmailSettingKind =
   | 'weeklyDigest'

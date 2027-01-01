@@ -1,0 +1,198 @@
+/* The overview of a user's page (architecture 4.21): panels from the admin panel's own styles,
+   plus the few things only this page needs. */
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sectionTitle {
+  font-size: var(--text-h2);
+  letter-spacing: -0.02em;
+}
+
+.subTitle {
+  font-size: var(--text-h3);
+  letter-spacing: -0.01em;
+}
+
+.team {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.teamHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.teamName {
+  margin: 0;
+  font-size: var(--text-h3);
+  overflow-wrap: anywhere;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.teamFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-slate);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.link {
+  overflow-wrap: anywhere;
+}
+
+/* A 44 px target to the touch (architecture 6.6). */
+@media (pointer: coarse) {
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+.address {
+  font-family: var(--font-family-mono);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.number {
+  white-space: nowrap;
+}
+
+/* The account's facts: two columns on a phone too, every label and value wrapping in full. */
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--space-5);
+}
+
+.facts dt {
+  font-family: var(--font-family-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-slate);
+  margin-bottom: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 30rem) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-3);
+  }
+
+  .facts dt {
+    letter-spacing: 0.04em;
+  }
+}
+
+/* The "Show N more" disclosure under a list. */
+.rest {
+  margin-top: var(--space-1);
+}
+
+/* 44 px targets to the touch (architecture 6.6): the disclosure's summary and links among text. */
+@media (pointer: coarse) {
+  .rest.rest > summary {
+    min-height: 44px;
+  }
+
+  .touch {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* What shows while the detail loads: the panels' own look, no moving parts under reduced motion. */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.skeletonBlock {
+  background: var(--color-white);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.skeletonLine {
+  height: 1rem;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--color-line);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.skeletonLine.short {
+  width: 40%;
+}
+
+.skeletonTitle {
+  height: 1.5rem;
+  width: 8rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-line-strong);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonLine,
+  .skeletonTitle {
+    animation: none;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

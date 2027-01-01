@@ -1586,6 +1586,114 @@
         "app": "They only use our apps. Send them a proposal or a project and they become clients.",
         "none": "They signed up on codeqlick.com but have no projects yet and use no app.",
         "admin": "The Codeqlick team."
+      },
+      "detail": {
+        "tabsLabel": "Sections of this page",
+        "tabOverview": "Overview",
+        "tabSettings": "Settings",
+        "unavailable": "The overview couldn't be loaded. Try again in a moment; Settings still works.",
+        "showing": "Showing the latest {shown} of {total}.",
+        "on": "On",
+        "off": "Off",
+        "none": "None",
+        "account": {
+          "title": "Account",
+          "role": "Role",
+          "language": "Language of emails",
+          "created": "Created",
+          "registered": "Registered",
+          "invited": "Invited, not registered yet",
+          "signupApp": "Signed up from",
+          "website": "The website or the team",
+          "apps": "Apps they use",
+          "twoFactor": "Two-step verification",
+          "passkeys": "Passkeys",
+          "sessions": "Open sessions",
+          "lastActive": "Last active",
+          "company": "Company account",
+          "appNames": {
+            "meetings": "Meetings",
+            "citas": "Citas",
+            "cloud": "Console",
+            "menu": "Menu"
+          }
+        },
+        "teams": {
+          "title": "Teams",
+          "empty": "They aren't a member of any team.",
+          "role": {
+            "OWNER": "Owner",
+            "ADMIN": "Admin",
+            "MEMBER": "Member"
+          },
+          "plan": {
+            "FREE": "Free plan",
+            "PRO": "PRO plan"
+          },
+          "members": "{count, plural, one {# member} other {# members}}",
+          "storage": "{size} stored",
+          "noSubscription": "No subscription",
+          "renews": "renews on {date}",
+          "ends": "ends on {date}",
+          "perMonth": "{amount} a month",
+          "projects": "Projects",
+          "noProjects": "No projects yet.",
+          "project": "Project",
+          "published": "Last published",
+          "status": "Status",
+          "suspended": "Suspended",
+          "subscription": "Subscription: {status, select, active {active} trialing {on trial} past_due {payment failed} canceled {cancelled} unpaid {unpaid} incomplete {not completed} incomplete_expired {never completed} paused {paused} other {{status}}}",
+          "online": "Online",
+          "notPublished": "Not published",
+          "findInCloud": "Find {name} in Admin → Console"
+        },
+        "work": {
+          "title": "Client work",
+          "projects": "Projects",
+          "proposals": "Proposals",
+          "tickets": "Support requests",
+          "project": "Project",
+          "phase": "Phase",
+          "progress": "Progress",
+          "site": "Website",
+          "maintenance": "Maintenance",
+          "proposal": "Proposal",
+          "status": "Status",
+          "total": "Total",
+          "request": "Request",
+          "maintenanceStates": {
+            "NONE": "None",
+            "PENDING": "Pending",
+            "ACTIVE": "Active",
+            "PAST_DUE": "Unpaid",
+            "CANCELED": "Cancelled"
+          },
+          "percent": "{value}%"
+        },
+        "tools": {
+          "title": "Menus, meetings and booking pages",
+          "menuPlan": "Menu plan: {status, select, active {active} trialing {on trial} past_due {payment failed} canceled {cancelled} unpaid {unpaid} incomplete {not completed} incomplete_expired {never completed} paused {paused} other {{status}}}",
+          "menus": "Menus",
+          "rooms": "Rooms",
+          "bookings": "Booking pages",
+          "business": "Business",
+          "state": "State",
+          "published": "Published",
+          "paused": "Not published",
+          "suspended": "Suspended",
+          "neverUsed": "Never used",
+          "enabled": "Open",
+          "disabled": "Closed",
+          "findMenu": "Find {name} in Admin → Menus",
+          "room": "Room",
+          "bookingPage": "Booking page",
+          "lastUsed": "Last used"
+        },
+        "activity": {
+          "title": "Activity"
+        },
+        "showMore": "Show {count} more",
+        "loading": "Loading the overview…"
       }
     },
     "activity": {
@@ -1684,7 +1792,9 @@
           "site_menu_linked": "showed a menu of the Menu app on the website of <target>{label}</target>",
           "site_menu_unlinked": "{reason, select, transfer {stopped showing a menu on the website of <target>{label}</target> because the project moved to another client} menu_deleted {stopped showing a menu on the website of <target>{label}</target> because the menu was deleted} other {stopped showing a menu on the website of <target>{label}</target>}}",
           "site_menu_migrated": "moved the old menu of the website of <target>{label}</target> into the Menu app",
-          "site_menu_migration_issues": "could not move the old menu of the website of <target>{label}</target>: it needs attention"
+          "site_menu_migration_issues": "could not move the old menu of the website of <target>{label}</target>: it needs attention",
+          "domain_dns_updated": "updated the DNS of a domain of <target>{label}</target>",
+          "site_domain_live": "put the domain of the website of <target>{label}</target> online"
         },
         "user": {
           "created": "created the user <target>{label}</target>",
@@ -1711,10 +1821,11 @@
           "passkey_added": "added the passkey <target>{label}</target>",
           "passkey_renamed": "renamed a passkey to <target>{label}</target>",
           "passkey_deleted": "deleted the passkey <target>{label}</target>",
-          "sessions_revoked": "{scope, select, one {signed out one of their other devices} other {signed out all their other devices}}",
+          "sessions_revoked": "{scope, select, one {signed out one of their other devices} unknown {signed out other devices} other {signed out all their other devices}}",
           "registered": "created their account",
           "email_changed": "changed their account email to <target>{label}</target>",
-          "deleted": "deleted their account"
+          "deleted": "deleted their account",
+          "username_changed": "changed their username"
         },
         "unknown": "made a change ({action})",
         "tag": {
@@ -1764,7 +1875,10 @@
           "runner_untrusted": "stopped trusting the apps' machine <target>{label}</target>",
           "runner_deleted": "deleted the apps' machine <target>{label}</target>",
           "test_app_started": "started the test app on <target>{label}</target>",
-          "test_app_stopped": "stopped the test app on <target>{label}</target>"
+          "test_app_stopped": "stopped the test app on <target>{label}</target>",
+          "suspended": "suspended the Console project <target>{label}</target>",
+          "unsuspended": "lifted the suspension of the Console project <target>{label}</target>",
+          "report_closed": "closed an abuse report"
         },
         "menu": {
           "suspend": "suspended the menu <target>{label}</target>",

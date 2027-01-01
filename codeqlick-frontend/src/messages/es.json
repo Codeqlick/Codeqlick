@@ -1586,6 +1586,114 @@
         "app": "Solo usan nuestras apps. Si les envías una propuesta o un proyecto, pasan a ser clientes.",
         "none": "Se registraron en codeqlick.com pero aún no tienen proyectos ni usan ninguna app.",
         "admin": "El equipo de Codeqlick."
+      },
+      "detail": {
+        "tabsLabel": "Secciones de esta página",
+        "tabOverview": "Ficha",
+        "tabSettings": "Ajustes",
+        "unavailable": "No se pudo cargar la ficha. Prueba de nuevo en un momento; Ajustes sigue funcionando.",
+        "showing": "Se muestran los últimos {shown} de {total}.",
+        "on": "Activada",
+        "off": "Desactivada",
+        "none": "Ninguna",
+        "account": {
+          "title": "Cuenta",
+          "role": "Rol",
+          "language": "Idioma de los emails",
+          "created": "Creada",
+          "registered": "Registrada",
+          "invited": "Invitada, aún sin registrar",
+          "signupApp": "Se registró desde",
+          "website": "La web o el equipo",
+          "apps": "Apps que usa",
+          "twoFactor": "Verificación en dos pasos",
+          "passkeys": "Llaves de acceso",
+          "sessions": "Sesiones abiertas",
+          "lastActive": "Última actividad",
+          "company": "Cuenta de empresa",
+          "appNames": {
+            "meetings": "Meetings",
+            "citas": "Citas",
+            "cloud": "Consola",
+            "menu": "Menu"
+          }
+        },
+        "teams": {
+          "title": "Equipos",
+          "empty": "No es miembro de ningún equipo.",
+          "role": {
+            "OWNER": "Propietario",
+            "ADMIN": "Administrador",
+            "MEMBER": "Miembro"
+          },
+          "plan": {
+            "FREE": "Plan gratuito",
+            "PRO": "Plan PRO"
+          },
+          "members": "{count, plural, one {# miembro} other {# miembros}}",
+          "storage": "{size} guardados",
+          "noSubscription": "Sin suscripción",
+          "renews": "se renueva el {date}",
+          "ends": "termina el {date}",
+          "perMonth": "{amount} al mes",
+          "projects": "Proyectos",
+          "noProjects": "Aún no tiene proyectos.",
+          "project": "Proyecto",
+          "published": "Última publicación",
+          "status": "Estado",
+          "suspended": "Suspendido",
+          "subscription": "Suscripción {status, select, active {activa} trialing {en prueba} past_due {con el cobro fallido} canceled {cancelada} unpaid {impagada} incomplete {sin completar} incomplete_expired {que no llegó a completarse} paused {en pausa} other {({status})}}",
+          "online": "En línea",
+          "notPublished": "Sin publicar",
+          "findInCloud": "Buscar {name} en Admin → Consola"
+        },
+        "work": {
+          "title": "Trabajo para el cliente",
+          "projects": "Proyectos",
+          "proposals": "Propuestas",
+          "tickets": "Peticiones de soporte",
+          "project": "Proyecto",
+          "phase": "Fase",
+          "progress": "Avance",
+          "site": "Web",
+          "maintenance": "Mantenimiento",
+          "proposal": "Propuesta",
+          "status": "Estado",
+          "total": "Total",
+          "request": "Petición",
+          "maintenanceStates": {
+            "NONE": "Ninguno",
+            "PENDING": "Pendiente",
+            "ACTIVE": "Activo",
+            "PAST_DUE": "Impagado",
+            "CANCELED": "Cancelado"
+          },
+          "percent": "{value} %"
+        },
+        "tools": {
+          "title": "Cartas, reuniones y páginas de reservas",
+          "menuPlan": "Plan de Menu {status, select, active {activo} trialing {en prueba} past_due {con el cobro fallido} canceled {cancelado} unpaid {impagado} incomplete {sin completar} incomplete_expired {que no llegó a completarse} paused {en pausa} other {({status})}}",
+          "menus": "Cartas",
+          "rooms": "Salas",
+          "bookings": "Páginas de reservas",
+          "business": "Negocio",
+          "state": "Estado",
+          "published": "Publicado",
+          "paused": "Sin publicar",
+          "suspended": "Suspendido",
+          "neverUsed": "Sin usar",
+          "enabled": "Abierta",
+          "disabled": "Cerrada",
+          "findMenu": "Buscar {name} en Admin → Cartas",
+          "room": "Sala",
+          "bookingPage": "Página de reservas",
+          "lastUsed": "Último uso"
+        },
+        "activity": {
+          "title": "Actividad"
+        },
+        "showMore": "Ver {count} más",
+        "loading": "Cargando la ficha…"
       }
     },
     "activity": {
@@ -1684,7 +1792,9 @@
           "site_menu_linked": "mostró una carta de la app Carta en la web de <target>{label}</target>",
           "site_menu_unlinked": "{reason, select, transfer {dejó de mostrar una carta en la web de <target>{label}</target> porque el proyecto pasó a otro cliente} menu_deleted {dejó de mostrar una carta en la web de <target>{label}</target> porque se borró la carta} other {dejó de mostrar una carta en la web de <target>{label}</target>}}",
           "site_menu_migrated": "pasó la carta antigua de la web de <target>{label}</target> a la app Carta",
-          "site_menu_migration_issues": "no pudo pasar la carta antigua de la web de <target>{label}</target>: necesita atención"
+          "site_menu_migration_issues": "no pudo pasar la carta antigua de la web de <target>{label}</target>: necesita atención",
+          "domain_dns_updated": "actualizó el DNS de un dominio de <target>{label}</target>",
+          "site_domain_live": "puso en línea el dominio de la web de <target>{label}</target>"
         },
         "user": {
           "created": "creó el usuario <target>{label}</target>",
@@ -1711,10 +1821,11 @@
           "passkey_added": "añadió la llave de acceso <target>{label}</target>",
           "passkey_renamed": "renombró una llave de acceso a <target>{label}</target>",
           "passkey_deleted": "borró la llave de acceso <target>{label}</target>",
-          "sessions_revoked": "{scope, select, one {cerró la sesión de otro de sus dispositivos} other {cerró la sesión en todos sus demás dispositivos}}",
+          "sessions_revoked": "{scope, select, one {cerró la sesión de otro de sus dispositivos} unknown {cerró la sesión en otros dispositivos} other {cerró la sesión en todos sus demás dispositivos}}",
           "registered": "creó su cuenta",
           "email_changed": "cambió el correo de su cuenta a <target>{label}</target>",
-          "deleted": "eliminó su cuenta"
+          "deleted": "eliminó su cuenta",
+          "username_changed": "cambió su nombre de usuario"
         },
         "unknown": "hizo un cambio ({action})",
         "tag": {
@@ -1764,7 +1875,10 @@
           "runner_untrusted": "dejó de confiar en la máquina de apps <target>{label}</target>",
           "runner_deleted": "eliminó la máquina de apps <target>{label}</target>",
           "test_app_started": "arrancó la app de prueba en <target>{label}</target>",
-          "test_app_stopped": "paró la app de prueba en <target>{label}</target>"
+          "test_app_stopped": "paró la app de prueba en <target>{label}</target>",
+          "suspended": "suspendió el proyecto de la consola <target>{label}</target>",
+          "unsuspended": "levantó la suspensión del proyecto de la consola <target>{label}</target>",
+          "report_closed": "cerró una denuncia de abuso"
         },
         "menu": {
           "suspend": "suspendió la carta <target>{label}</target>",
